@@ -1,0 +1,5 @@
+pipecat-ai[webrtc,runner,deepgram,google]==1.19.0
+python-dotenv==1.2.4
+loguru==0.7.3
+edge-tts==7.4.2
+miniaudio==1.73

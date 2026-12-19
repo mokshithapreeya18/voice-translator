@@ -1,0 +1,7 @@
+.env
+.venv
+__pycache__
+latency_log.csv
+frontend
+docs
+tests
