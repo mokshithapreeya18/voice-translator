@@ -3,8 +3,10 @@
 WebRTC between a browser and a server on different networks usually needs a TURN relay.
 The credentials are fetched once at startup and handed to the browser by the Pipecat runner.
 """
+import asyncio
 import json
 import os
+import time
 import urllib.parse
 import urllib.request
 
@@ -45,6 +47,62 @@ def normalize(payload) -> list[dict]:
     return out
 
 
+PROBE_SECS = 7
+
+
+async def _probe(uri: str, username, credential) -> tuple[bool, float]:
+    """Can THIS machine get a relay address from this TURN uri? (the server's own network may block some)"""
+    from aioice import Connection
+    from aiortc.rtcicetransport import parse_stun_turn_uri
+
+    t0 = time.time()
+    conn = None
+    try:
+        p = parse_stun_turn_uri(uri)
+        conn = Connection(
+            ice_controlling=False,
+            components=1,
+            turn_server=(p["host"], p["port"]),
+            turn_username=username,
+            turn_password=credential,
+            turn_ssl=p["scheme"] == "turns",
+            turn_transport=p["transport"],
+        )
+        await asyncio.wait_for(conn.gather_candidates(), PROBE_SECS)
+        ok = any(c.type == "relay" for c in conn.local_candidates)
+    except Exception:
+        ok = False
+    finally:
+        if conn is not None:
+            try:
+                await asyncio.wait_for(conn.close(), 3)
+            except Exception:
+                pass
+    return ok, time.time() - t0
+
+
+async def prefer_working(servers: list[dict]) -> list[dict]:
+    """Test every turn:/turns: address from this machine and put the ones that work first.
+    The server (aiortc) only uses the first TURN address it supports, so the order matters."""
+    jobs = []
+    for si, s in enumerate(servers):
+        for u in s["urls"]:
+            if u.lower().startswith(("turn:", "turns:")):
+                jobs.append((si, u, _probe(u, s.get("username"), s.get("credential"))))
+    results = await asyncio.gather(*[j[2] for j in jobs]) if jobs else []
+    status = {}
+    for (si, u, _), (ok, secs) in zip(jobs, results):
+        status[(si, u)] = ok
+        logger.info(f"TURN test {'OK  ' if ok else 'FAIL'} ({secs:.1f}s): {u}")
+    out = []
+    for si, s in enumerate(servers):
+        urls = sorted(s["urls"], key=lambda u: (0 if status.get((si, u)) else 1, _url_rank(u)))
+        out.append({**s, "urls": urls})
+    if jobs and not any(status.values()):
+        logger.error("TURN test: NO relay address works from this server. Cross-network calls will fail.")
+    return out
+
+
 def fetch_turn_servers(token: str) -> list[dict]:
     req = urllib.request.Request(
         f"{TURN_URL}?{urllib.parse.urlencode({'ttl': TTL_SECS})}",
@@ -65,6 +123,10 @@ def setup_ice() -> None:
         return
     try:
         servers = fetch_turn_servers(token)
+        try:
+            servers = asyncio.run(prefer_working(servers))
+        except Exception as e:
+            logger.warning(f"TURN self-test skipped: {e}")
         os.environ["PIPECAT_ICE_SERVERS"] = json.dumps(servers)
         logger.info(f"TURN relay ready ({len(servers)} ICE server entries, valid {TTL_SECS // 3600} h)")
     except Exception as e:
