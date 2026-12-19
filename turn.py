@@ -133,3 +133,32 @@ def setup_ice() -> None:
         logger.info(f"TURN relay ready ({len(servers)} ICE server entries, valid {TTL_SECS // 3600} h)")
     except Exception as e:
         logger.error(f"Could not get TURN credentials: {e}. Continuing without a relay.")
+
+
+def _has_relay(description) -> bool:
+    return description is not None and any(
+        line.startswith("a=candidate") and " typ relay" in line for line in description.sdp.splitlines()
+    )
+
+
+def install_relay_retry(attempts: int = 3) -> None:
+    """Sometimes the server gets no relay address for a call (the free relay is flaky), and then the call can
+    never connect. When that happens, throw the attempt away and gather again, up to `attempts` times."""
+    if "turn" not in os.getenv("PIPECAT_ICE_SERVERS", ""):
+        return
+    from pipecat.transports.smallwebrtc.connection import SmallWebRTCConnection
+
+    original = SmallWebRTCConnection._create_answer
+
+    async def create_answer_with_relay(self, sdp, type):
+        for attempt in range(1, attempts + 1):
+            await original(self, sdp, type)
+            if _has_relay(self._answer):
+                return
+            logger.warning(f"No relay address in the server offer (attempt {attempt}/{attempts})")
+            if attempt < attempts:
+                self._pc.remove_all_listeners()
+                await self._close()
+                self._initialize()
+
+    SmallWebRTCConnection._create_answer = create_answer_with_relay

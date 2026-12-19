@@ -9,9 +9,10 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-from turn import setup_ice  # noqa: E402
+from turn import install_relay_retry, setup_ice  # noqa: E402
 
 setup_ice()
+install_relay_retry()
 
 from bot import bot  # noqa: E402,F401  (the runner looks for bot() in this module)
 from pipecat.runner.run import main  # noqa: E402
