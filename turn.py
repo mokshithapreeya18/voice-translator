@@ -48,6 +48,7 @@ def normalize(payload) -> list[dict]:
 
 
 PROBE_SECS = 7
+TURN_REPORT: list[str] = []  # filled at startup, printed with every session by bot.py
 
 
 async def _probe(uri: str, username, credential) -> tuple[bool, float]:
@@ -94,6 +95,7 @@ async def prefer_working(servers: list[dict]) -> list[dict]:
     for (si, u, _), (ok, secs) in zip(jobs, results):
         status[(si, u)] = ok
         logger.info(f"TURN test {'OK  ' if ok else 'FAIL'} ({secs:.1f}s): {u}")
+        TURN_REPORT.append(f"{'OK' if ok else 'FAIL'} {secs:.1f}s {u}")
     out = []
     for si, s in enumerate(servers):
         urls = sorted(s["urls"], key=lambda u: (0 if status.get((si, u)) else 1, _url_rank(u)))
