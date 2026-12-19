@@ -141,6 +141,41 @@ def _has_relay(description) -> bool:
     )
 
 
+async def _relay_failure_reason(ice_servers) -> str:
+    """Ask the relay again, the same way the server does, and report the real error the library hides."""
+    from aioice import Connection
+    from aioice.ice import StunProtocol, relayed_candidate
+    from aiortc.rtcicetransport import connection_kwargs
+
+    kw = connection_kwargs(ice_servers)
+    if "turn_server" not in kw:
+        return "no TURN server configured"
+    conn = Connection(ice_controlling=False)
+    try:
+        cand, proto = await asyncio.wait_for(
+            relayed_candidate(
+                component=1,
+                hide_related_address=False,
+                protocol_factory=lambda: StunProtocol(conn),
+                turn_server=kw["turn_server"],
+                turn_username=kw.get("turn_username"),
+                turn_password=kw.get("turn_password"),
+                turn_ssl=kw.get("turn_ssl", False),
+                turn_transport=kw.get("turn_transport", "udp"),
+            ),
+            5,
+        )
+        try:
+            await proto.close()
+        except Exception:
+            pass
+        return f"relay works when asked again ({kw['turn_server'][0]}:{kw['turn_server'][1]} {kw.get('turn_transport')})"
+    except asyncio.TimeoutError:
+        return f"timed out after 5 s ({kw['turn_server'][0]}:{kw['turn_server'][1]} {kw.get('turn_transport')})"
+    except Exception as e:
+        return f"{type(e).__name__}: {e}"
+
+
 def install_relay_retry(attempts: int = 3) -> None:
     """Sometimes the server gets no relay address for a call (the free relay is flaky), and then the call can
     never connect. When that happens, throw the attempt away and gather again, up to `attempts` times."""
@@ -155,7 +190,8 @@ def install_relay_retry(attempts: int = 3) -> None:
             await original(self, sdp, type)
             if _has_relay(self._answer):
                 return
-            logger.warning(f"No relay address in the server offer (attempt {attempt}/{attempts})")
+            reason = await _relay_failure_reason(self.ice_servers) if attempt == 1 else "(checked on attempt 1)"
+            logger.warning(f"No relay address in the server offer (attempt {attempt}/{attempts}). Why: {reason}")
             if attempt < attempts:
                 self._pc.remove_all_listeners()
                 await self._close()
