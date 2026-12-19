@@ -7,6 +7,7 @@ import asyncio
 import dataclasses
 import json
 import os
+import threading
 import time
 import urllib.parse
 import urllib.request
@@ -15,6 +16,8 @@ from loguru import logger
 
 TURN_URL = "https://fastrtc-turn-service.hf.space/credentials"
 TTL_SECS = 12 * 3600
+REFRESH_SECS = 5 * 60  # fetch fresh relay passwords this often
+CRED_FETCHED_AT = 0.0  # when the passwords in use were fetched
 
 
 def _url_rank(url: str) -> int:
@@ -128,6 +131,8 @@ def setup_ice() -> None:
         return
     try:
         servers = fetch_turn_servers(token)
+        global CRED_FETCHED_AT
+        CRED_FETCHED_AT = time.time()
         try:
             servers = asyncio.run(prefer_working(servers))
         except Exception as e:
@@ -213,3 +218,76 @@ def install_relay_retry() -> None:
         logger.info(f"Second try got a relay address: {_has_relay(self._answer)} ({time.time() - t0:.1f}s in total)")
 
     SmallWebRTCConnection._create_answer = create_answer_with_relay
+
+
+def credential_age_minutes() -> float:
+    return (time.time() - CRED_FETCHED_AT) / 60 if CRED_FETCHED_AT else -1.0
+
+
+_ice_dict_lists: list = []  # the list the Pipecat runner hands to every browser
+_handlers: list = []  # the object that gives every server-side call its ICE servers
+
+
+def _keep_first(servers: list[dict], first_url: str | None) -> list[dict]:
+    """Keep the address that is already first (it was tested at startup) first in the fresh list."""
+    if not first_url:
+        return servers
+    return [{**s, "urls": sorted(s["urls"], key=lambda u: 0 if u == first_url else 1)} for s in servers]
+
+
+def _apply_fresh(servers: list[dict]) -> None:
+    """Swap the new relay passwords into everything that hands them out. Calls already running keep
+    working; calls started after this use the fresh passwords."""
+    from pipecat.transports.smallwebrtc.connection import IceServer
+
+    global CRED_FETCHED_AT
+    first = None
+    if _ice_dict_lists and _ice_dict_lists[0]:
+        urls = _ice_dict_lists[0][0].get("urls") or []
+        first = urls[0] if urls else None
+    servers = _keep_first(servers, first)
+    for lst in _ice_dict_lists:
+        lst[:] = servers
+    for h in _handlers:
+        h.update_ice_servers([IceServer(**s) for s in servers])
+    os.environ["PIPECAT_ICE_SERVERS"] = json.dumps(servers)
+    CRED_FETCHED_AT = time.time()
+
+
+def _refresh_loop(token: str) -> None:
+    while True:
+        time.sleep(REFRESH_SECS)
+        try:
+            _apply_fresh(fetch_turn_servers(token))
+            logger.info("TURN passwords refreshed")
+        except Exception as e:  # keep the old ones, try again next round
+            logger.warning(f"TURN refresh failed ({e}); keeping the old passwords")
+
+
+def install_credential_refresh() -> None:
+    """The relay passwords come from a free service and are fetched at startup. If they expire after a while,
+    every call started later gets no relay (on the server AND in the browser). So fetch fresh ones every few
+    minutes and hand those to new calls."""
+    token = os.getenv("HF_TOKEN", "").strip()
+    if not token or "turn" not in os.getenv("PIPECAT_ICE_SERVERS", ""):
+        return
+    import pipecat.runner.run as run
+    from pipecat.transports.smallwebrtc.request_handler import SmallWebRTCRequestHandler
+
+    orig_parse = run._parse_ice_servers
+
+    def parse(value):
+        out = orig_parse(value)
+        _ice_dict_lists.append(out)
+        return out
+
+    run._parse_ice_servers = parse
+
+    orig_init = SmallWebRTCRequestHandler.__init__
+
+    def init(self, *a, **k):
+        orig_init(self, *a, **k)
+        _handlers.append(self)
+
+    SmallWebRTCRequestHandler.__init__ = init
+    threading.Thread(target=_refresh_loop, args=(token,), daemon=True, name="turn-refresh").start()

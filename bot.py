@@ -326,8 +326,9 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
 def _log_connection_diagnostics(runner_args) -> None:
     """Write what the server offers for the audio connection, so a failed call can be diagnosed from the log."""
     try:
-        from turn import TURN_REPORT
+        from turn import TURN_REPORT, credential_age_minutes
 
+        logger.info(f"DIAG relay passwords are {credential_age_minutes():.0f} min old")
         logger.info("DIAG relay test at startup: " + (" | ".join(TURN_REPORT) or "not run"))
         sdp = runner_args.webrtc_connection.pc.localDescription.sdp
         cands = sorted({" ".join(l.split()[2:3] + l.split()[4:5] + l.split()[7:8]) for l in sdp.splitlines() if l.startswith("a=candidate")})

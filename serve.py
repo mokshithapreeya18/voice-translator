@@ -5,14 +5,33 @@
 
 Accepts the same options as the Pipecat development runner.
 """
+import os
+import sys
+
 from dotenv import load_dotenv
+from loguru import logger
 
 load_dotenv()
 
-from turn import install_relay_retry, setup_ice  # noqa: E402
+# The Pipecat runner logs at DEBUG (long candidate lists, every frame). Formatting all of that costs CPU,
+# which matters on small free servers. Default to INFO; set LOG_LEVEL=DEBUG when you need the detail.
+_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
+_original_add = logger.add
+
+
+def _add_with_level(sink, *args, **kwargs):
+    if sink is sys.stderr and "level" in kwargs and _LEVEL != "DEBUG":
+        kwargs["level"] = _LEVEL
+    return _original_add(sink, *args, **kwargs)
+
+
+logger.add = _add_with_level
+
+from turn import install_credential_refresh, install_relay_retry, setup_ice  # noqa: E402
 
 setup_ice()
 install_relay_retry()
+install_credential_refresh()
 
 from bot import bot  # noqa: E402,F401  (the runner looks for bot() in this module)
 from pipecat.runner.run import main  # noqa: E402
