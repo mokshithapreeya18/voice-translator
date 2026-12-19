@@ -65,7 +65,7 @@ LOG_TRANSCRIPTS = os.getenv("LOG_TRANSCRIPTS", "1") == "1"
 GROQ_EFFORT = "low"  # how much the model thinks before answering: low / medium / high
 LLM_MODEL = "gemini-3.5-flash-lite"  # better quality, slower: "gemini-3.8-flash" + level "low"
 THINKING_LEVEL = "minimal"
-TURN_END_SILENCE_SECS = 0.8  # lower = faster reply, higher = tolerates longer pauses
+TURN_END_SILENCE_SECS = float(os.getenv("TURN_END_SILENCE_SECS", "0.8"))  # lower = faster reply, higher = tolerates longer pauses
 LATENCY_LOG = Path("latency_log.csv")
 # -----------------------------------------------------------------------------
 
