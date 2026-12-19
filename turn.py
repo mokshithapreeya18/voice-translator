@@ -4,6 +4,7 @@ WebRTC between a browser and a server on different networks usually needs a TURN
 The credentials are fetched once at startup and handed to the browser by the Pipecat runner.
 """
 import asyncio
+import dataclasses
 import json
 import os
 import time
@@ -48,6 +49,8 @@ def normalize(payload) -> list[dict]:
 
 
 PROBE_SECS = 7
+LIVE_PROBE_SECS = 2  # per-call test; a working address answers in ~0.3 s
+RETRY_DEADLINE_SECS = 12
 TURN_REPORT: list[str] = []  # filled at startup, printed with every session by bot.py
 
 
@@ -141,44 +144,48 @@ def _has_relay(description) -> bool:
     )
 
 
-async def _relay_failure_reason(ice_servers) -> str:
-    """Ask the relay again, the same way the server does, and report the real error the library hides."""
-    from aioice import Connection
-    from aioice.ice import StunProtocol, relayed_candidate
-    from aiortc.rtcicetransport import connection_kwargs
+def _uris(ice_servers) -> list[tuple[int, str]]:
+    """(server index, uri) for every turn:/turns: address in an ICE server list, in order."""
+    out = []
+    for si, s in enumerate(ice_servers):
+        urls = s.urls if isinstance(s.urls, list) else [s.urls]
+        out += [(si, u) for u in urls if u.lower().startswith(("turn:", "turns:"))]
+    return out
 
-    kw = connection_kwargs(ice_servers)
-    if "turn_server" not in kw:
-        return "no TURN server configured"
-    conn = Connection(ice_controlling=False)
-    try:
-        cand, proto = await asyncio.wait_for(
-            relayed_candidate(
-                component=1,
-                hide_related_address=False,
-                protocol_factory=lambda: StunProtocol(conn),
-                turn_server=kw["turn_server"],
-                turn_username=kw.get("turn_username"),
-                turn_password=kw.get("turn_password"),
-                turn_ssl=kw.get("turn_ssl", False),
-                turn_transport=kw.get("turn_transport", "udp"),
-            ),
-            5,
-        )
+
+async def _relay_test_now(ice_servers) -> tuple[set[str], str]:
+    """Ask every relay address at once, right now. Returns (the ones that answered, a one-line report)."""
+    jobs = _uris(ice_servers)
+    if not jobs:
+        return set(), "no TURN address configured"
+
+    async def one(si, u):
+        s = ice_servers[si]
         try:
-            await proto.close()
+            return await asyncio.wait_for(_probe(u, s.username, s.credential), LIVE_PROBE_SECS)
         except Exception:
-            pass
-        return f"relay works when asked again ({kw['turn_server'][0]}:{kw['turn_server'][1]} {kw.get('turn_transport')})"
-    except asyncio.TimeoutError:
-        return f"timed out after 5 s ({kw['turn_server'][0]}:{kw['turn_server'][1]} {kw.get('turn_transport')})"
-    except Exception as e:
-        return f"{type(e).__name__}: {e}"
+            return False, float(LIVE_PROBE_SECS)
+
+    results = await asyncio.gather(*[one(si, u) for si, u in jobs])
+    working = {u for (_, u), (ok, _) in zip(jobs, results) if ok}
+    report = " | ".join(f"{'OK' if ok else 'FAIL'} {secs:.1f}s {u}" for (_, u), (ok, secs) in zip(jobs, results))
+    return working, report
 
 
-def install_relay_retry(attempts: int = 3) -> None:
-    """Sometimes the server gets no relay address for a call (the free relay is flaky), and then the call can
-    never connect. When that happens, throw the attempt away and gather again, up to `attempts` times."""
+def _put_working_first(ice_servers, working: set[str]):
+    """Same servers, but the addresses that answered come first (the server only uses the first TURN address)."""
+    out = []
+    for s in ice_servers:
+        urls = s.urls if isinstance(s.urls, list) else [s.urls]
+        out.append(dataclasses.replace(s, urls=sorted(urls, key=lambda u: 0 if u in working else 1)))
+    return out
+
+
+def install_relay_retry() -> None:
+    """Sometimes the server gets no relay address for a call, and then that call can never connect.
+    When that happens: test every relay address right now (one line in the log says which ones answer),
+    put a working one first, and gather once more. The whole thing stays under ~12 s, because the
+    browser gives up on the answer after about 14 s (seen in the logs) and starts a new session."""
     if "turn" not in os.getenv("PIPECAT_ICE_SERVERS", ""):
         return
     from pipecat.transports.smallwebrtc.connection import SmallWebRTCConnection
@@ -186,15 +193,23 @@ def install_relay_retry(attempts: int = 3) -> None:
     original = SmallWebRTCConnection._create_answer
 
     async def create_answer_with_relay(self, sdp, type):
-        for attempt in range(1, attempts + 1):
-            await original(self, sdp, type)
-            if _has_relay(self._answer):
-                return
-            reason = await _relay_failure_reason(self.ice_servers) if attempt == 1 else "(checked on attempt 1)"
-            logger.warning(f"No relay address in the server offer (attempt {attempt}/{attempts}). Why: {reason}")
-            if attempt < attempts:
-                self._pc.remove_all_listeners()
-                await self._close()
-                self._initialize()
+        t0 = time.time()
+        await original(self, sdp, type)
+        if _has_relay(self._answer):
+            return
+        working, report = await _relay_test_now(self.ice_servers)
+        logger.warning(f"No relay address in the server offer. Relay test just now: {report}")
+        if not working:
+            logger.warning("No relay address answers right now, so this call will probably not connect.")
+            return
+        if time.time() - t0 > RETRY_DEADLINE_SECS - 5:
+            logger.warning("Too late to gather again (the browser would give up), sending the answer as it is.")
+            return
+        self.ice_servers = _put_working_first(self.ice_servers, working)
+        self._pc.remove_all_listeners()
+        await self._close()
+        self._initialize()
+        await original(self, sdp, type)
+        logger.info(f"Second try got a relay address: {_has_relay(self._answer)} ({time.time() - t0:.1f}s in total)")
 
     SmallWebRTCConnection._create_answer = create_answer_with_relay
