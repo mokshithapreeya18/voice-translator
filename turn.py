@@ -14,6 +14,19 @@ TURN_URL = "https://fastrtc-turn-service.hf.space/credentials"
 TTL_SECS = 12 * 3600
 
 
+def _url_rank(url: str) -> int:
+    """Lower is tried first. The server (aiortc) uses only the FIRST TURN address it supports, so put the
+    sturdiest one first: TLS over TCP (port 443 style) passes firewalls that drop UDP, then plain TCP, then UDP."""
+    u = url.lower()
+    if u.startswith("turns:"):
+        return 0
+    if u.startswith("turn:") and "transport=tcp" in u:
+        return 1
+    if u.startswith("turn:"):
+        return 2
+    return 3  # stun: and anything else
+
+
 def normalize(payload) -> list[dict]:
     """Cloudflare answers {"iceServers": [...]} (sometimes a single object). Return a list of dicts."""
     servers = payload.get("iceServers", payload) if isinstance(payload, dict) else payload
@@ -22,7 +35,8 @@ def normalize(payload) -> list[dict]:
     out = []
     for s in servers:
         urls = s.get("urls")
-        entry = {"urls": urls if isinstance(urls, list) else [urls]}
+        urls = urls if isinstance(urls, list) else [urls]
+        entry = {"urls": sorted(urls, key=_url_rank)}
         if s.get("username"):
             entry["username"] = s["username"]
         if s.get("credential"):
