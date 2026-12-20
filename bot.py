@@ -203,6 +203,8 @@ class LatestOnly(FrameProcessor):
     async def process_frame(self, frame, direction):
         await super().process_frame(frame, direction)
         if isinstance(frame, LLMContextFrame) and frame.context.messages:
+            if frame.context.messages[-1].get("role") != "user":
+                return  # a note from the framework, not something a person said: never translate or answer it
             newest = _message_text(frame.context.messages[-1])
             if newest:
                 self.pending.append(newest)
@@ -283,6 +285,10 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
         LLMContext(),
         user_params=LLMUserAggregatorParams(
+            # Pipecat's default: when someone speaks but nothing is recognized, it adds a note to the chat telling the
+            # model "the user said something that was not recognized, ask them to repeat" and runs the model. An
+            # interpreter must never do that (it translated that note into Hindi). Off: an empty turn is just ignored.
+            empty_user_turn=None,
             vad_analyzer=SileroVADAnalyzer(),
             user_turn_strategies=UserTurnStrategies(
                 start=default_user_turn_start_strategies(),  # speaking over the translation interrupts it
