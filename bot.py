@@ -416,7 +416,20 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             logger.warning(f"Nobody connected within {CONNECT_TIMEOUT_SECS}s, freeing the slot")
             await task.cancel()
 
-    timers = [asyncio.create_task(session_timer()), asyncio.create_task(connect_watch())]
+    async def load_watch():
+        """Every 5 s: how late the server's clock ticks run (delay = the server is too busy to keep up with live
+        audio) and how much of one processor the app used. Shows whether the free server is the bottleneck."""
+        last_cpu, last_wall, worst = time.process_time(), time.monotonic(), 0.0
+        while True:
+            t0 = time.monotonic()
+            await asyncio.sleep(0.1)
+            worst = max(worst, time.monotonic() - t0 - 0.1)
+            if time.monotonic() - last_wall >= 5:
+                wall, cpu = time.monotonic() - last_wall, time.process_time() - last_cpu
+                logger.info(f"LOAD: busiest delay {worst * 1000:.0f} ms, app used {100 * cpu / wall:.0f}% of one processor")
+                last_cpu, last_wall, worst = time.process_time(), time.monotonic(), 0.0
+
+    timers = [asyncio.create_task(session_timer()), asyncio.create_task(connect_watch()), asyncio.create_task(load_watch())]
     try:
         await WorkerRunner(handle_sigint=runner_args.handle_sigint).run(task)
     finally:
