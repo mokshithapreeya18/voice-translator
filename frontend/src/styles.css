@@ -32,7 +32,7 @@ h1, h2, p, ol { margin: 0; }
 .app { max-width: 1080px; margin: 0 auto; padding: 14px 18px 0; }
 
 /* ---- top bar ---- */
-.top { display: flex; justify-content: space-between; align-items: center; padding: 2px 0 12px; }
+.top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 2px 0 12px; }
 .brand { font-size: 1.15rem; font-weight: 700; letter-spacing: -0.01em; }
 .status {
   display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px 5px 10px;
@@ -91,14 +91,14 @@ h1, h2, p, ol { margin: 0; }
   flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 5px 4px;
   border: 1px solid var(--rule); border-radius: 8px; font-size: 0.85rem; font-weight: 600; color: var(--muted);
 }
-.lamp i { width: 9px; height: 9px; border-radius: 50%; background: var(--rule); flex: none; }
+.lamp .icon { width: 18px; height: 18px; color: var(--muted); }
 .lamp.on { color: var(--ink); }
 .lamp-listening.on { border-color: var(--you); background: #e6f4f3; }
-.lamp-listening.on i { background: var(--you); }
+.lamp-listening.on .icon { color: var(--you); }
 .lamp-processing.on { border-color: var(--work); background: #fdf2e0; }
-.lamp-processing.on i { background: var(--work); animation: blink 0.8s infinite; }
+.lamp-processing.on .icon { color: var(--work); animation: blink 0.8s infinite; }
 .lamp-speaking.on { border-color: var(--them); background: #ecebfb; }
-.lamp-speaking.on i { background: var(--them); animation: blink 0.8s infinite; }
+.lamp-speaking.on .icon { color: var(--them); animation: blink 0.8s infinite; }
 
 .mic-row { display: flex; align-items: center; gap: 14px; }
 .mic {
@@ -137,7 +137,8 @@ h1, h2, p, ol { margin: 0; }
 .actions .btn { padding: 0 12px; }
 .btn.primary { background: var(--ink); color: #fff; }
 .btn.primary:hover { background: #24364a; }
-.btn.start { width: 100%; min-height: 56px; font-size: 1.1rem; }
+.btn.start { width: 100%; min-height: 64px; font-size: 1.25rem; gap: 12px; }
+.btn.start .icon { width: 28px; height: 28px; }
 .btn.quiet { border-color: var(--rule); font-weight: 500; }
 .btn.quiet:hover { border-color: var(--ink); }
 .btn.danger { color: var(--danger); margin-left: auto; }
@@ -232,3 +233,15 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .health-verdict.strained { color: var(--work); }
 .health-verdict.struggling { color: var(--danger); }
 .health-numbers { margin-top: 4px !important; color: var(--muted); font-size: 0.9rem; }
+
+/* ---- page language: three buttons, each in its own script ---- */
+.uilang { display: flex; gap: 6px; }
+.uilang-btn {
+  min-height: 44px; padding: 0 14px; border: 1px solid var(--rule); border-radius: 999px; background: var(--panel);
+  color: var(--ink); font: inherit; font-weight: 600; cursor: pointer;
+}
+.uilang-btn:hover { border-color: var(--ink); }
+.uilang-btn.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.uilang-btn:focus-visible { outline: 2px solid var(--them); outline-offset: 2px; }
+.uilang.big { margin-bottom: 12px; }
+.uilang.big .uilang-btn { flex: 1; min-height: 56px; font-size: 1.3rem; padding: 0 8px; }

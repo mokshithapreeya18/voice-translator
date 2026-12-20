@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { PipecatClient } from "@pipecat-ai/client-js";
 import { SmallWebRTCTransport } from "@pipecat-ai/small-webrtc-transport";
+import { UI_LANGS, detectUiLang, isPinned, makeT, saveUiLang, speakLocal } from "./i18n.js";
 
 const BOT_URL = (import.meta.env.VITE_BOT_URL || "http://localhost:7860").replace(/\/$/, "");
 
@@ -9,7 +10,6 @@ const LANGUAGES = [
   { code: "hi", label: "Hindi", native: "हिन्दी" },
   { code: "te", label: "Telugu", native: "తెలుగు" },
 ];
-const langLabel = (code) => LANGUAGES.find((l) => l.code === code)?.label ?? code;
 
 // ---- Conversation turns: one card per thing you said --------------------
 // original = what the speech recognizer heard, translation = what the bot says back.
@@ -48,60 +48,40 @@ function turnsReducer(turns, action) {
   }
 }
 
-// ---- Friendly error messages ---------------------------------------------
-function explainServerError(m) {
+// ---- Friendly error messages (t gives the text in the page language) ----
+function explainServerError(m, t) {
   let raw = m?.data?.error ?? m?.data?.message ?? m?.message ?? m;
   if (typeof raw === "object") {
-    try { raw = JSON.stringify(raw); } catch { raw = "unknown error"; }
+    try { raw = JSON.stringify(raw); } catch { raw = t("err.unknown"); }
   }
   const text = String(raw);
-  if (/429|rate.?limit|quota|too many requests/i.test(text)) {
-    return "The free translation service has hit its limit for now. Wait a minute (or until tomorrow if it was a daily limit) and try again.";
-  }
-  if (/deepgram|speech recognition|stt/i.test(text)) {
-    return "Speech recognition had a brief problem. If it doesn't recover, press End session and start again.";
-  }
-  if (/tts|edge/i.test(text)) {
-    return "The voice service had a brief problem. Say it again, or restart the session.";
-  }
-  return `Server problem: ${text}`;
+  if (/429|rate.?limit|quota|too many requests/i.test(text)) return t("err.limit");
+  if (/deepgram|speech recognition|stt/i.test(text)) return t("err.stt");
+  if (/tts|edge/i.test(text)) return t("err.tts");
+  return t("err.server", { text });
 }
 
-function explainError(e) {
+function explainError(e, t) {
   const name = e?.name || "";
   let raw = e?.message ?? e?.data?.message ?? e?.data ?? e ?? "";
   if (typeof raw === "object") {
-    try { raw = raw.message || JSON.stringify(raw); } catch { raw = "unknown error"; }
+    try { raw = raw.message || JSON.stringify(raw); } catch { raw = t("err.unknown"); }
   }
   const msg = String(raw);
-  if (name === "NotAllowedError" || /permission|denied|not allowed/i.test(msg)) {
-    return "Microphone access is blocked. Click the lock icon in the address bar, allow the microphone, then press Start again.";
-  }
-  if (name === "NotFoundError" || /no (audio|microphone)|requested device not found/i.test(msg)) {
-    return "No microphone was found. Plug one in (or pick it in your system settings) and try again.";
-  }
-  if (/server_busy|\b503\b|service unavailable/i.test(msg)) {
-    return "The free server is busy with other callers right now (it allows 3 at a time). Wait a minute and try again.";
-  }
-  if (/failed to fetch|networkerror|load failed|timeout|timed out/i.test(msg)) {
-    return "Couldn't reach the translation server. Check your internet connection and try again.";
-  }
-  return `Something went wrong: ${msg || "unknown error"}`;
+  if (name === "NotAllowedError" || /permission|denied|not allowed/i.test(msg)) return t("err.micBlocked");
+  if (name === "NotFoundError" || /no (audio|microphone)|requested device not found/i.test(msg)) return t("err.noMic");
+  if (/server_busy|\b503\b|service unavailable/i.test(msg)) return t("err.busy");
+  if (/failed to fetch|networkerror|load failed|timeout|timed out/i.test(msg)) return t("err.network");
+  return t("err.generic", { msg: msg || t("err.unknown") });
 }
 
-const PHASES = {
-  idle: { label: "Not connected", hint: "Tap Start interpreting to begin." },
-  listening: { label: "Listening", hint: "Go ahead and speak." },
-  hearing: { label: "Hearing you", hint: "Pause when you are done, or tap Translate now." },
-  processing: { label: "Translating", hint: "Working on it…" },
-  speaking: { label: "Speaking", hint: "Talk any time to interrupt." },
-};
+const PHASES = ["idle", "listening", "hearing", "processing", "speaking"];
 
-// The three stages a sentence goes through, shown as lamps.
+// The three stages a sentence goes through, shown as lamps with an icon each (so they can be read without words).
 const LAMPS = [
-  ["listening", "Listening"],
-  ["processing", "Translating"],
-  ["speaking", "Speaking"],
+  ["listening", "ear"],
+  ["processing", "gear"],
+  ["speaking", "wave"],
 ];
 
 // Something to try, in each language: it has a name, a phone number and a time, the hard cases for a translator.
@@ -111,21 +91,9 @@ const EXAMPLES = {
   te: "నమస్కారం, నా పేరు అనన్య రావు. ఈ రాత్రి ఏడున్నరకు నలుగురికి టేబుల్ కావాలి.",
 };
 
-const PACE_CHOICES = [
-  { value: "normal", title: "Automatic", desc: "Learns how fast you talk and how you pause. Best for most people." },
-  { value: "fast", title: "Quick", desc: "Translates as soon as you pause. For fast talkers." },
-  { value: "patient", title: "Patient", desc: "Waits through longer pauses. For slower or thoughtful speech." },
-  { value: "support", title: "Speech support", desc: "Waits much longer and ignores repeated sounds. For stuttering, speech blocks or very slow, effortful speech." },
-];
-const TALKOVER_CHOICES = [
-  { value: "stop", title: "Stop and listen", desc: "If you speak while the translation plays, it stops. Like a phone assistant." },
-  { value: "queue", title: "Let it finish", desc: "The translation keeps playing and what you said meanwhile is translated next. Like a human interpreter. Use headphones." },
-];
-const VOICE_CHOICES = [
-  { value: "unspecified", title: "Not specified", desc: "" },
-  { value: "female", title: "Female", desc: "" },
-  { value: "male", title: "Male", desc: "" },
-];
+const PACE_VALUES = ["normal", "fast", "patient", "support"];
+const TALK_VALUES = ["stop", "queue"];
+const VOICE_VALUES = ["unspecified", "female", "male"];
 
 const Icon = ({ name }) => {
   const paths = {
@@ -136,6 +104,9 @@ const Icon = ({ name }) => {
     chevron: "m6 9 6 6 6-6",
     down: "M12 4v12m0 0-4-4m4 4 4-4M5 20h14",
     close: "M6 6l12 12M18 6 6 18",
+    ear: "M7 9a5 5 0 0 1 10 0c0 3-3 3.5-3 6.5a2.5 2.5 0 0 1-5 0M10 9a2 2 0 0 1 4 0",
+    gear: "M12 8v.01M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1",
+    wave: "M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4",
   };
   return (
     <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -173,14 +144,21 @@ function Choice({ name, value, onChange, options }) {
 }
 
 export default function App() {
-  const [source, setSource] = useState("en");
-  const [target, setTarget] = useState("hi");
+  const [uiLang, setUiLang] = useState(() => detectUiLang());
+  const t = useCallback((key, vars) => makeT(uiLang)(key, vars), [uiLang]);
+  const tRef = useRef(t);
+  tRef.current = t;
+  // Until the person picks a page language on purpose, the whole page follows the language they speak.
+  const pinnedRef = useRef(isPinned());
+  // Start with the page language as the language I speak, and a different one as the language they hear.
+  const [source, setSource] = useState(() => detectUiLang());
+  const [target, setTarget] = useState(() => (detectUiLang() === "en" ? "hi" : "en"));
   const [gender, setGender] = useState("unspecified");
   const [talkover, setTalkover] = useState("stop"); // what happens when I talk during the translation
   const [pace, setPace] = useState("normal"); // how long the app waits before it translates
   const [conn, setConn] = useState(PREVIEW === "connecting" ? "connecting" : PREVIEW ? "connected" : "disconnected"); // disconnected | connecting | connected
   const [ready, setReady] = useState(Boolean(PREVIEW) && PREVIEW !== "connecting");
-  const [phase, setPhase] = useState(PREVIEW ? (PHASES[PREVIEW] ? PREVIEW : "listening") : "idle");
+  const [phase, setPhase] = useState(PREVIEW ? (PHASES.includes(PREVIEW) ? PREVIEW : "listening") : "idle");
   const [micOn, setMicOn] = useState(true);
   const [interim, setInterim] = useState(PREVIEW === "hearing" ? "Do you have a quiet corner near the" : "");
   const [error, setError] = useState(null);
@@ -215,6 +193,31 @@ export default function App() {
     return () => ro.disconnect();
   }, []);
 
+  // The page language: remembered, announced to screen readers, and (for a first-time visitor) read aloud on request.
+  useEffect(() => {
+    document.documentElement.lang = uiLang;
+    document.title = t("brand");
+  }, [uiLang, t]);
+  useEffect(() => {
+    if (!pinnedRef.current) setUiLang(source);
+  }, [source]);
+  const pickUiLang = (code) => {
+    pinnedRef.current = true;
+    setUiLang(code);
+    saveUiLang(code);
+    // Before a call starts, the page language is almost always the language the person speaks.
+    if (conn === "disconnected" && code !== source) {
+      setSource(code);
+      if (code === target) setTarget(source);
+    }
+    // Read the first instruction aloud, if this device has a voice for it.
+    if (conn === "disconnected") speakLocal(makeT(code)("hint.idle"), code);
+  };
+  // Read errors aloud too, for people who do not read the page language easily.
+  useEffect(() => {
+    if (error) speakLocal(error, uiLang);
+  }, [error]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Keep the newest turn in view.
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -240,9 +243,9 @@ export default function App() {
     // (and not as a server problem).
     try {
       const probe = await navigator.mediaDevices.getUserMedia({ audio: true });
-      probe.getTracks().forEach((t) => t.stop());
+      probe.getTracks().forEach((track) => track.stop());
     } catch (e) {
-      setError(explainError(e));
+      setError(explainError(e, tRef.current));
       setConn("disconnected");
       return;
     }
@@ -262,11 +265,7 @@ export default function App() {
           if (!userDisconnected.current) {
             // The free server ends every session after 10 minutes; say so instead of blaming the network.
             const secs = connectedAt.current ? (performance.now() - connectedAt.current) / 1000 : 0;
-            setError(
-              secs >= 570
-                ? "This session reached the 10-minute limit of the free server. Press Start to continue; your transcript is still here."
-                : "The connection was lost. Check your internet and try again.",
-            );
+            setError(secs >= 570 ? tRef.current("err.timeLimit") : tRef.current("err.lost"));
           }
           connectedAt.current = null;
         },
@@ -276,7 +275,7 @@ export default function App() {
         },
         onError: (m) => {
           console.error("Pipecat error:", m);
-          setError(explainServerError(m));
+          setError(explainServerError(m, tRef.current));
         },
         onDeviceError: (e) => setError(explainError(e)),
         onServerMessage: (m) => {
@@ -329,7 +328,7 @@ export default function App() {
     try {
       await client.initDevices(); // asks for microphone permission up front
     } catch (e) {
-      setError(explainError(e));
+      setError(explainError(e, tRef.current));
       setConn("disconnected");
       cleanupClient();
       return;
@@ -351,7 +350,7 @@ export default function App() {
       }
       setConn("disconnected");
       cleanupClient();
-      setError(explainError(e));
+      setError(explainError(e, tRef.current));
     }
   }, [cleanupClient]);
 
@@ -385,7 +384,7 @@ export default function App() {
       .catch((e) => {
         if (cancelled) return;
         setLangStatus("error");
-        setError(`Couldn't switch languages: ${e?.message ?? e}`);
+        setError(tRef.current("err.switch", { msg: e?.message ?? e }));
       });
     return () => {
       cancelled = true;
@@ -399,8 +398,8 @@ export default function App() {
       setSlowConnect(false);
       return undefined;
     }
-    const t = setTimeout(() => setSlowConnect(true), 7000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setSlowConnect(true), 7000);
+    return () => clearTimeout(timer);
   }, [connecting]);
 
   // Local preview only: open the settings sheet for a screenshot.
@@ -441,8 +440,8 @@ export default function App() {
   const saveTranscript = () => {
     const text = turns
       .map(
-        (t) =>
-          `${langLabel(t.from)}: ${t.original}\n${langLabel(t.to)}: ${t.translation || "(not translated)"}`
+        (turn) =>
+          `${lname(turn.from)}: ${turn.original}\n${lname(turn.to)}: ${turn.translation || t("notTranslated")}`
       )
       .join("\n\n");
     const url = URL.createObjectURL(new Blob([text + "\n"], { type: "text/plain;charset=utf-8" }));
@@ -452,32 +451,36 @@ export default function App() {
     a.click();
     URL.revokeObjectURL(url);
   };
+  const lname = (code) => t(`lname.${code}`);
   const native = (code) => LANGUAGES.find((l) => l.code === code)?.native ?? code;
   const activeLamp = !live || !micOn ? null : phase === "hearing" ? "listening" : phase;
   const statusText = connecting
-    ? "Connecting…"
+    ? t("state.connecting")
     : !connected
-    ? "Offline"
+    ? t("state.offline")
     : !ready
-    ? "Starting…"
+    ? t("state.starting")
     : !micOn
-    ? "Microphone is muted"
-    : PHASES[phase].label;
+    ? t("state.muted")
+    : t(`phase.${phase}`);
   const hint = connecting
     ? slowConnect
-      ? "Waking up the free server. The first connection after a quiet spell can take up to a minute."
-      : "Setting up your session…"
+      ? t("hint.waking")
+      : t("hint.settingUp")
     : !connected
-    ? "Allow the microphone when asked. Headphones work best. The first start can take up to a minute."
+    ? t("hint.start")
     : !ready
-    ? "Almost ready…"
+    ? t("hint.almost")
     : !micOn
-    ? "Tap the microphone to unmute."
+    ? t("hint.unmute")
     : phase === "speaking" && talkover === "queue"
-    ? "Keep talking if you like. It will translate that next."
-    : PHASES[phase].hint;
+    ? t("hint.queue")
+    : t(`hint.${phase}`);
   const customSettings = pace !== "normal" || talkover !== "stop" || gender !== "unspecified";
-  const paceName = PACE_CHOICES.find((c) => c.value === pace)?.title;
+  const paceChoices = PACE_VALUES.map((v) => ({ value: v, title: t(`pace.${v}`), desc: t(`pace.${v}.d`) }));
+  const talkChoices = TALK_VALUES.map((v) => ({ value: v, title: t(`talk.${v}`), desc: t(`talk.${v}.d`) }));
+  const voiceChoices = VOICE_VALUES.map((v) => ({ value: v, title: t(`voice.${v}`), desc: "" }));
+  const paceName = paceChoices.find((c) => c.value === pace)?.title;
 
   const LangPick = ({ value, onChange, caption }) => (
     <label className="pick">
@@ -496,13 +499,34 @@ export default function App() {
     </label>
   );
 
+  // Big buttons, each in its own script, so a person can find their language without reading any other.
+  const PageLang = ({ big }) => (
+    <div className={`uilang ${big ? "big" : ""}`} role="group" aria-label={t("pageLang")}>
+      {UI_LANGS.map((l) => (
+        <button
+          key={l.code}
+          type="button"
+          lang={l.code}
+          className={`uilang-btn ${uiLang === l.code ? "on" : ""}`}
+          aria-pressed={uiLang === l.code}
+          onClick={() => pickUiLang(l.code)}
+        >
+          {l.name}
+        </button>
+      ))}
+    </div>
+  );
+
+  const statusWord = connecting ? t("st.connecting") : connected ? (ready ? t("st.live") : t("st.starting")) : t("st.offline");
+
   return (
     <div className="app">
       <header className="top">
-        <h1 className="brand">Voice Interpreter</h1>
+        <h1 className="brand">{t("brand")}</h1>
+        {connected && <PageLang />}
         <span className={`status status-${conn}`} role="status">
           <i className="dot" />
-          {connecting ? "Connecting" : connected ? (ready ? "Live" : "Starting") : "Offline"}
+          {statusWord}
         </span>
       </header>
 
@@ -510,32 +534,33 @@ export default function App() {
         <div className="banner" role="alert">
           <span>{error}</span>
           <span className="banner-actions">
-            {!connected && !connecting && <button className="btn small" onClick={connect}>Try again</button>}
-            <button className="link" onClick={() => setError(null)}>Dismiss</button>
+            {!connected && !connecting && <button className="btn small" onClick={connect}>{t("tryAgain")}</button>}
+            <button className="link" onClick={() => setError(null)}>{t("dismiss")}</button>
           </span>
         </div>
       )}
 
       <main className="shell">
-        <section className="panel" aria-label="Controls">
-          <div className="pair" role="group" aria-label="Languages">
-            <LangPick value={source} onChange={pickSource} caption="I speak" />
-            <button className="swap" onClick={swap} aria-label="Swap languages" title="Swap languages">
+        <section className="panel" aria-label={t("aria.controls")}>
+          {!connected && <PageLang big />}
+          <div className="pair" role="group" aria-label={t("aria.languages")}>
+            <LangPick value={source} onChange={pickSource} caption={t("iSpeak")} />
+            <button className="swap" onClick={swap} aria-label={t("aria.swap")} title={t("swap")}>
               <Icon name="swap" />
             </button>
-            <LangPick value={target} onChange={pickTarget} caption="They hear" />
+            <LangPick value={target} onChange={pickTarget} caption={t("theyHear")} />
           </div>
           <p className="langnote" aria-live="polite">
-            {langStatus === "applying" && "Switching…"}
-            {langStatus === "error" && "Language switch failed. Try again."}
+            {langStatus === "applying" && t("switching")}
+            {langStatus === "error" && t("switchFailed")}
           </p>
 
           <div className="console" ref={consoleRef}>
-            <ol className="lamps" aria-label="Progress of the current sentence">
-              {LAMPS.map(([id, label]) => (
+            <ol className="lamps" aria-label={t("aria.progress")}>
+              {LAMPS.map(([id, icon]) => (
                 <li key={id} className={`lamp lamp-${id} ${activeLamp === id ? "on" : ""}`} aria-current={activeLamp === id ? "step" : undefined}>
-                  <i />
-                  {label}
+                  <Icon name={icon} />
+                  {t(`lamp.${id}`)}
                 </li>
               ))}
             </ol>
@@ -543,7 +568,7 @@ export default function App() {
             {!connected ? (
               <button className="btn primary start" onClick={connect} disabled={connecting}>
                 <Icon name="mic" />
-                {connecting ? "Connecting…" : "Start interpreting"}
+                {connecting ? t("connecting") : t("start")}
               </button>
             ) : (
               <div className="mic-row">
@@ -552,7 +577,7 @@ export default function App() {
                   onClick={toggleMic}
                   disabled={!ready}
                   aria-pressed={micOn}
-                  aria-label={micOn ? "Mute microphone" : "Unmute microphone"}
+                  aria-label={micOn ? t("aria.mute") : t("aria.unmute")}
                 >
                   <Icon name={micOn ? "mic" : "micoff"} />
                 </button>
@@ -567,57 +592,57 @@ export default function App() {
 
             <div className="actions">
               {live && micOn && (
-                <button className="btn" onClick={translateNow} title="Finished your thought? Translate it right away.">
-                  Translate now
+                <button className="btn" onClick={translateNow} title={t("translateNowTitle")}>
+                  {t("translateNow")}
                 </button>
               )}
               <button className="btn quiet" onClick={() => sheetRef.current?.showModal()}>
                 <Icon name="sliders" />
-                Settings
-                {customSettings && <i className="badge" aria-label="changed" />}
+                {t("settings")}
+                {customSettings && <i className="badge" aria-label={t("aria.changed")} />}
               </button>
               {(connected || connecting) && (
                 <button className="btn quiet danger" onClick={disconnect}>
-                  {connecting ? "Cancel" : "End"}
+                  {connecting ? t("cancel") : t("end")}
                 </button>
               )}
             </div>
-            {pace === "support" && <p className="chip">Speech support is on</p>}
+            {pace === "support" && <p className="chip">{t("speechSupportOn")}</p>}
           </div>
         </section>
 
-        <section className="transcript" aria-label="Conversation">
+        <section className="transcript" aria-label={t("conversation")}>
           <div className="t-head">
-            <h2>Conversation</h2>
+            <h2>{t("conversation")}</h2>
             {turns.length > 0 && (
               <span className="t-actions">
-                <button className="link" onClick={saveTranscript}><Icon name="down" />Save</button>
-                <button className="link" onClick={() => dispatch({ type: "clear" })}>Clear</button>
+                <button className="link" onClick={saveTranscript}><Icon name="down" />{t("save")}</button>
+                <button className="link" onClick={() => dispatch({ type: "clear" })}>{t("clear")}</button>
               </span>
             )}
           </div>
           <div className="list" aria-live="polite">
             {turns.length === 0 && !interim && (
               <div className="empty">
-                <p className="empty-title">Say something and hear it in {langLabel(target)}.</p>
+                <p className="empty-title">{t(`to.${target}`)}</p>
                 <ol className="steps">
-                  <li>Tap <b>Start interpreting</b> and allow the microphone.</li>
-                  <li>Put on headphones, so the microphone does not hear the translation.</li>
-                  <li>Speak, then pause. The translation is spoken and written here.</li>
+                  <li>{t("step.1")}</li>
+                  <li>{t("step.2")}</li>
+                  <li>{t("step.3")}</li>
                 </ol>
-                <p className="try">Try saying</p>
+                <p className="try">{t("trySaying")}</p>
                 <p className="try-line" lang={source}>{EXAMPLES[source]}</p>
               </div>
             )}
-            {turns.map((t) => (
-              <article className="turn" key={t.id}>
-                <p className="said" lang={t.from}>{t.original || "…"}</p>
-                <p className="rendered" lang={t.to}>
-                  {t.translation || <span className="pending">Translating…</span>}
+            {turns.map((turn) => (
+              <article className="turn" key={turn.id}>
+                <p className="said" lang={turn.from}>{turn.original || "…"}</p>
+                <p className="rendered" lang={turn.to}>
+                  {turn.translation || <span className="pending">{t("translating")}</span>}
                 </p>
                 <span className="meta">
-                  {langLabel(t.from)} to {langLabel(t.to)}
-                  {t.delayMs != null && ` · replied in ${(t.delayMs / 1000).toFixed(1)}s`}
+                  {t("turnMeta", { from: lname(turn.from), to: lname(turn.to) })}
+                  {turn.delayMs != null && ` · ${t("repliedIn", { s: (turn.delayMs / 1000).toFixed(1) })}`}
                 </span>
               </article>
             ))}
@@ -640,44 +665,45 @@ export default function App() {
       >
         <div className="sheet-body">
         <div className="sheet-head">
-          <h2>Settings</h2>
-          <button className="link" onClick={() => sheetRef.current?.close()} aria-label="Close settings">
+          <h2>{t("settings.title")}</h2>
+          <button className="link" onClick={() => sheetRef.current?.close()} aria-label={t("aria.closeSettings")}>
             <Icon name="close" />
           </button>
         </div>
         <fieldset>
-          <legend>How long should it wait before translating?</legend>
-          <Choice name="pace" value={pace} onChange={setPace} options={PACE_CHOICES} />
+          <legend>{t("pace.legend")}</legend>
+          <Choice name="pace" value={pace} onChange={setPace} options={paceChoices} />
         </fieldset>
         <fieldset>
-          <legend>If I speak while the translation is playing</legend>
-          <Choice name="talkover" value={talkover} onChange={setTalkover} options={TALKOVER_CHOICES} />
+          <legend>{t("talk.legend")}</legend>
+          <Choice name="talkover" value={talkover} onChange={setTalkover} options={talkChoices} />
         </fieldset>
         <fieldset>
-          <legend>My voice (helps with gendered grammar, for example in Hindi)</legend>
-          <Choice name="voice" value={gender} onChange={setGender} options={VOICE_CHOICES} />
+          <legend>{t("voice.legend")}</legend>
+          <Choice name="voice" value={gender} onChange={setGender} options={voiceChoices} />
         </fieldset>
         <div className="health" aria-live="polite">
-          <h3>Server health</h3>
+          <h3>{t("health.title")}</h3>
           {health ? (
             <>
-              <p className={`health-verdict ${health.verdict}`}>
-                {health.verdict === "healthy" && "Keeping up. Slow voice is not caused by the server being overloaded."}
-                {health.verdict === "strained" && "Under strain. The voice may stutter now and then."}
-                {health.verdict === "struggling" && "Struggling to keep up. This is what makes the voice slow and crackly."}
-              </p>
+              <p className={`health-verdict ${health.verdict}`}>{t(`health.${health.verdict}`)}</p>
               <p className="health-numbers">
-                Busy: {health.cpu}% of its CPU · worst delay: {health.worst_delay_ms} ms · held back by the free CPU limit: {(health.throttled_ms / 1000).toFixed(1)} s in the last {Math.round(health.window_ms / 1000)} s
+                {t("health.numbers", {
+                  cpu: health.cpu,
+                  delay: health.worst_delay_ms,
+                  thr: (health.throttled_ms / 1000).toFixed(1),
+                  win: Math.round(health.window_ms / 1000),
+                })}
               </p>
             </>
           ) : (
-            <p className="health-numbers">Appears here a few seconds after you start a session and talk.</p>
+            <p className="health-numbers">{t("health.empty")}</p>
           )}
         </div>
         <p className="sheet-note">
-          Changes apply right away, also during a session{paceName ? `. Waiting style now: ${paceName}.` : "."}
+          {paceName ? t("settings.noteStyle", { style: paceName }) : t("settings.note")}
         </p>
-        <button className="btn primary" onClick={() => sheetRef.current?.close()}>Done</button>
+        <button className="btn primary" onClick={() => sheetRef.current?.close()}>{t("done")}</button>
         </div>
       </dialog>
 
