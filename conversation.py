@@ -240,6 +240,17 @@ class Narrator(FrameProcessor):
         await self.push_frame(frame, direction)
 
 
+class DropAudio(FrameProcessor):
+    """Stops microphone audio after the turn detector, which is the last part that needs it. Without this, every
+    20 ms of audio travels through all the later steps for nothing. On a very small free server that
+    pass-through alone is a third of the work, and the app falls behind real time."""
+
+    async def process_frame(self, frame, direction):
+        await super().process_frame(frame, direction)
+        if not isinstance(frame, InputAudioRawFrame):
+            await self.push_frame(frame, direction)
+
+
 class Dispatcher(FrameProcessor):
     """Decides when a sentence is sent to translation, from the recognised text itself.
 
