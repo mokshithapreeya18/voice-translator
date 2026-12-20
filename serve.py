@@ -41,7 +41,7 @@ from pipecat.runner.run import app, main  # noqa: E402
 
 # Added now, so the runner's CORS layer (added later, therefore outside this one) also covers the 503.
 app.add_middleware(SessionGate, busy=lambda: bot_module.ACTIVE_SESSIONS >= bot_module.MAX_SESSIONS)
-app.add_middleware(Landing)  # the server address shows a short page that links to the app, not Pipecat's test page
+app.add_middleware(Landing, room_info=bot_module.HUB.info)  # the server address shows a short page that links to the app, not Pipecat's test page
 
 if __name__ == "__main__":
     main()

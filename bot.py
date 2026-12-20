@@ -109,19 +109,37 @@ def validate_language(code) -> str:
     return code
 
 
-def language_frames(source: str, target: str):
+def language_frames(source: str, target: str, listening: str | None = None, speaking: str | None = None):
     """Settings updates that follow a language change: the voice speaks the target language, and (Deepgram only,
     which listens in one language at a time) the speech recognition listens to the source language.
-    Soniox and Whisper listen to all languages at once, so they need no update."""
-    frames = [
-        TTSUpdateSettingsFrame(
-            delta=EdgeTTSService.Settings(language=LANGUAGES[target]["language"]),
-            reach_inactive_services=True,  # the backup voice must already speak the right language
+    Soniox and Whisper listen to all languages at once, so they need no update.
+
+    `listening` and `speaking` are the languages the services are already set to: an update that changes nothing is
+    left out. Changing Deepgram's language reconnects it, which takes seconds and loses audio, so it must not happen
+    when it is not needed (for example when the other person joins a room and this person's language is the same)."""
+    frames = []
+    if speaking != target:
+        frames.append(
+            TTSUpdateSettingsFrame(
+                delta=EdgeTTSService.Settings(language=LANGUAGES[target]["language"]),
+                reach_inactive_services=True,  # the backup voice must already speak the right language
+            )
         )
-    ]
-    if STT_PROVIDER == "deepgram":
+    if STT_PROVIDER == "deepgram" and listening != source:
         frames.insert(0, STTUpdateSettingsFrame(delta=DeepgramSTTService.Settings(language=LANGUAGES[source]["language"])))
     return frames
+
+
+def requested_languages(runner_args) -> tuple[str, str]:
+    """The languages the page asked for when it started the call, so that speech recognition and the voice are right
+    from the first second and need no reconnect. Anything missing or unknown falls back to the defaults."""
+    body = getattr(runner_args, "body", None)
+    body = body if isinstance(body, dict) else {}
+    source = body.get("source") if body.get("source") in LANGUAGES else DEFAULT_SOURCE
+    target = body.get("target") if body.get("target") in LANGUAGES else DEFAULT_TARGET
+    if target == source:
+        target = DEFAULT_TARGET if DEFAULT_TARGET != source else DEFAULT_SOURCE
+    return source, target
 
 
 def _message_text(message) -> str:
@@ -239,10 +257,10 @@ def llm_settings(model: str):
     )
 
 
-def build_tts():
+def build_tts(language: str = DEFAULT_TARGET):
     """Cartesia is the main voice. Edge TTS (free, no key) is the backup, used automatically if Cartesia fails
     (no key, wrong key, quota used up) so the app still speaks."""
-    edge = EdgeTTSService(settings=EdgeTTSService.Settings(language=LANGUAGES[DEFAULT_TARGET]["language"]))
+    edge = EdgeTTSService(settings=EdgeTTSService.Settings(language=LANGUAGES[language]["language"]))
     key, voice = os.getenv("CARTESIA_API_KEY"), os.getenv("CARTESIA_VOICE_ID")
     if not (key and voice):
         logger.warning("CARTESIA_API_KEY / CARTESIA_VOICE_ID not set: using Edge TTS only")
@@ -250,7 +268,7 @@ def build_tts():
     cartesia = CartesiaTTSService(
         api_key=key,
         max_consecutive_zero_audio_contexts=1,  # one silent sentence is enough to move to the backup voice
-        settings=CartesiaTTSService.Settings(voice=voice, language=LANGUAGES[DEFAULT_TARGET]["language"]),
+        settings=CartesiaTTSService.Settings(voice=voice, language=LANGUAGES[language]["language"]),
     )
     switcher = ServiceSwitcher(services=[cartesia, edge], strategy_type=ServiceSwitcherStrategyFailover)
 
@@ -267,7 +285,10 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         if not os.getenv(name):
             raise RuntimeError(f"{name} is missing. Check your .env file or the Render environment.")
 
-    seat = Seat(lang=DEFAULT_SOURCE, hears=DEFAULT_TARGET, auto=AUTO_DETECT)
+    first_source, first_target = requested_languages(runner_args)
+    seat = Seat(lang=first_source, hears=first_target, auto=AUTO_DETECT)
+    seat.voice = first_target  # what the voice is built to speak
+    seat.stt_lang = first_source if STT_PROVIDER == "deepgram" else None  # what Deepgram is built to listen for
 
     if STT_PROVIDER == "soniox":
         stt = SonioxSTTService(
@@ -281,7 +302,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         stt = DeepgramSTTService(
             api_key=os.environ["DEEPGRAM_API_KEY"],
             settings=DeepgramSTTService.Settings(
-                model="nova-3", language=LANGUAGES[DEFAULT_SOURCE]["language"], smart_format=True, punctuate=True
+                model="nova-3", language=LANGUAGES[first_source]["language"], smart_format=True, punctuate=True
             ),
         )
     else:
@@ -292,7 +313,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             settings=AutoLanguageGroqSTT.Settings(model="whisper-large-v3-turbo", language=None),
         )
     llm = GroqLLMService(api_key=os.environ["GROQ_API_KEY"], settings=llm_settings(GROQ_MODEL))
-    tts = build_tts()
+    tts = build_tts(first_target)
     latest = LatestOnly(seat)
 
     user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
@@ -329,12 +350,12 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     pipeline = Pipeline(
         [
             transport.input(),
-            HalfDuplex(seat),
+            HalfDuplex(seat, hub=HUB),
             stt,
             Narrator(seat, HUB, "original", show_text=LOG_TRANSCRIPTS),
             user_aggregator,
             DropAudio(),
-            Dispatcher(seat, fallback=PAUSE_SECS + 0.4, patience=INCOMPLETE_WAIT, extra=INDIC_EXTRA_WAIT),
+            Dispatcher(seat, hub=HUB, fallback=PAUSE_SECS + 0.4, patience=INCOMPLETE_WAIT, extra=INDIC_EXTRA_WAIT),
             Trace("turn", began),
             Gate(seat, HUB),
             latest,
@@ -355,8 +376,10 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     async def apply():
         """Point this seat's pipeline at its current language pair."""
         source, target = seat.lang, HUB.target(seat) or seat.hears or seat.lang
-        seat.voice = target
-        await task.queue_frames(language_frames(source, target))
+        frames = language_frames(source, target, listening=seat.stt_lang, speaking=seat.voice)
+        seat.stt_lang, seat.voice = source, target
+        if frames:  # nothing to change when the other person only joined or left
+            await task.queue_frames(frames)
 
     async def notify(message):
         if connected.is_set():

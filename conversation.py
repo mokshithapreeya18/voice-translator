@@ -10,6 +10,7 @@ Frames never leave the server: audio goes from one pipeline to the other inside 
 """
 import asyncio
 import time
+from array import array
 from dataclasses import dataclass, field
 
 from loguru import logger
@@ -40,6 +41,17 @@ from pipecat.transcriptions.language import Language
 CODE_LENGTH = (4, 8)
 SUPPORTED = ("en", "hi", "te")  # languages the app can speak
 ECHO_TAIL_SECS = 0.35  # keep the microphone closed a moment after the translated voice ends
+
+# Turn-taking with two devices: whoever starts speaking first "has the floor"; the other person's microphone stays
+# closed until the first person's sentence has been translated and has finished playing.
+FLOOR_TENTATIVE = 0.8  # a run of loud audio claims the floor this long, renewed while the sound lasts
+FLOOR_SPEAKING = 2.0  # the voice detector confirms speech: keep the floor this long after the latest speech
+FLOOR_AFTER_STOP = 3.0  # after the person stops: time for late words to arrive and the translation to start
+FLOOR_WAIT_VOICE = 6.0  # the sentence went to translation: how long to wait for its voice before giving up
+KEEPALIVE_SECS = 0.3  # a closed microphone still sends one silent frame this often, so speech recognition stays connected
+DISCARD_SECS = 2.5  # words recognised this soon after losing the floor belong to speech that lost, and are dropped
+NOISY_AFTER = 4.0  # loud sound that the voice detector never calls speech for this long is treated as noise...
+NOISY_PAUSE = 15.0  # ...and cannot claim the floor for this long
 
 
 def script_language(text: str) -> str | None:
@@ -72,6 +84,75 @@ def clean_code(raw) -> str | None:
 
 class RoomFull(Exception):
     pass
+
+
+def frame_peak(audio: bytes) -> int:
+    """The loudest sample in a chunk of 16-bit audio (0 to 32768)."""
+    samples = array("h")
+    samples.frombytes(audio[: len(audio) // 2 * 2])
+    return max(max(samples), -min(samples)) if samples else 0
+
+
+class SpeechDetector:
+    """A cheap, early guess that someone is speaking, from the loudness of the microphone audio alone.
+
+    The proper voice detector sits late in the pipeline and can run seconds behind on a slow server. For deciding who
+    speaks first that is too late, so each chunk of audio is checked here as it arrives. Speech needs a short run of
+    loud chunks (a click is not speech) above a level that follows the background noise."""
+
+    MIN_PEAK = 1500
+    RUN = 5  # loud chunks in a row (about 0.1 s)
+    HANG = 0.5  # still "speaking" this long after the last loud run
+
+    def __init__(self):
+        self.noise = 300.0
+        self.run = 0
+        self.last_loud = None
+
+    def update(self, peak: int, now: float) -> bool:
+        if peak >= max(self.MIN_PEAK, 4 * self.noise):
+            self.run += 1
+            if self.run >= self.RUN:
+                self.last_loud = now
+        else:
+            self.run = 0
+            self.noise = min(2000.0, 0.98 * self.noise + 0.02 * peak)
+        return self.last_loud is not None and now - self.last_loud <= self.HANG
+
+
+class Floor:
+    """Who may speak in a room right now. Pure bookkeeping with an expiry time, no audio and no network."""
+
+    def __init__(self):
+        self.holder = None
+        self.until = 0.0
+
+    def current(self, now: float):
+        if self.holder is not None and now >= self.until:
+            self.holder = None
+        return self.holder
+
+    def allows(self, seat, now: float) -> bool:
+        holder = self.current(now)
+        return holder is None or holder is seat
+
+    def claim(self, seat, now: float, hold: float) -> bool:
+        """Take the floor (or keep it) for `hold` more seconds. False when the other person has it."""
+        holder = self.current(now)
+        if holder is not None and holder is not seat:
+            return False
+        self.until = max(self.until if holder is seat else 0.0, now + hold)
+        self.holder = seat
+        return True
+
+    def settle(self, seat, until: float) -> None:
+        """The holder says exactly when it will be done (may be sooner than the time it asked for)."""
+        if self.holder is seat:
+            self.until = until
+
+    def release(self, seat) -> None:
+        if self.holder is seat:
+            self.holder, self.until = None, 0.0
 
 
 class Injector(FrameProcessor):
@@ -111,14 +192,22 @@ class Seat:
     apply: object = None  # async callable(): point this seat's pipeline at its current language pair
     notify: object = None  # async callable(dict): send a message to this seat's page
     on_words: object = None  # called when new recognised words are added to `spoken`
+    on_gate: object = None  # called when the other person takes the floor: drop what this seat had heard so far
+    detector: SpeechDetector = field(default_factory=SpeechDetector)
+    discard_until: float = 0.0  # words recognised before this time came from speech that lost the floor
+    noisy_until: float = 0.0  # loud sound without speech: cannot claim the floor until then
+    floor_sent: str | None = None  # the floor state the page was last told: "free", "you" or "them"
+    stt_lang: str | None = None  # language the speech recognition is listening for (None: not known)
     spoken: list = field(default_factory=list)  # recognised sentences of the current turn, not yet sent to translation
 
 
 class Hub:
     """Who sits where. Pure bookkeeping: no audio, no network."""
 
-    def __init__(self):
+    def __init__(self, clock=time.monotonic):
         self.rooms: dict[str, list[Seat]] = {}
+        self.floors: dict[str, Floor] = {}
+        self.clock = clock
         self.auto_available = False  # set by the app: can it tell from speech which language was spoken?
 
     def join(self, code: str, seat: Seat) -> None:
@@ -128,6 +217,7 @@ class Hub:
         if seat not in seats:
             seats.append(seat)
         seat.room = code
+        seat.floor_sent = None
 
     def leave(self, seat: Seat) -> list[Seat]:
         """Removes the seat. Returns the seats that are left in its room (to be told)."""
@@ -135,9 +225,55 @@ class Hub:
         seats = self.rooms.get(code, [])
         if seat in seats:
             seats.remove(seat)
+        floor = self.floors.get(code)
+        if floor:
+            floor.release(seat)
         if not seats:
             self.rooms.pop(code, None)
+            self.floors.pop(code, None)
+        seat.floor_sent = None
         return list(seats)
+
+    def info(self, raw) -> dict:
+        """What a person who holds a code would find: used by the invite page before they join."""
+        code = clean_code(raw)
+        if code is None:
+            return {"state": "invalid"}
+        seats = self.rooms.get(code, [])
+        if not seats:
+            return {"state": "open", "partner_lang": None}  # nobody is there yet: the visitor would be first
+        if len(seats) >= 2:
+            return {"state": "full", "partner_lang": None}
+        return {"state": "waiting", "partner_lang": seats[0].lang}
+
+    # --- turn-taking ---------------------------------------------------------------------------------------
+    def floor(self, seat) -> Floor | None:
+        return None if seat.room is None else self.floors.setdefault(seat.room, Floor())
+
+    def may_speak(self, seat, now: float) -> bool:
+        """False when the other person has the floor, or this seat just lost it (its words are stale)."""
+        floor = self.floor(seat)
+        return True if floor is None else floor.allows(seat, now) and now >= seat.discard_until
+
+    def release_floor(self, seat) -> None:
+        floor = self.floor(seat)
+        if floor:
+            floor.release(seat)
+
+    def floor_view(self, seat, now: float) -> str:
+        floor = self.floor(seat)
+        holder = floor.current(now) if floor else None
+        return "free" if holder is None else "you" if holder is seat else "them"
+
+    async def announce_floor(self, seat, now: float) -> None:
+        """Tell each page whether it is free to speak, when that has changed."""
+        for s in self.rooms.get(seat.room, []) if seat.room else []:
+            view = self.floor_view(s, now)
+            if view != s.floor_sent:
+                s.floor_sent = view
+                logger.info(f"FLOOR: {s.lang} speaker is now '{view}'")
+                if s.notify:
+                    await s.notify({"type": "floor", "state": view})
 
     def partner(self, seat: Seat) -> Seat | None:
         return next((s for s in self.rooms.get(seat.room, []) if s is not seat), None)
@@ -205,6 +341,13 @@ class Narrator(FrameProcessor):
     async def process_frame(self, frame, direction):
         await super().process_frame(frame, direction)
         if self.kind == "original":
+            if (
+                isinstance(frame, (TranscriptionFrame, InterimTranscriptionFrame))
+                and self.seat.room is not None
+                and not self.hub.may_speak(self.seat, self.hub.clock())
+            ):
+                logger.info("Ignored words heard while the other person has the floor")
+                return
             if isinstance(frame, TranscriptionFrame) and frame.text.strip():
                 text = frame.text.strip()
                 spoken = self.seat.lang
@@ -271,19 +414,44 @@ class Dispatcher(FrameProcessor):
     ENDINGS = (".", "?", "!", "\u0964", "\u2026", "\"", ")")
 
     def __init__(
-        self, seat: Seat, after_stop: float = 0.25, fallback: float = 1.1, patience: float = 1.2, extra: float = 0.0, max_hold: float = 4.0, **kwargs
+        self,
+        seat: Seat,
+        after_stop: float = 0.25,
+        fallback: float = 1.1,
+        patience: float = 1.2,
+        extra: float = 0.0,
+        max_hold: float = 4.0,
+        hub: Hub | None = None,
+        **kwargs,
     ):
         super().__init__(**kwargs)
         self.seat, self.after_stop, self.fallback, self.patience = seat, after_stop, fallback, patience
+        self.hub = hub  # in a room: where the floor (who may speak) is kept
         self.extra = extra  # added to the wait after a pause when the speaker is not speaking English
         self.max_hold = max_hold  # longest to wait for words while the voice detector still says "speaking"
         self._timer = None
         self._speaking = False  # the voice detector says the person is talking right now
         self._last_words = 0.0
         seat.on_words = self._on_words
+        seat.on_gate = self._drop_pending
+
+    def _floor(self):
+        return self.hub.floor(self.seat) if self.hub is not None else None
+
+    def _now(self) -> float:
+        return self.hub.clock() if self.hub is not None else time.monotonic()
+
+    def _drop_pending(self):
+        """The other person took the floor first: what this seat heard so far was not meant to be translated."""
+        if self._timer:
+            self._timer.cancel()
+        self.seat.spoken.clear()
 
     def _on_words(self):
         self._last_words = asyncio.get_running_loop().time()
+        floor = self._floor()
+        if floor is not None:
+            floor.claim(self.seat, self._now(), FLOOR_AFTER_STOP)  # words are still arriving: keep the floor
         self._arm(self.fallback)  # restart the "no more words" wait for every new piece
 
     def _finished(self) -> bool:
@@ -313,8 +481,14 @@ class Dispatcher(FrameProcessor):
     async def flush(self):
         text = " ".join(self.seat.spoken).strip()
         self.seat.spoken.clear()
+        await self.flush_with(text)
+
+    async def flush_with(self, text: str):
         if not text:
             return
+        floor = self._floor()
+        if floor is not None:
+            floor.claim(self.seat, self._now(), FLOOR_WAIT_VOICE)  # keep it until the translated voice has played
         context = LLMContext()
         context.add_message({"role": "user", "content": text})
         await self.push_frame(LLMContextFrame(context))
@@ -323,12 +497,17 @@ class Dispatcher(FrameProcessor):
         await super().process_frame(frame, direction)
         if isinstance(frame, LLMContextFrame):
             return  # replaced by the request this processor builds from the recognised words
+        floor = self._floor()
         if isinstance(frame, UserStartedSpeakingFrame):
             self._speaking = True
+            if floor is not None:
+                floor.claim(self.seat, self._now(), FLOOR_SPEAKING)
             if self._timer:
                 self._timer.cancel()  # the speaker is talking again: hold the translation back
         elif isinstance(frame, UserStoppedSpeakingFrame):
             self._speaking = False
+            if floor is not None:
+                floor.settle(self.seat, self._now() + FLOOR_AFTER_STOP)
             self._arm(self.after_stop + (self.extra if self.seat.lang != "en" else 0.0))
         elif isinstance(frame, (CancelFrame, EndFrame)) and self._timer:
             self._timer.cancel()
@@ -350,6 +529,7 @@ class Gate(FrameProcessor):
             reason = self.hub.blocked(self.seat)
             if reason:
                 logger.info(f"Skipped a translation ({reason})")
+                self.hub.release_floor(self.seat)
                 if self.seat.notify:
                     await self.seat.notify(self.hub.state(self.seat))
                 return
@@ -366,26 +546,83 @@ class Gate(FrameProcessor):
 
 
 class HalfDuplex(FrameProcessor):
-    """Closes the microphone while a translated voice is playing on this person's speaker (and for a moment
-    afterwards), so the microphone does not hear the translation and translate it again. This is what makes the
-    app usable without headphones. With `seat.headphones` the microphone stays open and the person can interrupt.
+    """Closes the microphone while it must not be heard.
 
-    The audio is replaced by silence, not removed, so the speech service keeps receiving a steady stream."""
+    On one device: while a translated voice plays on this person's speaker (and for a moment afterwards), unless they
+    use headphones, so the microphone does not hear the translation and translate it again. The audio is replaced by
+    silence, not removed, so the speech service keeps receiving a steady stream.
 
-    def __init__(self, seat: Seat, clock=time.monotonic, **kwargs):
+    With two devices it also decides who may speak (see `Floor`). The first person to start has the floor; the other
+    person's microphone stays closed until the first person's sentence has been translated and has finished playing, so
+    nobody can talk over anyone, and the translation is never cut off. Both microphones are also closed while a
+    translation plays on the other device, because that device may be right next to this one. A closed microphone
+    sends only one silent frame every `KEEPALIVE_SECS` instead of a steady stream, which saves a lot of work on a
+    small server."""
+
+    def __init__(self, seat: Seat, clock=time.monotonic, hub: Hub | None = None, **kwargs):
         super().__init__(**kwargs)
-        self.seat, self._clock = seat, clock
+        self.seat, self._clock, self.hub = seat, clock, hub
+        self._closed = False
+        self._announced = 0.0
+        self._last_keepalive = 0.0
+        self._unconfirmed = None  # since when loud sound has been claiming the floor without the voice detector agreeing
+
+    @staticmethod
+    def _silence(frame):
+        return InputAudioRawFrame(
+            audio=b"\x00" * len(frame.audio), sample_rate=frame.sample_rate, num_channels=frame.num_channels
+        )
+
+    async def _take_turns(self, frame, now: float):
+        """Returns the frame to pass on (maybe a silent one), or None to drop it."""
+        seat, hub = self.seat, self.hub
+        if now - self._announced >= 0.1:
+            self._announced = now
+            await hub.announce_floor(seat, now)
+        floor, partner = hub.floor(seat), hub.partner(seat)
+        closed = None
+        if not floor.allows(seat, now):
+            closed = "floor"
+        elif partner is not None and now < partner.playing_until + ECHO_TAIL_SECS:
+            closed = "echo"
+        else:
+            speaking = now >= seat.noisy_until and seat.detector.update(frame_peak(frame.audio), now)
+            if not speaking:
+                self._unconfirmed = None
+            elif not floor.claim(seat, now, FLOOR_SPEAKING if seat.talking else FLOOR_TENTATIVE):
+                closed = "floor"
+            elif seat.talking:
+                self._unconfirmed = None
+            elif self._unconfirmed is None:
+                self._unconfirmed = now
+            elif now - self._unconfirmed > NOISY_AFTER:
+                logger.warning("Loud sound that is not speech: it cannot claim the floor for a while")
+                seat.noisy_until, self._unconfirmed = now + NOISY_PAUSE, None
+                floor.release(seat)
+        if closed is None:
+            self._closed = False
+            return frame
+        if not self._closed:
+            self._closed = True
+            if closed == "floor":
+                seat.discard_until = now + DISCARD_SECS
+                if seat.on_gate:
+                    seat.on_gate()
+        if now - self._last_keepalive >= KEEPALIVE_SECS:
+            self._last_keepalive = now
+            return self._silence(frame)
+        return None
 
     async def process_frame(self, frame, direction):
         await super().process_frame(frame, direction)
-        if (
-            isinstance(frame, InputAudioRawFrame)
-            and not self.seat.headphones
-            and self._clock() < self.seat.playing_until + ECHO_TAIL_SECS
-        ):
-            frame = InputAudioRawFrame(
-                audio=b"\x00" * len(frame.audio), sample_rate=frame.sample_rate, num_channels=frame.num_channels
-            )
+        if isinstance(frame, InputAudioRawFrame):
+            now = self._clock()
+            if self.hub is not None and self.seat.room is not None:
+                frame = await self._take_turns(frame, now)
+                if frame is None:
+                    return
+            if not self.seat.headphones and now < self.seat.playing_until + ECHO_TAIL_SECS:
+                frame = self._silence(frame)
         await self.push_frame(frame, direction)
 
 
@@ -433,6 +670,11 @@ class Handoff(FrameProcessor):
                 if hearer is not None:
                     seconds = len(frame.audio) / (2 * max(1, frame.sample_rate) * max(1, frame.num_channels))
                     hearer.playing_until = max(self._clock(), hearer.playing_until) + seconds
+                    if self.seat.room is not None:
+                        # The floor stays with the speaker until their translation has finished playing to the listener.
+                        floor = self.hub.floor(self.seat)
+                        if floor:
+                            floor.settle(self.seat, hearer.playing_until + ECHO_TAIL_SECS)
                 if self._on_delivered:
                     self._on_delivered()
                 if self._stopped_at is not None:

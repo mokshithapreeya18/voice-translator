@@ -4,6 +4,7 @@ Pipecat's runner puts its own generic test page ("Pipecat UI") at `/` and `/clie
 address would see that page instead of this app. This middleware answers those addresses first.
 """
 import html
+import json
 import os
 
 FRONTEND_URL = os.getenv("FRONTEND_URL", "https://voice-translator-tau.vercel.app")
@@ -25,11 +26,14 @@ def landing_page(frontend_url: str = FRONTEND_URL) -> bytes:
 
 class Landing:
     """ASGI middleware. `/` and `/client...` show a short page that links to the app. `/health` answers `{"status":"ok"}`.
-    GET and HEAD both work, so an uptime monitor that sends HEAD sees a healthy server, not "405 Method Not Allowed"."""
+    `/room/<code>` says whether a conversation code is open, waiting for a second person, or full (so the invite page
+    can tell a visitor before they join). GET and HEAD both work, so an uptime monitor that sends HEAD sees a healthy
+    server, not "405 Method Not Allowed"."""
 
-    def __init__(self, app, frontend_url: str = FRONTEND_URL):
+    def __init__(self, app, frontend_url: str = FRONTEND_URL, room_info=None):
         self.app = app
         self.page = landing_page(frontend_url)
+        self.room_info = room_info  # callable(code) -> dict, or None
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http" or scope["method"] not in ("GET", "HEAD"):
@@ -39,6 +43,8 @@ class Landing:
             body, kind = b'{"status":"ok"}', b"application/json"
         elif path == "/" or path == "/client" or path.startswith("/client/"):
             body, kind = self.page, b"text/html; charset=utf-8"
+        elif path.startswith("/room/") and self.room_info is not None and path.count("/") == 2:
+            body, kind = json.dumps(self.room_info(path.split("/")[2])).encode(), b"application/json"
         else:
             return await self.app(scope, receive, send)
         await send({"type": "http.response.start", "status": 200, "headers": [(b"content-type", kind), (b"cache-control", b"no-store")]})
