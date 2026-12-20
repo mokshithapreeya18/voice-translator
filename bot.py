@@ -45,6 +45,7 @@ from pipecat.services.groq.llm import GroqLLMService
 from edge_tts_service import EdgeTTSService
 from pipecat.transports.base_transport import BaseTransport, TransportParams
 from perfmon import monitor as perf_monitor
+from rooms import ROOMS, Participant, PeerInjector, PeerTranscript, PeerTranslation, RoomFull, RoomGate, RoomLink, normalize_code
 from sentence_turn import DEFAULT_PACE, PACES, SentenceAwareStopStrategy, ends_sentence
 from pipecat.turns.user_turn_strategies import UserTurnStrategies, default_user_turn_start_strategies
 from pipecat.workers.runner import WorkerRunner
@@ -289,6 +290,8 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     if LLM_PROVIDER == "groq" and not groq_key:
         raise RuntimeError("GROQ_API_KEY is missing. Check your .env file.")
 
+    # In a room this person's voice goes to the other person (see rooms.py); alone it comes back to them.
+    me = Participant(PeerInjector())
     state = {"source": DEFAULT_SOURCE, "target": DEFAULT_TARGET, "gender": "unspecified", "pace": DEFAULT_PACE, "talkover": DEFAULT_TALKOVER}
 
     stt = DeepgramSTTService(
@@ -342,16 +345,30 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         ),
     )
 
+    samples = []  # seconds from "stopped speaking" to "translated voice starts", for the end-of-session summary
+
+    async def room_latency(seconds):
+        samples.append(seconds)
+        logger.info(f"ROOM LATENCY: {seconds:.2f}s (end of speech to translated voice handed to the other person)")
+        other = ROOMS.peer(me)
+        if other is not None:
+            await other.notify({"type": "peer-latency", "secs": round(seconds, 2)})
+
     pipeline = Pipeline(
         [
             transport.input(),
             stt,
+            PeerTranscript(me),
             TranscriptLogger(),
             user_aggregator,
+            RoomGate(me),
             KeepOnlyLatestMessage(merge_unanswered=lambda: state["talkover"] == "stop"),
             llm,
             TranslationLogger(),
+            PeerTranslation(me),
             tts,
+            RoomLink(me, on_latency=room_latency),
+            me.injector,
             transport.output(),
             assistant_aggregator,
         ]
@@ -359,7 +376,6 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
 
     # Latency: time from "you stopped speaking" to "translated voice starts".
     latency_observer = UserBotLatencyObserver()
-    samples = []
 
     @latency_observer.event_handler("on_latency_measured")
     async def on_latency_measured(observer, latency_secs):
@@ -388,13 +404,61 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         observers=[latency_observer],
     )
 
+    def read_room_settings(data):
+        """The settings a person in a room can change: their own language, voice and waiting style."""
+        data = data or {}
+        source = data.get("source")
+        if source not in LANGUAGES:
+            raise ValueError(f"Unsupported language. Choose from: {', '.join(LANGUAGES)}")
+        me.lang = source
+        me.gender = data.get("gender") if data.get("gender") in ("female", "male") else "unspecified"
+        me.pace = validate_pace(data)
+        turn_strategy.set_pace(me.pace)
+        # Talking over the other person's translation always stops it: in a room that is how interruptions work.
+        apply_talkover(start_strategies, "stop")
+        state["talkover"] = "stop"
+
+    async def join_room(rtvi, msg):
+        code = normalize_code((msg.data or {}).get("room"))
+        if code is None:
+            await rtvi.send_error_response(msg, "That room code is not valid. Use 4 to 8 letters or numbers.")
+            return
+        try:
+            read_room_settings(msg.data)
+            room = ROOMS.join(code, me)
+        except RoomFull:
+            await rtvi.send_error_response(msg, "room_full")
+            return
+        except ValueError as e:
+            await rtvi.send_error_response(msg, str(e))
+            return
+        logger.info(f"ROOM joined ({len(room.members)} of 2 in the room), speaks {me.lang}")
+        await rtvi.send_server_response(msg, ROOMS.state_for(me))
+        await ROOMS.sync(room)
+
+    async def update_room_member(rtvi, msg):
+        try:
+            read_room_settings(msg.data)
+        except ValueError as e:
+            await rtvi.send_error_response(msg, str(e))
+            return
+        logger.info(f"ROOM person now speaks {me.lang} (pace: {me.pace})")
+        await rtvi.send_server_response(msg, ROOMS.state_for(me))
+        await ROOMS.sync(me.room)
+
     @task.rtvi.event_handler("on_client_message")
     async def on_client_message(rtvi, msg):
         if msg.type == "translate-now":
             done = await turn_strategy.translate_now()
             logger.info(f"TRANSLATE NOW pressed ({'translating' if done else 'nothing to translate'})")
             return
+        if msg.type == "join-room":
+            await join_room(rtvi, msg)
+            return
         if msg.type != "set-languages":
+            return
+        if me.room is not None:
+            await update_room_member(rtvi, msg)
             return
         try:
             source, target, gender = validate_languages(msg.data)
@@ -413,6 +477,19 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
 
     connected = asyncio.Event()
 
+    async def apply_pair():
+        """Point this person's pipeline at the other person's language."""
+        source, target = me.lang, ROOMS.target_for(me)
+        state.update(source=source, target=target, gender=me.gender, pace=me.pace)
+        await task.queue_frames(language_frames(source, target, me.gender, support=(me.pace == "support")))
+
+    async def tell_me(message):
+        if connected.is_set():
+            await task.rtvi.send_server_message(message)
+
+    me.apply = apply_pair
+    me.notify = tell_me
+
     @transport.event_handler("on_client_connected")
     async def on_client_connected(transport, client):
         logger.info("Client connected")
@@ -421,6 +498,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     @transport.event_handler("on_client_disconnected")
     async def on_client_disconnected(transport, client):
         logger.info("Client disconnected")
+        await ROOMS.sync(ROOMS.leave(me))  # the other person, if any, is told
         if samples:
             logger.info(
                 f"SESSION LATENCY: {len(samples)} utterances, median {statistics.median(samples):.2f}s, "
@@ -456,6 +534,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         timer.cancel()
         watch.cancel()
         meter.cancel()
+        ROOMS.leave(me)
 
 
 def _log_connection_diagnostics(runner_args) -> None:

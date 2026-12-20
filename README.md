@@ -1,8 +1,9 @@
 # Voice Interpreter
 
-A real-time voice translation agent built on [Pipecat](https://github.com/pipecat-ai/pipecat).
-Speak in one language in your browser and hear the translation spoken back. Supports **English, Hindi and Telugu**
-in any direction, and you can switch direction in the middle of a call.
+A real-time voice interpreter between two people, built on [Pipecat](https://github.com/pipecat-ai/pipecat).
+Two people open the page, join the same conversation code, and each speaks their own language and hears the other
+translated. Supports **English, Hindi and Telugu** in any direction. There is also a "Just me" mode that plays the
+translation back to the same person, for trying it alone.
 
 - **Live demo:** https://voice-translator-tau.vercel.app (the first load can take up to a minute while the free server wakes up)
 - **Architecture and trade-offs:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
@@ -17,6 +18,7 @@ in any direction, and you can switch direction in the middle of a call.
 | Streaming speech recognition | Deepgram Nova-3, streaming, English / Hindi / Telugu |
 | Translation | LLM (Groq `gpt-oss-120b` by default, Gemini optional), one sentence at a time, no history |
 | Spoken reply | Edge neural voices (free, no key), streamed to the browser as audio |
+| Two people in one conversation | Each person joins a room code (`?room=CODE`). Each has a full pipeline on the server; the translated voice of A is played to B and the voice of B to A (see `rooms.py`) |
 | Two-way, switch without restart | Language dropdowns send an RTVI `set-languages` message; STT, prompt and voice update live |
 | Interruption (barge-in) | Setting "When I talk over the voice": *Stop and listen* (Pipecat interruption, default) or *Let it finish* (interpreter style: the voice is not cut and your new speech is queued) |
 | Different speakers | "Waiting style": Automatic learns your pace as you speak; Quick, Patient and Speech support (for stutter and long pauses) are fixed; **Translate now** ends a turn by hand |
@@ -79,6 +81,7 @@ See [docs/PERFORMANCE.md](docs/PERFORMANCE.md) for measured behaviour and the fu
 
 ```
 bot.py                  Pipecat pipeline and language switching
+rooms.py                Two-person conversations: who hears whose translated voice
 edge_tts_service.py     Free text-to-speech service for Pipecat
 sentence_turn.py        Adaptive end-of-turn logic (pace, joining words, learned tempo)
 gate.py                 Polite "server is busy" answer when all places are taken
