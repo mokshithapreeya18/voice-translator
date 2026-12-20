@@ -271,13 +271,20 @@ class Dispatcher(FrameProcessor):
     ENDINGS = (".", "?", "!", "\u0964", "\u2026", "\"", ")")
 
     def __init__(
-        self, seat: Seat, after_stop: float = 0.25, fallback: float = 1.1, patience: float = 1.2, extra: float = 0.0, **kwargs
+        self, seat: Seat, after_stop: float = 0.25, fallback: float = 1.1, patience: float = 1.2, extra: float = 0.0, max_hold: float = 4.0, **kwargs
     ):
         super().__init__(**kwargs)
         self.seat, self.after_stop, self.fallback, self.patience = seat, after_stop, fallback, patience
         self.extra = extra  # added to the wait after a pause when the speaker is not speaking English
+        self.max_hold = max_hold  # longest to wait for words while the voice detector still says "speaking"
         self._timer = None
-        seat.on_words = lambda: self._arm(self.fallback)  # restart the "no more words" wait for every new piece
+        self._speaking = False  # the voice detector says the person is talking right now
+        self._last_words = 0.0
+        seat.on_words = self._on_words
+
+    def _on_words(self):
+        self._last_words = asyncio.get_running_loop().time()
+        self._arm(self.fallback)  # restart the "no more words" wait for every new piece
 
     def _finished(self) -> bool:
         text = " ".join(self.seat.spoken).strip()
@@ -293,6 +300,12 @@ class Dispatcher(FrameProcessor):
             await asyncio.sleep(delay)
             if not self._finished():
                 await asyncio.sleep(self.patience)  # a sentence that stops mid-way: give the speaker time to go on
+            loop = asyncio.get_running_loop()
+            # Recognition for Hindi and Telugu can be seconds behind the voice. While the voice detector still says
+            # the person is talking, silence from the recogniser is not the end of the sentence: keep waiting for
+            # the stop (which arms its own timer), but not forever in case the stop never arrives.
+            while self._speaking and loop.time() - self._last_words < self.max_hold:
+                await asyncio.sleep(0.1)
         except asyncio.CancelledError:
             return
         await self.flush()
@@ -311,9 +324,11 @@ class Dispatcher(FrameProcessor):
         if isinstance(frame, LLMContextFrame):
             return  # replaced by the request this processor builds from the recognised words
         if isinstance(frame, UserStartedSpeakingFrame):
+            self._speaking = True
             if self._timer:
                 self._timer.cancel()  # the speaker is talking again: hold the translation back
         elif isinstance(frame, UserStoppedSpeakingFrame):
+            self._speaking = False
             self._arm(self.after_stop + (self.extra if self.seat.lang != "en" else 0.0))
         elif isinstance(frame, (CancelFrame, EndFrame)) and self._timer:
             self._timer.cancel()
