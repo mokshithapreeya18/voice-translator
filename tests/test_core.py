@@ -572,3 +572,133 @@ def test_dockerfile_still_ships_gate():
     root = os.path.dirname(os.path.dirname(__file__))
     assert os.path.exists(os.path.join(root, "gate.py"))
     assert "*.py" in open(os.path.join(root, "Dockerfile")).read()
+
+
+# ---- streaming voice -----------------------------------------------------------
+
+def _make_mp3(tmp_path):
+    import shutil
+    import subprocess
+
+    if not shutil.which("ffmpeg"):
+        pytest.skip("ffmpeg is needed to make a test MP3")
+    path = tmp_path / "tone.mp3"
+    subprocess.run(
+        ["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=300:duration=2",
+         "-ar", "24000", "-ac", "1", "-b:a", "48k", str(path)],
+        check=True,
+    )
+    return path.read_bytes()
+
+
+def test_streaming_decode_starts_before_the_download_ends(tmp_path):
+    import time
+
+    mp3 = _make_mp3(tmp_path)
+    size, delay = 1200, 0.04
+
+    async def slow():
+        for i in range(0, len(mp3), size):
+            await asyncio.sleep(delay)
+            yield mp3[i : i + size]
+
+    async def run():
+        start = time.monotonic()
+        first, total_bytes = None, 0
+        async for pcm in edge_tts_service.decode_mp3_stream(slow()):
+            if first is None:
+                first = time.monotonic() - start
+            total_bytes += len(pcm)
+        return first, time.monotonic() - start, total_bytes
+
+    first, total, total_bytes = asyncio.run(run())
+    download = (len(mp3) / size) * delay
+    assert first < download * 0.7, "audio should start well before the download is finished"
+    assert total_bytes >= 2 * 24000 * 2 * 0.95  # about 2 seconds of 16-bit audio
+
+
+def test_streaming_decode_reports_a_download_that_breaks_half_way(tmp_path):
+    mp3 = _make_mp3(tmp_path)
+
+    async def broken():
+        yield mp3[:3000]
+        raise ConnectionError("socket closed")
+
+    async def run():
+        return [p async for p in edge_tts_service.decode_mp3_stream(broken())]
+
+    with pytest.raises(ConnectionError):
+        asyncio.run(run())
+
+
+def test_streaming_voice_retries_once_before_any_sound(monkeypatch, tmp_path):
+    mp3 = _make_mp3(tmp_path)
+    calls = {"n": 0}
+
+    class Flaky:
+        def __init__(self, text, voice):
+            calls["n"] += 1
+            self.ok = calls["n"] >= 2
+
+        async def stream(self):
+            if not self.ok:
+                raise RuntimeError("blocked")
+            for i in range(0, len(mp3), 2000):
+                yield {"type": "audio", "data": mp3[i : i + 2000]}
+
+    monkeypatch.setattr(edge_tts_service.edge_tts, "Communicate", Flaky)
+    svc = edge_tts_service.EdgeTTSService()
+
+    async def run():
+        return [p async for p in svc._stream_pcm("hi", "voice")]
+
+    assert sum(len(p) for p in asyncio.run(run())) > 0
+    assert calls["n"] == 2
+
+
+def test_health_verdict_words():
+    import perfmon
+
+    assert perfmon.verdict(20, 0, 5000) == "healthy"
+    assert perfmon.verdict(150, 0, 5000) == "strained"
+    assert perfmon.verdict(40, 600, 5000) == "strained"
+    assert perfmon.verdict(400, 0, 5000) == "struggling"
+    assert perfmon.verdict(40, 2000, 5000) == "struggling"
+
+
+def test_monitor_hands_numbers_to_the_page(monkeypatch):
+    import perfmon
+
+    monkeypatch.setattr(perfmon, "WINDOW_SECS", 0.3)
+    got = []
+
+    async def report(numbers):
+        got.append(numbers)
+
+    async def run():
+        task = asyncio.create_task(perfmon.monitor(report))
+        await asyncio.sleep(0.8)
+        task.cancel()
+
+    asyncio.run(run())
+    assert got and got[0]["type"] == "server-health"
+    assert {"cpu", "worst_delay_ms", "throttled_ms", "window_ms", "verdict"} <= set(got[0])
+
+
+def test_a_failing_report_never_stops_the_meter(monkeypatch):
+    import perfmon
+
+    monkeypatch.setattr(perfmon, "WINDOW_SECS", 0.2)
+    calls = []
+
+    async def report(numbers):
+        calls.append(1)
+        raise RuntimeError("client gone")
+
+    async def run():
+        task = asyncio.create_task(perfmon.monitor(report))
+        await asyncio.sleep(0.7)
+        task.cancel()
+
+    asyncio.run(run())
+    assert len(calls) >= 2
