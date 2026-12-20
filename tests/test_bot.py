@@ -61,13 +61,13 @@ def _run_latest(frames_texts):
 def test_words_never_heard_are_translated_with_the_next_ones():
     run, out = _run_latest(["first part,", "second part"])
     _run(run)
-    assert out == [bot.directive("hi") + "\nfirst part,", bot.directive("hi") + "\nfirst part, second part"]
+    assert out == [bot.directive("hi") + "\n<speech>first part,</speech>", bot.directive("hi") + "\n<speech>first part, second part</speech>"]
 
 
 def test_after_a_translation_is_heard_the_next_request_is_fresh():
     run, out = _run_latest(["first part,", "DELIVERED", "second part"])
     _run(run)
-    assert out == [bot.directive("hi") + "\nfirst part,", bot.directive("hi") + "\nsecond part"]
+    assert out == [bot.directive("hi") + "\n<speech>first part,</speech>", bot.directive("hi") + "\n<speech>second part</speech>"]
 
 
 def _run(factory):
@@ -158,3 +158,8 @@ def test_reasoning_effort_only_for_reasoning_models():
     plain = bot.llm_settings("llama-3.3-70b-versatile")
     assert plain.model == "llama-3.3-70b-versatile"
     assert getattr(plain, "reasoning_effort", None) in (None,) or "NOT_GIVEN" in repr(plain.reasoning_effort)
+
+
+def test_prompt_forbids_replying_to_greetings():
+    assert "never ask the speaker to repeat" in bot.SYSTEM_PROMPT.lower()
+    assert "<speech>" in bot.SYSTEM_PROMPT
