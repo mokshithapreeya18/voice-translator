@@ -375,40 +375,41 @@ export function detectUiLang() {
   return "en";
 }
 
-// True when the person chose a page language on purpose (address or button, now or on an earlier visit).
-// Until then the page simply follows the language they say they speak.
-export function isPinned() {
-  try {
-    const q = new URLSearchParams(window.location.search).get("lang");
-    if (q && DICT[q]) return true;
-  } catch { /* ignore */ }
-  try {
-    const saved = window.localStorage.getItem("ui-lang");
-    return Boolean(saved && DICT[saved]);
-  } catch {
-    return false;
-  }
-}
-
 export function saveUiLang(code) {
   try { window.localStorage.setItem("ui-lang", code); } catch { /* ignore */ }
 }
 
-// Read a sentence aloud with the phone's or browser's own voice, when it has one for this language.
-// Not every device has a Hindi or Telugu voice, so this is a help, never the only way to get the message.
-export function speakLocal(text, lang) {
+// Read a sentence aloud with the phone's or browser's own voice.
+// Voices load a moment after the page opens, so wait for them once. Not every device has a Hindi or Telugu
+// voice; when there is none, the browser is still asked for that language and may use an online voice.
+// This is a help, never the only way to get the message.
+function voicesReady(synth) {
+  return new Promise((resolve) => {
+    const have = synth.getVoices();
+    if (have.length) return resolve(have);
+    const done = () => resolve(synth.getVoices());
+    synth.addEventListener?.("voiceschanged", done, { once: true });
+    setTimeout(done, 800);
+  });
+}
+
+export async function speakLocal(text, lang) {
   try {
     const synth = window.speechSynthesis;
     if (!synth || !text) return false;
     const tag = { en: "en", hi: "hi", te: "te" }[lang] || "en";
-    const voice = synth.getVoices().find((v) => v.lang.toLowerCase().startsWith(tag));
-    if (!voice) return false;
+    const voices = await voicesReady(synth);
+    const voice = voices.find((v) => v.lang.toLowerCase().replace("_", "-").startsWith(tag));
     synth.cancel();
     const u = new SpeechSynthesisUtterance(text);
-    u.voice = voice;
-    u.lang = voice.lang;
+    if (voice) {
+      u.voice = voice;
+      u.lang = voice.lang;
+    } else {
+      u.lang = { en: "en-IN", hi: "hi-IN", te: "te-IN" }[lang] || "en-IN";
+    }
     synth.speak(u);
-    return true;
+    return Boolean(voice);
   } catch {
     return false;
   }

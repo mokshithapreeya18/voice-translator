@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { PipecatClient } from "@pipecat-ai/client-js";
 import { SmallWebRTCTransport } from "@pipecat-ai/small-webrtc-transport";
-import { UI_LANGS, detectUiLang, isPinned, makeT, saveUiLang, speakLocal } from "./i18n.js";
+import { UI_LANGS, detectUiLang, makeT, saveUiLang, speakLocal } from "./i18n.js";
 
 const BOT_URL = (import.meta.env.VITE_BOT_URL || "http://localhost:7860").replace(/\/$/, "");
 
@@ -104,6 +104,7 @@ const Icon = ({ name }) => {
     chevron: "m6 9 6 6 6-6",
     down: "M12 4v12m0 0-4-4m4 4 4-4M5 20h14",
     close: "M6 6l12 12M18 6 6 18",
+    globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9Z",
     ear: "M7 9a5 5 0 0 1 10 0c0 3-3 3.5-3 6.5a2.5 2.5 0 0 1-5 0M10 9a2 2 0 0 1 4 0",
     gear: "M12 8v.01M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1",
     wave: "M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4",
@@ -144,15 +145,15 @@ function Choice({ name, value, onChange, options }) {
 }
 
 export default function App() {
-  const [uiLang, setUiLang] = useState(() => detectUiLang());
+  // The language I speak is the language of the whole page. A person who cannot read it can override
+  // just the page text from the dropdown at the top; that override ends as soon as "I speak" changes.
+  const [source, setSource] = useState(() => detectUiLang());
+  const [target, setTarget] = useState(() => (detectUiLang() === "en" ? "hi" : "en"));
+  const [override, setOverride] = useState(null);
+  const uiLang = override ?? source;
   const t = useCallback((key, vars) => makeT(uiLang)(key, vars), [uiLang]);
   const tRef = useRef(t);
   tRef.current = t;
-  // Until the person picks a page language on purpose, the whole page follows the language they speak.
-  const pinnedRef = useRef(isPinned());
-  // Start with the page language as the language I speak, and a different one as the language they hear.
-  const [source, setSource] = useState(() => detectUiLang());
-  const [target, setTarget] = useState(() => (detectUiLang() === "en" ? "hi" : "en"));
   const [gender, setGender] = useState("unspecified");
   const [talkover, setTalkover] = useState("stop"); // what happens when I talk during the translation
   const [pace, setPace] = useState("normal"); // how long the app waits before it translates
@@ -193,25 +194,22 @@ export default function App() {
     return () => ro.disconnect();
   }, []);
 
-  // The page language: remembered, announced to screen readers, and (for a first-time visitor) read aloud on request.
+  // The page language is announced to screen readers; the spoken language is remembered for the next visit.
   useEffect(() => {
     document.documentElement.lang = uiLang;
     document.title = t("brand");
   }, [uiLang, t]);
   useEffect(() => {
-    if (!pinnedRef.current) setUiLang(source);
+    setOverride(null);
+    saveUiLang(source);
   }, [source]);
-  const pickUiLang = (code) => {
-    pinnedRef.current = true;
-    setUiLang(code);
-    saveUiLang(code);
-    // Before a call starts, the page language is almost always the language the person speaks.
-    if (conn === "disconnected" && code !== source) {
-      setSource(code);
-      if (code === target) setTarget(source);
-    }
-    // Read the first instruction aloud, if this device has a voice for it.
+  // Read the first instruction aloud in the chosen language, if this device has a voice for it.
+  const announce = (code) => {
     if (conn === "disconnected") speakLocal(makeT(code)("hint.idle"), code);
+  };
+  const pickUiLang = (code) => {
+    setOverride(code === source ? null : code);
+    announce(code);
   };
   // Read errors aloud too, for people who do not read the page language easily.
   useEffect(() => {
@@ -415,6 +413,7 @@ export default function App() {
   }, []);
 
   const pickSource = (code) => {
+    announce(code);
     setSource(code);
     if (code === target) setTarget(source); // never allow the same language on both sides
   };
@@ -423,6 +422,7 @@ export default function App() {
     if (code === source) setSource(target);
   };
   const swap = () => {
+    announce(target);
     setSource(target);
     setTarget(source);
   };
@@ -499,22 +499,18 @@ export default function App() {
     </label>
   );
 
-  // Big buttons, each in its own script, so a person can find their language without reading any other.
-  const PageLang = ({ big }) => (
-    <div className={`uilang ${big ? "big" : ""}`} role="group" aria-label={t("pageLang")}>
-      {UI_LANGS.map((l) => (
-        <button
-          key={l.code}
-          type="button"
-          lang={l.code}
-          className={`uilang-btn ${uiLang === l.code ? "on" : ""}`}
-          aria-pressed={uiLang === l.code}
-          onClick={() => pickUiLang(l.code)}
-        >
-          {l.name}
-        </button>
-      ))}
-    </div>
+  // A small dropdown, each language in its own script, for people who cannot read the language they speak.
+  const PageLang = () => (
+    <label className="uilang">
+      <Icon name="globe" />
+      <span className="uilang-word" lang={uiLang}>{UI_LANGS.find((l) => l.code === uiLang)?.name}</span>
+      <Icon name="chevron" />
+      <select value={uiLang} onChange={(e) => pickUiLang(e.target.value)} aria-label={t("pageLang")}>
+        {UI_LANGS.map((l) => (
+          <option key={l.code} value={l.code} lang={l.code}>{l.name}</option>
+        ))}
+      </select>
+    </label>
   );
 
   const statusWord = connecting ? t("st.connecting") : connected ? (ready ? t("st.live") : t("st.starting")) : t("st.offline");
@@ -523,7 +519,7 @@ export default function App() {
     <div className="app">
       <header className="top">
         <h1 className="brand">{t("brand")}</h1>
-        {connected && <PageLang />}
+        <PageLang />
         <span className={`status status-${conn}`} role="status">
           <i className="dot" />
           {statusWord}
@@ -542,7 +538,6 @@ export default function App() {
 
       <main className="shell">
         <section className="panel" aria-label={t("aria.controls")}>
-          {!connected && <PageLang big />}
           <div className="pair" role="group" aria-label={t("aria.languages")}>
             <LangPick value={source} onChange={pickSource} caption={t("iSpeak")} />
             <button className="swap" onClick={swap} aria-label={t("aria.swap")} title={t("swap")}>
