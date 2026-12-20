@@ -49,12 +49,12 @@ The error banner has **Try again** and **Dismiss**.
 
 ## Page language (English, Hindi, Telugu)
 
-People who can speak a language do not always read it, and not everyone reads English. The page therefore has its own language, separate from the two translation languages.
+People who can speak a language do not always read it, and not everyone reads English. So the whole page is shown in the language the person speaks.
 
-- Three large buttons, each written in its own script (English, हिन्दी, తెలుగు), are the first thing on the start screen. They stay in the top bar during a call.
-- The first visit uses the phone or browser language. The choice is remembered on that device. `?lang=hi` or `?lang=te` in the address opens a given language, which lets a link be shared in that language.
-- Before a call starts, choosing a page language also sets it as the language the person speaks. It can still be changed.
-- All labels, hints, settings text and error messages exist in all three languages. A missing line falls back to English.
-- Icons sit next to the progress lamps (listening, translating, speaking), and the start button is a large microphone, so the main path works with little reading.
-- Where the device has a voice for the language, the first instruction and any error message are also read aloud by the device (browser speech). Many devices have no Hindi or Telugu voice, so this is a help, not something to rely on.
+- The page language is the "I speak" language: every label, hint, settings line and error message appears in it. Change "I speak" and the page changes with it.
+- A small dropdown with a globe icon in the top bar (each language written in its own script) overrides only the page text, for someone who speaks one language but reads another. The override ends when "I speak" changes.
+- The "I speak" choice is remembered on the device. The first visit uses the phone or browser language. `?lang=hi` or `?lang=te` in the address opens a given language.
+- All text exists in all three languages. A missing line falls back to English.
+- Icons sit next to the progress steps (listening, translating, speaking), and the start button is a large microphone, so the main path works with little reading.
+- Where the device has a voice for the language, the first instruction (when the language is chosen) and any error message are also read aloud by the device (browser speech). Many devices have no Hindi or Telugu voice, so this is a help, not something to rely on.
 - The Hindi and Telugu text was written by an AI assistant and has to be read by a native speaker before it is treated as final.
