@@ -21,15 +21,17 @@ CRED_FETCHED_AT = 0.0  # when the passwords in use were fetched
 
 
 def _url_rank(url: str) -> int:
-    """Lower is tried first. The server (aiortc) uses only the FIRST TURN address it supports, so put the
-    sturdiest one first: TLS over TCP (port 443 style) passes firewalls that drop UDP, then plain TCP, then UDP."""
+    """Lower is tried first. The server (aiortc) uses only the FIRST TURN address it supports.
+    Default: plain UDP first, because live audio over UDP stays smooth, while audio carried inside a TCP/TLS
+    relay stalls whenever one packet is lost. Set TURN_FIRST=tls to put TLS over TCP first instead."""
     u = url.lower()
+    tls_first = os.getenv("TURN_FIRST", "udp").lower() == "tls"
     if u.startswith("turns:"):
-        return 0
+        return 0 if tls_first else 2
     if u.startswith("turn:") and "transport=tcp" in u:
         return 1
     if u.startswith("turn:"):
-        return 2
+        return 2 if tls_first else 0
     return 3  # stun: and anything else
 
 
