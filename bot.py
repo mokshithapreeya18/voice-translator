@@ -11,6 +11,7 @@ and can send it again at any time to change languages. Speaking while a translat
 Use headphones when testing, otherwise the microphone hears the translated voice.
 """
 import asyncio
+from array import array
 import csv
 import os
 import statistics
@@ -172,18 +173,29 @@ class Trace(FrameProcessor):
         super().__init__(**kwargs)
         self.label, self.began = label, began
         self._first_audio = True
+        self._bytes, self._peak, self._rate = 0, 0, 0
 
     async def process_frame(self, frame, direction):
         await super().process_frame(frame, direction)
         name = type(frame).__name__
+        if name == "TTSAudioRawFrame":
+            samples = array("h")
+            samples.frombytes(frame.audio[: len(frame.audio) // 2 * 2])
+            self._bytes += len(frame.audio)
+            self._rate = frame.sample_rate
+            if samples:
+                self._peak = max(self._peak, max(abs(s) for s in samples))
+            if self._first_audio:
+                self._first_audio = False
+                logger.info(f"TRACE {time.monotonic() - self.began:6.2f}s [{self.label}] first sound of a voice sentence")
+        elif name == "TTSStoppedFrame":
+            # How much sound the voice service really produced for this sentence, and how loud (0 = silence, 1 = full).
+            seconds = self._bytes / (2 * self._rate) if self._rate else 0
+            logger.info(f"TRACE [{self.label}] voice made {seconds:.1f}s of sound, loudest {self._peak / 32768:.2f}")
+            self._first_audio, self._bytes, self._peak = True, 0, 0
         if name in self.NAMES:
             extra = f": {getattr(frame, 'error', '')}" if name == "ErrorFrame" else ""
             logger.info(f"TRACE {time.monotonic() - self.began:6.2f}s [{self.label}] {self.NAMES[name]}{extra}")
-        elif name == "TTSAudioRawFrame" and self._first_audio:
-            self._first_audio = False
-            logger.info(f"TRACE {time.monotonic() - self.began:6.2f}s [{self.label}] first sound of a voice sentence")
-        elif name == "TTSStoppedFrame":
-            self._first_audio = True
         await self.push_frame(frame, direction)
 
 
