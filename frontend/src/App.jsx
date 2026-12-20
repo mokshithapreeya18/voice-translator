@@ -18,7 +18,12 @@ const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O or 1/I: easy
 const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (n) => CODE_ALPHABET[n % CODE_ALPHABET.length]).join("");
 const cleanCode = (raw) => String(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
 const validCode = (c) => c.length >= 4 && c.length <= 8;
-const inviteLink = (code) => `${window.location.origin}${window.location.pathname}?room=${code}`;
+const inviteLink = (code, from) =>
+  `${window.location.origin}${window.location.pathname}?room=${code}${from ? `&from=${from}` : ""}`;
+const roomTarget = (source) => (source === "en" ? "hi" : "en"); // only the first guess; the server learns the real one when both join
+const urlFrom = () => {
+  try { return new URLSearchParams(window.location.search).get("from") || ""; } catch { return ""; }
+};
 const urlRoom = () => {
   try { return cleanCode(new URLSearchParams(window.location.search).get("room")); } catch { return ""; }
 };
@@ -123,6 +128,11 @@ export default function App() {
   const [codeInput, setCodeInput] = useState(urlRoom());
   const [log, dispatch] = useReducer(turns, []);
   const [soundBlocked, setSoundBlocked] = useState(false);
+  const [floor, setFloor] = useState("free"); // two devices: free | you | them
+  const [invite, setInvite] = useState(null); // what the server says about the code in the link: {state, partner_lang}
+  const [leftNote, setLeftNote] = useState(false);
+  const hadPartner = useRef(false);
+  const presetFor = useRef("");
 
   const clientRef = useRef(null);
   const audioRef = useRef(null);
@@ -146,7 +156,7 @@ export default function App() {
   const settings = (withRoom) => {
     const l = langsRef.current;
     return modeRef.current === "room"
-      ? { source: l.source, headphones: l.headphones, ...(withRoom ? { room: roomRef.current } : {}) }
+      ? { source: l.source, headphones: false, ...(withRoom ? { room: roomRef.current } : {}) }
       : { source: l.source, target: l.target, auto: l.auto, headphones: l.headphones };
   };
 
@@ -169,6 +179,7 @@ export default function App() {
     setPhase("listening");
     setInterim("");
     setRoomState(null);
+    setFloor("free");
     setSoundBlocked(false);
     if (audioRef.current) audioRef.current.srcObject = null;
   }, []);
@@ -225,6 +236,7 @@ export default function App() {
         onServerMessage: (m) => {
           if (!m || typeof m !== "object") return;
           if (m.type === "room") setRoomState(m);
+          else if (m.type === "floor") setFloor(m.state === "you" || m.state === "them" ? m.state : "free");
           else if (m.type === "interim") setInterim(m.text);
           else if (m.type === "original") {
             if (m.who === "me") setInterim("");
@@ -262,7 +274,13 @@ export default function App() {
       await client.initDevices();
       await client.startBotAndConnect({
         endpoint: `${BOT_URL}/start`,
-        requestData: { createDailyRoom: false, enableDefaultIceServers: true, transport: "webrtc" },
+        requestData: {
+          createDailyRoom: false,
+          enableDefaultIceServers: true,
+          transport: "webrtc",
+          source: langsRef.current.source,
+          target: modeRef.current === "room" ? roomTarget(langsRef.current.source) : langsRef.current.target,
+        },
       });
       setMicOn(true);
     } catch (e) {
@@ -353,6 +371,52 @@ export default function App() {
     return () => window.removeEventListener("pagehide", leave);
   }, []);
 
+  // A page opened from an invite link: ask the server who is waiting, so the joiner sees it before pressing anything.
+  const wantedCode = inRoom && !live ? cleanCode(codeInput) : "";
+  useEffect(() => {
+    setInvite(null);
+    if (!wantedCode || !validCode(wantedCode)) return undefined;
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 8000);
+    fetch(`${BOT_URL}/room/${wantedCode}`, { signal: ctl.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((info) => {
+        if (!info || typeof info.state !== "string") return;
+        setInvite(info);
+        // Someone is waiting: the joiner speaks the other language, unless they already chose one.
+        const theirs = info.partner_lang || urlFrom();
+        if (info.state === "waiting" && theirs && presetFor.current !== wantedCode) {
+          presetFor.current = wantedCode;
+          const mine = theirs === "en" ? "hi" : "en";
+          langsRef.current = { ...langsRef.current, source: mine };
+          setSource(mine);
+        }
+      })
+      .catch(() => { /* the server may be asleep: the page works without this, joining just takes longer */ })
+      .finally(() => clearTimeout(timer));
+    return () => { ctl.abort(); clearTimeout(timer); };
+  }, [wantedCode]);
+
+  // Tell the person when the other one leaves.
+  useEffect(() => {
+    if (!live || !inRoom) { hadPartner.current = false; return; }
+    if (roomState?.partner) { hadPartner.current = true; setLeftNote(false); }
+    else if (hadPartner.current) { hadPartner.current = false; setLeftNote(true); }
+  }, [roomState?.partner, live, inRoom]);
+
+  const share = async () => {
+    const url = inviteLink(room, source);
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: "Voice Interpreter", text: "Join my translated conversation:", url });
+        return;
+      }
+    } catch (e) {
+      if (e && e.name === "AbortError") return;
+    }
+    copy("link", url);
+  };
+
   const delays = log.filter((t) => t.delay != null).map((t) => t.delay);
   const med = median(delays);
   const delayText = () => {
@@ -431,10 +495,12 @@ export default function App() {
             Detect who is speaking (no buttons needed)
           </label>
         )}
-        <label>
-          <input type="checkbox" checked={headphones} onChange={(e) => toggleHeadphones(e.target.checked)} />
-          I'm wearing headphones (lets you interrupt the translation)
-        </label>
+        {!inRoom && (
+          <label>
+            <input type="checkbox" checked={headphones} onChange={(e) => toggleHeadphones(e.target.checked)} />
+            I'm wearing headphones (lets you interrupt the translation)
+          </label>
+        )}
       </div>
       {!inRoom && live && roomState?.problem === "unknown" && (
         <p className="warn-note">The other person's language is not known yet. Ask them to speak first, or choose their language.</p>
@@ -445,8 +511,15 @@ export default function App() {
           <div>
             <span>Code</span> <b className="code">{room}</b>
           </div>
-          <button onClick={() => copy("link", inviteLink(room))}>{copied === "link" ? "Copied" : "Copy invite link"}</button>
+          <button onClick={() => copy("link", inviteLink(room, source))}>{copied === "link" ? "Copied" : "Copy invite link"}</button>
+          <button onClick={share}>Share</button>
           <p aria-live="polite">{partnerLine}</p>
+          {roomState?.partner && (
+            <p className={`floor ${floor}`} aria-live="polite">
+              {floor === "you" ? "You're speaking. Keep going." : floor === "them" ? "Wait. The other person is speaking." : "Anyone can speak."}
+            </p>
+          )}
+          {leftNote && !roomState?.partner && <p className="warn">The other person left. Share the link to invite them again.</p>}
           {roomState?.problem === "same" && (
             <p className="warn">You both speak {name(source)}. One of you needs to choose another language.</p>
           )}
@@ -526,8 +599,32 @@ export default function App() {
         {!live ? (
           inRoom ? (
             <>
-              <button className="start" onClick={() => startRoom(roomRef.current || urlRoom() || "")} disabled={busy}>
-                {busy ? "Connecting… (the first start can take a minute)" : "Start a conversation"}
+              {invite?.state === "waiting" && (
+                <p className="invite" aria-live="polite">
+                  Someone is waiting for you. They speak {name(invite.partner_lang)}. You will speak {name(source)}.
+                </p>
+              )}
+              {invite?.state === "open" && urlRoom() && (
+                <p className="invite" aria-live="polite">Nobody is here yet. You will be first, then send the link.</p>
+              )}
+              {invite?.state === "full" && (
+                <p className="warn" role="alert">This conversation already has two people. Start a new one below.</p>
+              )}
+              {invite?.state === "invalid" && urlRoom() && (
+                <p className="warn" role="alert">This link is not valid. Check it or start a new conversation.</p>
+              )}
+              <button
+                className="start"
+                onClick={() => (invite?.state === "full" ? startRoom("") : startRoom(roomRef.current || urlRoom() || ""))}
+                disabled={busy}
+              >
+                {busy
+                  ? "Connecting… (the first start can take a minute)"
+                  : invite?.state === "waiting"
+                    ? "Join conversation"
+                    : invite?.state === "full"
+                      ? "Start a new conversation"
+                      : "Start a conversation"}
               </button>
               <div className="join">
                 <input

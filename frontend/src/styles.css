@@ -99,3 +99,9 @@ h1 { margin: 0; font-size: 1.25rem; }
 .warn-note { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); font-size: 0.9rem; }
 
 .error button.sound { font-size: 1rem; border: 1px solid currentColor; border-radius: 8px; padding: 4px 12px; white-space: nowrap; }
+
+/* Two devices: who may speak right now, and what the invite link found. */
+.floor { margin: 4px 0 0; padding: 8px 12px; border-radius: 10px; font-weight: 600; background: var(--accent-soft); color: var(--accent); }
+.floor.you { background: var(--accent); color: #fff; }
+.floor.them { background: var(--warn-soft); color: var(--warn); }
+.invite { margin: 0 0 8px; padding: 10px 14px; border: 1px solid var(--rule); border-radius: 10px; background: var(--accent-soft); }
