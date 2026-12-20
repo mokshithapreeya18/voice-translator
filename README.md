@@ -1,39 +1,37 @@
 # Voice Interpreter
 
-A real-time voice interpreter between two people, built on [Pipecat](https://github.com/pipecat-ai/pipecat).
-Two people open the page, join the same conversation code, and each speaks their own language and hears the other
-translated. Supports **English, Hindi and Telugu** in any direction. There is also a "Just me" mode that plays the
-translation back to the same person, for trying it alone.
+A real-time voice interpreter between two people, built with [Pipecat](https://github.com/pipecat-ai/pipecat).
+Each person speaks their own language and hears the other person's words translated, spoken aloud. Supports **English,
+Hindi and Telugu** in any direction. Two ways to use it:
+
+- **Two devices:** each person opens the page on their own phone or computer and joins the same code.
+- **One device, face to face:** put the phone between two people. The app hears which language each sentence is in and translates into the other one, so nobody presses anything. If the other person's language is not known, leave it on "Detect" and it learns it from their first sentence.
 
 - **Live demo:** https://voice-translator-tau.vercel.app (the first load can take up to a minute while the free server wakes up)
-- **Architecture and trade-offs:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
-- **Performance report:** [docs/PERFORMANCE.md](docs/PERFORMANCE.md)
-- **UI/UX notes:** [docs/UI_UX.md](docs/UI_UX.md)
+- [Real-world scenarios and limits](docs/SCENARIOS.md) · [Architecture and technology choices](docs/ARCHITECTURE.md) · [UI/UX notes](docs/UI_UX.md) · [Performance report](docs/PERFORMANCE.md)
 
-## What it does
+## How the assignment is covered
 
-| Requirement | How it is done |
+| Requirement | How |
 |---|---|
-| Browser mic to backend | WebRTC (Pipecat `SmallWebRTCTransport`, `@pipecat-ai/client-js` in the browser) |
-| Streaming speech recognition | Deepgram Nova-3, streaming, English / Hindi / Telugu |
-| Translation | LLM (Groq `gpt-oss-120b` by default, Gemini optional), one sentence at a time, no history |
-| Spoken reply | Edge neural voices (free, no key), streamed to the browser as audio |
-| Two people in one conversation | Each person joins a room code (`?room=CODE`). Each has a full pipeline on the server; the translated voice of A is played to B and the voice of B to A (see `rooms.py`) |
-| Two-way, switch without restart | Language dropdowns send an RTVI `set-languages` message; STT, prompt and voice update live |
-| Interruption (barge-in) | Setting "When I talk over the voice": *Stop and listen* (Pipecat interruption, default) or *Let it finish* (interpreter style: the voice is not cut and your new speech is queued) |
-| Different speakers | "Waiting style": Automatic learns your pace as you speak; Quick, Patient and Speech support (for stutter and long pauses) are fixed; **Translate now** ends a turn by hand |
-| UI | Language selectors, swap button, mic/mute, connection status, listening / translating / speaking indicators, live transcript with original and translation |
-| Failure handling | Mic permission denied or missing, server unreachable, dropped connection, free-tier rate limits: each shows a plain-language message |
-| Secrets | API keys only in environment variables (`.env` locally, Render environment settings when deployed) |
+| Live interpreter between two people | Two browsers join one room code. Each person has a seat with its own pipeline; the translated voice of one seat plays on the other seat's speaker (`conversation.py`) |
+| Voice input from the browser, streamed in real time | WebRTC: `@pipecat-ai/client-js` in the page, Pipecat `SmallWebRTCTransport` on the server |
+| Continuous conversation, handles pauses | Silero VAD; a turn ends after `PAUSE_SECS` (0.7 s) of silence. Words cut off by a continuing speaker are translated with the next words |
+| Speech recognition, 3+ languages | Whisper on Groq by default (free, same key as the translation, detects the language by itself). Soniox (streaming, handles mixed speech such as Hinglish) or Deepgram Nova-3 (one language at a time, direction chosen by hand) can be chosen with `STT_PROVIDER` |
+| Natural translation | Groq `gpt-oss-120b` with an interpreter prompt (keeps meaning, tone, names, numbers) |
+| Voice output, streamed | Cartesia Sonic (streaming). Edge TTS takes over automatically if Cartesia fails or its free credits run out |
+| Source and target language selectors, both directions, switch without restart | One device: "My language" and "Other person's language" selectors; direction follows who speaks (or turn detection off for "I speak" / "They hear" with a swap button). Two devices: you choose yours, the other person's is shown. Changes apply from the next sentence |
+| Barge-in | With the headphones option on, speaking while a translation plays stops it. Without headphones the microphone is closed while the voice plays, so the app does not translate its own voice |
+| UI | Selectors, microphone mute, connection status, live transcript (original and translated), listening / processing / speaking indicators |
+| Failure handling | Microphone blocked or missing, server busy or unreachable, full or invalid room, speech service limit, dropped connection: each shows a plain message |
+| Secrets | API keys only in environment variables |
+| Latency measurement | The server measures every sentence (`LATENCY` log lines, `latency_log.csv`); the page shows the median |
 
 ## Run it on your computer
 
-You need Python 3.12 or 3.13, Node.js 20+, and **headphones** (otherwise the mic hears the translated voice).
+You need Python 3.12 or 3.13, Node.js 20+ and **headphones** (otherwise the microphone hears the translation).
 
-1. Get three free keys (no card needed) and copy `.env.example` to `.env`:
-   - `DEEPGRAM_API_KEY` from console.deepgram.com
-   - `GROQ_API_KEY` from console.groq.com
-   - `HF_TOKEN` (Read) from huggingface.co/settings/tokens. Only needed for public deployments.
+1. Copy `.env.example` to `.env` and fill in the keys (see the file; they have free plans).
 2. Backend:
    ```
    python -m venv .venv
@@ -41,14 +39,14 @@ You need Python 3.12 or 3.13, Node.js 20+, and **headphones** (otherwise the mic
    pip install -r requirements.txt
    python serve.py
    ```
-3. Frontend (second terminal):
+3. Frontend, in a second terminal:
    ```
    cd frontend
    npm install
    npm run build
    npm run preview
    ```
-   Open the address it prints (usually http://localhost:4173) and press **Start**.
+   Open the address it prints and press **Start interpreting**.
 
 ## Tests
 
@@ -56,43 +54,35 @@ You need Python 3.12 or 3.13, Node.js 20+, and **headphones** (otherwise the mic
 pip install -r requirements-dev.txt
 python -m pytest -q
 ```
-The tests run offline. They cover language validation, prompt building, voice selection, turn-taking (pace, joining words, learned tempo, Translate now, queue mode), TURN credential handling, the server-busy gate and the voice retry.
+Offline tests: language validation, prompt, direction detection and learning the other language, closing the microphone while the voice plays, joining cut-off words, the voice fallback (Cartesia
+unreachable, so the backup voice speaks), rooms (two seats, a third person refused), and hand-over of the translated voice
+to the other seat only.
 
 ## Deploying
 
-- **Backend:** a free Render *Web Service* from this repo, runtime Docker (uses the `Dockerfile`). Environment: `PORT=7860`, `DEEPGRAM_API_KEY`, `GROQ_API_KEY`, `HF_TOKEN`. A free UptimeRobot monitor pinging the Render URL every 5 minutes keeps it from sleeping.
-- **Frontend:** Vercel project from this repo, Root Directory `frontend`, preset Vite, environment `VITE_BOT_URL=https://<your-service>.onrender.com`. Only that one variable; never put API keys on the frontend host.
-- Any other Docker host works too; the backend listens on port 7860.
+- **Backend:** a free Render *Web Service* from this repo, runtime Docker. Environment: `PORT=7860`, `DEEPGRAM_API_KEY`,
+  `GROQ_API_KEY`, `HF_TOKEN`, and optionally `CARTESIA_API_KEY` and `CARTESIA_VOICE_ID`. Speech recognition needs nothing more; `STT_PROVIDER` with `SONIOX_API_KEY` or `DEEPGRAM_API_KEY` switches it.
+- **Frontend:** a Vercel project from this repo, Root Directory `frontend`, preset Vite, environment `VITE_BOT_URL=https://<your-service>.onrender.com`.
+  Never put API keys on the frontend host.
 
-## Limits you should know about
+## Limits of the free setup
 
-These come from the free services, not the design:
+- Groq's free plan allows about 100 requests a day, so about 100 translated sentences a day.
+- Cartesia's free plan gives 20,000 characters a month; after that the app falls back to the Edge voice.
+- The free server sleeps when idle and has a small share of one CPU. Each person uses one session, so a public server holds 3 people (one conversation of two plus one more), each for at most 10 minutes.
+- Text sent to a free LLM or speech provider may be used by that provider. Do not translate private information.
 
-- Groq's free plan allows about 100 requests per day, so roughly 100 translated sentences a day. When it runs out the page says so.
-- The TURN relay gives 1 GB per month, which is many hours of voice.
-- Edge voices are free but unofficial, so Microsoft could change them.
-- Free Render services sleep after 15 minutes without traffic (the monitor prevents this) and have a small share of one CPU, which limits audio quality under load. See the performance notes.
-- A public server allows 3 simultaneous sessions of at most 10 minutes (`MAX_SESSIONS`, `MAX_SESSION_SECS`) to protect those quotas. A fourth caller gets a "server is busy" message, and a call that never connects frees its place after 60 seconds.
-- Free-tier text sent to an LLM provider may be used by that provider to improve its products. Do not translate private information.
-
-See [docs/PERFORMANCE.md](docs/PERFORMANCE.md) for measured behaviour and the full list of known limitations.
-
-## Project layout
+## Layout
 
 ```
-bot.py                  Pipecat pipeline and language switching
-rooms.py                Two-person conversations: who hears whose translated voice
-edge_tts_service.py     Free text-to-speech service for Pipecat
-sentence_turn.py        Adaptive end-of-turn logic (pace, joining words, learned tempo)
-gate.py                 Polite "server is busy" answer when all places are taken
-perfmon.py              Logs CPU and event-loop delay to find overload
-turn.py, serve.py       TURN relay credentials and server start
-frontend/               React + Vite web page
-tests/                  Offline unit tests
-scripts/analyze_latency.py   Summarises latency_log.csv
-Dockerfile              Image used by the backend host
+bot.py              the Pipecat pipeline and language switching
+conversation.py     seats and rooms: who hears whose translation, transcript messages, delay measurement
+edge_tts_service.py backup voice (free, no key)
+serve.py            starts the server (and the free TURN relay)
+turn.py             TURN credentials so audio works across networks
+gate.py             "server busy" answer when all places are taken
+frontend/           the page (React, Vite)
+tests/              offline tests
+scripts/            latency summary
+docs/               architecture, UI/UX, performance
 ```
-
-## License
-
-MIT
