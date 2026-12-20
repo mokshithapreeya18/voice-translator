@@ -122,6 +122,7 @@ export default function App() {
   const [roomState, setRoomState] = useState(null);
   const [codeInput, setCodeInput] = useState(urlRoom());
   const [log, dispatch] = useReducer(turns, []);
+  const [soundBlocked, setSoundBlocked] = useState(false);
 
   const clientRef = useRef(null);
   const audioRef = useRef(null);
@@ -149,12 +150,26 @@ export default function App() {
       : { source: l.source, target: l.target, auto: l.auto, headphones: l.headphones };
   };
 
+  // Plays the translated voice. Browsers may refuse to start sound on their own; then the person gets a button,
+  // because a click always allows it. Called again whenever the voice starts, so a refusal is never final.
+  const playVoice = useCallback(() => {
+    const el = audioRef.current;
+    if (!el || !el.srcObject) return;
+    el.muted = false;
+    el.volume = 1;
+    el.play().then(() => setSoundBlocked(false)).catch((e) => {
+      console.warn("The browser did not start the voice:", e);
+      setSoundBlocked(true);
+    });
+  }, []);
+
   const cleanup = useCallback(() => {
     clientRef.current = null;
     clearTimeout(waitTimer.current);
     setPhase("listening");
     setInterim("");
     setRoomState(null);
+    setSoundBlocked(false);
     if (audioRef.current) audioRef.current.srcObject = null;
   }, []);
 
@@ -223,7 +238,7 @@ export default function App() {
         onTrackStarted: (track, participant) => {
           if (track.kind === "audio" && !participant?.local && audioRef.current) {
             audioRef.current.srcObject = new MediaStream([track]);
-            audioRef.current.play().catch(() => {});
+            playVoice();
           }
         },
         onUserStartedSpeaking: () => setPhase("listening"),
@@ -234,7 +249,10 @@ export default function App() {
             waitTimer.current = setTimeout(() => setPhase((p) => (p === "processing" ? "listening" : p)), 9000);
           }
         },
-        onBotStartedSpeaking: () => setPhase("speaking"),
+        onBotStartedSpeaking: () => {
+          setPhase("speaking");
+          playVoice();
+        },
         onBotStoppedSpeaking: () => setPhase("listening"),
       },
     });
@@ -255,7 +273,7 @@ export default function App() {
       cleanup();
       setError(explain(e));
     }
-  }, [cleanup]);
+  }, [cleanup, playVoice]);
 
   const disconnect = useCallback(async () => {
     endedByUser.current = true;
@@ -400,7 +418,7 @@ export default function App() {
               {auto && (
                 <option value="auto">{learned ? `Detected: ${name(learned)}` : "Detect automatically"}</option>
               )}
-              {LANGUAGES.filter((l) => l.code !== source).map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}
+              {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}
             </select>
           </label>
         )}
@@ -435,6 +453,12 @@ export default function App() {
         </section>
       )}
 
+      {soundBlocked && live && (
+        <p className="error" role="alert">
+          Your browser is blocking the translated voice.
+          <button className="sound" onClick={playVoice}>Turn on sound</button>
+        </p>
+      )}
       {error && (
         <p className="error" role="alert">
           {error}
