@@ -1,0 +1,362 @@
+"""Offline tests for seats, rooms and the hand-over of the translated voice."""
+import asyncio
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from pipecat.frames.frames import (  # noqa: E402
+    EndFrame,
+    LLMContextFrame,
+    LLMFullResponseEndFrame,
+    LLMTextFrame,
+    TranscriptionFrame,
+    TTSAudioRawFrame,
+    TTSStartedFrame,
+    UserStartedSpeakingFrame,
+    UserStoppedSpeakingFrame,
+)
+from pipecat.pipeline.pipeline import Pipeline  # noqa: E402
+from pipecat.pipeline.runner import PipelineRunner  # noqa: E402
+from pipecat.pipeline.task import PipelineTask  # noqa: E402
+from pipecat.processors.aggregators.llm_context import LLMContext  # noqa: E402
+from pipecat.processors.frame_processor import FrameProcessor  # noqa: E402
+
+import conversation as c  # noqa: E402
+
+
+def test_room_codes():
+    assert c.clean_code(" ab-12cd ") == "AB12CD"
+    for bad in (None, "", "abc", "toolongcode1", "பாடல்12"):
+        assert c.clean_code(bad) is None
+
+
+def test_two_seats_hear_each_other_and_a_third_is_refused():
+    hub = c.Hub()
+    a, b, third = c.Seat(lang="en"), c.Seat(lang="hi"), c.Seat(lang="te")
+    hub.join("ROOM1", a)
+    assert hub.blocked(a) == "alone"
+    hub.join("ROOM1", b)
+    assert hub.target(a) == "hi" and hub.target(b) == "en"
+    assert hub.state(a)["partner_lang"] == "hi"
+    with pytest.raises(c.RoomFull):
+        hub.join("ROOM1", third)
+    b.lang = "en"
+    assert hub.blocked(a) == "same"
+
+
+def test_leaving_empties_the_room_and_tells_who_is_left():
+    hub = c.Hub()
+    a, b = c.Seat(lang="en"), c.Seat(lang="hi")
+    hub.join("ROOM1", a)
+    hub.join("ROOM1", b)
+    assert hub.leave(a) == [b]
+    assert hub.blocked(b) == "alone"
+    hub.leave(b)
+    assert "ROOM1" not in hub.rooms
+
+
+def test_one_device_target_is_the_chosen_language():
+    hub = c.Hub()
+    seat = c.Seat(lang="en", hears="te")
+    assert hub.target(seat) == "te" and hub.blocked(seat) is None
+    seat.hears = "en"
+    assert hub.blocked(seat) == "same"
+
+
+class Sink(FrameProcessor):
+    def __init__(self):
+        super().__init__()
+        self.audio = 0
+
+    async def process_frame(self, frame, direction):
+        await super().process_frame(frame, direction)
+        if isinstance(frame, TTSAudioRawFrame):
+            self.audio += 1
+        await self.push_frame(frame, direction)
+
+
+def sound():
+    return TTSAudioRawFrame(b"\0\0" * 2400, 24000, 1)
+
+
+async def two_pipelines(hub, a, b, script):
+    """Pipeline per seat: Handoff -> injector -> sink (stands in for the speaker). `script` drives them."""
+    sinks = {a: Sink(), b: Sink()}
+    handoffs, tasks = {}, {}
+    for s in (a, b):
+        handoffs[s] = c.Handoff(s, hub)
+        tasks[s] = PipelineTask(Pipeline([handoffs[s], s.injector, sinks[s]]))
+    runs = [asyncio.create_task(PipelineRunner(handle_sigint=False).run(tasks[s])) for s in (a, b)]
+    await asyncio.sleep(0.3)
+    await script(tasks, sinks)
+    await asyncio.sleep(0.3)
+    for s in (a, b):
+        await tasks[s].queue_frame(EndFrame())
+    await asyncio.gather(*runs)
+    return sinks
+
+
+def test_translated_voice_goes_to_the_other_person_only():
+    hub = c.Hub()
+    a, b = c.Seat(lang="en"), c.Seat(lang="hi")
+    hub.join("ROOM1", a)
+    hub.join("ROOM1", b)
+
+    async def script(tasks, sinks):
+        await tasks[a].queue_frames([TTSStartedFrame(), sound(), sound()])
+
+    sinks = asyncio.run(two_pipelines(hub, a, b, script))
+    assert sinks[b].audio == 2 and sinks[a].audio == 0
+
+
+def test_voice_is_dropped_when_nobody_is_there():
+    hub = c.Hub()
+    a, b = c.Seat(lang="en"), c.Seat(lang="hi")
+    hub.join("ROOM1", a)  # b is not in the room
+
+    async def script(tasks, sinks):
+        await tasks[a].queue_frames([TTSStartedFrame(), sound()])
+
+    sinks = asyncio.run(two_pipelines(hub, a, b, script))
+    assert sinks[a].audio == 0 and sinks[b].audio == 0
+
+
+def test_one_device_voice_comes_back_to_the_speaker():
+    hub = c.Hub()
+    a, b = c.Seat(lang="en", hears="hi"), c.Seat()
+
+    async def script(tasks, sinks):
+        await tasks[a].queue_frames([TTSStartedFrame(), sound()])
+
+    sinks = asyncio.run(two_pipelines(hub, a, b, script))
+    assert sinks[a].audio == 1 and sinks[b].audio == 0
+
+
+def test_listener_who_starts_talking_does_not_hear_the_rest_of_the_sentence():
+    hub = c.Hub()
+    a, b = c.Seat(lang="en"), c.Seat(lang="hi")
+    hub.join("ROOM1", a)
+    hub.join("ROOM1", b)
+
+    async def script(tasks, sinks):
+        await tasks[a].queue_frames([TTSStartedFrame(), sound()])  # heard
+        await asyncio.sleep(0.2)
+        b.talking = True
+        await tasks[a].queue_frames([sound(), sound()])  # dropped: b interrupted
+        await asyncio.sleep(0.2)
+        b.talking = False
+        await tasks[a].queue_frames([sound()])  # still the same interrupted sentence: dropped
+        await asyncio.sleep(0.2)
+        await tasks[a].queue_frames([TTSStartedFrame(), sound()])  # a new sentence plays again
+
+    sinks = asyncio.run(two_pipelines(hub, a, b, script))
+    assert sinks[b].audio == 2
+
+
+def test_delay_runs_from_end_of_speech_to_first_translated_sound():
+    hub = c.Hub()
+    a, b = c.Seat(lang="en"), c.Seat(lang="hi")
+    hub.join("ROOM1", a)
+    hub.join("ROOM1", b)
+    got = []
+
+    async def run():
+        times = iter([10.0] + [12.5] * 20)
+        handoff = c.Handoff(a, hub, on_latency=lambda s: _append(got, s), clock=lambda: next(times))
+        task = PipelineTask(Pipeline([handoff, a.injector]))
+        task_b = PipelineTask(Pipeline([b.injector, Sink()]))
+        runs = [asyncio.create_task(PipelineRunner(handle_sigint=False).run(t)) for t in (task, task_b)]
+        await asyncio.sleep(0.3)
+        await task.queue_frames([UserStoppedSpeakingFrame(), TTSStartedFrame(), sound(), sound()])
+        await asyncio.sleep(0.3)
+        for t in (task, task_b):
+            await t.queue_frame(EndFrame())
+        await asyncio.gather(*runs)
+
+    asyncio.run(run())
+    assert got == [pytest.approx(2.5)]  # reported once, for the first sound only
+
+
+async def _append(lst, value):
+    lst.append(value)
+
+
+def test_pages_get_original_and_translation_with_the_right_owner():
+    hub = c.Hub()
+    a, b = c.Seat(lang="en"), c.Seat(lang="hi")
+    hub.join("ROOM1", a)
+    hub.join("ROOM1", b)
+    got = {a: [], b: []}
+    for s in (a, b):
+        s.notify = (lambda lst: (lambda m: _append(lst, m)))(got[s])
+
+    async def run():
+        heard = c.Narrator(a, hub, "original")
+        said = c.Narrator(a, hub, "translation")
+        for proc in (heard, said):
+            proc.push_frame = lambda *args, **kw: _noop()
+        await heard.process_frame(TranscriptionFrame(text="hello", user_id="u", timestamp="t"), None)
+        await said.process_frame(LLMTextFrame("नमस्ते"), None)
+        await said.process_frame(LLMFullResponseEndFrame(), None)
+
+    asyncio.run(run())
+    assert got[a][0] == {"type": "original", "lang": "en", "text": "hello", "who": "me"}
+    assert got[b][0]["who"] == "peer" and got[b][1] == {"type": "translation", "lang": "hi", "text": "नमस्ते", "who": "peer"}
+    assert got[a][1]["who"] == "me"
+
+
+async def _noop():
+    return None
+
+
+def test_gate_skips_requests_nobody_could_hear():
+    hub = c.Hub()
+    a = c.Seat(lang="en")
+    hub.join("ROOM1", a)  # alone
+    passed = []
+
+    async def run():
+        gate = c.Gate(a, hub)
+
+        async def keep(frame, direction=None):
+            passed.append(frame)
+
+        gate.push_frame = keep
+        await gate.process_frame(LLMContextFrame(LLMContext()), None)
+        hub.join("ROOM1", c.Seat(lang="hi"))
+        await gate.process_frame(LLMContextFrame(LLMContext()), None)
+
+    asyncio.run(run())
+    assert len([f for f in passed if isinstance(f, LLMContextFrame)]) == 1
+
+
+def test_auto_direction_follows_the_language_that_was_spoken():
+    hub = c.Hub()
+    seat = c.Seat(lang="en", hears="hi", auto=True)
+    assert hub.target(seat) == "hi"  # nothing heard yet: language 1 is assumed
+    seat.heard = "en"
+    assert hub.target(seat) == "hi" and hub.blocked(seat) is None
+    seat.heard = "hi"
+    assert hub.target(seat) == "en" and hub.blocked(seat) is None
+    seat.heard = "ta"  # some other language: translated into language 1
+    assert hub.target(seat) == "en"
+
+
+def test_manual_direction_ignores_what_was_detected():
+    hub = c.Hub()
+    seat = c.Seat(lang="en", hears="hi", auto=False)
+    seat.heard = "hi"
+    assert hub.target(seat) == "hi"
+
+
+def test_language_two_is_learned_from_the_first_other_language_speech():
+    hub = c.Hub()
+    seat = c.Seat(lang="en", hears=None, auto=True)
+    assert hub.blocked(seat) == "unknown"  # we speak first: nothing to translate into yet
+
+    async def run():
+        heard = c.Narrator(seat, hub, "original")
+        heard.push_frame = lambda *a, **k: _noop()
+        await heard.process_frame(TranscriptionFrame(text="నమస్తే", user_id="u", timestamp="t", language=c.Language.TE), None)
+
+    asyncio.run(run())
+    assert seat.hears == "te" and seat.heard == "te"
+    assert hub.target(seat) == "en"  # they spoke Telugu: translated for us
+    seat.heard = "en"
+    assert hub.target(seat) == "te"  # we speak: translated into what we learned
+
+
+def test_gate_sets_the_voice_language_for_each_sentence():
+    hub = c.Hub()
+    seat = c.Seat(lang="en", hears="hi", auto=True)
+    pushed = []
+
+    async def run():
+        gate = c.Gate(seat, hub)
+
+        async def keep(frame, direction=None):
+            pushed.append(frame)
+
+        gate.push_frame = keep
+        seat.heard = "en"
+        await gate.process_frame(LLMContextFrame(LLMContext()), None)
+        seat.heard = "hi"
+        await gate.process_frame(LLMContextFrame(LLMContext()), None)
+        await gate.process_frame(LLMContextFrame(LLMContext()), None)  # same direction again: no new voice frame
+
+    asyncio.run(run())
+    voices = [f.delta.language for f in pushed if type(f).__name__ == "TTSUpdateSettingsFrame"]
+    assert voices == [c.Language.HI, c.Language.EN]
+    assert seat.turn_target == "en"
+
+
+def audio(seconds=0.02):
+    from pipecat.frames.frames import InputAudioRawFrame
+
+    return InputAudioRawFrame(audio=b"\x07\x07" * int(16000 * seconds), sample_rate=16000, num_channels=1)
+
+
+def test_microphone_is_closed_while_the_translation_plays_and_open_with_headphones():
+    seat = c.Seat(lang="en")
+    now = [100.0]
+    seen = []
+
+    async def run():
+        gate = c.HalfDuplex(seat, clock=lambda: now[0])
+
+        async def keep(frame, direction=None):
+            seen.append(frame)
+
+        gate.push_frame = keep
+        await gate.process_frame(audio(), None)  # nothing playing: heard as it is
+        seat.playing_until = 102.0
+        await gate.process_frame(audio(), None)  # playing: replaced by silence of the same length
+        now[0] = 102.2
+        await gate.process_frame(audio(), None)  # just after: still closed (tail)
+        now[0] = 103.0
+        await gate.process_frame(audio(), None)  # open again
+        seat.playing_until = 200.0
+        seat.headphones = True
+        await gate.process_frame(audio(), None)  # headphones: never closed
+
+    asyncio.run(run())
+    silent = [set(f.audio) == {0} for f in seen]
+    assert silent == [False, True, True, False, False]
+    assert len({len(f.audio) for f in seen}) == 1
+
+
+def test_playing_time_is_tracked_for_whoever_hears_the_voice():
+    hub = c.Hub()
+    a, b = c.Seat(lang="en"), c.Seat(lang="hi")
+    hub.join("ROOM1", a)
+    hub.join("ROOM1", b)
+
+    async def script(tasks, sinks):
+        await tasks[a].queue_frames([TTSStartedFrame(), sound()])  # 2400 samples at 24 kHz = 0.1 s
+
+    asyncio.run(two_pipelines(hub, a, b, script))
+    assert b.playing_until > 0 and a.playing_until == 0
+
+
+def test_script_tells_the_language_from_the_letters():
+    assert c.script_language("नमस्ते, आप कैसे हैं?") == "hi"
+    assert c.script_language("నమస్తే, ఎలా ఉన్నారు?") == "te"
+    assert c.script_language("Hello, how are you?") == "en"
+    assert c.script_language("मैं office जा रहा हूँ") == "hi"  # Hindi with an English word
+    assert c.script_language("12345 ?!") is None
+
+
+def test_detection_works_when_the_speech_service_does_not_name_the_language():
+    hub = c.Hub()
+    seat = c.Seat(lang="en", hears="hi", auto=True)
+
+    async def run():
+        heard = c.Narrator(seat, hub, "original")
+        heard.push_frame = lambda *a, **k: _noop()
+        await heard.process_frame(TranscriptionFrame(text="मुझे पानी चाहिए", user_id="u", timestamp="t"), None)
+
+    asyncio.run(run())
+    assert seat.heard == "hi" and hub.target(seat) == "en"

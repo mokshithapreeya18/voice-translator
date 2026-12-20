@@ -1,0 +1,132 @@
+"""Offline tests: no network, no API keys."""
+import asyncio
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import bot  # noqa: E402
+
+
+def test_valid_language():
+    assert bot.validate_language("hi") == "hi"
+    assert set(bot.LANGUAGES) == set(bot.SUPPORTED)
+
+
+@pytest.mark.parametrize("code", [None, "", "xx", "fr", 5])
+def test_invalid_language(code):
+    with pytest.raises(ValueError):
+        bot.validate_language(code)
+
+
+def test_prompt_is_language_agnostic_and_blocks_answering():
+    assert "Never answer questions" in bot.SYSTEM_PROMPT
+    assert bot.directive("te") == "Translate into Telugu (Telugu in Telugu script):"
+    assert bot.directive("en").startswith("Translate into English")
+
+
+def test_language_frames_follow_the_target_voice():
+    frames = bot.language_frames("en", "te")
+    assert frames[-1].delta.language == bot.LANGUAGES["te"]["language"]
+    assert frames[-1].reach_inactive_services  # the backup voice must be configured too
+
+
+def _run_latest(frames_texts):
+    """Feed one LLM request per text through LatestOnly and return what each request carried."""
+    from pipecat.frames.frames import LLMContextFrame
+    from pipecat.processors.aggregators.llm_context import LLMContext
+
+    out = []
+
+    async def run():
+        latest = bot.LatestOnly(bot.Seat(lang="en", hears="hi"))
+
+        async def capture(frame, direction=None):
+            if isinstance(frame, LLMContextFrame):
+                out.append(frame.context.messages[-1]["content"])
+
+        latest.push_frame = capture
+        for item in frames_texts:
+            if item == "DELIVERED":
+                latest.delivered()
+                continue
+            ctx = LLMContext()
+            ctx.add_message({"role": "user", "content": item})
+            await latest.process_frame(LLMContextFrame(ctx), None)
+
+    return run, out
+
+
+def test_words_never_heard_are_translated_with_the_next_ones():
+    run, out = _run_latest(["first part,", "second part"])
+    _run(run)
+    assert out == [bot.directive("hi") + "\nfirst part,", bot.directive("hi") + "\nfirst part, second part"]
+
+
+def test_after_a_translation_is_heard_the_next_request_is_fresh():
+    run, out = _run_latest(["first part,", "DELIVERED", "second part"])
+    _run(run)
+    assert out == [bot.directive("hi") + "\nfirst part,", bot.directive("hi") + "\nsecond part"]
+
+
+def _run(factory):
+    asyncio.run(factory())
+
+
+def test_edge_voice_only_without_cartesia_keys(monkeypatch):
+    monkeypatch.delenv("CARTESIA_API_KEY", raising=False)
+    monkeypatch.delenv("CARTESIA_VOICE_ID", raising=False)
+    assert type(bot.build_tts()).__name__ == "EdgeTTSService"
+
+
+def test_cartesia_with_edge_backup_when_keys_exist(monkeypatch):
+    monkeypatch.setenv("CARTESIA_API_KEY", "x")
+    monkeypatch.setenv("CARTESIA_VOICE_ID", "y")
+    assert type(bot.build_tts()).__name__ == "ServiceSwitcher"
+
+
+def test_backup_voice_takes_over_when_cartesia_cannot_connect():
+    from pipecat.frames.frames import EndFrame, TTSAudioRawFrame, TTSSpeakFrame
+    from pipecat.pipeline.pipeline import Pipeline
+    from pipecat.pipeline.service_switcher import ServiceSwitcher, ServiceSwitcherStrategyFailover
+    from pipecat.pipeline.task import PipelineTask
+    from pipecat.pipeline.runner import PipelineRunner
+    from pipecat.services.cartesia.tts import CartesiaTTSService
+    from pipecat.transcriptions.language import Language
+
+    spoken = []
+
+    class FakeBackup(bot.EdgeTTSService):
+        async def run_tts(self, text, context_id=None, **kw):
+            spoken.append(str(self._settings.language))
+            yield TTSAudioRawFrame(b"\0\0" * 2400, 24000, 1)
+
+    async def run():
+        cart = CartesiaTTSService(
+            api_key="bad", url="wss://127.0.0.1:1/x", max_consecutive_zero_audio_contexts=1,
+            settings=CartesiaTTSService.Settings(voice="v", language=Language.HI),
+        )
+        backup = FakeBackup(settings=FakeBackup.Settings(language=Language.HI))
+        switcher = ServiceSwitcher(services=[cart, backup], strategy_type=ServiceSwitcherStrategyFailover)
+        task = PipelineTask(Pipeline([switcher]))
+
+        async def feed():
+            await asyncio.sleep(0.5)
+            await task.queue_frames(bot.language_frames("en", "te")[-1:])
+            await task.queue_frame(TTSSpeakFrame("first sentence."))  # lost: Cartesia is unreachable
+            await asyncio.sleep(6)
+            await task.queue_frame(TTSSpeakFrame("second sentence."))  # spoken by the backup
+            await asyncio.sleep(1.5)
+            await task.queue_frame(EndFrame())
+
+        asyncio.create_task(feed())
+        await asyncio.wait_for(PipelineRunner(handle_sigint=False).run(task), 30)
+
+    asyncio.run(run())
+    assert spoken == ["te"]
+
+
+def test_speech_recognition_defaults_to_the_free_option_that_detects_the_language():
+    assert bot.STT_PROVIDER in ("groq", "soniox", "deepgram")
+    assert bot.AUTO_DETECT == (bot.STT_PROVIDER != "deepgram")
