@@ -458,3 +458,22 @@ def test_narrator_hands_recognised_words_to_the_seat():
 
     asyncio.run(run())
     assert seat.spoken == ["Hello there"] and called == [1]
+
+
+def test_microphone_audio_stops_after_the_turn_detector():
+    from pipecat.frames.frames import InputAudioRawFrame, UserStoppedSpeakingFrame
+
+    out = []
+
+    async def run():
+        drop = c.DropAudio()
+
+        async def capture(frame, direction=None):
+            out.append(frame)
+
+        drop.push_frame = capture
+        await drop.process_frame(InputAudioRawFrame(audio=b"\x00\x00", sample_rate=16000, num_channels=1), None)
+        await drop.process_frame(UserStoppedSpeakingFrame(), None)
+
+    asyncio.run(run())
+    assert [type(f).__name__ for f in out] == ["UserStoppedSpeakingFrame"]
