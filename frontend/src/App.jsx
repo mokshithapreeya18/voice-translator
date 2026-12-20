@@ -133,6 +133,7 @@ export default function App() {
   const [leftNote, setLeftNote] = useState(false);
   const hadPartner = useRef(false);
   const presetFor = useRef("");
+  const linkCode = useRef(urlRoom()); // the code this page was opened with (an invite); a host starts without one
 
   const clientRef = useRef(null);
   const audioRef = useRef(null);
@@ -298,6 +299,12 @@ export default function App() {
     try { await clientRef.current?.disconnect(); } catch { /* ignore */ }
     setConn("disconnected");
     cleanup();
+    // A host who ends the conversation must not reuse the old code next time: the next start makes a new one.
+    if (!linkCode.current && modeRef.current === "room") {
+      roomRef.current = "";
+      setRoom("");
+      try { window.history.replaceState(null, "", "?mode=room"); } catch { /* ignore */ }
+    }
   }, [cleanup]);
 
   const toggleMic = () => {
@@ -615,7 +622,7 @@ export default function App() {
               )}
               <button
                 className="start"
-                onClick={() => (invite?.state === "full" ? startRoom("") : startRoom(roomRef.current || urlRoom() || ""))}
+                onClick={() => (invite?.state === "full" ? startRoom("") : startRoom(linkCode.current || ""))}
                 disabled={busy}
               >
                 {busy
