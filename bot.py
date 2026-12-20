@@ -46,7 +46,7 @@ from edge_tts_service import EdgeTTSService
 from pipecat.transports.base_transport import BaseTransport, TransportParams
 from perfmon import monitor as perf_monitor
 from sentence_turn import DEFAULT_PACE, PACES, SentenceAwareStopStrategy
-from pipecat.turns.user_turn_strategies import UserTurnStrategies
+from pipecat.turns.user_turn_strategies import UserTurnStrategies, default_user_turn_start_strategies
 from pipecat.workers.runner import WorkerRunner
 
 load_dotenv(override=True)
@@ -127,15 +127,40 @@ def unanswered_source_text(messages) -> str | None:
     return merged[-MAX_SOURCE_CHARS:] if merged else None
 
 
+TALKOVER_MODES = ("stop", "queue")
+DEFAULT_TALKOVER = "stop"
+
+
+def validate_talkover(data) -> str:
+    """What happens when the speaker talks during the translation.
+
+    stop:  the translation is cut off at once (barge-in, like a voice assistant).
+    queue: the translation finishes, and what was said meanwhile is translated next (like an interpreter)."""
+    mode = (data or {}).get("talkover", DEFAULT_TALKOVER)
+    return mode if mode in TALKOVER_MODES else DEFAULT_TALKOVER
+
+
+def apply_talkover(start_strategies, mode: str) -> None:
+    """Turn barge-in on ("stop") or off ("queue") for the running call."""
+    for strategy in start_strategies:
+        strategy._enable_interruptions = mode == "stop"  # same switch the constructor sets
+
+
 class KeepOnlyLatestMessage(FrameProcessor):
     """Translation does not need the chat history, so every request carries only what has not been translated
     yet: the newest words plus any earlier words whose translation was cut off before it was heard.
     Small requests are faster and save free-tier token quota."""
 
+    def __init__(self, merge_unanswered=lambda: True, **kwargs):
+        super().__init__(**kwargs)
+        # In "queue" mode nothing is cut off, so earlier words are already being translated: merging them
+        # again would translate them twice.
+        self._merge_unanswered = merge_unanswered
+
     async def process_frame(self, frame, direction):
         await super().process_frame(frame, direction)
         if isinstance(frame, LLMContextFrame) and len(frame.context.messages) > 1:
-            text = unanswered_source_text(frame.context.messages)
+            text = unanswered_source_text(frame.context.messages) if self._merge_unanswered() else None
             if text:
                 frame.context.set_messages([{"role": "user", "content": text}])
             else:
@@ -219,7 +244,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     if LLM_PROVIDER == "groq" and not groq_key:
         raise RuntimeError("GROQ_API_KEY is missing. Check your .env file.")
 
-    state = {"source": DEFAULT_SOURCE, "target": DEFAULT_TARGET, "gender": "unspecified", "pace": DEFAULT_PACE}
+    state = {"source": DEFAULT_SOURCE, "target": DEFAULT_TARGET, "gender": "unspecified", "pace": DEFAULT_PACE, "talkover": DEFAULT_TALKOVER}
 
     stt = DeepgramSTTService(
         api_key=deepgram_key,
@@ -259,13 +284,15 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     )
 
     turn_strategy = SentenceAwareStopStrategy()
+    start_strategies = default_user_turn_start_strategies()
     context = LLMContext()
     user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
         context,
         user_params=LLMUserAggregatorParams(
             vad_analyzer=SileroVADAnalyzer(),
             user_turn_strategies=UserTurnStrategies(
-                stop=[turn_strategy]
+                start=start_strategies,
+                stop=[turn_strategy],
             ),
         ),
     )
@@ -276,7 +303,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             stt,
             TranscriptLogger(),
             user_aggregator,
-            KeepOnlyLatestMessage(),
+            KeepOnlyLatestMessage(merge_unanswered=lambda: state["talkover"] == "stop"),
             llm,
             TranslationLogger(),
             tts,
@@ -327,9 +354,11 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             await rtvi.send_error_response(msg, str(e))
             return
         pace = validate_pace(msg.data)
+        talkover = validate_talkover(msg.data)
         turn_strategy.set_pace(pace)
-        state.update(source=source, target=target, gender=gender, pace=pace)
-        logger.info(f"LANGUAGES: {source} -> {target} (speaker: {gender}, pace: {pace})")
+        apply_talkover(start_strategies, talkover)
+        state.update(source=source, target=target, gender=gender, pace=pace, talkover=talkover)
+        logger.info(f"LANGUAGES: {source} -> {target} (speaker: {gender}, pace: {pace}, talk-over: {talkover})")
         await task.queue_frames(language_frames(source, target, gender))
         await rtvi.send_server_response(msg, dict(state))
 
