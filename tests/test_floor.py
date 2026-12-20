@@ -11,6 +11,8 @@ from pipecat.frames.frames import (  # noqa: E402
     InputAudioRawFrame,
     InterimTranscriptionFrame,
     LLMContextFrame,
+    LLMFullResponseEndFrame,
+    LLMTextFrame,
     TranscriptionFrame,
     TTSAudioRawFrame,
     TTSStartedFrame,
@@ -195,7 +197,8 @@ def test_microphones_close_while_a_translation_plays_on_the_other_device():
     async def run():
         clock, hub, a, b = make_room()
         ga = gate_for(a, hub, clock)
-        b.playing_until = clock() + 3.0  # A's translation is playing at B (maybe right beside A)
+        a.same_room = b.same_room = True  # the two devices are in one room
+        b.playing_until = clock() + 3.0  # A's translation is playing at B, right beside A
         await speak(ga, clock, 20)
         closed_hear = passed(ga)
         clock.tick(3.0)
@@ -443,7 +446,7 @@ def test_the_first_person_can_not_be_cut_off_by_a_replay():
     assert ga.after == 0  # so A has to wait: the replay is not cut into by A
 
 
-def test_only_so_much_is_kept_and_nothing_while_the_own_speaker_plays():
+def test_only_so_much_is_kept_and_nothing_in_the_same_room():
     async def run():
         clock, hub, a, b = make_room()
         told = []
@@ -461,16 +464,27 @@ def test_only_so_much_is_kept_and_nothing_while_the_own_speaker_plays():
         ga2, gb2 = gate_for(a2, hub2, clock2), gate_for(b2, hub2, clock2)
         a2.talking = True
         await speak(ga2, clock2, 5)
-        b2.playing_until = clock2() + 30.0
+        b2.same_room = True  # both devices are in one room: B's microphone also hears A talking
         for _ in range(100):
             await ga2.process_frame(frame(), None)
             await gb2.process_frame(frame(), None)
             clock2.tick()
-        return long_kept, len(gb2._saved), [m["state"] for m in told if m.get("type") == "saved"]
+        # a third room: B is playing A's translation on its speaker, and still B's own words are kept
+        clock3, hub3, a3, b3 = make_room()
+        ga3, gb3 = gate_for(a3, hub3, clock3), gate_for(b3, hub3, clock3)
+        a3.talking = True
+        await speak(ga3, clock3, 5)
+        b3.playing_until = clock3() + 30.0
+        for _ in range(100):
+            await ga3.process_frame(frame(), None)
+            await gb3.process_frame(frame(), None)
+            clock3.tick()
+        return long_kept, len(gb2._saved), len(gb3._saved), [m["state"] for m in told if m.get("type") == "saved"]
 
-    kept, kept_while_playing, states = asyncio.run(run())
+    kept, kept_same_room, kept_while_playing, states = asyncio.run(run())
     assert 11.0 < kept <= c.SAVE_MAX_SECS and states == ["saving", "full"]
-    assert kept_while_playing == 0
+    assert kept_same_room == 0  # same room: nothing is kept
+    assert kept_while_playing > 50  # separate rooms: kept even while the translation plays, headphones or not
 
 
 def test_quiet_while_waiting_saves_nothing():
@@ -555,3 +569,45 @@ def test_a_person_who_dropped_out_can_come_back_while_the_other_is_still_there()
     hub.leave(partner)
     hub.join("ABCD23", again, create=False)
     assert hub.partner(host) is again
+
+
+def test_words_that_repeat_the_translation_just_played_here_are_ignored():
+    async def run():
+        clock, hub, a, b = make_room()
+        # A's translation, spoken on B's device
+        say = c.Narrator(a, hub, "translation")
+
+        async def keep(f, direction=None):
+            pass
+
+        say.push_frame = keep
+        await say.process_frame(LLMTextFrame("I would like some water please"), None)
+        await say.process_frame(LLMFullResponseEndFrame(), None)
+        hear = c.Narrator(b, hub, "original")
+        hear.push_frame = keep
+        await hear.process_frame(TranscriptionFrame("I would like some water please", "u", "t"), None)  # B's microphone heard it back
+        echoed = list(b.spoken)
+        await hear.process_frame(TranscriptionFrame("no thanks I am fine now", "u", "t"), None)  # B's own words
+        clock.t += 100
+        await hear.process_frame(TranscriptionFrame("I would like some water please", "u", "t"), None)  # long afterwards: real
+        return echoed, list(b.spoken)
+
+    echoed, after = asyncio.run(run())
+    assert echoed == []
+    assert after == ["no thanks I am fine now", "I would like some water please"]
+    assert c.echo_overlap("okay", "okay then") == 0.0
+
+
+def test_headphones_and_separate_places_do_not_close_the_microphone():
+    async def run(same_room, partner_headphones):
+        clock, hub, a, b = make_room()
+        a.same_room = same_room
+        b.headphones = partner_headphones
+        ga = gate_for(a, hub, clock)
+        b.playing_until = clock() + 3.0  # a translation is playing on the other device
+        await speak(ga, clock, 20)
+        return passed(ga)
+
+    assert asyncio.run(run(False, False)) == 20  # separate places: the other speaker cannot be heard here
+    assert asyncio.run(run(True, True)) == 20  # same room, but the other person wears headphones
+    assert asyncio.run(run(True, False)) == 0  # same room, speaker audible: closed

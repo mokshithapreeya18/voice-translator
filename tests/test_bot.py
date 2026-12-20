@@ -249,3 +249,48 @@ def test_the_languages_the_page_asks_for_at_start_are_used_when_they_make_sense(
 
 def test_a_missing_body_is_fine():
     assert bot.requested_languages(object()) == (bot.DEFAULT_SOURCE, bot.DEFAULT_TARGET)
+
+
+def test_a_sentence_is_translated_again_on_the_backup_model_when_the_main_one_runs_out():
+    import asyncio
+    from pipecat.frames.frames import ErrorFrame, LLMContextFrame, LLMUpdateSettingsFrame
+    from pipecat.processors.aggregators.llm_context import LLMContext
+    from pipecat.processors.frame_processor import FrameDirection
+    from pipecat.utils.errors import ErrorCategory
+
+    import conversation as conv
+
+    async def run(error):
+        latest = bot.LatestOnly(conv.Seat(lang="en"), backup="backup-model")
+        out = []
+
+        async def keep(f, direction=FrameDirection.DOWNSTREAM):
+            out.append(f)
+
+        latest.push_frame = keep
+        context = LLMContext()
+        context.add_message({"role": "user", "content": "hello there"})
+        await latest.process_frame(LLMContextFrame(context), FrameDirection.DOWNSTREAM)
+        out.clear()
+        await latest.process_frame(error, FrameDirection.UPSTREAM)
+        first = list(out)
+        out.clear()
+        await latest.process_frame(error, FrameDirection.UPSTREAM)  # a second refusal is not handled again
+        return first, list(out)
+
+    first, second = asyncio.run(run(ErrorFrame(error="Error code: 429 rate limit reached", category=ErrorCategory.RATE_LIMIT)))
+    assert isinstance(first[0], LLMUpdateSettingsFrame) and first[0].delta.model == "backup-model"
+    assert isinstance(first[1], LLMContextFrame) and len(first) == 2  # the same sentence, sent again
+    assert second == [] or all(isinstance(f, ErrorFrame) for f in second)
+
+    unrelated, _ = asyncio.run(run(ErrorFrame(error="could not connect", category=ErrorCategory.CONNECTIVITY)))
+    assert unrelated == [] or all(isinstance(f, ErrorFrame) for f in unrelated)  # other failures are left alone
+
+
+def test_calls_start_on_the_backup_model_for_a_while_after_the_main_one_ran_out(monkeypatch):
+    monkeypatch.setattr(bot, "LLM_SWITCH", {"at": None})
+    assert bot.current_model()[0] == bot.GROQ_MODEL
+    bot.LLM_SWITCH["at"] = bot.time.monotonic()
+    assert bot.current_model()[0] == bot.GROQ_BACKUP_MODEL
+    bot.LLM_SWITCH["at"] = bot.time.monotonic() - 7 * 3600
+    assert bot.current_model()[0] == bot.GROQ_MODEL

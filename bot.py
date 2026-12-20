@@ -15,6 +15,7 @@ from array import array
 import csv
 import os
 import statistics
+import re
 import time
 from pathlib import Path
 
@@ -23,7 +24,9 @@ from loguru import logger
 
 from pipecat.audio.vad.silero import SileroVADAnalyzer
 from pipecat.frames.frames import (
+    ErrorFrame,
     LLMContextFrame,
+    LLMUpdateSettingsFrame,
     STTUpdateSettingsFrame,
     TTSUpdateSettingsFrame,
 )
@@ -35,7 +38,7 @@ from pipecat.processors.aggregators.llm_response_universal import (
     LLMContextAggregatorPair,
     LLMUserAggregatorParams,
 )
-from pipecat.processors.frame_processor import FrameProcessor
+from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
 from pipecat.runner.types import RunnerArguments
 from pipecat.runner.utils import create_transport
 from pipecat.services.cartesia.tts import CartesiaTTSService
@@ -59,10 +62,15 @@ MAX_SESSIONS = int(os.getenv("MAX_SESSIONS", "3"))  # protects the free API quot
 MAX_SESSION_SECS = int(os.getenv("MAX_SESSION_SECS", "600"))
 CONNECT_TIMEOUT_SECS = int(os.getenv("CONNECT_TIMEOUT_SECS", "60"))
 GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
+# Used automatically when the main model refuses because its free allowance is used up (each Groq model has its own
+# allowance). Set to "off" to disable.
+GROQ_BACKUP_MODEL = os.getenv("GROQ_BACKUP_MODEL", "openai/gpt-oss-20b")
+BACKUP_HOURS = 6.0  # how long new calls keep using the backup model after the main one ran out
+LLM_SWITCH = {"at": None}
 INDIC_EXTRA_WAIT = float(os.getenv("INDIC_EXTRA_WAIT", "0.65"))  # extra wait after a pause for Hindi and Telugu speakers
 INCOMPLETE_WAIT = float(os.getenv("INCOMPLETE_WAIT", "1.2"))  # extra wait when the words stop in the middle of a sentence
 PAUSE_SECS = float(os.getenv("PAUSE_SECS", "0.7"))  # silence that ends a turn; longer = patient with pauses
-LOG_TRANSCRIPTS = os.getenv("LOG_TRANSCRIPTS", "1") == "1"  # spoken text can be personal: set 0 on a public server
+LOG_TRANSCRIPTS = os.getenv("LOG_TRANSCRIPTS", "0") == "1"  # spoken text can be personal, so it stays out of the logs unless you set 1 while testing
 LATENCY_LOG = Path("latency_log.csv")
 ACTIVE_SESSIONS = 0
 # Speech recognition. "deepgram" streams while the person speaks (the default when its key exists) and listens in one
@@ -223,16 +231,41 @@ class LatestOnly(FrameProcessor):
     the first translation is cut off (barge-in) before anyone heard it, so its words are translated again,
     together with the new ones. `delivered()` is called when a translation starts playing."""
 
-    def __init__(self, seat: Seat):
+    LIMIT = re.compile(r"429|rate.?limit|quota|tokens per day|requests per day|limit reached", re.I)
+
+    def __init__(self, seat: Seat, backup: str | None = None, clock=time.monotonic):
         super().__init__()
         self.seat = seat
         self.pending: list[str] = []
+        self.backup, self.clock = (None if backup in (None, "", "off") else backup), clock
+        self.on_backup = False
+        self._last = None  # the request that is being translated, so it can be sent again on the backup model
+
+    async def _switch_to_backup(self, error) -> bool:
+        """The translation model refused because its free allowance is used up: change to the backup model and send
+        the same request again, so the person does not lose the sentence."""
+        if not self.backup or self.on_backup or self._last is None:
+            return False
+        category = getattr(error, "category", None)
+        limited = getattr(category, "name", "") in ("RATE_LIMIT", "QUOTA") or self.LIMIT.search(
+            f"{getattr(error, 'error', '')} {getattr(error, 'exception', '')}"
+        )
+        if not limited:
+            return False
+        self.on_backup = True
+        LLM_SWITCH["at"] = self.clock()
+        logger.warning(f"The translation model reached its limit; switching to {self.backup} and trying again")
+        await self.push_frame(LLMUpdateSettingsFrame(delta=GroqLLMService.Settings(model=self.backup)))
+        await self.push_frame(self._last)
+        return True
 
     def delivered(self) -> None:
         self.pending.clear()
 
     async def process_frame(self, frame, direction):
         await super().process_frame(frame, direction)
+        if isinstance(frame, ErrorFrame) and direction == FrameDirection.UPSTREAM and await self._switch_to_backup(frame):
+            return  # handled: the sentence is translated again on the backup model
         if isinstance(frame, LLMContextFrame) and frame.context.messages:
             if frame.context.messages[-1].get("role") != "user":
                 return  # a note from the framework, not something a person said: never translate or answer it
@@ -245,7 +278,17 @@ class LatestOnly(FrameProcessor):
                 frame.context.set_messages([{"role": "user", "content": f"{directive(target)}\n<speech>{text}</speech>"}])
                 if LOG_TRANSCRIPTS:
                     logger.info(f"REQUEST TO MODEL: {text}")
+            self._last = frame
         await self.push_frame(frame, direction)
+
+
+def current_model() -> tuple[str, str | None]:
+    """The model a new call starts with: the main one, or the backup for a few hours after the main one ran out."""
+    backup = None if GROQ_BACKUP_MODEL in ("", "off") else GROQ_BACKUP_MODEL
+    at = LLM_SWITCH["at"]
+    if backup and at is not None and time.monotonic() - at < BACKUP_HOURS * 3600:
+        return backup, backup
+    return GROQ_MODEL, backup
 
 
 def llm_settings(model: str):
@@ -312,9 +355,11 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             api_key=os.environ["GROQ_API_KEY"],
             settings=AutoLanguageGroqSTT.Settings(model="whisper-large-v3-turbo", language=None),
         )
-    llm = GroqLLMService(api_key=os.environ["GROQ_API_KEY"], settings=llm_settings(GROQ_MODEL))
+    first_model, backup_model = current_model()
+    llm = GroqLLMService(api_key=os.environ["GROQ_API_KEY"], settings=llm_settings(first_model))
     tts = build_tts(first_target)
-    latest = LatestOnly(seat)
+    latest = LatestOnly(seat, backup=backup_model)
+    latest.on_backup = first_model != GROQ_MODEL
 
     user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
         LLMContext(),
@@ -411,6 +456,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                         raise ValueError("The two languages must be different.")
                 seat.heard = None
             seat.headphones = bool(data.get("headphones", False))
+            seat.same_room = bool(data.get("same_room", False))
             seat.lang = source
         except RoomFull:
             await rtvi.send_error_response(msg, "room_full")

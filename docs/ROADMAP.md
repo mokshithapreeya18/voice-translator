@@ -12,10 +12,7 @@ These are choices I made on purpose to ship a working version on free services, 
   voice on the first clause would save a few hundred milliseconds.
 
 ## Reliability
-- **Backup translation model.** The free translation model allows about 100 sentences a day. The switch is one setting
-  (`GROQ_MODEL`), but an automatic fallback to a second model when the first refuses is not built, because I could not
-  test the failure path honestly.
-- **Automatic reconnect** after a dropped connection (now the person presses Start again).
+- **Check the two newest safety nets on a real run.** The backup translation model, the automatic reconnect and the per-address limit are tested with fake frames and requests only. Nobody has yet watched them work against a real rate limit or a real dropped network.
 - **Alerts** when the speech or translation service reaches its free limit, instead of finding out from a user.
 
 ## Quality

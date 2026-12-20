@@ -9,6 +9,7 @@ the person chooses the target language themselves.
 Frames never leave the server: audio goes from one pipeline to the other inside this process.
 """
 import asyncio
+import re
 import time
 from array import array
 from collections import deque
@@ -53,6 +54,8 @@ KEEPALIVE_SECS = 0.3  # a closed microphone still sends one silent frame this of
 DISCARD_SECS = 2.5  # words recognised this soon after losing the floor belong to speech that lost, and are dropped
 NOISY_AFTER = 4.0  # loud sound that the voice detector never calls speech for this long is treated as noise...
 NOISY_PAUSE = 15.0
+ECHO_MATCH = 0.6  # this share of the words matching the translation just played = the microphone heard its own speaker
+ECHO_WINDOW = 40.0  # seconds after a translation was played during which that check applies
 SAVE_MAX_SECS = 12.0  # most that is kept of what someone says while the other person has the floor
 PREROLL_FRAMES = 10  # the moments just before they were heard speaking, so the first word is not lost  # ...and cannot claim the floor for this long
 
@@ -183,6 +186,15 @@ class Injector(FrameProcessor):
         return True
 
 
+def echo_overlap(heard: str, played: str) -> float:
+    """How much of `heard` is made of words from `played` (0 to 1). Short phrases count as 0: "okay" can be real."""
+    words = re.findall(r"\w+", heard.lower())
+    if len(words) < 3:
+        return 0.0
+    known = set(re.findall(r"\w+", played.lower()))
+    return sum(1 for w in words if w in known) / len(words)
+
+
 @dataclass(eq=False)
 class Seat:
     lang: str = "en"  # the language this person speaks (one device: "language 1")
@@ -205,6 +217,11 @@ class Seat:
     noisy_until: float = 0.0  # loud sound without speech: cannot claim the floor until then
     floor_sent: str | None = None  # the floor state the page was last told: "free", "you" or "them"
     stt_lang: str | None = None  # language the speech recognition is listening for (None: not known)
+    echo_text: str = ""  # the translation just played on this seat's speaker (to recognise it if the microphone hears it back)
+    echo_until: float = 0.0
+    echo_text: str = ""  # the translation just played on this seat's speaker, to recognise it if the microphone hears it back
+    echo_until: float = 0.0
+    same_room: bool = False  # two devices in one room: each microphone also hears the other person, so nothing is kept out of turn
     spoken: list = field(default_factory=list)  # recognised sentences of the current turn, not yet sent to translation
 
 
@@ -358,6 +375,15 @@ class Narrator(FrameProcessor):
             ):
                 logger.info("Ignored words heard while the other person has the floor")
                 return
+            if (
+                isinstance(frame, TranscriptionFrame)
+                and self.seat.room is not None
+                and not self.seat.headphones  # with headphones nothing can be heard back
+                and self.hub.clock() < self.seat.echo_until
+                and echo_overlap(frame.text, self.seat.echo_text) >= ECHO_MATCH
+            ):
+                logger.info("Ignored words that repeat the translation that was just played here (echo)")
+                return
             if isinstance(frame, TranscriptionFrame) and frame.text.strip():
                 text = frame.text.strip()
                 spoken = self.seat.lang
@@ -389,6 +415,9 @@ class Narrator(FrameProcessor):
                 text = "".join(self._parts).strip()
                 self._parts = []
                 if text:
+                    other = self.hub.partner(self.seat) if self.seat.room is not None else None
+                    if other is not None:
+                        other.echo_text, other.echo_until = text, self.hub.clock() + ECHO_WINDOW
                     logger.info(f"TRANSLATED: {text if self.show_text else str(len(text.split())) + ' words'}")
                     await self.hub.publish(
                         self.seat,
@@ -608,11 +637,12 @@ class HalfDuplex(FrameProcessor):
             await self.seat.notify(message)
 
     async def _save(self, frame, now: float):
-        """Keeps what the person says while it is not their turn, to translate it afterwards. Not while their own
-        speaker plays (without headphones the microphone would hear the translation, not them)."""
+        """Keeps what the person says while it is not their turn, to translate it afterwards. The browser's own echo
+        cancellation keeps the translated voice out of the microphone. Two devices in one room cannot do this (each
+        microphone also hears the other person talking), so there nothing is kept."""
         seat = self.seat
         speech = seat.detector.update(frame_peak(frame.audio), now)
-        if not seat.headphones and now < seat.playing_until + ECHO_TAIL_SECS:
+        if seat.same_room:
             self._recent.clear()
             return
         if not speech:
@@ -661,8 +691,8 @@ class HalfDuplex(FrameProcessor):
         closed = None
         if not floor.allows(seat, now):
             closed = "floor"
-        elif partner is not None and now < partner.playing_until + ECHO_TAIL_SECS:
-            closed = "echo"
+        elif partner is not None and seat.same_room and not partner.headphones and now < partner.playing_until + ECHO_TAIL_SECS:
+            closed = "echo"  # only when both devices are in one room and the other person's speaker is audible here
         else:
             speaking = now >= seat.noisy_until and seat.detector.update(frame_peak(frame.audio), now)
             if not speaking:
@@ -706,8 +736,8 @@ class HalfDuplex(FrameProcessor):
                 if not self._closed and self._saved:
                     await self._replay(frame)
                     return
-            if not self.seat.headphones and now < self.seat.playing_until + ECHO_TAIL_SECS:
-                frame = self._silence(frame)
+            if (self.seat.room is None or self.seat.same_room) and not self.seat.headphones and now < self.seat.playing_until + ECHO_TAIL_SECS:
+                frame = self._silence(frame)  # one device (or one room): the microphone would hear the voice that is playing
         await self.push_frame(frame, direction)
 
 

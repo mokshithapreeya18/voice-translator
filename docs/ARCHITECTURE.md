@@ -120,7 +120,7 @@ While a person's microphone is closed because the other person has the floor, th
 seconds, only when the loudness check hears speech, plus a short pre-roll so the first word is not lost). When the floor
 is free the saved audio is played into the same pipeline a little faster than real time (two saved chunks for every live
 one), so it is recognised and translated like anything else, and the person holds the floor while that happens.
-Without headphones nothing is kept while their own speaker plays, because the microphone would only hear that voice.
+This works with or without headphones, because the browser removes the speaker's sound from the microphone (echo cancellation). Two devices in one room cannot work this way (each microphone also hears the other person talking), so the page has a "same room" tick box that turns keeping off.
 The listener also gets the speaker's words as live captions (at most two updates a second), since they cannot hear the
 speaker, only the translation afterwards.
 
@@ -136,3 +136,22 @@ starts a conversation can create a room; a visitor with an old or guessed code i
 disappears when its last person leaves, so an old link stops working. A room holds exactly two people. The host's code is
 not kept in the address bar, so reloading the page makes a new code. There are no accounts or passwords: anyone who has a
 live link can join if they arrive before the invited person.
+
+### Echo guard (two devices)
+Words recognised on a device that repeat (60 % or more of three or more words) the translation just played on that same
+device within 40 s are ignored and logged, so a microphone that hears its own speaker cannot send the translation back to
+the person who said it. On one device the microphone is closed while the voice plays unless the person chooses to be
+interrupted, because the recogniser there listens in the other language and the same text check does not work.
+
+### Real-life matrix (two devices)
+| Situation | What the app does |
+|---|---|
+| Separate places, headphones | Nothing is filtered: microphones stay open, what is said out of turn is kept |
+| Separate places, speakers | The browser's echo cancellation plus the echo guard (text check) keep the translation from being sent back; out-of-turn speech is kept |
+| Same room ("same room" ticked) | Microphones close while the other device's speaker plays, and nothing is kept out of turn, because each microphone also hears the other person |
+
+## Safety nets for the free tier
+
+- **Backup model.** `LatestOnly` remembers the request being translated. If Groq answers with a rate-limit or quota error, it sends an `LLMUpdateSettingsFrame` that changes the model to `GROQ_BACKUP_MODEL`, then sends the same request again. New calls start on the backup for 6 hours afterwards. Tested with simulated errors; a real limit has not been hit.
+- **Reconnect.** The page retries up to 3 times (after 2, 4 and 6 seconds) when a call drops. It does not retry after the 10-minute limit, so a forgotten tab cannot keep using the free allowances. A guest whose host has gone gets "conversation ended" instead of a retry loop.
+- **Per-address limit.** `SessionGate` counts new calls per address (the one the host's proxy added) and answers 429 `too_many_sessions` above `MAX_STARTS_PER_HOUR` (20).

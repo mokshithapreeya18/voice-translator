@@ -119,3 +119,74 @@ def test_room_status_needs_exactly_one_code_and_a_provider():
     for path in ("/room", "/room/", "/room/a/b"):
         _, _, reached, _ = asyncio.run(_call(with_info, "GET", path))
         assert reached, path
+
+
+def test_one_network_address_cannot_start_unlimited_calls():
+    clock = [0.0]
+    make = lambda inner: SessionGate(inner, busy=lambda: False, max_per_hour=2, clock=lambda: clock[0])  # noqa: E731
+
+    async def start(app_headers):
+        sent, reached = [], []
+
+        async def inner(scope, receive, send):
+            reached.append(1)
+            await send({"type": "http.response.start", "status": 204, "headers": []})
+            await send({"type": "http.response.body", "body": b""})
+
+        async def receive():
+            return {"type": "http.request", "body": b"", "more_body": False}
+
+        async def send(m):
+            sent.append(m)
+
+        await app_headers["app"]({"type": "http", "method": "POST", "path": "/start", "headers": app_headers["h"]}, receive, send)
+        return next(m for m in sent if m["type"] == "http.response.start")["status"]
+
+    async def run():
+        async def inner(scope, receive, send):
+            await send({"type": "http.response.start", "status": 204, "headers": []})
+            await send({"type": "http.response.body", "body": b""})
+
+        app = make(inner)
+        me = [(b"x-forwarded-for", b"1.1.1.1, 9.9.9.9")]
+        other = [(b"x-forwarded-for", b"1.1.1.1, 8.8.8.8")]
+        out = [await start({"app": app, "h": me}) for _ in range(3)]
+        out.append(await start({"app": app, "h": other}))  # someone else at the same proxy-added address list
+        clock[0] += 3601
+        out.append(await start({"app": app, "h": me}))  # an hour later
+        return out
+
+    assert asyncio.run(run()) == [204, 204, 429, 204, 204]
+
+
+def test_checking_room_codes_one_after_another_is_slowed_down():
+    clock = [0.0]
+
+    async def run():
+        async def inner(scope, receive, send):
+            await send({"type": "http.response.start", "status": 200, "headers": []})
+            await send({"type": "http.response.body", "body": b"{}"})
+
+        app = SessionGate(inner, busy=lambda: False, max_lookups_per_min=3, clock=lambda: clock[0])
+        out = []
+        for _ in range(5):
+            sent = []
+
+            async def send(m):
+                sent.append(m)
+
+            async def receive():
+                return {"type": "http.request", "body": b"", "more_body": False}
+
+            await app({"type": "http", "method": "GET", "path": "/room/ABCDEF", "headers": [(b"x-forwarded-for", b"5.5.5.5")]}, receive, send)
+            out.append(sent[0]["status"])
+        clock[0] += 61
+        sent = []
+
+        async def send2(m):
+            sent.append(m)
+
+        await app({"type": "http", "method": "GET", "path": "/room/ABCDEF", "headers": [(b"x-forwarded-for", b"5.5.5.5")]}, receive, send2)
+        return out + [sent[0]["status"]]
+
+    assert asyncio.run(run()) == [200, 200, 200, 429, 429, 200]

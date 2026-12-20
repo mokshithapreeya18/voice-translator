@@ -17,7 +17,7 @@ One screen, one column, designed phone first.
    microphone* and *End*.
 7. **Transcript.** Each entry shows (with two devices) who spoke, "You" or "Other person", then what was said, with the language that was heard (grey, with its language) and the translation (larger), plus the delay for that sentence.
    Words still being recognised appear in italics.
-8. **The empty state teaches.** Before the first sentence the transcript area lists the steps, including wearing headphones.
+8. **The empty state teaches.** Before the first sentence the transcript area lists the steps, including how turns work (two devices) or the optional headphones box (one device).
 9. **Errors say what to do.** Microphone blocked, no microphone, server busy, free limit reached, server unreachable (with a note that
    the free server can take a minute to wake up), full or invalid room, connection lost.
 10. **Measured delay.** The page shows the median delay and a Copy button for the performance report.

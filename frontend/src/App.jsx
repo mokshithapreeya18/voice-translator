@@ -6,6 +6,7 @@ import { tr } from "./strings.js";
 // Development only (npm run dev, ?media=wav): skips a browser-library download that the sandbox cannot reach.
 // Removed from the production build.
 const TEST_WAV = import.meta.env.DEV && new URLSearchParams(window.location.search).get("media") === "wav";
+const MAX_RETRIES = 3; // automatic reconnect attempts after a dropped call
 const SESSION_SECS = 600; // the free server ends every session after this long (MAX_SESSION_SECS on the server)
 const BOT_URL = (import.meta.env.VITE_BOT_URL || "http://localhost:7860").replace(/\/$/, "");
 
@@ -80,6 +81,8 @@ function explain(e) {
   if (/room_gone/i.test(msg)) return "This conversation has ended or the link is old. Ask for a new link, or start your own conversation.";
   if (/room_full/i.test(msg)) return "This conversation already has two people. Ask for a new code.";
   if (/room code is not valid/i.test(msg)) return "That code is not valid. Use 4 to 8 letters or numbers.";
+  if (/too_many_sessions/i.test(msg))
+    return "You have started many conversations in the last hour. Please wait a little before starting another one.";
   if (/server_busy|\b503\b|service unavailable/i.test(msg))
     return "The free server is busy with other conversations. Try again in a minute.";
   if (/429|rate.?limit|quota|too many requests/i.test(msg))
@@ -140,6 +143,7 @@ export default function App() {
   const [target, setTarget] = useState("hi"); // one device: the other person's language ("auto" = detect it); with two devices too
   const [auto, setAuto] = useState(false); // one device only: work out from each sentence who is speaking (optional; the fixed direction with a swap button is the default)
   const [headphones, setHeadphones] = useState(false);
+  const [sameRoom, setSameRoom] = useState(false); // two devices in one room
   const [conn, setConn] = useState("idle");
   const [phase, setPhase] = useState("listening");
   const [micOn, setMicOn] = useState(true);
@@ -169,6 +173,11 @@ export default function App() {
   const modeRef = useRef(mode);
   const roomRef = useRef("");
   const endedByUser = useRef(false);
+  const connectedAt = useRef(0);   // when the current call started, to tell a dropped call from the 10-minute limit
+  const retries = useRef(0);       // automatic reconnect attempts since the last good start
+  const connectRef = useRef(null);
+  const retryTimer = useRef(null);
+  const [retrying, setRetrying] = useState(0); // 0 = not reconnecting, otherwise the attempt number
   const waitTimer = useRef(null);
   const idRef = useRef(0);
 
@@ -209,7 +218,7 @@ export default function App() {
   }, [conn]);
   useEffect(() => { document.documentElement.lang = source; document.title = tr(source, "title"); }, [source]);
   const peerLang = roomState?.partner_lang || null;
-  langsRef.current = { source, target, auto, headphones };
+  langsRef.current = { source, target, auto, headphones, sameRoom };
   modeRef.current = mode;
 
   const busy = conn === "connecting";
@@ -219,7 +228,7 @@ export default function App() {
   const settings = (withRoom) => {
     const l = langsRef.current;
     return modeRef.current === "room"
-      ? { source: l.source, headphones: l.headphones, ...(withRoom ? { room: roomRef.current, create: createRef.current } : {}) }
+      ? { source: l.source, headphones: l.headphones, same_room: l.sameRoom, ...(withRoom ? { room: roomRef.current, create: createRef.current } : {}) }
       : { source: l.source, target: l.target, auto: l.auto, headphones: l.headphones };
   };
 
@@ -249,7 +258,8 @@ export default function App() {
     if (audioRef.current) audioRef.current.srcObject = null;
   }, []);
 
-  const connect = useCallback(async () => {
+  const connect = useCallback(async (isRetry = false) => {
+    if (isRetry !== true) { retries.current = 0; setRetrying(0); }
     setError(null);
     setConn("connecting");
     endedByUser.current = false;
@@ -269,16 +279,34 @@ export default function App() {
       enableMic: true,
       enableCam: false,
       callbacks: {
-        onConnected: () => setConn("connected"),
+        onConnected: () => { connectedAt.current = Date.now(); setConn("connected"); },
         onDisconnected: () => {
+          const lived = connectedAt.current ? (Date.now() - connectedAt.current) / 1000 : 0;
+          connectedAt.current = 0;
           setConn("disconnected");
           cleanup();
-          if (!endedByUser.current) setError("The connection was lost. Press Start to continue. Free sessions also end after 10 minutes.");
+          if (endedByUser.current) return;
+          // The free server ends every call after 10 minutes. That is not a drop: do not start another one by itself.
+          if (lived >= SESSION_SECS - 8) {
+            setError(tr(uiLang, "sessionEnded"));
+            return;
+          }
+          if (retries.current < MAX_RETRIES) {
+            retries.current += 1;
+            setRetrying(retries.current);
+            clearTimeout(retryTimer.current);
+            retryTimer.current = setTimeout(() => connectRef.current?.(true), 2000 * retries.current);
+            return;
+          }
+          setRetrying(0);
+          setError(tr(uiLang, "connectionLost"));
         },
         onBotReady: () => {
           setPhase("listening");
           // First message: languages, and the room when there is one. A refused room (full, bad code) ends the call.
           client.sendClientRequest("set-languages", settings(true), 10000).then((res) => {
+            retries.current = 0;
+            setRetrying(0);
             const st = res?.data ?? res;
             if (st && st.auto_available === false && modeRef.current === "solo") {
               // This server cannot tell from speech which language was spoken: fall back to a fixed direction.
@@ -363,9 +391,13 @@ export default function App() {
       setError(explain(e));
     }
   }, [cleanup, playVoice]);
+  connectRef.current = connect;
 
   const disconnect = useCallback(async () => {
     endedByUser.current = true;
+    clearTimeout(retryTimer.current);
+    retries.current = 0;
+    setRetrying(0);
     try { await clientRef.current?.disconnect(); } catch { /* ignore */ }
     setConn("disconnected");
     cleanup();
@@ -401,6 +433,11 @@ export default function App() {
     langsRef.current = { ...langsRef.current, auto: on, target: !on && langsRef.current.target === "auto" ? (source === "hi" ? "en" : "hi") : langsRef.current.target };
     setAuto(on);
     setTarget(langsRef.current.target);
+    send();
+  };
+  const toggleSameRoom = (on) => {
+    langsRef.current = { ...langsRef.current, sameRoom: on };
+    setSameRoom(on);
     send();
   };
   const toggleHeadphones = (on) => {
@@ -570,12 +607,23 @@ export default function App() {
       </section>
 
       <div className="options">
-        <label>
-          <input type="checkbox" checked={headphones} onChange={(e) => toggleHeadphones(e.target.checked)} />
-          {inRoom
-            ? "I'm wearing headphones (what you say while the other person's translation plays is kept, not lost)"
-            : "I'm wearing headphones (lets you interrupt the translation)"}
-        </label>
+        {inRoom ? (
+          <>
+            <label>
+              <input type="checkbox" checked={headphones} onChange={(e) => toggleHeadphones(e.target.checked)} />
+              {t("headphonesRoom")}
+            </label>
+            <label>
+              <input type="checkbox" checked={sameRoom} onChange={(e) => toggleSameRoom(e.target.checked)} />
+              {t("sameRoom")}
+            </label>
+          </>
+        ) : (
+          <label>
+            <input type="checkbox" checked={headphones} onChange={(e) => toggleHeadphones(e.target.checked)} />
+            {t("interrupt")}
+          </label>
+        )}
       </div>
       {!inRoom && live && roomState?.problem === "unknown" && (
         <p className="warn-note">The other person's language is not known yet. Ask them to speak first, or choose their language.</p>
@@ -613,6 +661,7 @@ export default function App() {
       {offline && <p className="error" role="alert">{t("offline")}</p>}
       {!live && !offline && server === "waking" && <p className="warn-note" role="status">{t("waking")}</p>}
       {!live && !offline && server === "down" && <p className="error" role="alert">{t("serverDown")}</p>}
+      {retrying > 0 && conn !== "connected" && <p className="warn-note" role="status">{t("reconnecting", { n: retrying, max: MAX_RETRIES })}</p>}
       {error && (
         <p className="error" role="alert">
           {error}
@@ -659,7 +708,11 @@ export default function App() {
                     <li>{t("soloStep2")}</li>
                   </>
                 )}
-                <li>Headphones are optional. With them on, tick the box above to interrupt a translation by speaking.</li>
+                {inRoom ? (
+                  <li>{t("roomStep3")}</li>
+                ) : (
+                  <li>{t("soloStep3")}</li>
+                )}
               </ol>
             </div>
           ) : (
@@ -676,6 +729,7 @@ export default function App() {
         </div>
       </section>
 
+      {!live && <p className="privacy">{t("privacy")}</p>}
       <footer className="controls">
         {!live ? (
           inRoom ? (

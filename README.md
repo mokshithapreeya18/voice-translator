@@ -78,10 +78,11 @@ and two-device turn-taking (who has the turn, simultaneous starts, noise, what i
 
 ## Limits of the free setup
 
-- Groq's free plan lists 100 requests a day for the translation model (10 a minute), so about 100 translated sentences a day. Testing uses the same allowance as the demo. If it runs out, set `GROQ_MODEL` to another Groq model (each model has its own allowance) and redeploy.
+- Groq's free plan lists 100 requests a day for the translation model (10 a minute), so about 100 translated sentences a day. Testing uses the same allowance as the demo. If it runs out, the app switches by itself to `GROQ_BACKUP_MODEL` (default `openai/gpt-oss-20b`, which has its own allowance) and tries the sentence again; set it to `off` to disable. That switch is tested with simulated errors only, not against a real limit.
+- The page reconnects by itself up to 3 times if a call drops (not after the 10-minute limit). One network address can start at most 20 conversations an hour (`MAX_STARTS_PER_HOUR`).
 - Cartesia's free plan gives 20,000 characters a month; after that the app falls back to the Edge voice.
 - The free server sleeps when idle and has a small share of one CPU. Each person uses one session, so a public server holds 3 people (one conversation of two plus one more), each for at most 10 minutes.
-- Text sent to a free LLM or speech provider may be used by that provider. Do not translate private information.
+- Text sent to a free LLM or speech provider may be used by that provider. The page says so in one line. Do not translate private information.
 
 ## Layout
 
@@ -101,3 +102,11 @@ docs/               architecture, UI/UX, performance
 
 ## Screenshots
 See `docs/screenshots` (the page before a conversation starts) and `docs/UI_UX.md` for the design decisions.
+
+## Security notes
+
+- Keys live only in the server's environment variables. The page holds no key (`VITE_BOT_URL` is just an address). `.env` is in `.gitignore`.
+- A conversation code is 6 random characters from a 32-symbol alphabet (about a billion codes). Only a host can create a room, a room closes when empty, and old links stop working. One network address may start 20 conversations an hour and check 60 codes a minute.
+- Spoken text is kept out of the server logs by default (`LOG_TRANSCRIPTS=0`). Nothing is stored; a conversation exists only in memory while it runs.
+- Set `PIPECAT_ALLOWED_ORIGINS` on the server to your page's address, so other websites cannot use your server from a visitor's browser. This stops browsers only; someone calling the server directly is held back by the limits above.
+- Known gaps: anyone who has a code can join an open room (the code is the only secret, so share the link privately), and a determined attacker with many addresses could still use up the free allowances.

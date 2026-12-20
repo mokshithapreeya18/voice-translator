@@ -2,6 +2,15 @@
 // they speak ("I speak"), so people who cannot read English can still use it. Anything missing falls back to English.
 // The Hindi and Telugu text should be checked by a native speaker.
 const en = {
+  reconnecting: "Connection dropped. Reconnecting… (try {n} of {max})",
+  sessionEnded: "The 10-minute free session ended. Press Start to continue.",
+  connectionLost: "The connection was lost and could not be restored. Press Start to try again.",
+  privacy: "Your voice is sent to Deepgram (speech to text), Groq (translation) and Cartesia (voice) while you talk. Nothing is recorded or kept by this app.",
+  headphonesRoom: "I'm wearing headphones (nothing can be heard back, so nothing is filtered out)",
+  interrupt: "Let me interrupt the translation by speaking (best with headphones, otherwise the microphone may hear the voice)",
+  roomStep3: "While one person speaks, the other microphone is paused. What the other person says meanwhile is kept and translated right after. Headphones are not needed, but they make it cleaner.",
+  soloStep3: "Headphones are optional. With them on, tick the box above to interrupt a translation by speaking.",
+  sameRoom: "We are in the same room (the microphones would copy each other, so what you say out of turn is not kept)",
   waking: "Waking the free server… (up to a minute, only the first time)", serverDown: "The server did not answer. Check your connection, wait a minute and reload.",
   timeLeft: "Time left in this free session: {m}:{s}", timeLow: "Less than a minute left. Press Start again after it ends.",
   title: "Voice Interpreter",
@@ -34,6 +43,15 @@ const en = {
 };
 
 const hi = {
+  reconnecting: "कनेक्शन टूट गया। दोबारा जुड़ रहे हैं… (कोशिश {n}/{max})",
+  sessionEnded: "10 मिनट का मुफ़्त सत्र समाप्त हुआ। जारी रखने के लिए Start दबाएँ।",
+  connectionLost: "कनेक्शन टूट गया और वापस नहीं जुड़ सका। फिर से Start दबाएँ।",
+  privacy: "बोलते समय आपकी आवाज़ Deepgram (आवाज़ से टेक्स्ट), Groq (अनुवाद) और Cartesia (आवाज़) को भेजी जाती है। यह ऐप कुछ भी रिकॉर्ड या सेव नहीं करता।",
+  headphonesRoom: "मैंने हेडफ़ोन पहने हैं (कुछ भी वापस माइक में नहीं जाएगा, इसलिए कुछ छाना नहीं जाता)",
+  interrupt: "बोलकर अनुवाद को बीच में रोकने दें (हेडफ़ोन के साथ सबसे अच्छा, वरना माइक आवाज़ सुन सकता है)",
+  roomStep3: "जब एक व्यक्ति बोलता है, तब दूसरे का माइक रुका रहता है। इस बीच दूसरा जो कहता है वह सेव होता है और तुरंत बाद अनुवाद किया जाता है। हेडफ़ोन ज़रूरी नहीं हैं।",
+  soloStep3: "हेडफ़ोन ज़रूरी नहीं हैं। हेडफ़ोन लगाकर ऊपर का बॉक्स चुनें, तब बोलकर अनुवाद को बीच में रोक सकते हैं।",
+  sameRoom: "हम एक ही कमरे में हैं (माइक एक-दूसरे को सुन लेंगे, इसलिए अपनी बारी से पहले कही बात सेव नहीं होगी)",
   waking: "मुफ़्त सर्वर जाग रहा है… (एक मिनट तक लग सकता है, सिर्फ़ पहली बार)", serverDown: "सर्वर ने जवाब नहीं दिया। कनेक्शन जाँचिए, एक मिनट रुककर पेज फिर से खोलिए।",
   timeLeft: "इस मुफ़्त सत्र में बचा समय: {m}:{s}", timeLow: "एक मिनट से कम बचा है। खत्म होने पर फिर से शुरू करें दबाइए।",
   title: "वॉइस इंटरप्रेटर",
@@ -66,6 +84,15 @@ const hi = {
 };
 
 const te = {
+  reconnecting: "కనెక్షన్ తెగింది. మళ్లీ కనెక్ట్ అవుతోంది… (ప్రయత్నం {n}/{max})",
+  sessionEnded: "10 నిమిషాల ఉచిత సెషన్ ముగిసింది. కొనసాగడానికి Start నొక్కండి.",
+  connectionLost: "కనెక్షన్ తెగింది, తిరిగి కలవలేదు. మళ్లీ Start నొక్కండి.",
+  privacy: "మీరు మాట్లాడుతున్నప్పుడు మీ గొంతు Deepgram (ప్రసంగం నుండి టెక్స్ట్), Groq (అనువాదం), Cartesia (గొంతు)కు పంపబడుతుంది. ఈ యాప్ ఏదీ రికార్డ్ చేయదు, నిల్వ చేయదు.",
+  headphonesRoom: "నేను హెడ్‌ఫోన్‌లు పెట్టుకున్నాను (ఏదీ తిరిగి వినిపించదు, కాబట్టి ఏదీ ఫిల్టర్ కాదు)",
+  interrupt: "మాట్లాడి అనువాదాన్ని మధ్యలో ఆపనివ్వండి (హెడ్‌ఫోన్‌లతో ఉత్తమం, లేకపోతే మైక్ స్వరాన్ని వినవచ్చు)",
+  roomStep3: "ఒకరు మాట్లాడుతున్నప్పుడు అవతలి మైక్ ఆగి ఉంటుంది. ఆ సమయంలో అవతలి వ్యక్తి చెప్పినది భద్రపరచబడి వెంటనే అనువదించబడుతుంది. హెడ్‌ఫోన్లు అవసరం లేదు.",
+  soloStep3: "హెడ్‌ఫోన్లు తప్పనిసరి కాదు. వాటిని పెట్టుకుని పైన ఉన్న బాక్స్‌ను టిక్ చేస్తే, మాట్లాడి అనువాదాన్ని మధ్యలో ఆపవచ్చు.",
+  sameRoom: "మేమిద్దరం ఒకే గదిలో ఉన్నాం (మైక్‌లు ఒకదానివి ఒకటి వింటాయి, కాబట్టి మీ వంతు కాని సమయంలో చెప్పినది భద్రపరచబడదు)",
   waking: "ఉచిత సర్వర్ మేల్కొంటోంది… (ఒక నిమిషం వరకు పట్టవచ్చు, మొదటిసారి మాత్రమే)", serverDown: "సర్వర్ స్పందించలేదు. కనెక్షన్ చూసి, ఒక నిమిషం ఆగి పేజీని మళ్లీ తెరవండి.",
   timeLeft: "ఈ ఉచిత సెషన్‌లో మిగిలిన సమయం: {m}:{s}", timeLow: "ఒక నిమిషం కంటే తక్కువ మిగిలింది. ముగిశాక మళ్లీ ప్రారంభించండి నొక్కండి.",
   title: "వాయిస్ ఇంటర్‌ప్రెటర్",
