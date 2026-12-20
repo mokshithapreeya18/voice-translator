@@ -185,6 +185,9 @@ export default function App() {
   const [interim, setInterim] = useState(PREVIEW === "hearing" ? "Do you have a quiet corner near the" : "");
   const [error, setError] = useState(null);
   const connectedAt = useRef(null);
+  const [health, setHealth] = useState(
+    PREVIEW === "settings" ? { cpu: 94, worst_delay_ms: 310, throttled_ms: 2100, window_ms: 5000, verdict: "struggling" } : null,
+  );
   const [langStatus, setLangStatus] = useState("idle"); // idle | applying | ok | error
   const [slowConnect, setSlowConnect] = useState(PREVIEW === "connecting");
   const [turns, dispatch] = useReducer(turnsReducer, PREVIEW_TURNS);
@@ -223,6 +226,7 @@ export default function App() {
     setPhase("idle");
     setInterim("");
     setLangStatus("idle");
+    setHealth(null);
     if (audioRef.current) audioRef.current.srcObject = null;
     meterRef.current?.style.setProperty("--level", "0");
   }, []);
@@ -275,6 +279,9 @@ export default function App() {
           setError(explainServerError(m));
         },
         onDeviceError: (e) => setError(explainError(e)),
+        onServerMessage: (m) => {
+          if (m?.type === "server-health") setHealth(m);
+        },
         onTrackStarted: (track, participant) => {
           // Play the bot's voice.
           if (track.kind === "audio" && !participant?.local && audioRef.current) {
@@ -650,6 +657,23 @@ export default function App() {
           <legend>My voice (helps with gendered grammar, for example in Hindi)</legend>
           <Choice name="voice" value={gender} onChange={setGender} options={VOICE_CHOICES} />
         </fieldset>
+        <div className="health" aria-live="polite">
+          <h3>Server health</h3>
+          {health ? (
+            <>
+              <p className={`health-verdict ${health.verdict}`}>
+                {health.verdict === "healthy" && "Keeping up. Slow voice is not caused by the server being overloaded."}
+                {health.verdict === "strained" && "Under strain. The voice may stutter now and then."}
+                {health.verdict === "struggling" && "Struggling to keep up. This is what makes the voice slow and crackly."}
+              </p>
+              <p className="health-numbers">
+                Busy: {health.cpu}% of its CPU · worst delay: {health.worst_delay_ms} ms · held back by the free CPU limit: {(health.throttled_ms / 1000).toFixed(1)} s in the last {Math.round(health.window_ms / 1000)} s
+              </p>
+            </>
+          ) : (
+            <p className="health-numbers">Appears here a few seconds after you start a session and talk.</p>
+          )}
+        </div>
         <p className="sheet-note">
           Changes apply right away, also during a session{paceName ? `. Waiting style now: ${paceName}.` : "."}
         </p>
