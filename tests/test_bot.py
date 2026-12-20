@@ -163,3 +163,31 @@ def test_reasoning_effort_only_for_reasoning_models():
 def test_prompt_forbids_replying_to_greetings():
     assert "never ask the speaker to repeat" in bot.SYSTEM_PROMPT.lower()
     assert "<speech>" in bot.SYSTEM_PROMPT
+
+
+def test_framework_notes_are_never_sent_to_the_model():
+    """Regression: Pipecat's "the user said something that was not recognized" note was translated into Hindi."""
+    from pipecat.frames.frames import LLMContextFrame
+    from pipecat.processors.aggregators.llm_context import LLMContext
+
+    out = []
+
+    async def run():
+        latest = bot.LatestOnly(bot.Seat(lang="en", hears="hi"))
+
+        async def capture(frame, direction=None):
+            out.append(frame)
+
+        latest.push_frame = capture
+        ctx = LLMContext()
+        ctx.add_message({"role": "developer", "content": "The user spoke but it was not recognized. Ask them to repeat."})
+        await latest.process_frame(LLMContextFrame(ctx), None)
+
+    asyncio.run(run())
+    assert out == []
+
+
+def test_empty_turn_recovery_is_switched_off():
+    import inspect
+
+    assert "empty_user_turn=None" in inspect.getsource(bot.run_bot)
