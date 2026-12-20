@@ -5,7 +5,7 @@ Each person speaks their own language and hears the other person's words transla
 Hindi and Telugu** in any direction. Two ways to use it:
 
 - **Two devices:** each person opens the page on their own phone or computer and joins the same code.
-- **One device, face to face:** put the phone between two people. Choose the two languages; the swap button changes direction. Optional: tick "Detect who is speaking" (needs the Whisper option) and it works out from each sentence who is speaking.
+- **One device, face to face:** put the phone between two people. Choose the two languages; the swap button changes direction. (Automatic detection of who is speaking exists in the code only for the Whisper option and is not shown in the page, because the live Deepgram setup listens to one language at a time.)
 
 - **Live demo:** https://voice-translator-tau.vercel.app (the first load can take up to a minute while the free server wakes up)
 - [Real-world scenarios and limits](docs/SCENARIOS.md) · [Architecture and technology choices](docs/ARCHITECTURE.md) · [UI/UX notes](docs/UI_UX.md) · [Performance report](docs/PERFORMANCE.md)
@@ -87,3 +87,6 @@ tests/              offline tests (pipeline pieces, rooms, the web layer)
 scripts/            latency summary
 docs/               architecture, UI/UX, performance
 ```
+
+## Screenshots
+See `docs/screenshots` (the page before a conversation starts) and `docs/UI_UX.md` for the design decisions.

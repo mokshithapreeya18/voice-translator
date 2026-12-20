@@ -3,7 +3,7 @@
 One screen, one column, designed phone first.
 
 1. **Choose how you use it.** *One device* (default) or *Two devices*, with one line saying what each means. The choice is locked during a call.
-2. **Languages first.** On one device the two selectors are "My language" and "Other person's language" (English and Hindi by default); a swap button changes direction. An optional tick box *Detect who is speaking* works out the direction from each sentence when the server uses Whisper. Details: "I speak" and "They hear". Names are written in their own script (हिन्दी, తెలుగు). On one device both are
+2. **Languages first.** On one device the two selectors are "My language" and "Other person's language" (English and Hindi by default); a swap button changes direction. (A "detect who is speaking" option was removed from the page: it only works with the Whisper setting, not with the live Deepgram one.) Details: "I speak" and "They hear". Names are written in their own script (हिन्दी, తెలుగు). On one device both are
    selectors with a swap button. With two devices "They hear" is read-only and shows the other person's language, or "Waiting…".
    The two languages can never be the same: choosing one that is already in use swaps the other. If two people pick the same
    language, a warning explains it to both.
@@ -37,3 +37,11 @@ shows "Anyone can speak", "You're speaking" or "Wait. The other person is speaki
 person leaves. The headphones option is hidden in two-device mode.
 In two-device mode the listener sees "They are saying: …" with the other person's words as they arrive, and a person
 who speaks out of turn sees that their words are kept and will be translated right after.
+
+## Page language, offline notice, screenshots
+- The page follows the language the person says they speak ("I speak"): English, Hindi or Telugu, so someone who cannot
+  read English can still use it. Longer help texts and some notes are still English. The Hindi and Telugu wording was
+  written by an AI assistant and should be checked by a native speaker.
+- If the browser goes offline, a notice appears at once, instead of the person waiting for a timeout.
+- Screenshots in `docs/screenshots` show the page before a conversation starts (one device, two devices, and a phone
+  opened from an invite link). Screenshots of a live conversation still need to be taken from the deployed app.

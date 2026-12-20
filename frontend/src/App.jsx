@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { PipecatClient } from "@pipecat-ai/client-js";
 import { SmallWebRTCTransport, WavMediaManager } from "@pipecat-ai/small-webrtc-transport";
+import { tr } from "./strings.js";
 
 // Development only (npm run dev, ?media=wav): skips a browser-library download that the sandbox cannot reach.
 // Removed from the production build.
@@ -31,18 +32,10 @@ const urlWantsRoom = () => {
   try { return new URLSearchParams(window.location.search).get("mode") === "room"; } catch { return false; }
 };
 
-const STATUS = {
-  idle: "Not connected",
-  connecting: "Connecting…",
-  connected: "Connected",
-  disconnected: "Disconnected",
-};
+const PHASES = ["listening", "processing", "speaking"];
 
-const PHASES = [
-  { id: "listening", label: "Listening" },
-  { id: "processing", label: "Processing" },
-  { id: "speaking", label: "Speaking" },
-];
+// The language of the page (what the person says they speak). Read by explain(), which lives outside the component.
+let uiLang = "en";
 
 function explain(e) {
   const name = e?.name || "";
@@ -52,9 +45,9 @@ function explain(e) {
   }
   const msg = String(raw || "");
   if (name === "NotAllowedError" || /permission|denied|not allowed/i.test(msg))
-    return "Microphone access is blocked. Click the lock icon in the address bar, allow the microphone, then press Start again.";
+    return tr(uiLang, "micBlocked");
   if (name === "NotFoundError" || /no (audio|microphone)|requested device not found/i.test(msg))
-    return "No microphone was found. Plug one in or check your system settings, then press Start again.";
+    return tr(uiLang, "noMic");
   if (/room_gone/i.test(msg)) return "This conversation has ended or the link is old. Ask for a new link, or start your own conversation.";
   if (/room_full/i.test(msg)) return "This conversation already has two people. Ask for a new code.";
   if (/room code is not valid/i.test(msg)) return "That code is not valid. Use 4 to 8 letters or numbers.";
@@ -151,6 +144,17 @@ export default function App() {
   const idRef = useRef(0);
 
   const inRoom = mode === "room";
+  uiLang = source;
+  const t = (key, vars) => tr(source, key, vars);
+  const [offline, setOffline] = useState(() => typeof navigator !== "undefined" && navigator.onLine === false);
+  useEffect(() => {
+    const down = () => setOffline(true);
+    const up = () => setOffline(false);
+    window.addEventListener("offline", down);
+    window.addEventListener("online", up);
+    return () => { window.removeEventListener("offline", down); window.removeEventListener("online", up); };
+  }, []);
+  useEffect(() => { document.documentElement.lang = source; document.title = tr(source, "title"); }, [source]);
   const peerLang = roomState?.partner_lang || null;
   langsRef.current = { source, target, auto, headphones };
   modeRef.current = mode;
@@ -452,21 +456,21 @@ export default function App() {
   const partnerLine = !live
     ? null
     : !roomState?.partner
-      ? "Waiting for the other person to join…"
-      : `Connected. The other person speaks ${name(peerLang)}.`;
+      ? t("waitingPartner")
+      : t("connectedPartner", { lang: name(peerLang) });
 
   return (
     <main className="app">
       <header className="top">
-        <h1>Voice Interpreter</h1>
+        <h1>{t("title")}</h1>
         <span className={`status ${conn}`} role="status" aria-live="polite">
           <i aria-hidden="true" />
-          {STATUS[conn]}
+          {t(conn)}
         </span>
       </header>
 
       <div className="modes" role="group" aria-label="How you use it">
-        {[["solo", "One device"], ["room", "Two devices"]].map(([m, label]) => (
+        {[["solo", t("solo")], ["room", t("room")]].map(([m, label]) => (
           <button key={m} className={mode === m ? "on" : ""} aria-pressed={mode === m} onClick={() => pickMode(m)} disabled={live || busy}>
             {label}
           </button>
@@ -482,22 +486,22 @@ export default function App() {
 
       <section className="langs" aria-label="Languages">
         <label>
-          <span>{!inRoom && auto ? "My language" : "I speak"}</span>
+          <span>{t("iSpeak")}</span>
           <select value={source} onChange={(e) => pickSource(e.target.value)}>
             {LANGUAGES.map((l) => <option key={l.code} value={l.code} lang={l.code}>{l.name}</option>)}
           </select>
         </label>
         {inRoom ? <span className="swap-gap" aria-hidden="true">→</span> : auto ? <span className="swap-gap" aria-hidden="true">⇄</span> : (
-          <button className="swap" onClick={swap} aria-label="Swap languages" title="Swap languages">⇄</button>
+          <button className="swap" onClick={swap} aria-label={t("swap")} title={t("swap")}>⇄</button>
         )}
         {inRoom ? (
           <div className="fixed" aria-live="polite">
-            <span>They hear</span>
-            <b lang={peerLang || undefined}>{peerLang ? name(peerLang) : "Waiting…"}</b>
+            <span>{t("theyHear")}</span>
+            <b lang={peerLang || undefined}>{peerLang ? name(peerLang) : t("waiting")}</b>
           </div>
         ) : (
           <label>
-            <span>{auto ? "Other person's language" : "They hear"}</span>
+            <span>{t("theyHear")}</span>
             <select value={target} onChange={(e) => pickTarget(e.target.value)}>
               {auto && (
                 <option value="auto">{learned ? `Detected: ${name(learned)}` : "Detect automatically"}</option>
@@ -509,12 +513,6 @@ export default function App() {
       </section>
 
       <div className="options">
-        {!inRoom && (
-          <label>
-            <input type="checkbox" checked={auto} onChange={(e) => toggleAuto(e.target.checked)} />
-            Detect who is speaking (no buttons needed)
-          </label>
-        )}
         <label>
           <input type="checkbox" checked={headphones} onChange={(e) => toggleHeadphones(e.target.checked)} />
           {inRoom
@@ -529,17 +527,17 @@ export default function App() {
       {inRoom && live && (
         <section className="roombox" aria-label="Conversation code">
           <div>
-            <span>Code</span> <b className="code">{room}</b>
+            <span>{t("code")}</span> <b className="code">{room}</b>
           </div>
-          <button onClick={() => copy("link", inviteLink(room, source))}>{copied === "link" ? "Copied" : "Copy invite link"}</button>
-          <button onClick={share}>Share</button>
+          <button onClick={() => copy("link", inviteLink(room, source))}>{copied === "link" ? t("copied") : t("copyLink")}</button>
+          <button onClick={share}>{t("share")}</button>
           <p aria-live="polite">{partnerLine}</p>
           {roomState?.partner && (
             <p className={`floor ${floor}`} aria-live="polite">
-              {floor === "you" ? "You're speaking. Keep going." : floor === "them" ? "Wait. The other person is speaking." : "Anyone can speak."}
+              {floor === "you" ? t("floorYou") : floor === "them" ? t("floorThem") : t("floorFree")}
             </p>
           )}
-          {roomState?.partner && floor === "them" && caption && <p className="caption">They are saying: {caption}</p>}
+          {roomState?.partner && floor === "them" && caption && <p className="caption">{t("theySaying", { text: caption })}</p>}
           {saved === "saving" && <p className="note">It's their turn, so your microphone is paused. What you said is kept and will be translated right after.</p>}
           {saved === "full" && <p className="note">You spoke for a long time. Only the first 12 seconds are kept.</p>}
           {leftNote && !roomState?.partner && <p className="warn">The other person left. Share the link to invite them again.</p>}
@@ -551,10 +549,11 @@ export default function App() {
 
       {soundBlocked && live && (
         <p className="error" role="alert">
-          Your browser is blocking the translated voice.
-          <button className="sound" onClick={playVoice}>Turn on sound</button>
+          {t("soundBlocked")}
+          <button className="sound" onClick={playVoice}>{t("soundOn")}</button>
         </p>
       )}
+      {offline && <p className="error" role="alert">{t("offline")}</p>}
       {error && (
         <p className="error" role="alert">
           {error}
@@ -565,8 +564,8 @@ export default function App() {
       <section className="stage" aria-label="Conversation">
         <ol className="phases" aria-live="polite">
           {PHASES.map((p) => (
-            <li key={p.id} className={live && phase === p.id ? "on" : ""} aria-current={live && phase === p.id ? "step" : undefined}>
-              {p.label}
+            <li key={p} className={live && phase === p ? "on" : ""} aria-current={live && phase === p ? "step" : undefined}>
+              {t(p)}
             </li>
           ))}
         </ol>
@@ -577,17 +576,17 @@ export default function App() {
               <p>
                 <strong>
                   {inRoom
-                    ? "Talk with someone who speaks another language."
+                    ? t("emptyRoom")
                     : auto
                       ? "Put the phone between you and the other person."
-                      : `Speak in ${name(source)}. Hear it in ${name(target)}.`}
+                      : t("emptySolo", { a: name(source), b: name(target) })}
                 </strong>
               </p>
               <ol>
                 {inRoom ? (
                   <>
-                    <li>Choose your language and press Start. Send the invite link or code to the other person.</li>
-                    <li>They open it, choose their language and press Start. Then you can talk.</li>
+                    <li>{t("roomStep1")}</li>
+                    <li>{t("roomStep2")}</li>
                   </>
                 ) : auto ? (
                   <>
@@ -597,8 +596,8 @@ export default function App() {
                   </>
                 ) : (
                   <>
-                    <li>Press Start and allow the microphone.</li>
-                    <li>Speak, then pause. The translation is spoken and written here. Press ⇄ to reply the other way.</li>
+                    <li>{t("soloStep1")}</li>
+                    <li>{t("soloStep2")}</li>
                   </>
                 )}
                 <li>Headphones are optional. With them on, tick the box above to interrupt a translation by speaking.</li>
@@ -607,7 +606,7 @@ export default function App() {
           ) : (
             log.map((t) => (
               <article className={`turn ${t.who}`} key={t.id}>
-                {inRoom && <p className="who">{t.who === "me" ? "You" : "Other person"}</p>}
+                {inRoom && <p className="who">{t.who === "me" ? tr(source, "you") : tr(source, "other")}</p>}
                 <p className="orig" lang={t.from || undefined}><small lang="en">{name(t.from)}</small>{t.original}</p>
                 <p className="trans" lang={t.to || undefined}><small lang="en">{name(t.to) || "…"}</small>{t.translated || "…"}</p>
                 {t.delay != null && <p className="delay">Translated voice ready {t.delay.toFixed(1)} s after the sentence ended</p>}
@@ -624,7 +623,7 @@ export default function App() {
             <>
               {invite?.state === "waiting" && (
                 <p className="invite" aria-live="polite">
-                  Someone is waiting for you. They speak {name(invite.partner_lang)}. You will speak {name(source)}.
+                  {t("waitingFor", { them: name(invite.partner_lang), me: name(source) })}
                 </p>
               )}
               {invite?.state === "open" && urlRoom() && (
@@ -642,12 +641,12 @@ export default function App() {
                 disabled={busy}
               >
                 {busy
-                  ? "Connecting… (the first start can take a minute)"
-                  : invite?.state === "waiting"
-                    ? "Join conversation"
+                  ? t("connectingLong")
+                  : invite?.state === "waiting" || (linkCode.current && !invite)
+                    ? t("join")
                     : ["full", "open", "invalid"].includes(invite?.state) && urlRoom()
-                      ? "Start a new conversation"
-                      : "Start a conversation"}
+                      ? t("startNew")
+                      : t("startRoom")}
               </button>
               <div className="join">
                 <input
@@ -663,26 +662,26 @@ export default function App() {
             </>
           ) : (
             <button className="start" onClick={connect} disabled={busy}>
-              {busy ? "Connecting… (the first start can take a minute)" : "Start interpreting"}
+              {busy ? t("connectingLong") : t("startSolo")}
             </button>
           )
         ) : (
           <>
             <button className={`mic ${micOn ? "" : "off"}`} onClick={toggleMic}>
-              {micOn ? "Mute microphone" : "Unmute microphone"}
+              {micOn ? t("mute") : t("unmute")}
             </button>
-            <button className="end" onClick={disconnect}>End</button>
+            <button className="end" onClick={disconnect}>{t("end")}</button>
           </>
         )}
         <div className="measure">
           {med == null ? (
-            <span>Delay is measured after the first translated sentence.</span>
+            <span>{t("measureNone")}</span>
           ) : (
             <>
               <span>
-                Median delay <b>{med.toFixed(1)} s</b> over {delays.length} sentence{delays.length === 1 ? "" : "s"}
+                {t("medianDelay", { x: med.toFixed(1), n: delays.length })}
               </span>
-              <button onClick={() => copy("delay", delayText())}>{copied === "delay" ? "Copied" : "Copy results"}</button>
+              <button onClick={() => copy("delay", delayText())}>{copied === "delay" ? t("copied") : t("copyResults")}</button>
             </>
           )}
         </div>
