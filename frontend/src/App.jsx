@@ -98,6 +98,7 @@ export default function App() {
   const [source, setSource] = useState("en");
   const [target, setTarget] = useState("hi");
   const [gender, setGender] = useState("unspecified");
+  const [pace, setPace] = useState("normal"); // how long the app waits before it translates
   const [conn, setConn] = useState("disconnected"); // disconnected | connecting | connected
   const [ready, setReady] = useState(false);
   const [phase, setPhase] = useState("idle");
@@ -257,7 +258,7 @@ export default function App() {
     let cancelled = false;
     setLangStatus("applying");
     client
-      .sendClientRequest("set-languages", { source, target, gender }, 10000)
+      .sendClientRequest("set-languages", { source, target, gender, pace }, 10000)
       .then(() => !cancelled && setLangStatus("ok"))
       .catch((e) => {
         if (cancelled) return;
@@ -267,7 +268,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [ready, source, target, gender]);
+  }, [ready, source, target, gender, pace]);
 
   // Leaving the page ends the call.
   useEffect(() => {
@@ -381,6 +382,15 @@ export default function App() {
               </select>
             </label>
             <small>Helps with gendered grammar, for example in Hindi.</small>
+            <label>
+              Waiting time before it translates
+              <select value={pace} onChange={(e) => setPace(e.target.value)}>
+                <option value="fast">Fast: translates as soon as I pause</option>
+                <option value="normal">Automatic (adapts to you)</option>
+                <option value="patient">Patient: waits through longer pauses</option>
+              </select>
+            </label>
+            <small>Automatic learns how you pause. Pick another only if it cuts you off or feels slow.</small>
           </details>
         </div>
         <p className="langnote" aria-live="polite">
