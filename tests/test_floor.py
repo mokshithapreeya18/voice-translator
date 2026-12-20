@@ -1,5 +1,6 @@
 """Turn-taking with two devices: who may speak, and what happens to the person who may not."""
 import array
+import pytest
 import asyncio
 import sys
 from pathlib import Path
@@ -528,3 +529,29 @@ def test_a_finished_sentence_that_arrives_after_the_stop_is_translated_without_t
 
     assert asyncio.run(run("मुझे पानी चाहिए.")) == 1  # clearly finished: sent after the short wait
     assert asyncio.run(run("मुझे पानी")) == 0  # may continue: still waits for more
+
+
+def test_only_a_host_can_open_a_room_and_old_links_stop_working():
+    hub = c.Hub()
+    visitor, host, partner, late = c.Seat(lang="hi"), c.Seat(lang="en"), c.Seat(lang="hi"), c.Seat(lang="te")
+    with pytest.raises(c.RoomGone):
+        hub.join("ABCD23", visitor, create=False)  # nobody started it: an old or guessed code opens nothing
+    assert "ABCD23" not in hub.rooms
+    hub.join("ABCD23", host, create=True)
+    hub.join("ABCD23", partner, create=False)  # the invited person joins the host's room
+    with pytest.raises(c.RoomFull):
+        hub.join("ABCD23", late, create=False)
+    hub.leave(host)
+    hub.leave(partner)
+    with pytest.raises(c.RoomGone):
+        hub.join("ABCD23", late, create=False)  # everyone left: the link is dead
+
+
+def test_a_person_who_dropped_out_can_come_back_while_the_other_is_still_there():
+    hub = c.Hub()
+    host, partner, again = c.Seat(lang="en"), c.Seat(lang="hi"), c.Seat(lang="hi")
+    hub.join("ABCD23", host)
+    hub.join("ABCD23", partner, create=False)
+    hub.leave(partner)
+    hub.join("ABCD23", again, create=False)
+    assert hub.partner(host) is again

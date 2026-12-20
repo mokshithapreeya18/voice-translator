@@ -89,6 +89,10 @@ class RoomFull(Exception):
     pass
 
 
+class RoomGone(Exception):
+    """The code is not in use: the conversation ended, or the link is old. Only a host creates a room."""
+
+
 def frame_peak(audio: bytes) -> int:
     """The loudest sample in a chunk of 16-bit audio (0 to 32768)."""
     samples = array("h")
@@ -213,7 +217,9 @@ class Hub:
         self.clock = clock
         self.auto_available = False  # set by the app: can it tell from speech which language was spoken?
 
-    def join(self, code: str, seat: Seat) -> None:
+    def join(self, code: str, seat: Seat, create: bool = True) -> None:
+        if not create and not self.rooms.get(code):
+            raise RoomGone(code)  # a visitor cannot open a room with an old or guessed code
         seats = self.rooms.setdefault(code, [])
         if len(seats) >= 2 and seat not in seats:
             raise RoomFull(code)

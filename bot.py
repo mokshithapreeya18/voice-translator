@@ -49,7 +49,7 @@ from pipecat.turns.user_stop.speech_timeout_user_turn_stop_strategy import Speec
 from pipecat.turns.user_turn_strategies import UserTurnStrategies, default_user_turn_start_strategies
 from pipecat.workers.runner import WorkerRunner
 
-from conversation import SUPPORTED, Dispatcher, DropAudio, Gate, Handoff, HalfDuplex, Hub, Narrator, RoomFull, Seat, clean_code
+from conversation import SUPPORTED, Dispatcher, DropAudio, Gate, Handoff, HalfDuplex, Hub, Narrator, RoomFull, RoomGone, Seat, clean_code
 from edge_tts_service import EdgeTTSService
 
 load_dotenv(override=True)
@@ -398,7 +398,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                 code = clean_code(data["room"])
                 if code is None:
                     raise ValueError("That room code is not valid. Use 4 to 8 letters or numbers.")
-                HUB.join(code, seat)
+                HUB.join(code, seat, create=bool(data.get("create", False)))
             if seat.room is None:
                 # One device. The other language is a code, or "auto" (learn it from the first other-language speech).
                 other = data.get("target")
@@ -414,6 +414,9 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             seat.lang = source
         except RoomFull:
             await rtvi.send_error_response(msg, "room_full")
+            return
+        except RoomGone:
+            await rtvi.send_error_response(msg, "room_gone")
             return
         except ValueError as e:
             logger.warning(f"set-languages rejected: {e}")

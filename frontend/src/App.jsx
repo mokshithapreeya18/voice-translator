@@ -55,6 +55,7 @@ function explain(e) {
     return "Microphone access is blocked. Click the lock icon in the address bar, allow the microphone, then press Start again.";
   if (name === "NotFoundError" || /no (audio|microphone)|requested device not found/i.test(msg))
     return "No microphone was found. Plug one in or check your system settings, then press Start again.";
+  if (/room_gone/i.test(msg)) return "This conversation has ended or the link is old. Ask for a new link, or start your own conversation.";
   if (/room_full/i.test(msg)) return "This conversation already has two people. Ask for a new code.";
   if (/room code is not valid/i.test(msg)) return "That code is not valid. Use 4 to 8 letters or numbers.";
   if (/server_busy|\b503\b|service unavailable/i.test(msg))
@@ -136,6 +137,7 @@ export default function App() {
   const captionTimer = useRef(null);
   const hadPartner = useRef(false);
   const presetFor = useRef("");
+  const createRef = useRef(false); // true only for the person who starts a conversation; joining never creates a room
   const linkCode = useRef(urlRoom()); // the code this page was opened with (an invite); a host starts without one
 
   const clientRef = useRef(null);
@@ -160,7 +162,7 @@ export default function App() {
   const settings = (withRoom) => {
     const l = langsRef.current;
     return modeRef.current === "room"
-      ? { source: l.source, headphones: l.headphones, ...(withRoom ? { room: roomRef.current } : {}) }
+      ? { source: l.source, headphones: l.headphones, ...(withRoom ? { room: roomRef.current, create: createRef.current } : {}) }
       : { source: l.source, target: l.target, auto: l.auto, headphones: l.headphones };
   };
 
@@ -314,7 +316,6 @@ export default function App() {
     if (!linkCode.current && modeRef.current === "room") {
       roomRef.current = "";
       setRoom("");
-      try { window.history.replaceState(null, "", "?mode=room"); } catch { /* ignore */ }
     }
   }, [cleanup]);
 
@@ -359,9 +360,10 @@ export default function App() {
   };
   const startRoom = (code) => {
     const c = code || newCode();
+    createRef.current = !code;
     roomRef.current = c;
     setRoom(c);
-    try { window.history.replaceState(null, "", `?room=${c}`); } catch { /* ignore */ }
+    // The host's code is not put in the address bar, so reloading the page never brings the old code back.
     connect();
   };
   const joinWithCode = () => {
@@ -626,7 +628,7 @@ export default function App() {
                 </p>
               )}
               {invite?.state === "open" && urlRoom() && (
-                <p className="invite" aria-live="polite">Nobody is here yet. You will be first, then send the link.</p>
+                <p className="warn" role="alert">This link has expired: that conversation has ended. Ask for a new link, or start your own below.</p>
               )}
               {invite?.state === "full" && (
                 <p className="warn" role="alert">This conversation already has two people. Start a new one below.</p>
@@ -636,14 +638,14 @@ export default function App() {
               )}
               <button
                 className="start"
-                onClick={() => (invite?.state === "full" ? startRoom("") : startRoom(linkCode.current || ""))}
+                onClick={() => (["full", "open", "invalid"].includes(invite?.state) && urlRoom() ? startRoom("") : startRoom(linkCode.current || ""))}
                 disabled={busy}
               >
                 {busy
                   ? "Connecting… (the first start can take a minute)"
                   : invite?.state === "waiting"
                     ? "Join conversation"
-                    : invite?.state === "full"
+                    : ["full", "open", "invalid"].includes(invite?.state) && urlRoom()
                       ? "Start a new conversation"
                       : "Start a conversation"}
               </button>

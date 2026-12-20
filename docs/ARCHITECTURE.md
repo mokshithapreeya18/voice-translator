@@ -129,3 +129,10 @@ A request is sent after the voice detector reports the end of speech plus a shor
 non-English). If the recognised words arrive after the stop and already end a sentence, the same short wait is used
 instead of the long "more words may come" wait (1.1 s). If the words stop in the middle of a sentence the longer waits
 still apply, so a speaker who pauses is not cut in two. A pause longer than about 2.3 s is still translated as two parts.
+
+### Room codes
+A code is 6 random characters (browser secure random, 32 symbols, about a billion combinations). Only the person who
+starts a conversation can create a room; a visitor with an old or guessed code is refused ("room_gone"), and a room
+disappears when its last person leaves, so an old link stops working. A room holds exactly two people. The host's code is
+not kept in the address bar, so reloading the page makes a new code. There are no accounts or passwords: anyone who has a
+live link can join if they arrive before the invited person.
