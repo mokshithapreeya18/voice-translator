@@ -49,7 +49,7 @@ from pipecat.turns.user_stop.speech_timeout_user_turn_stop_strategy import Speec
 from pipecat.turns.user_turn_strategies import UserTurnStrategies, default_user_turn_start_strategies
 from pipecat.workers.runner import WorkerRunner
 
-from conversation import SUPPORTED, Gate, Handoff, HalfDuplex, Hub, Narrator, RoomFull, Seat, clean_code
+from conversation import SUPPORTED, Dispatcher, Gate, Handoff, HalfDuplex, Hub, Narrator, RoomFull, Seat, clean_code
 from edge_tts_service import EdgeTTSService
 
 load_dotenv(override=True)
@@ -320,6 +320,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             stt,
             Narrator(seat, HUB, "original", show_text=LOG_TRANSCRIPTS),
             user_aggregator,
+            Dispatcher(seat, fallback=PAUSE_SECS + 0.4),
             Trace("turn", began),
             Gate(seat, HUB),
             latest,

@@ -8,6 +8,7 @@ the person chooses the target language themselves.
 
 Frames never leave the server: audio goes from one pipeline to the other inside this process.
 """
+import asyncio
 import time
 from dataclasses import dataclass, field
 
@@ -17,6 +18,8 @@ from pipecat.frames.frames import (
     InputAudioRawFrame,
     InterimTranscriptionFrame,
     InterruptionFrame,
+    CancelFrame,
+    EndFrame,
     LLMContextFrame,
     LLMFullResponseEndFrame,
     LLMTextFrame,
@@ -29,6 +32,7 @@ from pipecat.frames.frames import (
     UserStartedSpeakingFrame,
     UserStoppedSpeakingFrame,
 )
+from pipecat.processors.aggregators.llm_context import LLMContext
 from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
 from pipecat.services.settings import TTSSettings
 from pipecat.transcriptions.language import Language
@@ -106,6 +110,8 @@ class Seat:
     injector: Injector = field(default_factory=Injector)
     apply: object = None  # async callable(): point this seat's pipeline at its current language pair
     notify: object = None  # async callable(dict): send a message to this seat's page
+    on_words: object = None  # called when new recognised words are added to `spoken`
+    spoken: list = field(default_factory=list)  # recognised sentences of the current turn, not yet sent to translation
 
 
 class Hub:
@@ -209,6 +215,9 @@ class Narrator(FrameProcessor):
                         self.seat.hears = spoken  # learned the other person's language
                         logger.info(f"Learned the other language: {spoken}")
                 logger.info(f"HEARD ({spoken}): {text if self.show_text else str(len(text.split())) + ' words'}")
+                self.seat.spoken.append(text)
+                if self.seat.on_words:
+                    self.seat.on_words()
                 await self.hub.publish(self.seat, {"type": "original", "lang": spoken, "text": text})
                 if self.seat.room is None and self.seat.auto and self.seat.notify:
                     await self.seat.notify(self.hub.state(self.seat))
@@ -228,6 +237,54 @@ class Narrator(FrameProcessor):
                     )
             elif isinstance(frame, InterruptionFrame):
                 self._parts = []
+        await self.push_frame(frame, direction)
+
+
+class Dispatcher(FrameProcessor):
+    """Decides when a sentence is sent to translation, from the recognised text itself.
+
+    Why: Pipecat's own turn aggregator wipes the recognised words if its voice detector reports "speaking" after the
+    words have already arrived, and on a slow server it does exactly that, so a heard sentence was never translated.
+    Here the words are kept by `Narrator` in `seat.spoken`, and this processor sends them on when either
+      - the voice detector says the person stopped (after a short moment for late words), or
+      - no new words arrived for `fallback` seconds (in case the detector is late or never says so).
+    The aggregator's own request is dropped, so a sentence is never translated twice."""
+
+    def __init__(self, seat: Seat, after_stop: float = 0.25, fallback: float = 1.1, **kwargs):
+        super().__init__(**kwargs)
+        self.seat, self.after_stop, self.fallback = seat, after_stop, fallback
+        self._timer = None
+        seat.on_words = lambda: self._arm(self.fallback)  # restart the "no more words" wait for every new sentence piece
+
+    def _arm(self, delay: float):
+        if self._timer:
+            self._timer.cancel()
+        self._timer = asyncio.get_running_loop().create_task(self._flush_after(delay))
+
+    async def _flush_after(self, delay: float):
+        try:
+            await asyncio.sleep(delay)
+        except asyncio.CancelledError:
+            return
+        await self.flush()
+
+    async def flush(self):
+        text = " ".join(self.seat.spoken).strip()
+        self.seat.spoken.clear()
+        if not text:
+            return
+        context = LLMContext()
+        context.add_message({"role": "user", "content": text})
+        await self.push_frame(LLMContextFrame(context))
+
+    async def process_frame(self, frame, direction):
+        await super().process_frame(frame, direction)
+        if isinstance(frame, LLMContextFrame):
+            return  # replaced by the request this processor builds from the recognised words
+        if isinstance(frame, UserStoppedSpeakingFrame):
+            self._arm(self.after_stop)
+        elif isinstance(frame, (CancelFrame, EndFrame)) and self._timer:
+            self._timer.cancel()
         await self.push_frame(frame, direction)
 
 
