@@ -264,13 +264,18 @@ class Dispatcher(FrameProcessor):
     on the text: if it ends like a finished sentence (. ? ! or the Hindi stop) the translation starts quickly; if it
     ends in the middle (no punctuation) it waits `patience` seconds longer for the rest. If the person starts
     talking again, the pending translation is held back and the new words are joined to the old ones.
+    Hindi and Telugu get a slightly longer wait after a pause (`extra`): their speech recognition reports a sentence
+    in pieces, and people resume a moment after a pause, which cancelled a translation that had already started.
     The aggregator's own request is dropped, so a sentence is never translated twice."""
 
     ENDINGS = (".", "?", "!", "\u0964", "\u2026", "\"", ")")
 
-    def __init__(self, seat: Seat, after_stop: float = 0.25, fallback: float = 1.1, patience: float = 1.2, **kwargs):
+    def __init__(
+        self, seat: Seat, after_stop: float = 0.25, fallback: float = 1.1, patience: float = 1.2, extra: float = 0.0, **kwargs
+    ):
         super().__init__(**kwargs)
         self.seat, self.after_stop, self.fallback, self.patience = seat, after_stop, fallback, patience
+        self.extra = extra  # added to the wait after a pause when the speaker is not speaking English
         self._timer = None
         seat.on_words = lambda: self._arm(self.fallback)  # restart the "no more words" wait for every new piece
 
@@ -309,7 +314,7 @@ class Dispatcher(FrameProcessor):
             if self._timer:
                 self._timer.cancel()  # the speaker is talking again: hold the translation back
         elif isinstance(frame, UserStoppedSpeakingFrame):
-            self._arm(self.after_stop)
+            self._arm(self.after_stop + (self.extra if self.seat.lang != "en" else 0.0))
         elif isinstance(frame, (CancelFrame, EndFrame)) and self._timer:
             self._timer.cancel()
         await self.push_frame(frame, direction)

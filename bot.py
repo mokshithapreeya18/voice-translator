@@ -60,6 +60,7 @@ MAX_SESSIONS = int(os.getenv("MAX_SESSIONS", "3"))  # protects the free API quot
 MAX_SESSION_SECS = int(os.getenv("MAX_SESSION_SECS", "600"))
 CONNECT_TIMEOUT_SECS = int(os.getenv("CONNECT_TIMEOUT_SECS", "60"))
 GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
+INDIC_EXTRA_WAIT = float(os.getenv("INDIC_EXTRA_WAIT", "0.65"))  # extra wait after a pause for Hindi and Telugu speakers
 INCOMPLETE_WAIT = float(os.getenv("INCOMPLETE_WAIT", "1.2"))  # extra wait when the words stop in the middle of a sentence
 PAUSE_SECS = float(os.getenv("PAUSE_SECS", "0.7"))  # silence that ends a turn; longer = patient with pauses
 LOG_TRANSCRIPTS = os.getenv("LOG_TRANSCRIPTS", "1") == "1"  # spoken text can be personal: set 0 on a public server
@@ -334,7 +335,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             Narrator(seat, HUB, "original", show_text=LOG_TRANSCRIPTS),
             user_aggregator,
             DropAudio(),
-            Dispatcher(seat, fallback=PAUSE_SECS + 0.4, patience=INCOMPLETE_WAIT),
+            Dispatcher(seat, fallback=PAUSE_SECS + 0.4, patience=INCOMPLETE_WAIT, extra=INDIC_EXTRA_WAIT),
             Trace("turn", began),
             Gate(seat, HUB),
             latest,
