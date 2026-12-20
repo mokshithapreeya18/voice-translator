@@ -294,6 +294,14 @@ export default function App() {
   const connected = conn === "connected";
   const connecting = conn === "connecting";
   const live = connected && ready;
+  // Ends my turn now, so a slow speaker never has to race the pause detector.
+  const translateNow = () => {
+    try {
+      clientRef.current?.sendClientMessage("translate-now", {});
+    } catch (e) {
+      console.warn("translate-now failed", e);
+    }
+  };
   const native = (code) => LANGUAGES.find((l) => l.code === code)?.native ?? code;
   const orbPhase = !live ? "idle" : phase === "hearing" ? "hearing" : phase;
   const orbLabel = connecting
@@ -366,6 +374,11 @@ export default function App() {
           {live && !micOn && "Tap the circle to unmute."}
         </p>
         <div className="row">
+          {live && micOn && (
+            <button className="link" onClick={translateNow} title="Finished your thought? Translate it right away.">
+              Translate now
+            </button>
+          )}
           {connected && (
             <button className="link" onClick={disconnect}>End session</button>
           )}
@@ -389,9 +402,10 @@ export default function App() {
                 <option value="fast">Fast: translates as soon as I pause</option>
                 <option value="normal">Automatic (adapts to you)</option>
                 <option value="patient">Patient: waits through longer pauses</option>
+                <option value="support">Speech support: for stuttering or very slow speech</option>
               </select>
             </label>
-            <small>Automatic learns how you pause. Pick another only if it cuts you off or feels slow.</small>
+            <small>Automatic learns how fast you talk and how you pause. Speech support waits much longer and ignores repeated sounds. You can always tap Translate now.</small>
             <label>
               When I talk during the translation
               <select value={talkover} onChange={(e) => setTalkover(e.target.value)}>
