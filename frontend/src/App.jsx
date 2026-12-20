@@ -244,12 +244,12 @@ export default function App() {
         onUserStartedSpeaking: () => setPhase("listening"),
         onUserStoppedSpeaking: () => {
           setPhase("processing");
-          if (modeRef.current === "room") {
-            clearTimeout(waitTimer.current);
-            waitTimer.current = setTimeout(() => setPhase((p) => (p === "processing" ? "listening" : p)), 9000);
-          }
+          // If no translated voice ever comes (a failed translation, nothing to hear), do not stay on "Processing".
+          clearTimeout(waitTimer.current);
+          waitTimer.current = setTimeout(() => setPhase((p) => (p === "processing" ? "listening" : p)), 9000);
         },
         onBotStartedSpeaking: () => {
+          clearTimeout(waitTimer.current);
           setPhase("speaking");
           playVoice();
         },
@@ -400,7 +400,7 @@ export default function App() {
         <label>
           <span>{!inRoom && auto ? "My language" : "I speak"}</span>
           <select value={source} onChange={(e) => pickSource(e.target.value)}>
-            {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}
+            {LANGUAGES.map((l) => <option key={l.code} value={l.code} lang={l.code}>{l.name}</option>)}
           </select>
         </label>
         {inRoom ? <span className="swap-gap" aria-hidden="true">→</span> : auto ? <span className="swap-gap" aria-hidden="true">⇄</span> : (
@@ -418,7 +418,7 @@ export default function App() {
               {auto && (
                 <option value="auto">{learned ? `Detected: ${name(learned)}` : "Detect automatically"}</option>
               )}
-              {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}
+              {LANGUAGES.map((l) => <option key={l.code} value={l.code} lang={l.code}>{l.name}</option>)}
             </select>
           </label>
         )}
@@ -475,7 +475,7 @@ export default function App() {
           ))}
         </ol>
 
-        <div className="transcript" ref={listRef}>
+        <div className="transcript" ref={listRef} role="log" aria-live="polite" aria-label="Transcript">
           {log.length === 0 && !interim ? (
             <div className="empty">
               <p>
@@ -512,8 +512,8 @@ export default function App() {
             log.map((t) => (
               <article className={`turn ${t.who}`} key={t.id}>
                 {inRoom && <p className="who">{t.who === "me" ? "You" : "Other person"}</p>}
-                <p className="orig"><small>{name(t.from)}</small>{t.original}</p>
-                <p className="trans"><small>{name(t.to) || "…"}</small>{t.translated || "…"}</p>
+                <p className="orig" lang={t.from || undefined}><small lang="en">{name(t.from)}</small>{t.original}</p>
+                <p className="trans" lang={t.to || undefined}><small lang="en">{name(t.to) || "…"}</small>{t.translated || "…"}</p>
                 {t.delay != null && <p className="delay">Translated voice ready {t.delay.toFixed(1)} s after the sentence ended</p>}
               </article>
             ))
@@ -548,7 +548,7 @@ export default function App() {
           )
         ) : (
           <>
-            <button className={`mic ${micOn ? "" : "off"}`} onClick={toggleMic} aria-pressed={!micOn}>
+            <button className={`mic ${micOn ? "" : "off"}`} onClick={toggleMic}>
               {micOn ? "Mute microphone" : "Unmute microphone"}
             </button>
             <button className="end" onClick={disconnect}>End</button>
