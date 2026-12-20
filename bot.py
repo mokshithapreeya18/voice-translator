@@ -212,6 +212,15 @@ class LatestOnly(FrameProcessor):
         await self.push_frame(frame, direction)
 
 
+def llm_settings(model: str):
+    """Translation model settings. Only the reasoning models (gpt-oss) accept `reasoning_effort`; a plain model such
+    as llama-3.3-70b-versatile rejects it, so it is left out for them. Set GROQ_MODEL to compare speed."""
+    extra = {"reasoning_effort": "low"} if "gpt-oss" in model else {}
+    return GroqLLMService.Settings(
+        model=model, system_instruction=SYSTEM_PROMPT, temperature=0.2, max_tokens=512, **extra
+    )
+
+
 def build_tts():
     """Cartesia is the main voice. Edge TTS (free, no key) is the backup, used automatically if Cartesia fails
     (no key, wrong key, quota used up) so the app still speaks."""
@@ -264,16 +273,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             api_key=os.environ["GROQ_API_KEY"],
             settings=AutoLanguageGroqSTT.Settings(model="whisper-large-v3-turbo", language=None),
         )
-    llm = GroqLLMService(
-        api_key=os.environ["GROQ_API_KEY"],
-        settings=GroqLLMService.Settings(
-            model=GROQ_MODEL,
-            system_instruction=SYSTEM_PROMPT,
-            temperature=0.2,
-            max_tokens=512,
-            reasoning_effort="low",
-        ),
-    )
+    llm = GroqLLMService(api_key=os.environ["GROQ_API_KEY"], settings=llm_settings(GROQ_MODEL))
     tts = build_tts()
     latest = LatestOnly(seat)
 
