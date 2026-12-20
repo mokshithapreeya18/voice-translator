@@ -42,12 +42,17 @@ class SentenceAwareStopStrategy(SpeechTimeoutUserTurnStopStrategy):
         self._user_speech_timeout = self.mid_wait()
 
     def mid_wait(self) -> float:
+        """Raise the wait at once when the speaker was cut off (being cut off is the costly mistake),
+        lower it only after seeing a few of their pauses."""
         p = self._paces[self._pace_name]
-        if self._learn and len(self._gaps) >= 3:
-            ordered = sorted(self._gaps)
-            p90 = ordered[min(len(ordered) - 1, int(0.9 * len(ordered)))]
-            return min(p["cap"], max(p["floor"], 1.25 * p90))
-        return p["mid"]
+        if not (self._learn and self._gaps):
+            return p["mid"]
+        recent_need = 1.25 * max(list(self._gaps)[-2:])
+        if len(self._gaps) < 3:
+            return min(p["cap"], max(p["mid"], recent_need))  # too few pauses seen: only ever raise
+        ordered = sorted(self._gaps)
+        p90 = ordered[min(len(ordered) - 1, int(0.9 * len(ordered)))]
+        return min(p["cap"], max(p["floor"], 1.25 * p90, recent_need))
 
     async def handle_user_turn_stopped(self):
         self._last_turn_text = self._text
