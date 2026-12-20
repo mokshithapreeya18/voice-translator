@@ -5,10 +5,19 @@ Each person speaks their own language and hears the other person's words transla
 Hindi and Telugu** in any direction. Two ways to use it:
 
 - **Two devices:** each person opens the page on their own phone or computer and joins the same code.
-- **One device, face to face:** put the phone between two people. Choose the two languages; the swap button changes direction. (Automatic detection of who is speaking exists in the code only for the Whisper option and is not shown in the page, because the live Deepgram setup listens to one language at a time.)
+- **One device, face to face:** put the phone between two people. Choose the two languages; the swap button changes direction.
 
 - **Live demo:** https://voice-translator-tau.vercel.app (the first load can take up to a minute while the free server wakes up)
 - [Real-world scenarios and limits](docs/SCENARIOS.md) · [Architecture and technology choices](docs/ARCHITECTURE.md) · [UI/UX notes](docs/UI_UX.md) · [Performance report](docs/PERFORMANCE.md)
+
+## Try it in two minutes
+
+1. Open the live demo and wait for the page (the free server can need up to a minute to wake up). Allow the microphone.
+2. **One device:** choose "I speak" English and "They hear" Hindi, press **Start interpreting**, say a sentence, then pause. The translation is spoken and written. Press **⇄** and answer in Hindi.
+3. **Two devices:** choose **Two devices**, press **Start a conversation**, send the invite link to the other device and press **Join conversation** there. The first to speak has the turn; the other microphone is paused until the translation has played, and what they say meanwhile is kept and translated next.
+4. The page follows the language you say you speak (English, Hindi or Telugu).
+
+Headphones are recommended (without them the microphone can hear the translated voice).
 
 ## How the assignment is covered
 
@@ -20,10 +29,10 @@ Hindi and Telugu** in any direction. Two ways to use it:
 | Streaming speech recognition, 3+ languages | Deepgram Nova-3, streamed while the person speaks (English, Hindi, Telugu; one language at a time, switched with the direction). Optional: `STT_PROVIDER=groq` (Whisper, free, detects the language, but not streaming) or `soniox` |
 | Natural translation | Groq `gpt-oss-120b` with an interpreter prompt (keeps meaning, tone, names, numbers) |
 | Voice output, streamed | Cartesia Sonic (streaming). Edge TTS takes over automatically if Cartesia fails or its free credits run out |
-| Source and target language selectors, both directions, switch without restart | One device: "My language" and "Other person's language" selectors; direction follows who speaks (or turn detection off for "I speak" / "They hear" with a swap button). Two devices: you choose yours, the other person's is shown. Changes apply from the next sentence |
+| Source and target language selectors, both directions, switch without restart | One device: "I speak" and "They hear" selectors with a swap button. Two devices: you choose yours, the other person's is shown. Changes apply from the next sentence |
 | Barge-in | With the headphones option on, speaking while a translation plays stops it. Without headphones the microphone is closed while the voice plays, so the app does not translate its own voice |
 | UI | Selectors, microphone mute, connection status, live transcript (original and translated), listening / processing / speaking indicators |
-| Failure handling | Microphone blocked or missing, server busy or unreachable, full or invalid room, speech service limit, dropped connection: each shows a plain message |
+| Failure handling | Microphone blocked or missing, browser offline, server busy or unreachable, full, expired or invalid room, speech service limit, dropped connection: each shows a plain message |
 | Secrets | API keys only in environment variables |
 | Latency measurement | The server measures every sentence (`LATENCY` log lines, `latency_log.csv`); the page shows the median |
 
@@ -54,9 +63,11 @@ You need Python 3.12 or 3.13, Node.js 20+ and **headphones** (otherwise the micr
 pip install -r requirements-dev.txt
 python -m pytest -q
 ```
-Offline tests: the landing page, health check and "server busy" answer, language validation, prompt, direction detection and learning the other language, closing the microphone while the voice plays, joining cut-off words, the voice fallback (Cartesia
-unreachable, so the backup voice speaks), rooms (two seats, a third person refused), and hand-over of the translated voice
-to the other seat only.
+Offline tests (no keys or network needed): the landing page, health check, room status and "server busy" answer; language
+validation and prompt; closing the microphone while the voice plays; joining cut-off words and the wait before a
+translation is sent; the voice fallback (Cartesia unreachable, so the backup voice speaks); rooms (two seats, a third
+person refused, only a host can create a room, old links expire); hand-over of the translated voice to the other seat only;
+and two-device turn-taking (who has the turn, simultaneous starts, noise, what is said out of turn being kept).
 
 ## Deploying
 
@@ -67,7 +78,7 @@ to the other seat only.
 
 ## Limits of the free setup
 
-- Groq's free plan lists 100 requests a day for the translation model (10 a minute), so about 100 translated sentences a day. Testing uses the same allowance as the demo.
+- Groq's free plan lists 100 requests a day for the translation model (10 a minute), so about 100 translated sentences a day. Testing uses the same allowance as the demo. If it runs out, set `GROQ_MODEL` to another Groq model (each model has its own allowance) and redeploy.
 - Cartesia's free plan gives 20,000 characters a month; after that the app falls back to the Edge voice.
 - The free server sleeps when idle and has a small share of one CPU. Each person uses one session, so a public server holds 3 people (one conversation of two plus one more), each for at most 10 minutes.
 - Text sent to a free LLM or speech provider may be used by that provider. Do not translate private information.
