@@ -45,7 +45,7 @@ from pipecat.services.groq.llm import GroqLLMService
 from edge_tts_service import EdgeTTSService
 from pipecat.transports.base_transport import BaseTransport, TransportParams
 from perfmon import monitor as perf_monitor
-from sentence_turn import DEFAULT_PACE, PACES, SentenceAwareStopStrategy
+from sentence_turn import DEFAULT_PACE, PACES, SentenceAwareStopStrategy, ends_sentence
 from pipecat.turns.user_turn_strategies import UserTurnStrategies, default_user_turn_start_strategies
 from pipecat.workers.runner import WorkerRunner
 
@@ -55,6 +55,8 @@ load_dotenv(override=True)
 # Limits for a public deployment (protects the free API quotas). Override with environment variables.
 MAX_SESSIONS = int(os.getenv("MAX_SESSIONS", "3"))
 MAX_SESSION_SECS = int(os.getenv("MAX_SESSION_SECS", "600"))
+# A browser that never finishes connecting (blocked network, closed tab) must not hold a slot for 10 minutes.
+CONNECT_TIMEOUT_SECS = int(os.getenv("CONNECT_TIMEOUT_SECS", "60"))
 ACTIVE_SESSIONS = 0
 
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "groq")  # "groq" (fast, 100 requests/day free) or "gemini"
@@ -234,12 +236,24 @@ def validate_languages(data) -> tuple:
     return source, target, gender
 
 
+def describe_heard(text: str) -> str:
+    """What the log says about a heard sentence when the words themselves must stay private:
+    only how many words there were and how it ended (the ending decides when the turn is closed)."""
+    stripped = text.strip()
+    words = len(stripped.split())
+    last = stripped[-1:] or "(nothing)"
+    kind = "a sentence end" if ends_sentence(stripped) else "no sentence end"
+    return f"{words} words, last character {last!r} ({kind})"
+
+
 class TranscriptLogger(FrameProcessor):
     async def process_frame(self, frame, direction: FrameDirection):
         await super().process_frame(frame, direction)
         if isinstance(frame, TranscriptionFrame):
             if LOG_TRANSCRIPTS:
                 logger.info(f"HEARD: {frame.text}")
+            else:
+                logger.info(f"HEARD: {describe_heard(frame.text)}")
         elif isinstance(frame, InterimTranscriptionFrame):
             if LOG_TRANSCRIPTS:
                 logger.debug(f"hearing...: {frame.text}")
@@ -397,9 +411,12 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         await task.queue_frames(language_frames(source, target, gender, support=(pace == "support")))
         await rtvi.send_server_response(msg, dict(state))
 
+    connected = asyncio.Event()
+
     @transport.event_handler("on_client_connected")
     async def on_client_connected(transport, client):
         logger.info("Client connected")
+        connected.set()
 
     @transport.event_handler("on_client_disconnected")
     async def on_client_disconnected(transport, client):
@@ -419,11 +436,20 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         logger.warning(f"Session reached the {MAX_SESSION_SECS}s limit, ending it")
         await task.cancel()
 
+    async def connect_watch():
+        try:
+            await asyncio.wait_for(connected.wait(), CONNECT_TIMEOUT_SECS)
+        except asyncio.TimeoutError:
+            logger.warning(f"Nobody connected within {CONNECT_TIMEOUT_SECS}s, freeing the slot")
+            await task.cancel()
+
     timer = asyncio.create_task(session_timer())
+    watch = asyncio.create_task(connect_watch())
     try:
         await runner.run(task)
     finally:
         timer.cancel()
+        watch.cancel()
 
 
 def _log_connection_diagnostics(runner_args) -> None:

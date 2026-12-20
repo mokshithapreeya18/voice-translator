@@ -55,16 +55,32 @@ class EdgeTTSService(TTSService):
     def _voice_for_current_language(self) -> str:
         return VOICES.get(_lang_prefix(self._settings.language), VOICES["en"])
 
+    async def _fetch_mp3(self, text: str, voice: str) -> bytes:
+        """Ask Edge for the sentence. The library already retries a dropped socket twice; one more try
+        here covers the other short failures (a refused handshake, a half-sent answer) that clear up in seconds."""
+        last_error = None
+        for attempt in range(2):
+            mp3 = bytearray()
+            try:
+                async for chunk in edge_tts.Communicate(text, voice).stream():
+                    if chunk["type"] == "audio":
+                        mp3.extend(chunk["data"])
+                if mp3:
+                    return bytes(mp3)
+                last_error = RuntimeError("no audio came back")
+            except Exception as e:  # network and service errors of every kind
+                last_error = e
+            logger.warning(f"{self}: voice request failed ({last_error}), attempt {attempt + 1} of 2")
+            await asyncio.sleep(0.4)
+        raise last_error
+
     @traced_tts
     async def run_tts(self, text: str, context_id: str) -> AsyncGenerator[Frame, None]:
         voice = self._voice_for_current_language()
         logger.debug(f"{self}: speaking [{text}] with {voice}")
         try:
             await self.start_tts_usage_metrics(text)
-            mp3 = bytearray()
-            async for chunk in edge_tts.Communicate(text, voice).stream():
-                if chunk["type"] == "audio":
-                    mp3.extend(chunk["data"])
+            mp3 = await self._fetch_mp3(text, voice)
             if not mp3:
                 yield ErrorFrame(error=f"Edge TTS returned no audio for voice {voice}")
                 return

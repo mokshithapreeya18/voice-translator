@@ -33,8 +33,13 @@ setup_ice()
 install_relay_retry()
 install_credential_refresh()
 
+import bot as bot_module  # noqa: E402
 from bot import bot  # noqa: E402,F401  (the runner looks for bot() in this module)
-from pipecat.runner.run import main  # noqa: E402
+from gate import SessionGate  # noqa: E402
+from pipecat.runner.run import app, main  # noqa: E402
+
+# Added now, so the runner's CORS layer (added later, therefore outside this one) also covers the 503.
+app.add_middleware(SessionGate, busy=lambda: bot_module.ACTIVE_SESSIONS >= bot_module.MAX_SESSIONS)
 
 if __name__ == "__main__":
     main()
