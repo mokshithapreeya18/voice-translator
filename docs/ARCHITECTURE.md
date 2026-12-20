@@ -70,11 +70,15 @@ Both were tested at unit level and manually; see PERFORMANCE.md for what has bee
 | Speech recognition | Deepgram Nova-3, one language chosen by the user | Deepgram `multi` auto-detect | `multi` does not include Telugu and mis-heard short English words as Telugu script. Using the selector is more accurate but means the user must pick the language. |
 | Translation | Groq `gpt-oss-120b`, no history | Gemini Flash-Lite | Faster in testing. Gemini's free tier ran out quickly. Groq's free tier is 100 requests/day, which limits how many sentences can be translated. `LLM_PROVIDER=gemini` switches back. |
 | Context | Only the latest sentence is sent | Full conversation | Translation does not need history. Keeps requests small and fast, and protects the 8k tokens/minute free limit. Cost: pronouns that depend on an earlier sentence can be translated less well. |
-| Voice | Edge neural voices via `edge-tts` | Gemini TTS, OpenAI TTS | Gemini TTS hit its free quota (HTTP 429) during testing. Edge voices cover all three languages with no key. Cost: unofficial service, and each sentence is synthesised fully before playback, adding delay. |
+| Voice | Edge neural voices via `edge-tts` | Gemini TTS, OpenAI TTS | Gemini TTS hit its free quota (HTTP 429) during testing. Edge voices cover all three languages with no key. Cost: unofficial service. Audio is decoded as it streams in, so playback starts early. |
 | Turn ending | VAD + adaptive, sentence-aware wait | Fixed timeout, Pipecat Smart Turn, LLM completeness check | See the turn-taking section. Cost: the wait is a heuristic; a very long mid-sentence pause can still split a sentence (use Speech support or Translate now). |
 | Transport | SmallWebRTC + free TURN relay | Daily, LiveKit Cloud, WebSocket | Daily's API requires a payment method. A WebSocket would not meet the WebRTC requirement. Cost: Pipecat documents SmallWebRTC as less proven across networks than Daily. |
 | Hosting | Render free Docker service + Netlify static frontend | Hugging Face Space, Railway, Oracle VM, Cloudflare | Needs no card. Cost: sleeps when idle (an uptime monitor pings it), about 0.1 CPU and 512 MB, and UDP may be blocked so a TURN relay is used. |
 | Relay credentials | Free relay from a Hugging Face service, refreshed every 5 minutes | Fixed credentials | Short-lived credentials made connections stall; refreshing fixed it. Cost: depends on that free service. |
+
+## Finding out why the voice is slow
+
+`perfmon.py` measures CPU use, how late the server's event loop runs, and how long the host's CPU limit held the process back. Every few seconds it writes a `PERF` log line and sends the same numbers to the page (an RTVI server message). The Settings sheet shows them as **Server health**: healthy, strained or struggling. If it says struggling, the host is too small for the audio work; if it says healthy while the voice is still slow, the cause is elsewhere (network, speech or voice services).
 
 ## Failure handling
 
@@ -108,5 +112,5 @@ Both were tested at unit level and manually; see PERFORMANCE.md for what has bee
 - Headphones are needed; there is no acoustic echo handling beyond the browser's own.
 - Only three languages. Adding one means adding it to `LANGUAGES` in `bot.py` and a voice in `edge_tts_service.py`.
 - Public capacity is small by design (free tiers).
-- Each translated sentence is fully synthesised before it is played (the free voice service returns one MP3 per sentence), which adds roughly a second.
+- The free voice service returns each sentence as an MP3 stream. We decode it while it downloads, so playback starts after about 0.1 s of speech is ready rather than after the whole sentence (set `TTS_STREAMING=0` to go back to the whole-sentence path). The first chunk of a sentence still has to wait for the voice service to begin, and the decoder adds about 70 ms of near-silence at the start.
 - If Groq's daily quota is exhausted translation stops until the next day. Switching to Gemini (`LLM_PROVIDER=gemini`) needs a redeploy; there is no automatic failover.
