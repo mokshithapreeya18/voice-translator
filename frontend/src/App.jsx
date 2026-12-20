@@ -98,6 +98,7 @@ export default function App() {
   const [source, setSource] = useState("en");
   const [target, setTarget] = useState("hi");
   const [gender, setGender] = useState("unspecified");
+  const [talkover, setTalkover] = useState("stop"); // what happens when I talk during the translation
   const [pace, setPace] = useState("normal"); // how long the app waits before it translates
   const [conn, setConn] = useState("disconnected"); // disconnected | connecting | connected
   const [ready, setReady] = useState(false);
@@ -258,7 +259,7 @@ export default function App() {
     let cancelled = false;
     setLangStatus("applying");
     client
-      .sendClientRequest("set-languages", { source, target, gender, pace }, 10000)
+      .sendClientRequest("set-languages", { source, target, gender, pace, talkover }, 10000)
       .then(() => !cancelled && setLangStatus("ok"))
       .catch((e) => {
         if (cancelled) return;
@@ -268,7 +269,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [ready, source, target, gender, pace]);
+  }, [ready, source, target, gender, pace, talkover]);
 
   // Leaving the page ends the call.
   useEffect(() => {
@@ -391,6 +392,14 @@ export default function App() {
               </select>
             </label>
             <small>Automatic learns how you pause. Pick another only if it cuts you off or feels slow.</small>
+            <label>
+              When I talk during the translation
+              <select value={talkover} onChange={(e) => setTalkover(e.target.value)}>
+                <option value="stop">Stop it and listen to me</option>
+                <option value="queue">Let it finish, then translate what I said (interpreter style)</option>
+              </select>
+            </label>
+            <small>Interpreter style works best with headphones, so the translation is not picked up by the microphone.</small>
           </details>
         </div>
         <p className="langnote" aria-live="polite">
