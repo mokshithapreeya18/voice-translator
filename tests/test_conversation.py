@@ -552,3 +552,54 @@ def test_dispatcher_waits_longer_after_a_pause_for_hindi_than_for_english():
 
     assert asyncio.run(waited("en")) == (1, 1)  # English: sent quickly
     assert asyncio.run(waited("hi")) == (0, 1)  # Hindi: held a little longer, then sent
+
+
+def test_dispatcher_does_not_send_while_the_voice_detector_says_the_person_is_still_talking():
+    from pipecat.frames.frames import UserStartedSpeakingFrame, UserStoppedSpeakingFrame
+
+    seat = c.Seat(lang="hi", hears="en")
+    d = c.Dispatcher(seat, after_stop=0.02, fallback=0.05, patience=0.0, max_hold=1.0)
+    out = []
+
+    async def capture(frame, direction=None):
+        out.append(frame)
+
+    d.push_frame = capture
+
+    async def run():
+        await d.process_frame(UserStartedSpeakingFrame(), None)
+        seat.spoken.append("मुझे p")  # recognition is behind: only the start of the sentence has arrived
+        seat.on_words()
+        await asyncio.sleep(0.3)  # no new words, but the person is still talking
+        held = len(_requests(out))
+        seat.spoken.append("something more.")
+        seat.on_words()
+        await d.process_frame(UserStoppedSpeakingFrame(), None)
+        await asyncio.sleep(0.2)
+        return held
+
+    held = asyncio.run(run())
+    assert held == 0
+    assert _requests(out) == ["मुझे p something more."]
+
+
+def test_dispatcher_stops_waiting_if_the_stop_never_arrives():
+    from pipecat.frames.frames import UserStartedSpeakingFrame
+
+    seat = c.Seat(lang="hi", hears="en")
+    d = c.Dispatcher(seat, after_stop=0.02, fallback=0.05, patience=0.0, max_hold=0.3)
+    out = []
+
+    async def capture(frame, direction=None):
+        out.append(frame)
+
+    d.push_frame = capture
+
+    async def run():
+        await d.process_frame(UserStartedSpeakingFrame(), None)
+        seat.spoken.append("Hello there.")
+        seat.on_words()
+        await asyncio.sleep(0.7)
+
+    asyncio.run(run())
+    assert _requests(out) == ["Hello there."]
