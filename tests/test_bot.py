@@ -191,3 +191,30 @@ def test_empty_turn_recovery_is_switched_off():
     import inspect
 
     assert "empty_user_turn=None" in inspect.getsource(bot.run_bot)
+
+
+def test_trace_reports_how_loud_the_voice_was(monkeypatch):
+    import array
+    import time as _time
+    from pipecat.frames.frames import TTSAudioRawFrame, TTSStoppedFrame
+
+    lines = []
+    monkeypatch.setattr(bot.logger, "info", lambda msg, *a, **k: lines.append(msg))
+
+    async def run():
+        trace = bot.Trace("voice", _time.monotonic())
+
+        async def sink(frame, direction=None):
+            pass
+
+        trace.push_frame = sink
+        loud = array.array("h", [0, 16384, -16384, 0]).tobytes()
+        await trace.process_frame(TTSAudioRawFrame(audio=loud, sample_rate=24000, num_channels=1), None)
+        await trace.process_frame(TTSStoppedFrame(), None)
+        await trace.process_frame(TTSAudioRawFrame(audio=b"\x00\x00" * 4, sample_rate=24000, num_channels=1), None)
+        await trace.process_frame(TTSStoppedFrame(), None)
+
+    asyncio.run(run())
+    made = [m for m in lines if "voice made" in m]
+    assert "loudest 0.50" in made[0] and "loudest 0.00" in made[1]
+    assert sum("first sound" in m for m in lines) == 2  # the marker comes back for every sentence
