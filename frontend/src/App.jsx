@@ -10,10 +10,38 @@ const BOT_URL = (import.meta.env.VITE_BOT_URL || "http://localhost:7860").replac
 
 // Names are written in their own script, so a speaker can find their language without reading English.
 const LANGUAGES = [
-  { code: "en", name: "English" },
-  { code: "hi", name: "हिन्दी (Hindi)" },
-  { code: "te", name: "తెలుగు (Telugu)" },
+  { code: "en", name: "English", native: "English", latin: "English", glyph: "A" },
+  { code: "hi", name: "हिन्दी (Hindi)", native: "हिन्दी", latin: "Hindi", glyph: "अ" },
+  { code: "te", name: "తెలుగు (Telugu)", native: "తెలుగు", latin: "Telugu", glyph: "అ" },
 ];
+
+// Three big tiles, one per language, each in its own colour. The same colour marks that language on the turn bar and
+// in the transcript, so you can tell at a glance who said what.
+function LangPicker({ label, value, onPick }) {
+  return (
+    <div className="picker" role="radiogroup" aria-label={label}>
+      <span className="picker-label">{label}</span>
+      <div className="tiles">
+        {LANGUAGES.map((l) => (
+          <button
+            key={l.code}
+            type="button"
+            role="radio"
+            aria-checked={value === l.code}
+            className={value === l.code ? "on" : ""}
+            data-lang={l.code}
+            lang={l.code}
+            onClick={() => onPick(l.code)}
+          >
+            <b aria-hidden="true">{l.glyph}</b>
+            <span>{l.native}</span>
+            {l.latin !== l.native && <small lang="en">{l.latin}</small>}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O or 1/I: easy to read out loud
 const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (n) => CODE_ALPHABET[n % CODE_ALPHABET.length]).join("");
@@ -119,7 +147,7 @@ export default function App() {
   const [copied, setCopied] = useState(null);
   const [room, setRoom] = useState("");
   const [roomState, setRoomState] = useState(null);
-  const [codeInput, setCodeInput] = useState(urlRoom());
+  const [codeInput, setCodeInput] = useState(""); // only what the person types; a code from a link is kept apart (linkCode)
   const [log, dispatch] = useReducer(turns, []);
   const [soundBlocked, setSoundBlocked] = useState(false);
   const [floor, setFloor] = useState("free"); // two devices: free | you | them
@@ -396,7 +424,7 @@ export default function App() {
   }, []);
 
   // A page opened from an invite link: ask the server who is waiting, so the joiner sees it before pressing anything.
-  const wantedCode = inRoom && !live ? cleanCode(codeInput) : "";
+  const wantedCode = inRoom && !live ? cleanCode(codeInput) || linkCode.current : "";
   useEffect(() => {
     setInvite(null);
     if (!wantedCode || !validCode(wantedCode)) return undefined;
@@ -459,8 +487,17 @@ export default function App() {
       ? t("waitingPartner")
       : t("connectedPartner", { lang: name(peerLang) });
 
+  // The bar across the top of the page: whose turn it is (two devices) or what the app is doing (one device).
+  const barState = !live ? "off" : inRoom ? floor : phase;
+  const barLang = !live
+    ? ""
+    : inRoom
+      ? floor === "them" ? peerLang : floor === "you" ? source : ""
+      : phase === "speaking" ? target : source;
+
   return (
     <main className="app">
+      <div className="turnbar" data-state={barState} data-lang={barLang || ""} aria-hidden="true" />
       <header className="top">
         <h1>{t("title")}</h1>
         <span className={`status ${conn}`} role="status" aria-live="polite">
@@ -468,6 +505,14 @@ export default function App() {
           {t(conn)}
         </span>
       </header>
+
+      {!live && (
+        <p className="hero" aria-hidden="true">
+          <span lang="hi" data-lang="hi">नमस्ते</span>
+          <span lang="en" data-lang="en">Hello</span>
+          <span lang="te" data-lang="te">నమస్కారం</span>
+        </p>
+      )}
 
       <div className="modes" role="group" aria-label="How you use it">
         {[["solo", t("solo")], ["room", t("room")]].map(([m, label]) => (
@@ -485,30 +530,17 @@ export default function App() {
       </p>
 
       <section className="langs" aria-label="Languages">
-        <label>
-          <span>{t("iSpeak")}</span>
-          <select value={source} onChange={(e) => pickSource(e.target.value)}>
-            {LANGUAGES.map((l) => <option key={l.code} value={l.code} lang={l.code}>{l.name}</option>)}
-          </select>
-        </label>
-        {inRoom ? <span className="swap-gap" aria-hidden="true">→</span> : auto ? <span className="swap-gap" aria-hidden="true">⇄</span> : (
-          <button className="swap" onClick={swap} aria-label={t("swap")} title={t("swap")}>⇄</button>
+        <LangPicker label={t("iSpeak")} value={source} onPick={pickSource} />
+        {inRoom ? null : (
+          <button className="swap" onClick={swap} aria-label={t("swap")} title={t("swap")}>⇅</button>
         )}
         {inRoom ? (
-          <div className="fixed" aria-live="polite">
-            <span>{t("theyHear")}</span>
+          <div className="fixed" aria-live="polite" data-lang={peerLang || ""}>
+            <span className="picker-label">{t("theyHear")}</span>
             <b lang={peerLang || undefined}>{peerLang ? name(peerLang) : t("waiting")}</b>
           </div>
         ) : (
-          <label>
-            <span>{t("theyHear")}</span>
-            <select value={target} onChange={(e) => pickTarget(e.target.value)}>
-              {auto && (
-                <option value="auto">{learned ? `Detected: ${name(learned)}` : "Detect automatically"}</option>
-              )}
-              {LANGUAGES.map((l) => <option key={l.code} value={l.code} lang={l.code}>{l.name}</option>)}
-            </select>
-          </label>
+          <LangPicker label={t("theyHear")} value={target} onPick={pickTarget} />
         )}
       </section>
 
@@ -605,7 +637,7 @@ export default function App() {
             </div>
           ) : (
             log.map((t) => (
-              <article className={`turn ${t.who}`} key={t.id}>
+              <article className={`turn ${t.who}`} key={t.id} data-lang={t.from || ""}>
                 {inRoom && <p className="who">{t.who === "me" ? tr(source, "you") : tr(source, "other")}</p>}
                 <p className="orig" lang={t.from || undefined}><small lang="en">{name(t.from)}</small>{t.original}</p>
                 <p className="trans" lang={t.to || undefined}><small lang="en">{name(t.to) || "…"}</small>{t.translated || "…"}</p>

@@ -45,3 +45,16 @@ who speaks out of turn sees that their words are kept and will be translated rig
 - If the browser goes offline, a notice appears at once, instead of the person waiting for a timeout.
 - Screenshots in `docs/screenshots` show the page before a conversation starts (one device, two devices, and a phone
   opened from an invite link). Screenshots of a live conversation still need to be taken from the deployed app.
+
+## Visual design
+- **One colour per language** (English ultramarine, Hindi persimmon, Telugu peacock) used everywhere that language appears:
+  the big language tiles, the greeting in three scripts, the bar across the top of the page and the edge of each line in
+  the transcript. The bar shows whose turn it is (two devices) or what the app is doing (one device).
+- **Big tiles instead of drop-down lists**, each with the language's own letter (A, अ, అ), so a person can find their
+  language without reading English.
+- **No boxes inside boxes**: sections are separated by thin rules; the translation is the largest text on the page and the
+  original sits above it in a quieter colour.
+- Motion is small and only answers what is happening (the bar moves while processing, the dot beats on the active step);
+  it is turned off for people who ask their device for reduced motion.
+- Fonts: Bricolage Grotesque for headings and the translation, Figtree for the rest, Noto Sans Devanagari and Telugu for
+  the Indian scripts. If the fonts cannot load, the page falls back to the system fonts.
