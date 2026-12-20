@@ -130,3 +130,24 @@ def test_backup_voice_takes_over_when_cartesia_cannot_connect():
 def test_speech_recognition_defaults_to_the_free_option_that_detects_the_language():
     assert bot.STT_PROVIDER in ("groq", "soniox", "deepgram")
     assert bot.AUTO_DETECT == (bot.STT_PROVIDER != "deepgram")
+
+
+def test_whisper_runs_without_a_fixed_language_and_returns_the_text():
+    """Regression: Pipecat's stock Groq service asserts a language is set, which failed every sentence live."""
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    stt = bot.AutoLanguageGroqSTT(
+        api_key="x", settings=bot.AutoLanguageGroqSTT.Settings(model="whisper-large-v3-turbo", language=None)
+    )
+    create = AsyncMock(return_value=SimpleNamespace(text=" नमस्ते "))
+    stt._client = SimpleNamespace(audio=SimpleNamespace(transcriptions=SimpleNamespace(create=create)))
+
+    async def run():
+        return [f async for f in stt.run_stt(b"RIFF....")]
+
+    frames = asyncio.run(run())
+    errors = [f for f in frames if f.__class__.__name__ == "ErrorFrame"]
+    texts = [f.text for f in frames if f.__class__.__name__ == "TranscriptionFrame"]
+    assert not errors and texts == ["नमस्ते"]
+    assert "language" not in create.call_args.kwargs
