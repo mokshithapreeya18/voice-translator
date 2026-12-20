@@ -218,3 +218,34 @@ def test_trace_reports_how_loud_the_voice_was(monkeypatch):
     made = [m for m in lines if "voice made" in m]
     assert "loudest 0.50" in made[0] and "loudest 0.00" in made[1]
     assert sum("first sound" in m for m in lines) == 2  # the marker comes back for every sentence
+
+
+def test_language_updates_that_change_nothing_are_left_out():
+    # The other person joined, this person's languages did not change: no reconnect of speech recognition.
+    assert bot.language_frames("hi", "en", listening="hi", speaking="en") == []
+    only_voice = bot.language_frames("hi", "te", listening="hi", speaking="en")
+    assert len(only_voice) == 1 and type(only_voice[0]).__name__ == "TTSUpdateSettingsFrame"
+    both = bot.language_frames("te", "en", listening="hi", speaking="en")
+    assert [type(f).__name__ for f in both] == (
+        ["STTUpdateSettingsFrame"] if bot.STT_PROVIDER == "deepgram" else []
+    )
+    assert len(bot.language_frames("hi", "en")) == (2 if bot.STT_PROVIDER == "deepgram" else 1)  # unknown: send all
+
+
+def test_the_languages_the_page_asks_for_at_start_are_used_when_they_make_sense():
+    class Args:
+        body = {"source": "te", "target": "en"}
+
+    assert bot.requested_languages(Args()) == ("te", "en")
+    Args.body = {"source": "hi"}  # no target: the default one would be the same language, so the other default is used
+    assert bot.requested_languages(Args()) == ("hi", bot.DEFAULT_SOURCE)
+    Args.body = {"source": "en"}
+    assert bot.requested_languages(Args()) == ("en", bot.DEFAULT_TARGET)
+    for bad in (None, "x", {}, {"source": "xx", "target": "yy"}, {"source": "en", "target": "en"}):
+        Args.body = bad
+        source, target = bot.requested_languages(Args())
+        assert source in bot.LANGUAGES and target in bot.LANGUAGES and source != target
+
+
+def test_a_missing_body_is_fine():
+    assert bot.requested_languages(object()) == (bot.DEFAULT_SOURCE, bot.DEFAULT_TARGET)

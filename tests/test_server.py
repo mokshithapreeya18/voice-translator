@@ -95,3 +95,27 @@ def test_other_requests_pass_even_when_the_server_is_full():
     for method, path in (("GET", "/status"), ("OPTIONS", "/start"), ("PATCH", "/sessions/abc/api/offer")):
         status, _, reached, _ = asyncio.run(_call(_gate(True), method, path))
         assert reached and status == 204, (method, path)
+
+
+def test_room_status_is_answered_for_the_invite_page():
+    seen = []
+
+    def info(code):
+        seen.append(code)
+        return {"state": "waiting", "partner_lang": "en"}
+
+    status, body, reached, headers = asyncio.run(
+        _call(lambda inner: Landing(inner, frontend_url="https://x.test", room_info=info), "GET", "/room/ABCD23")
+    )
+    assert status == 200 and not reached and headers[b"cache-control"] == b"no-store"
+    assert json.loads(body) == {"state": "waiting", "partner_lang": "en"} and seen == ["ABCD23"]
+
+
+def test_room_status_needs_exactly_one_code_and_a_provider():
+    plain = lambda inner: Landing(inner, frontend_url="https://x.test")  # noqa: E731
+    status, _, reached, _ = asyncio.run(_call(plain, "GET", "/room/ABCD23"))
+    assert reached  # no provider: left to the real server
+    with_info = lambda inner: Landing(inner, frontend_url="https://x.test", room_info=lambda c: {})  # noqa: E731
+    for path in ("/room", "/room/", "/room/a/b"):
+        _, _, reached, _ = asyncio.run(_call(with_info, "GET", path))
+        assert reached, path
