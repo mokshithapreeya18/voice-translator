@@ -8,7 +8,7 @@
   --rule: #d3dae1;
   --you: #0b6b66;      /* what I said */
   --them: #3f37c9;     /* what they hear */
-  --work: #b4690e;     /* translating */
+  --work: #9a5a0b;     /* translating */
   --danger: #b42318;
   --danger-bg: #fdecea;
   --radius: 12px;
@@ -160,7 +160,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .list { display: flex; flex-direction: column; }
 .turn { padding: 14px 0; border-bottom: 1px solid var(--rule); }
 .turn:last-of-type { border-bottom: none; }
-.turn.live { opacity: 0.65; }
+.turn.live { font-style: italic; }
 .said { color: var(--muted); font-size: 1rem; overflow-wrap: anywhere; }
 .said::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--you); }
 .rendered {
