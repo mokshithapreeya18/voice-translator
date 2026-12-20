@@ -140,3 +140,6 @@ h1 { margin: 0; font-family: var(--display); font-size: 1.15rem; font-weight: 70
   .tiles button b { font-size: 1.5rem; }
   .tiles button span { font-size: 0.95rem; }
 }
+
+.timer { grid-column: 1 / -1; margin: 0; font-size: 0.9rem; color: var(--muted); }
+.timer.low { color: var(--warn); font-weight: 600; }

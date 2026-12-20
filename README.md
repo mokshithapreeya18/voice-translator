@@ -8,7 +8,7 @@ Hindi and Telugu** in any direction. Two ways to use it:
 - **One device, face to face:** put the phone between two people. Choose the two languages; the swap button changes direction.
 
 - **Live demo:** https://voice-translator-tau.vercel.app (the first load can take up to a minute while the free server wakes up)
-- [Real-world scenarios and limits](docs/SCENARIOS.md) · [Architecture and technology choices](docs/ARCHITECTURE.md) · [UI/UX notes](docs/UI_UX.md) · [Performance report](docs/PERFORMANCE.md)
+- [Real-world scenarios and limits](docs/SCENARIOS.md) · [Architecture and technology choices](docs/ARCHITECTURE.md) · [UI/UX notes](docs/UI_UX.md) · [Performance report](docs/PERFORMANCE.md) · [Roadmap](docs/ROADMAP.md)
 
 ## Try it in two minutes
 

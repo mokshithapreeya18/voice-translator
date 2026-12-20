@@ -58,3 +58,8 @@ who speaks out of turn sees that their words are kept and will be translated rig
   it is turned off for people who ask their device for reduced motion.
 - Fonts: Bricolage Grotesque for headings and the translation, Figtree for the rest, Noto Sans Devanagari and Telugu for
   the Indian scripts. If the fonts cannot load, the page falls back to the system fonts.
+
+## Waking the server and the session clock
+The page contacts the server as soon as it opens, so the free server wakes up while the person chooses languages. A note
+explains the wait, and a second note appears if the server never answers. During a conversation the page shows the time
+left in the free ten-minute session and warns in the last minute.

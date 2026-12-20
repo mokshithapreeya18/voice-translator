@@ -2,6 +2,8 @@
 // they speak ("I speak"), so people who cannot read English can still use it. Anything missing falls back to English.
 // The Hindi and Telugu text should be checked by a native speaker.
 const en = {
+  waking: "Waking the free server… (up to a minute, only the first time)", serverDown: "The server did not answer. Check your connection, wait a minute and reload.",
+  timeLeft: "Time left in this free session: {m}:{s}", timeLow: "Less than a minute left. Press Start again after it ends.",
   title: "Voice Interpreter",
   idle: "Not connected", connecting: "Connecting…", connected: "Connected", disconnected: "Disconnected",
   listening: "Listening", processing: "Processing", speaking: "Speaking",
@@ -32,6 +34,8 @@ const en = {
 };
 
 const hi = {
+  waking: "मुफ़्त सर्वर जाग रहा है… (एक मिनट तक लग सकता है, सिर्फ़ पहली बार)", serverDown: "सर्वर ने जवाब नहीं दिया। कनेक्शन जाँचिए, एक मिनट रुककर पेज फिर से खोलिए।",
+  timeLeft: "इस मुफ़्त सत्र में बचा समय: {m}:{s}", timeLow: "एक मिनट से कम बचा है। खत्म होने पर फिर से शुरू करें दबाइए।",
   title: "वॉइस इंटरप्रेटर",
   idle: "जुड़ा नहीं है", connecting: "जुड़ रहा है…", connected: "जुड़ा हुआ", disconnected: "कनेक्शन टूट गया",
   listening: "सुन रहा है", processing: "प्रोसेस हो रहा है", speaking: "बोल रहा है",
@@ -62,6 +66,8 @@ const hi = {
 };
 
 const te = {
+  waking: "ఉచిత సర్వర్ మేల్కొంటోంది… (ఒక నిమిషం వరకు పట్టవచ్చు, మొదటిసారి మాత్రమే)", serverDown: "సర్వర్ స్పందించలేదు. కనెక్షన్ చూసి, ఒక నిమిషం ఆగి పేజీని మళ్లీ తెరవండి.",
+  timeLeft: "ఈ ఉచిత సెషన్‌లో మిగిలిన సమయం: {m}:{s}", timeLow: "ఒక నిమిషం కంటే తక్కువ మిగిలింది. ముగిశాక మళ్లీ ప్రారంభించండి నొక్కండి.",
   title: "వాయిస్ ఇంటర్‌ప్రెటర్",
   idle: "కనెక్ట్ కాలేదు", connecting: "కనెక్ట్ అవుతోంది…", connected: "కనెక్ట్ అయింది", disconnected: "కనెక్షన్ తెగిపోయింది",
   listening: "వింటోంది", processing: "ప్రాసెస్ అవుతోంది", speaking: "మాట్లాడుతోంది",

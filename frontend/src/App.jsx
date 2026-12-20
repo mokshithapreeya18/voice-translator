@@ -6,6 +6,7 @@ import { tr } from "./strings.js";
 // Development only (npm run dev, ?media=wav): skips a browser-library download that the sandbox cannot reach.
 // Removed from the production build.
 const TEST_WAV = import.meta.env.DEV && new URLSearchParams(window.location.search).get("media") === "wav";
+const SESSION_SECS = 600; // the free server ends every session after this long (MAX_SESSION_SECS on the server)
 const BOT_URL = (import.meta.env.VITE_BOT_URL || "http://localhost:7860").replace(/\/$/, "");
 
 // Names are written in their own script, so a speaker can find their language without reading English.
@@ -173,6 +174,8 @@ export default function App() {
 
   const inRoom = mode === "room";
   uiLang = source;
+  const [server, setServer] = useState("waking"); // the free server sleeps when idle: wake it as soon as the page opens
+  const [secsLeft, setSecsLeft] = useState(SESSION_SECS);
   const t = (key, vars) => tr(source, key, vars);
   const [offline, setOffline] = useState(() => typeof navigator !== "undefined" && navigator.onLine === false);
   useEffect(() => {
@@ -182,6 +185,28 @@ export default function App() {
     window.addEventListener("online", up);
     return () => { window.removeEventListener("offline", down); window.removeEventListener("online", up); };
   }, []);
+  useEffect(() => {
+    let stop = false;
+    const ctl = new AbortController();
+    const began = Date.now();
+    (async () => {
+      while (!stop && Date.now() - began < 100000) {
+        try {
+          const r = await fetch(`${BOT_URL}/health`, { signal: ctl.signal, cache: "no-store" });
+          if (r.ok) { if (!stop) setServer("ready"); return; }
+        } catch { /* still asleep, or offline: try again */ }
+        await new Promise((ok) => setTimeout(ok, 3000));
+      }
+      if (!stop) setServer("down");
+    })();
+    return () => { stop = true; ctl.abort(); };
+  }, []);
+  useEffect(() => {
+    if (conn !== "connected") { setSecsLeft(SESSION_SECS); return undefined; }
+    const end = Date.now() + SESSION_SECS * 1000;
+    const timer = setInterval(() => setSecsLeft(Math.max(0, Math.round((end - Date.now()) / 1000))), 1000);
+    return () => clearInterval(timer);
+  }, [conn]);
   useEffect(() => { document.documentElement.lang = source; document.title = tr(source, "title"); }, [source]);
   const peerLang = roomState?.partner_lang || null;
   langsRef.current = { source, target, auto, headphones };
@@ -586,6 +611,8 @@ export default function App() {
         </p>
       )}
       {offline && <p className="error" role="alert">{t("offline")}</p>}
+      {!live && !offline && server === "waking" && <p className="warn-note" role="status">{t("waking")}</p>}
+      {!live && !offline && server === "down" && <p className="error" role="alert">{t("serverDown")}</p>}
       {error && (
         <p className="error" role="alert">
           {error}
@@ -704,6 +731,11 @@ export default function App() {
             </button>
             <button className="end" onClick={disconnect}>{t("end")}</button>
           </>
+        )}
+        {live && (
+          <p className={`timer ${secsLeft <= 60 ? "low" : ""}`} role="timer" aria-live="off">
+            {secsLeft <= 60 ? t("timeLow") : t("timeLeft", { m: Math.floor(secsLeft / 60), s: String(secsLeft % 60).padStart(2, "0") })}
+          </p>
         )}
         <div className="measure">
           {med == null ? (
