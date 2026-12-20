@@ -26,16 +26,6 @@ const urlWantsRoom = () => {
   try { return new URLSearchParams(window.location.search).get("mode") === "room"; } catch { return false; }
 };
 
-// The person's own language, taken from the phone or browser setting (English when it is not one we speak).
-const browserLanguage = () => {
-  try {
-    const code = (navigator.languages?.[0] || navigator.language || "en").toLowerCase().split("-")[0];
-    return LANGUAGES.some((l) => l.code === code) ? code : "en";
-  } catch {
-    return "en";
-  }
-};
-
 const STATUS = {
   idle: "Not connected",
   connecting: "Connecting…",
@@ -118,9 +108,9 @@ function median(values) {
 
 export default function App() {
   const [mode, setMode] = useState(() => (urlRoom() || urlWantsRoom() ? "room" : "solo"));
-  const [source, setSource] = useState(browserLanguage);
-  const [target, setTarget] = useState("auto"); // one device only ("auto" = detect it); with two devices it is the other person's language
-  const [auto, setAuto] = useState(true); // one device only: work out from each sentence who is speaking
+  const [source, setSource] = useState("en");
+  const [target, setTarget] = useState("hi"); // one device: the other person's language ("auto" = detect it); with two devices too
+  const [auto, setAuto] = useState(false); // one device only: work out from each sentence who is speaking (optional; the fixed direction with a swap button is the default)
   const [headphones, setHeadphones] = useState(false);
   const [conn, setConn] = useState("idle");
   const [phase, setPhase] = useState("listening");
@@ -201,9 +191,10 @@ export default function App() {
             const st = res?.data ?? res;
             if (st && st.auto_available === false && modeRef.current === "solo") {
               // This server cannot tell from speech which language was spoken: fall back to a fixed direction.
+              const wanted = langsRef.current.auto || langsRef.current.target === "auto";
               setAuto(false);
               if (langsRef.current.target === "auto") setTarget(langsRef.current.source === "hi" ? "en" : "hi");
-              setError("Automatic detection is not available on this server. Use the swap button to change direction.");
+              if (wanted) setError("Automatic detection is not available on this server. Use the swap button to change direction.");
             }
           }).catch((e) => {
             setError(explain(e));
