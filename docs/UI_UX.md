@@ -1,67 +1,28 @@
-# UI/UX notes
+# UI and UX notes
 
-## Goals
+One screen, one column, designed phone first.
 
-1. Make the two decisions obvious: which language I speak and which language they hear.
-2. Always show what the system is doing: listening, translating, speaking.
-3. Never leave the user guessing after a failure.
-4. Work for people who speak slowly, quickly or with pauses.
+1. **Choose how you use it.** *One device* (default) or *Two devices*, with one line saying what each means. The choice is locked during a call.
+2. **Languages first.** On one device the two selectors are "My language" and "Other person's language" (which can stay on "Detect automatically"); a tick box *Detect who is speaking* is on by default, and switching it off gives "I speak" / "They hear" with a swap button. Details: "I speak" and "They hear". Names are written in their own script (हिन्दी, తెలుగు). On one device both are
+   selectors with a swap button. With two devices "They hear" is read-only and shows the other person's language, or "Waiting…".
+   The two languages can never be the same: choosing one that is already in use swaps the other. If two people pick the same
+   language, a warning explains it to both.
+3. **Two devices: a code, not a sign-up.** Start creates a six-character code (no look-alike characters such as 0/O or 1/I) with a *Copy invite link* button.
+   The other person opens the link, or types the code, and presses Start. A status line says "Waiting for the other person…"
+   and then "Connected. The other person speaks …". A third person is told the conversation is full.
+4. **Status always visible.** A pill shows the connection (not connected, connecting, connected, disconnected). Three indicators
+   show what is happening: Listening, Processing, Speaking.
+5. **Headphones option.** One tick box. Off (default): the microphone is closed while a translation plays, so no echo loops. On: the person can interrupt.
+6. **One main action.** A large *Start interpreting* (or *Start a conversation*) button. While connected it becomes *Mute
+   microphone* and *End*.
+7. **Transcript.** Each entry shows (with two devices) who spoke, "You" or "Other person", then what was said, with the language that was heard (grey, with its language) and the translation (larger), plus the delay for that sentence.
+   Words still being recognised appear in italics.
+8. **The empty state teaches.** Before the first sentence the transcript area lists the steps, including wearing headphones.
+9. **Errors say what to do.** Microphone blocked, no microphone, server busy, free limit reached, server unreachable (with a note that
+   the free server can take a minute to wake up), full or invalid room, connection lost.
+10. **Measured delay.** The page shows the median delay and a Copy button for the performance report.
 
-## Layout
+Accessibility: every control is a real button, select or input with a visible focus ring; status text uses `aria-live`; errors use
+`role="alert"`; colours keep strong contrast and nothing depends on colour alone.
 
-- **Desktop (900 px and wider):** two columns. The left panel is the control console (language pickers, swap, status lamps, mic). The right side is the transcript, which is the main thing to read.
-- **Phone:** one column. The console is fixed at the bottom within thumb reach; the transcript scrolls above it and its last line is never hidden behind the console.
-
-## Design decisions
-
-- **Language pair first.** Two pickers with a swap button; names are shown in their own script (English, हिन्दी, తెలుగు).
-- **Three status lamps** (Listening, Translating, Speaking) with text labels and a hint line, so state never depends on colour alone. A level meter shows the microphone is picking you up.
-- **Start interpreting** becomes the mic key (mute) once connected. **Translate now** ends a turn by hand. **End** closes the session.
-- **Transcript:** each turn shows the original (grey) and the translation (larger, with a coloured rule) and the time from end of speech to the start of the voice. An empty state explains the steps and offers an example sentence per language that contains a name, a number and a time. **Save** downloads the transcript as a text file; **Clear** empties it.
-- **Settings sheet** (a native `<dialog>`, closes with Esc, the backdrop or Done): waiting style (Automatic, Quick, Patient, Speech support), what happens when you talk over the voice (Stop and listen, Let it finish), the speaker's voice for gendered grammar, and a **Server health** readout that says whether the server is keeping up.
-- **Free-server wake-up:** if connecting takes more than 7 seconds the page says the free server is waking up.
-
-## Failure states
-
-| Problem | Message |
-|---|---|
-| Microphone blocked | Click the lock icon in the address bar, allow the microphone, press Start again |
-| No microphone | Plug one in and try again |
-| Server unreachable | Check the internet connection and try again |
-| Server full | The free server is busy, wait a minute |
-| Connection lost | The connection was lost, press Start |
-| 10-minute limit | The session reached the free server's limit; the transcript stays |
-| Free-tier limit reached | Explains the limit |
-
-The error banner has **Try again** and **Dismiss**.
-
-## Accessibility and responsiveness
-
-- Visible keyboard focus; logical tab order; Esc closes the settings sheet.
-- Status text sits in `aria-live` regions; the active lamp has `aria-current`.
-- Text contrast is at least 4.5:1 for every colour pair measured in a browser check.
-- Touch targets are 44 px on touch screens; animations stop under "reduce motion".
-- Checked in a headless browser at phone, tablet, desktop and short landscape sizes: no horizontal scroll, no script errors.
-
-## Screenshots
-
-`docs/screenshots/` should hold screenshots from a **real** live session. Screenshots made with the page's preview mode contain sample text and must be labelled as such.
-
-## Page language (English, Hindi, Telugu)
-
-People who can speak a language do not always read it, and not everyone reads English. So the whole page is shown in the language the person speaks.
-
-- The page language is the "I speak" language: every label, hint, settings line and error message appears in it. Change "I speak" and the page changes with it.
-- A small dropdown with a globe icon in the top bar (each language written in its own script) overrides only the page text, for someone who speaks one language but reads another. The override ends when "I speak" changes.
-- The "I speak" choice is remembered on the device. The first visit uses the phone or browser language. `?lang=hi` or `?lang=te` in the address opens a given language.
-- All text exists in all three languages. A missing line falls back to English.
-- Icons sit next to the progress steps (listening, translating, speaking), and the start button is a large microphone, so the main path works with little reading.
-- Where the device has a voice for the language, the first instruction (when the language is chosen) and any error message are also read aloud by the device (browser speech). Many devices have no Hindi or Telugu voice, so this is a help, not something to rely on.
-- The Hindi and Telugu text was written by an AI assistant and has to be read by a native speaker before it is treated as final.
-
-## Two-person conversations
-
-- The first screen offers *Two people* (default) and *Just me*. In *Two people* the person chooses only their own language, then presses *Start a conversation*, or types a code to join. The same code works as a link (`?room=CODE`), so the second person can open it from a message.
-- While connected, the code and a *Copy link* button stay on screen, with one plain line of status: waiting for the other person, connected (and their language), both chose the same language, or the other person left.
-- The conversation shows two kinds of cards: **You** (what you said and how it was translated) and **Other person** (what they said, and the translation you hear), with a coloured edge on theirs. Their cards show how long their translation took to reach you, when the server could measure it.
-- A third person opening a full code is told it already has two people.
+`docs/screenshots/` should hold screenshots from a real session on the live URL.
