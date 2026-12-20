@@ -360,3 +360,101 @@ def test_detection_works_when_the_speech_service_does_not_name_the_language():
 
     asyncio.run(run())
     assert seat.heard == "hi" and hub.target(seat) == "en"
+
+
+# --- Dispatcher: sends heard sentences to translation by itself -------------------------------------------------
+
+def _dispatcher(after_stop=0.02, fallback=0.05):
+    seat = c.Seat(lang="en", hears="hi")
+    d = c.Dispatcher(seat, after_stop=after_stop, fallback=fallback)
+    out = []
+
+    async def capture(frame, direction=None):
+        out.append(frame)
+
+    d.push_frame = capture
+    return seat, d, out
+
+
+def _requests(out):
+    from pipecat.frames.frames import LLMContextFrame
+
+    return [f.context.messages[-1]["content"] for f in out if isinstance(f, LLMContextFrame)]
+
+
+def test_dispatcher_translates_when_the_speaker_stops():
+    from pipecat.frames.frames import UserStoppedSpeakingFrame
+
+    seat, d, out = _dispatcher()
+
+    async def run():
+        seat.spoken.append("Hi. I'm Anna.")
+        await d.process_frame(UserStoppedSpeakingFrame(), None)
+        await asyncio.sleep(0.15)
+
+    asyncio.run(run())
+    assert _requests(out) == ["Hi. I'm Anna."] and seat.spoken == []
+
+
+def test_dispatcher_does_not_wait_for_a_late_voice_detector():
+    seat, d, out = _dispatcher()
+
+    async def run():
+        seat.spoken.append("Nice to meet you.")
+        seat.on_words()  # words arrived; the detector never says "stopped"
+        await asyncio.sleep(0.2)
+
+    asyncio.run(run())
+    assert _requests(out) == ["Nice to meet you."]
+
+
+def test_dispatcher_joins_pieces_and_sends_once():
+    from pipecat.frames.frames import UserStoppedSpeakingFrame
+
+    seat, d, out = _dispatcher()
+
+    async def run():
+        seat.spoken.append("Hi.")
+        seat.on_words()
+        seat.spoken.append("I'm Anna.")
+        seat.on_words()
+        await d.process_frame(UserStoppedSpeakingFrame(), None)  # both timers are armed
+        await asyncio.sleep(0.25)
+
+    asyncio.run(run())
+    assert _requests(out) == ["Hi. I'm Anna."]
+
+
+def test_dispatcher_ignores_the_aggregators_own_request_and_empty_turns():
+    from pipecat.frames.frames import LLMContextFrame, UserStoppedSpeakingFrame
+    from pipecat.processors.aggregators.llm_context import LLMContext
+
+    seat, d, out = _dispatcher()
+
+    async def run():
+        ctx = LLMContext()
+        ctx.add_message({"role": "user", "content": "from the aggregator"})
+        await d.process_frame(LLMContextFrame(ctx), None)
+        await d.process_frame(UserStoppedSpeakingFrame(), None)  # nothing was recognised
+        await asyncio.sleep(0.15)
+
+    asyncio.run(run())
+    assert _requests(out) == []
+
+
+def test_narrator_hands_recognised_words_to_the_seat():
+    seat = c.Seat(lang="en", hears="hi")
+    heard = c.Narrator(seat, c.Hub(), "original")
+    called = []
+    seat.on_words = lambda: called.append(1)
+
+    async def push(*a, **k):
+        return None
+
+    heard.push_frame = push
+
+    async def run():
+        await heard.process_frame(TranscriptionFrame(text="Hello there", user_id="u", timestamp="t"), None)
+
+    asyncio.run(run())
+    assert seat.spoken == ["Hello there"] and called == [1]
