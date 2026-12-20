@@ -63,9 +63,13 @@ PAUSE_SECS = float(os.getenv("PAUSE_SECS", "0.7"))  # silence that ends a turn; 
 LOG_TRANSCRIPTS = os.getenv("LOG_TRANSCRIPTS", "1") == "1"  # spoken text can be personal: set 0 on a public server
 LATENCY_LOG = Path("latency_log.csv")
 ACTIVE_SESSIONS = 0
-# Speech recognition. "soniox" and "groq" (Whisper) listen to every language at once, so the app can tell which
-# language was spoken; "deepgram" listens in one language at a time, so the direction is chosen by hand.
-STT_PROVIDER = os.getenv("STT_PROVIDER") or ("soniox" if os.getenv("SONIOX_API_KEY") else "groq")
+# Speech recognition. "deepgram" streams while the person speaks (the default when its key exists) and listens in one
+# language at a time, so the direction is chosen with the selectors and the swap button. "soniox" (streaming) and
+# "groq" (Whisper, sends each sentence after a pause) hear every language at once, so the app can also detect who is
+# speaking.
+STT_PROVIDER = os.getenv("STT_PROVIDER") or (
+    "deepgram" if os.getenv("DEEPGRAM_API_KEY") else "soniox" if os.getenv("SONIOX_API_KEY") else "groq"
+)
 AUTO_DETECT = STT_PROVIDER in ("soniox", "groq")
 HUB = Hub()  # who sits in which room (see conversation.py)
 HUB.auto_available = AUTO_DETECT

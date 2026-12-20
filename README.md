@@ -5,7 +5,7 @@ Each person speaks their own language and hears the other person's words transla
 Hindi and Telugu** in any direction. Two ways to use it:
 
 - **Two devices:** each person opens the page on their own phone or computer and joins the same code.
-- **One device, face to face:** put the phone between two people. The app hears which language each sentence is in and translates into the other one, so nobody presses anything. If the other person's language is not known, leave it on "Detect" and it learns it from their first sentence.
+- **One device, face to face:** put the phone between two people. Choose the two languages; the swap button changes direction. Optional: tick "Detect who is speaking" (needs the Whisper option) and it works out from each sentence who is speaking.
 
 - **Live demo:** https://voice-translator-tau.vercel.app (the first load can take up to a minute while the free server wakes up)
 - [Real-world scenarios and limits](docs/SCENARIOS.md) · [Architecture and technology choices](docs/ARCHITECTURE.md) · [UI/UX notes](docs/UI_UX.md) · [Performance report](docs/PERFORMANCE.md)
@@ -17,7 +17,7 @@ Hindi and Telugu** in any direction. Two ways to use it:
 | Live interpreter between two people | Two browsers join one room code. Each person has a seat with its own pipeline; the translated voice of one seat plays on the other seat's speaker (`conversation.py`) |
 | Voice input from the browser, streamed in real time | WebRTC: `@pipecat-ai/client-js` in the page, Pipecat `SmallWebRTCTransport` on the server |
 | Continuous conversation, handles pauses | Silero VAD; a turn ends after `PAUSE_SECS` (0.7 s) of silence. Words cut off by a continuing speaker are translated with the next words |
-| Speech recognition, 3+ languages | Whisper on Groq by default (free, same key as the translation, detects the language by itself). Soniox (streaming, handles mixed speech such as Hinglish) or Deepgram Nova-3 (one language at a time, direction chosen by hand) can be chosen with `STT_PROVIDER` |
+| Streaming speech recognition, 3+ languages | Deepgram Nova-3, streamed while the person speaks (English, Hindi, Telugu; one language at a time, switched with the direction). Optional: `STT_PROVIDER=groq` (Whisper, free, detects the language, but not streaming) or `soniox` |
 | Natural translation | Groq `gpt-oss-120b` with an interpreter prompt (keeps meaning, tone, names, numbers) |
 | Voice output, streamed | Cartesia Sonic (streaming). Edge TTS takes over automatically if Cartesia fails or its free credits run out |
 | Source and target language selectors, both directions, switch without restart | One device: "My language" and "Other person's language" selectors; direction follows who speaks (or turn detection off for "I speak" / "They hear" with a swap button). Two devices: you choose yours, the other person's is shown. Changes apply from the next sentence |
@@ -61,7 +61,7 @@ to the other seat only.
 ## Deploying
 
 - **Backend:** a free Render *Web Service* from this repo, runtime Docker. Environment: `PORT=7860`, `DEEPGRAM_API_KEY`,
-  `GROQ_API_KEY`, `HF_TOKEN`, and optionally `CARTESIA_API_KEY` and `CARTESIA_VOICE_ID`. Speech recognition needs nothing more; `STT_PROVIDER` with `SONIOX_API_KEY` or `DEEPGRAM_API_KEY` switches it.
+  `GROQ_API_KEY`, `HF_TOKEN`, and optionally `CARTESIA_API_KEY` and `CARTESIA_VOICE_ID`. Add `DEEPGRAM_API_KEY` for streaming speech recognition (default when present); without it the app uses free Whisper on Groq. `STT_PROVIDER` forces one.
 - **Frontend:** a Vercel project from this repo, Root Directory `frontend`, preset Vite, environment `VITE_BOT_URL=https://<your-service>.onrender.com`.
   Never put API keys on the frontend host.
 
