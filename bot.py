@@ -126,6 +126,26 @@ def _message_text(message) -> str:
     return ""
 
 
+class AutoLanguageGroqSTT(GroqSTTService):
+    """Groq Whisper that works out the language by itself.
+
+    Pipecat's own Groq service refuses to run without a fixed language (it asserts one is set), so it can never
+    detect anything. This version leaves the language out of the request and Whisper picks it; which language was
+    spoken is then read from the letters of the text (see conversation.script_language)."""
+
+    async def _transcribe(self, audio: bytes):
+        kwargs = {
+            "file": ("audio.wav", audio, "audio/wav"),
+            "model": self._settings.model,
+            "response_format": "json",
+        }
+        if self._settings.prompt is not None:
+            kwargs["prompt"] = self._settings.prompt
+        if self._settings.temperature is not None:
+            kwargs["temperature"] = self._settings.temperature
+        return await self._client.audio.transcriptions.create(**kwargs)
+
+
 class LatestOnly(FrameProcessor):
     """A translation does not need the chat history: each request carries only the newest words, plus any earlier
     words whose translation never started playing. That happens when the speaker pauses and then carries on:
@@ -201,9 +221,9 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     else:
         # Whisper on Groq: free with the same key as the translation, and it works out the language by itself
         # (language=None). It transcribes after each pause instead of while you speak, so it is a little slower.
-        stt = GroqSTTService(
+        stt = AutoLanguageGroqSTT(
             api_key=os.environ["GROQ_API_KEY"],
-            settings=GroqSTTService.Settings(model="whisper-large-v3-turbo", language=None),
+            settings=AutoLanguageGroqSTT.Settings(model="whisper-large-v3-turbo", language=None),
         )
     llm = GroqLLMService(
         api_key=os.environ["GROQ_API_KEY"],
