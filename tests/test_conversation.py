@@ -528,3 +528,27 @@ def test_dispatcher_joins_the_rest_of_a_sentence_after_a_pause():
 
     asyncio.run(run())
     assert _requests(out) == ["I would like to book a table for four people at 8 pm."]
+
+
+def test_dispatcher_waits_longer_after_a_pause_for_hindi_than_for_english():
+    from pipecat.frames.frames import UserStoppedSpeakingFrame
+
+    async def waited(lang):
+        seat = c.Seat(lang=lang, hears="en")
+        d = c.Dispatcher(seat, after_stop=0.05, fallback=5.0, patience=0.0, extra=0.3)
+        out = []
+
+        async def capture(frame, direction=None):
+            out.append(frame)
+
+        d.push_frame = capture
+        seat.spoken.append("Hello there.")
+        await d.process_frame(UserStoppedSpeakingFrame(), None)
+        await asyncio.sleep(0.15)
+        early = [f for f in out if type(f).__name__ == "LLMContextFrame"]
+        await asyncio.sleep(0.4)
+        late = [f for f in out if type(f).__name__ == "LLMContextFrame"]
+        return len(early), len(late)
+
+    assert asyncio.run(waited("en")) == (1, 1)  # English: sent quickly
+    assert asyncio.run(waited("hi")) == (0, 1)  # Hindi: held a little longer, then sent
