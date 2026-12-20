@@ -44,6 +44,7 @@ from pipecat.services.google.llm import GoogleLLMService
 from pipecat.services.groq.llm import GroqLLMService
 from edge_tts_service import EdgeTTSService
 from pipecat.transports.base_transport import BaseTransport, TransportParams
+from perfmon import monitor as perf_monitor
 from sentence_turn import DEFAULT_PACE, PACES, SentenceAwareStopStrategy
 from pipecat.turns.user_turn_strategies import UserTurnStrategies
 from pipecat.workers.runner import WorkerRunner
@@ -390,7 +391,11 @@ async def bot(runner_args: RunnerArguments):
     try:
         transport = await create_transport(runner_args, transport_params)
         _log_connection_diagnostics(runner_args)
-        await run_bot(transport, runner_args)
+        meter = asyncio.create_task(perf_monitor())
+        try:
+            await run_bot(transport, runner_args)
+        finally:
+            meter.cancel()
     finally:
         ACTIVE_SESSIONS -= 1
 
