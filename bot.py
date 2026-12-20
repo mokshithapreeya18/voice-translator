@@ -76,7 +76,7 @@ LANGUAGES = {
 DEFAULT_SOURCE, DEFAULT_TARGET = "en", "hi"
 
 
-def build_prompt(source: str, target: str, gender: str = "unspecified") -> str:
+def build_prompt(source: str, target: str, gender: str = "unspecified", support: bool = False) -> str:
     src, tgt = LANGUAGES[source], LANGUAGES[target]
     prompt = f"""You are a live voice interpreter. The speaker talks in {src['name']}. \
 Translate everything they say into {tgt['name']} (write {tgt['write']}).
@@ -88,7 +88,14 @@ Rules:
 - Keep the meaning, tone and politeness level. Sound natural, not word-for-word.
 - Keep names, numbers and places correct. Write numbers as digits.
 - The text comes from speech recognition, so fix obvious recognition slips only if the intended meaning is clear.
+- Sometimes the message has two parts, "EARLIER" (already translated, shown only so you know what came before) and "NEW". Translate ONLY the NEW part, so that it continues naturally from the earlier translation. Never repeat the earlier translation.
 """
+    if support:
+        prompt += (
+            "- The speaker may stutter, repeat sounds or words, restart sentences, pause a lot or speak slowly. "
+            "Translate the meaning they intend, once. Do not copy accidental repetitions, broken-off sounds or false "
+            "starts, but keep repetition that is meant for emphasis (\"very, very good\"). Never comment on how they speak.\n"
+        )
     if gender in ("female", "male"):
         prompt += (
             f"- The speaker is {gender}. Where {tgt['name']} marks the speaker's gender "
@@ -146,6 +153,29 @@ def apply_talkover(start_strategies, mode: str) -> None:
         strategy._enable_interruptions = mode == "stop"  # same switch the constructor sets
 
 
+def continuation_input(messages, new_text: str) -> str:
+    """When the previous sentence stopped half-way, show the translator what came before.
+
+    Only used for that case, so a normal turn is sent exactly as before."""
+    from sentence_turn import ends_sentence
+
+    if not messages or not all(isinstance(m, dict) for m in messages):
+        return new_text
+    last_assistant = max((i for i, m in enumerate(messages) if m.get("role") == "assistant"), default=-1)
+    if last_assistant < 1:
+        return new_text
+    prev_translation = _message_text(messages[last_assistant])
+    prev_source = next(
+        (_message_text(m) for m in reversed(messages[:last_assistant]) if m.get("role") == "user"), ""
+    )
+    if not prev_source or not prev_translation or ends_sentence(prev_source):
+        return new_text
+    return (
+        f"EARLIER (already translated, for context only):\n{prev_source[-400:]}\n=> {prev_translation[-400:]}\n\n"
+        f"NEW (translate only this):\n{new_text}"
+    )
+
+
 class KeepOnlyLatestMessage(FrameProcessor):
     """Translation does not need the chat history, so every request carries only what has not been translated
     yet: the newest words plus any earlier words whose translation was cut off before it was heard.
@@ -162,20 +192,21 @@ class KeepOnlyLatestMessage(FrameProcessor):
         if isinstance(frame, LLMContextFrame) and len(frame.context.messages) > 1:
             text = unanswered_source_text(frame.context.messages) if self._merge_unanswered() else None
             if text:
+                text = continuation_input(frame.context.messages, text)
                 frame.context.set_messages([{"role": "user", "content": text}])
             else:
                 frame.context.set_messages(frame.context.messages[-1:])
         await self.push_frame(frame, direction)
 
 
-def language_frames(source: str, target: str, gender: str = "unspecified"):
+def language_frames(source: str, target: str, gender: str = "unspecified", support: bool = False):
     """The three settings updates that switch the whole pipeline to a language pair."""
     return [
         STTUpdateSettingsFrame(
             delta=DeepgramSTTService.Settings(language=LANGUAGES[source]["stt"])
         ),
         LLMUpdateSettingsFrame(
-            delta=LLM_CLASS.Settings(system_instruction=build_prompt(source, target, gender))
+            delta=LLM_CLASS.Settings(system_instruction=build_prompt(source, target, gender, support))
         ),
         TTSUpdateSettingsFrame(
             delta=EdgeTTSService.Settings(language=LANGUAGES[target]["tts"])
@@ -345,6 +376,10 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
 
     @task.rtvi.event_handler("on_client_message")
     async def on_client_message(rtvi, msg):
+        if msg.type == "translate-now":
+            done = await turn_strategy.translate_now()
+            logger.info(f"TRANSLATE NOW pressed ({'translating' if done else 'nothing to translate'})")
+            return
         if msg.type != "set-languages":
             return
         try:
@@ -359,7 +394,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         apply_talkover(start_strategies, talkover)
         state.update(source=source, target=target, gender=gender, pace=pace, talkover=talkover)
         logger.info(f"LANGUAGES: {source} -> {target} (speaker: {gender}, pace: {pace}, talk-over: {talkover})")
-        await task.queue_frames(language_frames(source, target, gender))
+        await task.queue_frames(language_frames(source, target, gender, support=(pace == "support")))
         await rtvi.send_server_response(msg, dict(state))
 
     @transport.event_handler("on_client_connected")
