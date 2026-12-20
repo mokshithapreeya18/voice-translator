@@ -150,6 +150,41 @@ class AutoLanguageGroqSTT(GroqSTTService):
         return await self._client.audio.transcriptions.create(**kwargs)
 
 
+class Trace(FrameProcessor):
+    """Writes one short line to the log when an important event passes this point of the pipeline, with the time
+    since this session began. It changes nothing; it only shows where a sentence is, and where it stops."""
+
+    NAMES = {
+        "UserStartedSpeakingFrame": "you started speaking",
+        "UserStoppedSpeakingFrame": "you stopped speaking",
+        "LLMContextFrame": "translation requested",
+        "LLMFullResponseStartFrame": "translation started",
+        "LLMFullResponseEndFrame": "translation finished",
+        "TTSStartedFrame": "voice started",
+        "TTSStoppedFrame": "voice finished",
+        "InterruptionFrame": "interruption",
+        "ErrorFrame": "ERROR",
+    }
+
+    def __init__(self, label: str, began: float, **kwargs):
+        super().__init__(**kwargs)
+        self.label, self.began = label, began
+        self._first_audio = True
+
+    async def process_frame(self, frame, direction):
+        await super().process_frame(frame, direction)
+        name = type(frame).__name__
+        if name in self.NAMES:
+            extra = f": {getattr(frame, 'error', '')}" if name == "ErrorFrame" else ""
+            logger.info(f"TRACE {time.monotonic() - self.began:6.2f}s [{self.label}] {self.NAMES[name]}{extra}")
+        elif name == "TTSAudioRawFrame" and self._first_audio:
+            self._first_audio = False
+            logger.info(f"TRACE {time.monotonic() - self.began:6.2f}s [{self.label}] first sound of a voice sentence")
+        elif name == "TTSStoppedFrame":
+            self._first_audio = True
+        await self.push_frame(frame, direction)
+
+
 class LatestOnly(FrameProcessor):
     """A translation does not need the chat history: each request carries only the newest words, plus any earlier
     words whose translation never started playing. That happens when the speaker pauses and then carries on:
@@ -268,6 +303,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             w.writerow([time.strftime("%Y-%m-%d %H:%M:%S"), f"{secs:.3f}", seat.lang, target])
         await HUB.publish(seat, {"type": "latency", "secs": round(secs, 2)})
 
+    began = time.monotonic()
     pipeline = Pipeline(
         [
             transport.input(),
@@ -275,11 +311,14 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             stt,
             Narrator(seat, HUB, "original", show_text=LOG_TRANSCRIPTS),
             user_aggregator,
+            Trace("turn", began),
             Gate(seat, HUB),
             latest,
             llm,
+            Trace("translation", began),
             Narrator(seat, HUB, "translation", show_text=LOG_TRANSCRIPTS),
             tts,
+            Trace("voice", began),
             Handoff(seat, HUB, on_latency=on_latency, on_delivered=latest.delivered),
             seat.injector,
             transport.output(),
