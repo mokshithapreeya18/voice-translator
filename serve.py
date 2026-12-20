@@ -36,10 +36,12 @@ install_credential_refresh()
 import bot as bot_module  # noqa: E402
 from bot import bot  # noqa: E402,F401  (the runner looks for bot() in this module)
 from gate import SessionGate  # noqa: E402
+from landing import Landing  # noqa: E402
 from pipecat.runner.run import app, main  # noqa: E402
 
 # Added now, so the runner's CORS layer (added later, therefore outside this one) also covers the 503.
 app.add_middleware(SessionGate, busy=lambda: bot_module.ACTIVE_SESSIONS >= bot_module.MAX_SESSIONS)
+app.add_middleware(Landing)  # the server address shows a short page that links to the app, not Pipecat's test page
 
 if __name__ == "__main__":
     main()

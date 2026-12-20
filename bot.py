@@ -24,7 +24,6 @@ from loguru import logger
 from pipecat.audio.vad.silero import SileroVADAnalyzer
 from pipecat.frames.frames import (
     LLMContextFrame,
-    LLMUpdateSettingsFrame,
     STTUpdateSettingsFrame,
     TTSUpdateSettingsFrame,
 )

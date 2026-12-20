@@ -54,7 +54,7 @@ You need Python 3.12 or 3.13, Node.js 20+ and **headphones** (otherwise the micr
 pip install -r requirements-dev.txt
 python -m pytest -q
 ```
-Offline tests: language validation, prompt, direction detection and learning the other language, closing the microphone while the voice plays, joining cut-off words, the voice fallback (Cartesia
+Offline tests: the landing page, health check and "server busy" answer, language validation, prompt, direction detection and learning the other language, closing the microphone while the voice plays, joining cut-off words, the voice fallback (Cartesia
 unreachable, so the backup voice speaks), rooms (two seats, a third person refused), and hand-over of the translated voice
 to the other seat only.
 
@@ -67,7 +67,7 @@ to the other seat only.
 
 ## Limits of the free setup
 
-- Groq's free plan allows about 100 requests a day, so about 100 translated sentences a day.
+- Groq's free plan lists 100 requests a day for the translation model (10 a minute), so about 100 translated sentences a day. Testing uses the same allowance as the demo.
 - Cartesia's free plan gives 20,000 characters a month; after that the app falls back to the Edge voice.
 - The free server sleeps when idle and has a small share of one CPU. Each person uses one session, so a public server holds 3 people (one conversation of two plus one more), each for at most 10 minutes.
 - Text sent to a free LLM or speech provider may be used by that provider. Do not translate private information.
@@ -81,8 +81,9 @@ edge_tts_service.py backup voice (free, no key)
 serve.py            starts the server (and the free TURN relay)
 turn.py             TURN credentials so audio works across networks
 gate.py             "server busy" answer when all places are taken
+landing.py          the server's own address: a short page linking to the app, and /health
 frontend/           the page (React, Vite)
-tests/              offline tests
+tests/              offline tests (pipeline pieces, rooms, the web layer)
 scripts/            latency summary
 docs/               architecture, UI/UX, performance
 ```
