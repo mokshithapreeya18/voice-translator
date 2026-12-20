@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { PipecatClient } from "@pipecat-ai/client-js";
-import { SmallWebRTCTransport } from "@pipecat-ai/small-webrtc-transport";
+import { SmallWebRTCTransport, WavMediaManager } from "@pipecat-ai/small-webrtc-transport";
 import { UI_LANGS, detectUiLang, makeT, saveUiLang, speakLocal } from "./i18n.js";
 
 const BOT_URL = (import.meta.env.VITE_BOT_URL || "http://localhost:7860").replace(/\/$/, "");
@@ -11,23 +11,33 @@ const LANGUAGES = [
   { code: "te", label: "Telugu", native: "తెలుగు" },
 ];
 
-// ---- Conversation turns: one card per thing you said --------------------
-// original = what the speech recognizer heard, translation = what the bot says back.
+// ---- Conversation turns: one card per thing said --------------------------
+// side "me" = what I said (original = what the speech recognizer heard, translation = what the bot says back).
+// side "peer" = what the other person said in a two-person room (original and its translation for me).
+function lastIndexOfSide(turns, side) {
+  for (let i = turns.length - 1; i >= 0; i--) if ((turns[i].side === "peer") === (side === "peer")) return i;
+  return -1;
+}
+const newTurn = (side, from, to, original = "", translation = "") => ({
+  id: crypto.randomUUID(), side, original, translation, segments: [], delayMs: null, from, to,
+});
+function replaceAt(turns, i, turn) {
+  return [...turns.slice(0, i), turn, ...turns.slice(i + 1)];
+}
+
 function turnsReducer(turns, action) {
-  const last = turns[turns.length - 1];
   switch (action.type) {
     case "user_final": {
       // Several final transcripts before the bot answers belong to the same turn.
-      if (last && !last.translation) {
-        return [...turns.slice(0, -1), { ...last, original: `${last.original} ${action.text}`.trim() }];
+      const i = lastIndexOfSide(turns, "me");
+      if (i === turns.length - 1 && i >= 0 && !turns[i].translation) {
+        return replaceAt(turns, i, { ...turns[i], original: `${turns[i].original} ${action.text}`.trim() });
       }
-      return [
-        ...turns,
-        { id: crypto.randomUUID(), original: action.text, translation: "", segments: [], delayMs: null, from: action.from, to: action.to },
-      ];
+      return [...turns, newTurn("me", action.from, action.to, action.text)];
     }
     case "bot_sentence": {
-      const base = last ?? { id: crypto.randomUUID(), original: "", translation: "", segments: [], delayMs: null, from: action.from, to: action.to };
+      const i = lastIndexOf_me(turns);
+      const base = i >= 0 ? turns[i] : newTurn("me", action.from, action.to);
       const segments = [...base.segments];
       const idx = action.segmentId != null ? segments.findIndex((s) => s.id === action.segmentId) : -1;
       if (idx >= 0) segments[idx] = { ...segments[idx], text: action.text };
@@ -35,11 +45,30 @@ function turnsReducer(turns, action) {
         segments.push({ id: action.segmentId, text: action.text });
       }
       const updated = { ...base, segments, translation: segments.map((s) => s.text).join(" ") };
-      return last ? [...turns.slice(0, -1), updated] : [...turns, updated];
+      return i >= 0 ? replaceAt(turns, i, updated) : [...turns, updated];
     }
     case "delay": {
-      if (!last || last.delayMs != null) return turns;
-      return [...turns.slice(0, -1), { ...last, delayMs: action.ms }];
+      const i = lastIndexOfSide(turns, "me");
+      if (i < 0 || turns[i].delayMs != null) return turns;
+      return replaceAt(turns, i, { ...turns[i], delayMs: action.ms });
+    }
+    case "peer_original": {
+      const i = lastIndexOfSide(turns, "peer");
+      if (i === turns.length - 1 && i >= 0 && !turns[i].translation) {
+        return replaceAt(turns, i, { ...turns[i], original: `${turns[i].original} ${action.text}`.trim() });
+      }
+      return [...turns, newTurn("peer", action.from, action.to, action.text)];
+    }
+    case "peer_translation": {
+      const i = lastIndexOfSide(turns, "peer");
+      if (i < 0) return [...turns, newTurn("peer", action.from, action.to, "", action.text)];
+      const t = turns[i];
+      return replaceAt(turns, i, { ...t, translation: t.translation ? `${t.translation} ${action.text}` : action.text });
+    }
+    case "peer_delay": {
+      const i = lastIndexOfSide(turns, "peer");
+      if (i < 0 || turns[i].delayMs != null) return turns;
+      return replaceAt(turns, i, { ...turns[i], delayMs: action.ms });
     }
     case "clear":
       return [];
@@ -47,6 +76,7 @@ function turnsReducer(turns, action) {
       return turns;
   }
 }
+const lastIndexOf_me = (turns) => lastIndexOfSide(turns, "me");
 
 // ---- Friendly error messages (t gives the text in the page language) ----
 function explainServerError(m, t) {
@@ -70,6 +100,8 @@ function explainError(e, t) {
   const msg = String(raw);
   if (name === "NotAllowedError" || /permission|denied|not allowed/i.test(msg)) return t("err.micBlocked");
   if (name === "NotFoundError" || /no (audio|microphone)|requested device not found/i.test(msg)) return t("err.noMic");
+  if (/room_full/i.test(msg)) return t("err.roomFull");
+  if (/room code is not valid/i.test(msg)) return t("room.invalid");
   if (/server_busy|\b503\b|service unavailable/i.test(msg)) return t("err.busy");
   if (/failed to fetch|networkerror|load failed|timeout|timed out/i.test(msg)) return t("err.network");
   return t("err.generic", { msg: msg || t("err.unknown") });
@@ -90,6 +122,26 @@ const EXAMPLES = {
   hi: "नमस्ते, मेरा नाम अनन्या राव है। मुझे आज रात साढ़े सात बजे चार लोगों के लिए टेबल चाहिए।",
   te: "నమస్కారం, నా పేరు అనన్య రావు. ఈ రాత్రి ఏడున్నరకు నలుగురికి టేబుల్ కావాలి.",
 };
+
+// Room codes avoid look-alike characters (0/O, 1/I/L) so they can be read out loud or typed from a screen.
+const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+function newRoomCode() {
+  const bytes = new Uint8Array(6);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => CODE_CHARS[b % CODE_CHARS.length]).join("");
+}
+const cleanCode = (raw) => String(raw || "").replace(/\s+/g, "").toUpperCase();
+const validCode = (code) => /^[A-Z0-9]{4,8}$/.test(code);
+const roomLink = (code) => `${window.location.origin}${window.location.pathname}?room=${code}`;
+function readUrlParams() {
+  try {
+    const q = new URLSearchParams(window.location.search);
+    const room = cleanCode(q.get("room"));
+    return { room: validCode(room) ? room : "", solo: q.get("mode") === "solo" };
+  } catch {
+    return { room: "", solo: false };
+  }
+}
 
 const PACE_VALUES = ["normal", "fast", "patient", "support"];
 const TALK_VALUES = ["stop", "queue"];
@@ -117,8 +169,14 @@ const Icon = ({ name }) => {
 };
 
 // Local preview only (npm run dev, ?preview=live): fills the page with sample data so it can be photographed.
+const PREVIEW_WAV = import.meta.env.DEV && new URLSearchParams(window.location.search).get("media") === "wav";
 const PREVIEW = import.meta.env.DEV ? new URLSearchParams(window.location.search).get("preview") : null;
-const PREVIEW_TURNS = PREVIEW
+const PREVIEW_TURNS = PREVIEW === "room"
+  ? [
+      { id: "r1", side: "me", original: "Hi, my name is Ananya Rao. I'd like to book a table for four people at 7:30 tonight.", translation: "नमस्ते, मेरा नाम अनन्या राव है। मैं आज रात 7:30 बजे चार लोगों के लिए एक टेबल बुक करना चाहूँगी।", segments: [], delayMs: null, from: "en", to: "hi" },
+      { id: "r2", side: "peer", original: "जी ज़रूर, खिड़की के पास एक शांत कोना खाली है।", translation: "Of course, a quiet corner by the window is free.", segments: [], delayMs: 2300, from: "hi", to: "en" },
+    ]
+  : PREVIEW
   ? [...(PREVIEW === "many"
       ? Array.from({ length: 6 }, (_, i) => ({ id: `m${i}`, original: `Earlier sentence number ${i + 1} that I said to the interpreter.`, translation: `पहले का वाक्य संख्या ${i + 1}, जो मैंने दुभाषिए से कहा।`, segments: [], delayMs: 2300, from: "en", to: "hi" }))
       : []),
@@ -150,6 +208,20 @@ export default function App() {
   const [source, setSource] = useState(() => detectUiLang());
   const [target, setTarget] = useState(() => (detectUiLang() === "en" ? "hi" : "en"));
   const [override, setOverride] = useState(null);
+  // Two people in a room (the default), or one person trying it alone.
+  const [mode, setMode] = useState(() => (readUrlParams().solo ? "solo" : "room"));
+  const [roomCode, setRoomCode] = useState(() => (PREVIEW === "room" ? "K7M2QX" : readUrlParams().room));
+  const [codeInput, setCodeInput] = useState("");
+  const [roomState, setRoomState] = useState(PREVIEW === "room" ? { peer: true, peer_lang: "hi", problem: null } : null); // { peer, peer_lang, problem } from the server
+  const [copied, setCopied] = useState(false);
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const roomCodeRef = useRef(roomCode);
+  roomCodeRef.current = roomCode;
+  const joinedRef = useRef(false);
+  const hadPeerRef = useRef(false);
+  const [peerLeft, setPeerLeft] = useState(false);
+  const waitTimer = useRef(null);
   const uiLang = override ?? source;
   const t = useCallback((key, vars) => makeT(uiLang)(key, vars), [uiLang]);
   const tRef = useRef(t);
@@ -180,8 +252,10 @@ export default function App() {
   const userDisconnected = useRef(false);
   const stoppedAt = useRef(null);
   // Latest language choice, readable from event callbacks without stale values.
+  // In a room, what I say is translated into the other person's language.
+  const effectiveTarget = mode === "room" && roomState?.peer_lang ? roomState.peer_lang : target;
   const langsRef = useRef({ source, target });
-  langsRef.current = { source, target };
+  langsRef.current = { source, target: effectiveTarget };
 
   // The console is docked at the bottom on phones. Tell the page how tall it is, so nothing hides behind it.
   useEffect(() => {
@@ -228,6 +302,11 @@ export default function App() {
     setInterim("");
     setLangStatus("idle");
     setHealth(null);
+    setRoomState(null);
+    setPeerLeft(false);
+    joinedRef.current = false;
+    hadPeerRef.current = false;
+    clearTimeout(waitTimer.current);
     if (audioRef.current) audioRef.current.srcObject = null;
     meterRef.current?.style.setProperty("--level", "0");
   }, []);
@@ -249,7 +328,8 @@ export default function App() {
     }
 
     const client = new PipecatClient({
-      transport: new SmallWebRTCTransport(),
+      // Local testing only (npm run dev, ?media=wav): skip the Daily CDN download that the default microphone handling needs.
+      transport: new SmallWebRTCTransport(PREVIEW_WAV ? { mediaManager: new WavMediaManager() } : undefined),
       enableMic: true,
       enableCam: false,
       callbacks: {
@@ -277,7 +357,20 @@ export default function App() {
         },
         onDeviceError: (e) => setError(explainError(e)),
         onServerMessage: (m) => {
-          if (m?.type === "server-health") setHealth(m);
+          if (!m || typeof m !== "object") return;
+          if (m.type === "server-health") setHealth(m);
+          else if (m.type === "room-state") {
+            if (hadPeerRef.current && !m.peer) setPeerLeft(true);
+            if (m.peer) setPeerLeft(false);
+            hadPeerRef.current = hadPeerRef.current || m.peer;
+            setRoomState(m);
+          } else if (m.type === "peer-original") {
+            dispatch({ type: "peer_original", text: m.text, from: m.lang, to: langsRef.current.source });
+          } else if (m.type === "peer-translation") {
+            dispatch({ type: "peer_translation", text: m.text, from: langsRef.current.target, to: m.lang });
+          } else if (m.type === "peer-latency") {
+            dispatch({ type: "peer_delay", ms: m.secs * 1000 });
+          }
         },
         onTrackStarted: (track, participant) => {
           // Play the bot's voice.
@@ -291,6 +384,12 @@ export default function App() {
         onUserStoppedSpeaking: () => {
           stoppedAt.current = performance.now();
           setPhase("processing");
+          if (modeRef.current === "room") {
+            // In a room the translation is played to the other person, so nothing will be heard here.
+            // Go back to "listening" once the translated text arrives, or after a while if it never does.
+            clearTimeout(waitTimer.current);
+            waitTimer.current = setTimeout(() => setPhase((p) => (p === "processing" ? "listening" : p)), 9000);
+          }
         },
         onBotStartedSpeaking: () => {
           setPhase("speaking");
@@ -311,6 +410,7 @@ export default function App() {
         onBotOutput: (d) => {
           const kind = d.output_type ?? d.aggregated_by ?? "sentence";
           if (kind !== "sentence" || !d.text?.trim()) return;
+          if (modeRef.current === "room") setPhase((p) => (p === "processing" ? "listening" : p));
           dispatch({
             type: "bot_sentence",
             text: d.text.trim(),
@@ -363,6 +463,48 @@ export default function App() {
     cleanupClient();
   }, [cleanupClient]);
 
+  const rememberRoomInAddress = (code) => {
+    try {
+      window.history.replaceState(null, "", code ? `?room=${code}` : window.location.pathname);
+    } catch { /* ignore */ }
+  };
+  const startRoom = () => {
+    const code = roomCodeRef.current || newRoomCode();
+    roomCodeRef.current = code;
+    setRoomCode(code);
+    rememberRoomInAddress(code);
+    connect();
+  };
+  const joinRoom = () => {
+    const code = cleanCode(codeInput);
+    if (!validCode(code)) {
+      setError(tRef.current("room.invalid"));
+      return;
+    }
+    roomCodeRef.current = code;
+    setRoomCode(code);
+    rememberRoomInAddress(code);
+    connect();
+  };
+  const newConversation = () => {
+    roomCodeRef.current = "";
+    setRoomCode("");
+    rememberRoomInAddress("");
+  };
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(roomLink(roomCode));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setError(roomLink(roomCode)); // clipboard blocked: show the link so it can be copied by hand
+    }
+  };
+  const pickMode = (m) => {
+    setMode(m);
+    if (m === "solo") rememberRoomInAddress("");
+  };
+
   const toggleMic = useCallback(() => {
     const next = !micOn;
     clientRef.current?.enableMic(next);
@@ -371,18 +513,37 @@ export default function App() {
   }, [micOn]);
 
   // Tell the bot which languages and listening style to use: once it is ready, and whenever they change.
+  // In a room the bot is also told which conversation to join, and works out the other language by itself.
   useEffect(() => {
     const client = clientRef.current;
     if (!ready || !client) return;
     let cancelled = false;
     setLangStatus("applying");
-    client
-      .sendClientRequest("set-languages", { source, target, gender, pace, talkover }, 10000)
+    let request;
+    let first = false;
+    if (modeRef.current === "room") {
+      const settings = { source, gender, pace };
+      first = !joinedRef.current;
+      joinedRef.current = true;
+      request = client.sendClientRequest(first ? "join-room" : "set-languages", first ? { room: roomCodeRef.current, ...settings } : settings, 10000);
+    } else {
+      request = client.sendClientRequest("set-languages", { source, target, gender, pace, talkover }, 10000);
+    }
+    request
       .then(() => !cancelled && setLangStatus("ok"))
       .catch((e) => {
-        if (cancelled) return;
+        if (cancelled && !first) return; // a refused join must always be reported
         setLangStatus("error");
-        setError(tRef.current("err.switch", { msg: e?.message ?? e }));
+        let text = e?.message ?? e?.data ?? e ?? "";
+        if (typeof text === "object") {
+          try { text = JSON.stringify(text); } catch { text = ""; }
+        }
+        text = String(text);
+        setError(/room_full|room code is not valid/i.test(text) ? explainError({ message: text }, tRef.current) : tRef.current("err.switch", { msg: text }));
+        if (/room_full|room code is not valid/i.test(text)) {
+          userDisconnected.current = true;
+          clientRef.current?.disconnect().catch(() => {});
+        }
       });
     return () => {
       cancelled = true;
@@ -468,15 +629,28 @@ export default function App() {
       ? t("hint.waking")
       : t("hint.settingUp")
     : !connected
-    ? t("hint.start")
+    ? t(mode === "room" ? "hint.roomIdle" : "hint.start")
     : !ready
     ? t("hint.almost")
     : !micOn
     ? t("hint.unmute")
-    : phase === "speaking" && talkover === "queue"
+    : mode === "room" && roomState && roomState.problem === "same"
+    ? t("room.same", { lang: lname(source) })
+    : mode === "room" && roomState && !roomState.peer
+    ? t("room.waiting")
+    : mode === "solo" && phase === "speaking" && talkover === "queue"
     ? t("hint.queue")
     : t(`hint.${phase}`);
-  const customSettings = pace !== "normal" || talkover !== "stop" || gender !== "unspecified";
+  const roomStatusText = !roomState
+    ? ""
+    : roomState.problem === "same"
+    ? t("room.same", { lang: lname(source) })
+    : roomState.peer
+    ? t("room.connected", { lang: lname(roomState.peer_lang) })
+    : peerLeft
+    ? t("room.peerLeft")
+    : t("room.waiting");
+  const customSettings = pace !== "normal" || (mode !== "room" && talkover !== "stop") || gender !== "unspecified";
   const paceChoices = PACE_VALUES.map((v) => ({ value: v, title: t(`pace.${v}`), desc: t(`pace.${v}.d`) }));
   const talkChoices = TALK_VALUES.map((v) => ({ value: v, title: t(`talk.${v}`), desc: t(`talk.${v}.d`) }));
   const voiceChoices = VOICE_VALUES.map((v) => ({ value: v, title: t(`voice.${v}`), desc: "" }));
@@ -530,7 +704,7 @@ export default function App() {
         <div className="banner" role="alert">
           <span>{error}</span>
           <span className="banner-actions">
-            {!connected && !connecting && <button className="btn small" onClick={connect}>{t("tryAgain")}</button>}
+            {!connected && !connecting && <button className="btn small" onClick={mode === "room" && roomCode ? startRoom : connect}>{t("tryAgain")}</button>}
             <button className="link" onClick={() => setError(null)}>{t("dismiss")}</button>
           </span>
         </div>
@@ -538,17 +712,74 @@ export default function App() {
 
       <main className="shell">
         <section className="panel" aria-label={t("aria.controls")}>
-          <div className="pair" role="group" aria-label={t("aria.languages")}>
-            <LangPick value={source} onChange={pickSource} caption={t("iSpeak")} />
-            <button className="swap" onClick={swap} aria-label={t("aria.swap")} title={t("swap")}>
-              <Icon name="swap" />
-            </button>
-            <LangPick value={target} onChange={pickTarget} caption={t("theyHear")} />
-          </div>
+          {!connected && !connecting && (
+            <div className="modes" role="group" aria-label={t("mode.aria")}>
+              {["room", "solo"].map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  className={`mode-btn ${mode === m ? "on" : ""}`}
+                  aria-pressed={mode === m}
+                  onClick={() => pickMode(m)}
+                >
+                  {t(`mode.${m}`)}
+                </button>
+              ))}
+            </div>
+          )}
+          {mode === "solo" && !connected && !connecting && <p className="mode-note">{t("mode.solo.d")}</p>}
+          {mode === "room" ? (
+            <div className="pair one" role="group" aria-label={t("aria.languages")}>
+              <LangPick value={source} onChange={pickSource} caption={t("iSpeak")} />
+            </div>
+          ) : (
+            <div className="pair" role="group" aria-label={t("aria.languages")}>
+              <LangPick value={source} onChange={pickSource} caption={t("iSpeak")} />
+              <button className="swap" onClick={swap} aria-label={t("aria.swap")} title={t("swap")}>
+                <Icon name="swap" />
+              </button>
+              <LangPick value={target} onChange={pickTarget} caption={t("theyHear")} />
+            </div>
+          )}
           <p className="langnote" aria-live="polite">
             {langStatus === "applying" && t("switching")}
             {langStatus === "error" && t("switchFailed")}
           </p>
+
+          {mode === "room" && !connected && !connecting && (
+            <div className="roombox">
+              <label className="caption" htmlFor="room-code">{t("room.joinTitle")}</label>
+              <div className="join-row">
+                <input
+                  id="room-code"
+                  className="code-input"
+                  value={codeInput}
+                  maxLength={8}
+                  placeholder="ABC123"
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  spellCheck={false}
+                  aria-label={t("room.codeLabel")}
+                  onChange={(e) => setCodeInput(cleanCode(e.target.value))}
+                  onKeyDown={(e) => e.key === "Enter" && joinRoom()}
+                />
+                <button className="btn" onClick={joinRoom}>{t("room.join")}</button>
+              </div>
+              {roomCode && (
+                <button className="link" onClick={newConversation}>{t("room.new")}</button>
+              )}
+            </div>
+          )}
+          {mode === "room" && (connected || connecting) && roomCode && (
+            <div className="roombox live">
+              <p className="room-share">{t("room.share")}</p>
+              <div className="code-row">
+                <strong className="code" lang="en">{roomCode}</strong>
+                <button className="btn small" onClick={copyLink}>{copied ? t("room.copied") : t("room.copy")}</button>
+              </div>
+              <p className="room-status" aria-live="polite">{roomStatusText}</p>
+            </div>
+          )}
 
           <div className="console" ref={consoleRef}>
             <ol className="lamps" aria-label={t("aria.progress")}>
@@ -561,9 +792,15 @@ export default function App() {
             </ol>
 
             {!connected ? (
-              <button className="btn primary start" onClick={connect} disabled={connecting}>
+              <button className="btn primary start" onClick={mode === "room" ? startRoom : connect} disabled={connecting}>
                 <Icon name="mic" />
-                {connecting ? t("connecting") : t("start")}
+                {connecting
+                  ? t("connecting")
+                  : mode === "room"
+                  ? roomCode
+                    ? t("room.joinNamed", { code: roomCode })
+                    : t("room.start")
+                  : t("start")}
               </button>
             ) : (
               <div className="mic-row">
@@ -619,25 +856,36 @@ export default function App() {
           <div className="list" aria-live="polite">
             {turns.length === 0 && !interim && (
               <div className="empty">
-                <p className="empty-title">{t(`to.${target}`)}</p>
+                <p className="empty-title">{mode === "room" ? t("room.emptyTitle") : t(`to.${target}`)}</p>
                 <ol className="steps">
-                  <li>{t("step.1")}</li>
-                  <li>{t("step.2")}</li>
-                  <li>{t("step.3")}</li>
+                  {mode === "room" ? (
+                    <>
+                      <li>{t("room.step.1")}</li>
+                      <li>{t("room.step.2")}</li>
+                      <li>{t("room.step.3")}</li>
+                    </>
+                  ) : (
+                    <>
+                      <li>{t("step.1")}</li>
+                      <li>{t("step.2")}</li>
+                      <li>{t("step.3")}</li>
+                    </>
+                  )}
                 </ol>
                 <p className="try">{t("trySaying")}</p>
                 <p className="try-line" lang={source}>{EXAMPLES[source]}</p>
               </div>
             )}
             {turns.map((turn) => (
-              <article className="turn" key={turn.id}>
+              <article className={`turn ${turn.side === "peer" ? "peer" : ""}`} key={turn.id}>
+                {mode === "room" && <p className="who">{turn.side === "peer" ? t("room.other") : t("room.you")}</p>}
                 <p className="said" lang={turn.from}>{turn.original || "…"}</p>
                 <p className="rendered" lang={turn.to}>
                   {turn.translation || <span className="pending">{t("translating")}</span>}
                 </p>
                 <span className="meta">
                   {t("turnMeta", { from: lname(turn.from), to: lname(turn.to) })}
-                  {turn.delayMs != null && ` · ${t("repliedIn", { s: (turn.delayMs / 1000).toFixed(1) })}`}
+                  {turn.delayMs != null && ` · ${t(turn.side === "peer" ? "room.arrivedIn" : "repliedIn", { s: (turn.delayMs / 1000).toFixed(1) })}`}
                 </span>
               </article>
             ))}
@@ -669,10 +917,12 @@ export default function App() {
           <legend>{t("pace.legend")}</legend>
           <Choice name="pace" value={pace} onChange={setPace} options={paceChoices} />
         </fieldset>
-        <fieldset>
-          <legend>{t("talk.legend")}</legend>
-          <Choice name="talkover" value={talkover} onChange={setTalkover} options={talkChoices} />
-        </fieldset>
+        {mode !== "room" && (
+          <fieldset>
+            <legend>{t("talk.legend")}</legend>
+            <Choice name="talkover" value={talkover} onChange={setTalkover} options={talkChoices} />
+          </fieldset>
+        )}
         <fieldset>
           <legend>{t("voice.legend")}</legend>
           <Choice name="voice" value={gender} onChange={setGender} options={voiceChoices} />

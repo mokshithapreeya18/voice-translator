@@ -346,12 +346,103 @@ const te = {
   "err.switch": "భాష మార్చలేకపోయాం: {msg}",
 };
 
-export const DICT = { en, hi, te };
+
+const extraEn = {
+  "mode.aria": "How do you want to talk?",
+  "mode.room": "Two people",
+  "mode.solo": "Just me",
+  "mode.solo.d": "To try it alone: hear your own words translated.",
+  "room.start": "Start a conversation",
+  "room.new": "Start a new conversation instead",
+  "room.joinTitle": "Or join with a code",
+  "room.codeLabel": "Conversation code",
+  "room.join": "Join",
+  "room.joinNamed": "Join conversation {code}",
+  "room.share": "Send this code or link to the other person",
+  "room.copy": "Copy link",
+  "room.copied": "Copied",
+  "room.waiting": "Waiting for the other person to join…",
+  "room.connected": "Connected. The other person's language: {lang}.",
+  "room.same": "You both chose {lang}. One of you needs to pick a different language.",
+  "room.peerLeft": "The other person left. Send the code again to bring them back.",
+  "room.you": "You",
+  "room.other": "Other person",
+  "room.invalid": "That code is not valid. Use 4 to 8 letters or numbers.",
+  "room.arrivedIn": "translated in {s}s",
+  "room.emptyTitle": "Talk with someone who speaks another language.",
+  "room.step.1": "Choose your language.",
+  "room.step.2": "Press Start and send the code to the other person.",
+  "room.step.3": "Speak. They hear you in their language, and you hear them in yours.",
+  "hint.roomIdle": "Allow the microphone when asked, and wear headphones so the microphone does not hear the translation.",
+  "err.roomFull": "This conversation already has two people.",
+};
+
+const extraHi = {
+  "mode.aria": "बात कैसे करनी है?",
+  "mode.room": "दो लोग",
+  "mode.solo": "सिर्फ़ मैं",
+  "mode.solo.d": "अकेले आज़माने के लिए: अपनी बात का अनुवाद सुनें।",
+  "room.start": "बातचीत शुरू करें",
+  "room.new": "इसके बजाय नई बातचीत शुरू करें",
+  "room.joinTitle": "या कोड से जुड़ें",
+  "room.codeLabel": "बातचीत का कोड",
+  "room.join": "जुड़ें",
+  "room.joinNamed": "बातचीत {code} से जुड़ें",
+  "room.share": "यह कोड या लिंक दूसरे व्यक्ति को भेजें",
+  "room.copy": "लिंक कॉपी करें",
+  "room.copied": "कॉपी हो गया",
+  "room.waiting": "दूसरे व्यक्ति के जुड़ने का इंतज़ार…",
+  "room.connected": "जुड़ गए। दूसरे व्यक्ति की भाषा: {lang}।",
+  "room.same": "आप दोनों ने {lang} चुनी है। किसी एक को दूसरी भाषा चुननी होगी।",
+  "room.peerLeft": "दूसरा व्यक्ति चला गया। कोड फिर से भेजकर उन्हें बुलाएँ।",
+  "room.you": "आप",
+  "room.other": "दूसरा व्यक्ति",
+  "room.invalid": "यह कोड सही नहीं है। 4 से 8 अक्षर या अंक डालें।",
+  "room.arrivedIn": "{s} सेकंड में अनुवाद",
+  "room.emptyTitle": "दूसरी भाषा बोलने वाले से बात करें।",
+  "room.step.1": "अपनी भाषा चुनें।",
+  "room.step.2": "शुरू दबाएँ और कोड दूसरे व्यक्ति को भेजें।",
+  "room.step.3": "बोलिए। वे आपको अपनी भाषा में सुनेंगे, और आप उन्हें अपनी भाषा में।",
+  "hint.roomIdle": "माइक की अनुमति माँगे तो दें, और हेडफ़ोन लगाएँ ताकि माइक अनुवाद न सुने।",
+  "err.roomFull": "इस बातचीत में पहले से दो लोग हैं।",
+};
+
+const extraTe = {
+  "mode.aria": "ఎలా మాట్లాడాలి?",
+  "mode.room": "ఇద్దరు",
+  "mode.solo": "నేను మాత్రమే",
+  "mode.solo.d": "ఒంటరిగా ప్రయత్నించడానికి: మీ మాట అనువాదం వినండి.",
+  "room.start": "సంభాషణ మొదలుపెట్టు",
+  "room.new": "బదులుగా కొత్త సంభాషణ మొదలుపెట్టండి",
+  "room.joinTitle": "లేదా కోడ్‌తో చేరండి",
+  "room.codeLabel": "సంభాషణ కోడ్",
+  "room.join": "చేరండి",
+  "room.joinNamed": "సంభాషణ {code}లో చేరండి",
+  "room.share": "ఈ కోడ్ లేదా లింక్‌ను అవతలి వ్యక్తికి పంపండి",
+  "room.copy": "లింక్ కాపీ చేయండి",
+  "room.copied": "కాపీ అయింది",
+  "room.waiting": "అవతలి వ్యక్తి చేరడం కోసం ఎదురుచూస్తోంది…",
+  "room.connected": "కలిశారు. అవతలి వ్యక్తి భాష: {lang}.",
+  "room.same": "మీరిద్దరూ {lang} ఎంచుకున్నారు. ఒకరు వేరే భాష ఎంచుకోవాలి.",
+  "room.peerLeft": "అవతలి వ్యక్తి వెళ్లిపోయారు. కోడ్ మళ్లీ పంపి వారిని పిలవండి.",
+  "room.you": "మీరు",
+  "room.other": "అవతలి వ్యక్తి",
+  "room.invalid": "ఈ కోడ్ సరైనది కాదు. 4 నుండి 8 అక్షరాలు లేదా అంకెలు ఇవ్వండి.",
+  "room.arrivedIn": "{s} సెకన్లలో అనువాదం",
+  "room.emptyTitle": "వేరే భాష మాట్లాడేవారితో మాట్లాడండి.",
+  "room.step.1": "మీ భాషను ఎంచుకోండి.",
+  "room.step.2": "మొదలుపెట్టు నొక్కి, కోడ్‌ను అవతలి వ్యక్తికి పంపండి.",
+  "room.step.3": "మాట్లాడండి. వారు మిమ్మల్ని వారి భాషలో, మీరు వారిని మీ భాషలో వింటారు.",
+  "hint.roomIdle": "మైక్ అనుమతి అడిగితే ఇవ్వండి, హెడ్‌ఫోన్స్ పెట్టుకోండి, అప్పుడు మైక్ అనువాదాన్ని వినదు.",
+  "err.roomFull": "ఈ సంభాషణలో ఇప్పటికే ఇద్దరు ఉన్నారు.",
+};
+
+export const DICT = { en: { ...en, ...extraEn }, hi: { ...hi, ...extraHi }, te: { ...te, ...extraTe } };
 
 export function makeT(lang) {
-  const table = DICT[lang] || en;
+  const table = DICT[lang] || DICT.en;
   return (key, vars) => {
-    let s = table[key] ?? en[key] ?? key;
+    let s = table[key] ?? DICT.en[key] ?? key;
     if (vars) for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(String(v));
     return s;
   };
