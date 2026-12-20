@@ -46,3 +46,15 @@ The error banner has **Try again** and **Dismiss**.
 ## Screenshots
 
 `docs/screenshots/` should hold screenshots from a **real** live session. Screenshots made with the page's preview mode contain sample text and must be labelled as such.
+
+## Page language (English, Hindi, Telugu)
+
+People who can speak a language do not always read it, and not everyone reads English. The page therefore has its own language, separate from the two translation languages.
+
+- Three large buttons, each written in its own script (English, हिन्दी, తెలుగు), are the first thing on the start screen. They stay in the top bar during a call.
+- The first visit uses the phone or browser language. The choice is remembered on that device. `?lang=hi` or `?lang=te` in the address opens a given language, which lets a link be shared in that language.
+- Before a call starts, choosing a page language also sets it as the language the person speaks. It can still be changed.
+- All labels, hints, settings text and error messages exist in all three languages. A missing line falls back to English.
+- Icons sit next to the progress lamps (listening, translating, speaking), and the start button is a large microphone, so the main path works with little reading.
+- Where the device has a voice for the language, the first instruction and any error message are also read aloud by the device (browser speech). Many devices have no Hindi or Telugu voice, so this is a help, not something to rely on.
+- The Hindi and Telugu text was written by an AI assistant and has to be read by a native speaker before it is treated as final.

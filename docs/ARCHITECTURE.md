@@ -73,7 +73,7 @@ Both were tested at unit level and manually; see PERFORMANCE.md for what has bee
 | Voice | Edge neural voices via `edge-tts` | Gemini TTS, OpenAI TTS | Gemini TTS hit its free quota (HTTP 429) during testing. Edge voices cover all three languages with no key. Cost: unofficial service. Audio is decoded as it streams in, so playback starts early. |
 | Turn ending | VAD + adaptive, sentence-aware wait | Fixed timeout, Pipecat Smart Turn, LLM completeness check | See the turn-taking section. Cost: the wait is a heuristic; a very long mid-sentence pause can still split a sentence (use Speech support or Translate now). |
 | Transport | SmallWebRTC + free TURN relay | Daily, LiveKit Cloud, WebSocket | Daily's API requires a payment method. A WebSocket would not meet the WebRTC requirement. Cost: Pipecat documents SmallWebRTC as less proven across networks than Daily. |
-| Hosting | Render free Docker service + Netlify static frontend | Hugging Face Space, Railway, Oracle VM, Cloudflare | Needs no card. Cost: sleeps when idle (an uptime monitor pings it), about 0.1 CPU and 512 MB, and UDP may be blocked so a TURN relay is used. |
+| Hosting | Render free Docker service + Vercel static frontend | Hugging Face Space, Railway, Oracle VM, Cloudflare | Needs no card. Cost: sleeps when idle (an uptime monitor pings it), about 0.1 CPU and 512 MB, and UDP may be blocked so a TURN relay is used. |
 | Relay credentials | Free relay from a Hugging Face service, refreshed every 5 minutes | Fixed credentials | Short-lived credentials made connections stall; refreshing fixed it. Cost: depends on that free service. |
 
 ## Finding out why the voice is slow
