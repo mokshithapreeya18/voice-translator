@@ -151,3 +151,10 @@ def test_whisper_runs_without_a_fixed_language_and_returns_the_text():
     texts = [f.text for f in frames if f.__class__.__name__ == "TranscriptionFrame"]
     assert not errors and texts == ["नमस्ते"]
     assert "language" not in create.call_args.kwargs
+
+
+def test_reasoning_effort_only_for_reasoning_models():
+    assert bot.llm_settings("openai/gpt-oss-120b").reasoning_effort == "low"
+    plain = bot.llm_settings("llama-3.3-70b-versatile")
+    assert plain.model == "llama-3.3-70b-versatile"
+    assert getattr(plain, "reasoning_effort", None) in (None,) or "NOT_GIVEN" in repr(plain.reasoning_effort)
