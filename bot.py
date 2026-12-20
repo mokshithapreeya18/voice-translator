@@ -44,9 +44,7 @@ from pipecat.services.google.llm import GoogleLLMService
 from pipecat.services.groq.llm import GroqLLMService
 from edge_tts_service import EdgeTTSService
 from pipecat.transports.base_transport import BaseTransport, TransportParams
-from pipecat.turns.user_stop.speech_timeout_user_turn_stop_strategy import (
-    SpeechTimeoutUserTurnStopStrategy,
-)
+from sentence_turn import DEFAULT_PACE, PACES, SentenceAwareStopStrategy
 from pipecat.turns.user_turn_strategies import UserTurnStrategies
 from pipecat.workers.runner import WorkerRunner
 
@@ -65,7 +63,6 @@ LOG_TRANSCRIPTS = os.getenv("LOG_TRANSCRIPTS", "1") == "1"
 GROQ_EFFORT = "low"  # how much the model thinks before answering: low / medium / high
 LLM_MODEL = "gemini-3.5-flash-lite"  # better quality, slower: "gemini-3.8-flash" + level "low"
 THINKING_LEVEL = "minimal"
-TURN_END_SILENCE_SECS = float(os.getenv("TURN_END_SILENCE_SECS", "0.8"))  # lower = faster reply, higher = tolerates longer pauses
 LATENCY_LOG = Path("latency_log.csv")
 # -----------------------------------------------------------------------------
 
@@ -102,14 +99,46 @@ Rules:
 LLM_CLASS = GroqLLMService if LLM_PROVIDER == "groq" else GoogleLLMService
 
 
+def _message_text(message) -> str:
+    content = message.get("content") if isinstance(message, dict) else None
+    if isinstance(content, str):
+        return content.strip()
+    if isinstance(content, list):
+        return " ".join(p.get("text", "") for p in content if isinstance(p, dict)).strip()
+    return ""
+
+
+MAX_SOURCE_CHARS = 3000  # about 3 minutes of speech; keeps one request small
+
+
+def unanswered_source_text(messages) -> str | None:
+    """Everything the speaker said since the last translation that was actually heard.
+
+    The assistant aggregator writes an assistant message only for words the listener really heard. So user
+    messages after the last assistant message were never translated out loud (for example because the
+    speaker kept talking, which interrupts a translation that has not started playing). They must not be
+    lost: translate them together with the newest words."""
+    if not messages or not all(isinstance(m, dict) for m in messages):
+        return None
+    last_assistant = max((i for i, m in enumerate(messages) if m.get("role") == "assistant"), default=-1)
+    texts = [_message_text(m) for m in messages[last_assistant + 1:] if m.get("role") == "user"]
+    merged = " ".join(t for t in texts if t)
+    return merged[-MAX_SOURCE_CHARS:] if merged else None
+
+
 class KeepOnlyLatestMessage(FrameProcessor):
-    """Translation is stateless: send the model only the newest sentence, never the history.
-    This keeps every request small, which is faster and saves free-tier token quota."""
+    """Translation does not need the chat history, so every request carries only what has not been translated
+    yet: the newest words plus any earlier words whose translation was cut off before it was heard.
+    Small requests are faster and save free-tier token quota."""
 
     async def process_frame(self, frame, direction):
         await super().process_frame(frame, direction)
         if isinstance(frame, LLMContextFrame) and len(frame.context.messages) > 1:
-            frame.context.set_messages(frame.context.messages[-1:])
+            text = unanswered_source_text(frame.context.messages)
+            if text:
+                frame.context.set_messages([{"role": "user", "content": text}])
+            else:
+                frame.context.set_messages(frame.context.messages[-1:])
         await self.push_frame(frame, direction)
 
 
@@ -126,6 +155,12 @@ def language_frames(source: str, target: str, gender: str = "unspecified"):
             delta=EdgeTTSService.Settings(language=LANGUAGES[target]["tts"])
         ),
     ]
+
+
+def validate_pace(data) -> str:
+    """How long the app waits for the speaker to continue: fast, normal or patient."""
+    pace = (data or {}).get("pace", DEFAULT_PACE)
+    return pace if pace in PACES else DEFAULT_PACE
 
 
 def validate_languages(data) -> tuple:
@@ -183,7 +218,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     if LLM_PROVIDER == "groq" and not groq_key:
         raise RuntimeError("GROQ_API_KEY is missing. Check your .env file.")
 
-    state = {"source": DEFAULT_SOURCE, "target": DEFAULT_TARGET, "gender": "unspecified"}
+    state = {"source": DEFAULT_SOURCE, "target": DEFAULT_TARGET, "gender": "unspecified", "pace": DEFAULT_PACE}
 
     stt = DeepgramSTTService(
         api_key=deepgram_key,
@@ -222,13 +257,14 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         settings=EdgeTTSService.Settings(language=LANGUAGES[DEFAULT_TARGET]["tts"]),
     )
 
+    turn_strategy = SentenceAwareStopStrategy()
     context = LLMContext()
     user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
         context,
         user_params=LLMUserAggregatorParams(
             vad_analyzer=SileroVADAnalyzer(),
             user_turn_strategies=UserTurnStrategies(
-                stop=[SpeechTimeoutUserTurnStopStrategy(user_speech_timeout=TURN_END_SILENCE_SECS)]
+                stop=[turn_strategy]
             ),
         ),
     )
@@ -289,8 +325,10 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             logger.warning(f"set-languages rejected: {e}")
             await rtvi.send_error_response(msg, str(e))
             return
-        state.update(source=source, target=target, gender=gender)
-        logger.info(f"LANGUAGES: {source} -> {target} (speaker: {gender})")
+        pace = validate_pace(msg.data)
+        turn_strategy.set_pace(pace)
+        state.update(source=source, target=target, gender=gender, pace=pace)
+        logger.info(f"LANGUAGES: {source} -> {target} (speaker: {gender}, pace: {pace})")
         await task.queue_frames(language_frames(source, target, gender))
         await rtvi.send_server_response(msg, dict(state))
 
