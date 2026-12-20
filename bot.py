@@ -443,13 +443,19 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             logger.warning(f"Nobody connected within {CONNECT_TIMEOUT_SECS}s, freeing the slot")
             await task.cancel()
 
+    async def report_health(numbers):
+        if connected.is_set():
+            await task.rtvi.send_server_message(numbers)
+
     timer = asyncio.create_task(session_timer())
     watch = asyncio.create_task(connect_watch())
+    meter = asyncio.create_task(perf_monitor(report_health))
     try:
         await runner.run(task)
     finally:
         timer.cancel()
         watch.cancel()
+        meter.cancel()
 
 
 def _log_connection_diagnostics(runner_args) -> None:
@@ -481,11 +487,7 @@ async def bot(runner_args: RunnerArguments):
     try:
         transport = await create_transport(runner_args, transport_params)
         _log_connection_diagnostics(runner_args)
-        meter = asyncio.create_task(perf_monitor())
-        try:
-            await run_bot(transport, runner_args)
-        finally:
-            meter.cancel()
+        await run_bot(transport, runner_args)
     finally:
         ACTIVE_SESSIONS -= 1
 

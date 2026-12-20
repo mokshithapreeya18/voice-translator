@@ -36,7 +36,17 @@ def format_line(cpu_pct, lags_ms, throttle_delta):
     return text
 
 
-async def monitor():
+def verdict(worst_ms, throttled_ms, window_ms):
+    """One word for the page: is the server keeping up?"""
+    if worst_ms > 250 or throttled_ms > 0.25 * window_ms:
+        return "struggling"
+    if worst_ms > 100 or throttled_ms > 0.05 * window_ms:
+        return "strained"
+    return "healthy"
+
+
+async def monitor(report=None):
+    """Log a PERF line every few seconds. If `report` is given, also hand it the numbers (the page shows them)."""
     loop = asyncio.get_running_loop()
     while True:
         cpu0, wall0, thr0 = time.process_time(), time.monotonic(), read_throttle()
@@ -51,3 +61,19 @@ async def monitor():
         delta = (thr1[0] - thr0[0], thr1[1] - thr0[1]) if thr0 and thr1 else None
         if cpu_pct >= QUIET_CPU_PCT:
             logger.info(format_line(cpu_pct, lags, delta))
+        if report is not None:
+            worst = max(lags) if lags else 0.0
+            thr_ms = delta[1] if delta else 0.0
+            try:
+                await report(
+                    {
+                        "type": "server-health",
+                        "cpu": round(cpu_pct),
+                        "worst_delay_ms": round(worst),
+                        "throttled_ms": round(thr_ms),
+                        "window_ms": round(wall * 1000),
+                        "verdict": verdict(worst, thr_ms, wall * 1000),
+                    }
+                )
+            except Exception as e:  # the readout must never disturb a call
+                logger.debug(f"health report not sent: {e}")
