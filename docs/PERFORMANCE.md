@@ -5,12 +5,14 @@
 
 ## How latency is measured
 
-Latency is the time from the moment the speaker stops speaking to the moment the first translated sound leaves the server.
+Latency is the time from the moment the app decides the speaker has stopped to the moment the first translated sound leaves the server.
+The app decides after a pause (0.7 s by default, `PAUSE_SECS`; Hindi and Telugu wait a little longer, `INDIC_EXTRA_WAIT`), so the
+delay a listener actually feels is longer than the number shown. Say this whenever the numbers are quoted.
 
 - **On the server:** every sentence is logged as `LATENCY` and appended to `latency_log.csv`; the end of a call logs `SESSION LATENCY`
   (count, median, min, max). `python scripts/analyze_latency.py latency_log.csv` prints the count, median, p90, min and max per direction.
 - **On the page:** the same numbers arrive on the page, which shows the median and a *Copy results* button.
-- **Not included:** network time between the server and the listener. State this when quoting the numbers.
+- **Not included:** the pause the app waits before it decides the speaker has stopped, and network time between the server and the listener. State this when quoting the numbers.
 
 **Procedure:** quiet room, headphones, one run per direction, at least 5 utterances of 5 to 15 words each, normal pace.
 
@@ -70,7 +72,9 @@ Note meaning, naturalness, and errors with numbers and names. Ask a fluent speak
 
 ## Known limitations
 
-- Delay is at least the 0.7 s pause plus recognition, translation and voice time. About 1 s is not reachable on a free setup.
-- Free tiers cap usage (Groq about 100 requests a day, Cartesia 20,000 characters a month).
-- No server-side echo cancellation: use headphones.
+- Delay is at least the 0.7 s pause plus recognition, translation and voice time. Hindi and Telugu add a further wait after a pause (0.65 s by default), because their speech recognition reports words later and speakers often continue after a short pause. About 1 s is not reachable on a free setup.
+- The free Render server has a small share of one processor. The server log line `LOAD:` showed the app using about 13 to 15 % of one processor while a call was running, and the server's clock running up to about 90 ms late during speech (once 216 ms). That is consistent with the voice sometimes breaking up on that server; it is not a controlled benchmark.
+- Free tiers cap usage. Groq's rate-limits page (checked 2026-12-20) lists `openai/gpt-oss-120b` at 10 requests a minute and 100 a day on the free plan, so every translated sentence counts and testing uses the same daily allowance as the demo. Cartesia's free plan is 20,000 credits a month, about 1 credit per character.
+- Deepgram listens to one language at a time, so the direction is set with the selectors and the swap button. Someone who speaks the wrong language for the selected one is transcribed poorly.
+- No server-side echo cancellation: use headphones, or take turns (the microphone is closed while the voice plays).
 - The free server sleeps when idle; the first connection can take up to a minute.

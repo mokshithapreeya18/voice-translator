@@ -28,11 +28,15 @@ flowchart LR
 
 ## One pipeline (per seat)
 
-`transport.input → HalfDuplex → STT (Deepgram Nova-3 streaming by default; Whisper on Groq or Soniox by setting) → Narrator(original) → user aggregator (Silero VAD, 0.7 s pause ends the turn) → Gate → LatestOnly → Groq LLM → Narrator(translation) → voice → Handoff → injector → transport.output`
+`transport.input → HalfDuplex → STT (Deepgram Nova-3 streaming by default; Whisper on Groq or Soniox by setting) → Narrator(original) → user aggregator (Silero VAD, 0.7 s pause ends the turn) → DropAudio → Dispatcher → Gate → LatestOnly → Groq LLM → Narrator(translation) → voice → Handoff → injector → transport.output`
+
+`Trace` processors (log only, they change nothing) sit between these steps and write one `TRACE` line per event, so a sentence can be followed through the log.
 
 | Piece | Job |
 |---|---|
 | HalfDuplex | Replaces the microphone audio with silence while a translated voice plays on this person's speaker (and for 0.35 s after), unless they use headphones. Without it the microphone hears the translation and translates it again |
+| DropAudio | Stops the microphone audio after the turn detector, the last step that needs it. On a very small server this pass-through was a measurable share of the work |
+| Dispatcher | Decides when a sentence goes to translation, from the recognised text. The words are kept by `Narrator`; the Pipecat aggregator's own request is dropped, because the aggregator discards recognised words when the voice detector reports "speaking" after they arrived, which a slow server makes common. A sentence is sent shortly after the pause if it ends like a sentence (. ? ! or the Hindi stop), and a little later if it stops mid-way (`INCOMPLETE_WAIT`). Hindi and Telugu wait longer after a pause (`INDIC_EXTRA_WAIT`) because their recognition runs behind. While the voice detector still says the person is speaking, nothing is sent (for at most 4 s without new words). If the person carries on, the words are joined |
 | Narrator | Tells both pages what was said and what it was translated into. The pages show only what the server sends, so both people see the same transcript |
 | Gate | Decides which language each sentence is translated into (one device with detection: the other one than was spoken; two devices: the other person's), sets the voice to that language, and skips a translation nobody could hear to save the free quota |
 | LatestOnly | A translation needs no chat history. Each request starts with "Translate into <language>:" and carries only the newest words, plus earlier words whose translation never started playing. Because the language is stated in every request, nothing has to be reconfigured when the direction changes |
@@ -66,14 +70,15 @@ Covered by an offline test.
 
 ## Delay measurement
 
-`Handoff` records the moment the speaker stops talking and the moment the first translated sound leaves the server, and sends
-the difference to both pages and to the log. It excludes network time to the listener. It is measured on the server because the
+`Handoff` records the moment the app decides the speaker has stopped (the voice detector's stop event, which already waited for the pause) and the moment the first translated sound leaves the server, and sends
+the difference to both pages and to the log. It excludes that pause and network time to the listener, so the delay a listener feels is longer than the number shown. It is measured on the server because the
 listener's browser cannot know when the speaker stopped.
 
 ## Protecting the free quotas
 
 `MAX_SESSIONS` (3), `MAX_SESSION_SECS` (600) and a 60-second connect timeout stop a visitor from using up the free quotas.
 `gate.py` answers a visitor beyond the limit at once with "server busy"; a third person in a room is refused with a clear message.
+`landing.py` answers `/` and `/client` with a short page that links to the app (otherwise Pipecat's generic test page would show), and `/health` for uptime monitors; both answer GET and HEAD.
 
 ## Technology choices and why
 
@@ -82,7 +87,7 @@ listener's browser cannot know when the speaker stopped.
 | Backend framework | Pipecat (Python) | Required by the assignment. Gives streaming audio, voice activity detection, interruption handling and service switching |
 | Audio transport | WebRTC (Pipecat SmallWebRTC) | Low-delay audio both ways, echo cancellation in the browser. A TURN relay (free, from Hugging Face) lets audio cross different networks |
 | Speech to text | Deepgram Nova-3 (default), Whisper on Groq or Soniox by setting | The assignment asks for streaming recognition, and Deepgram streams words while the person is still speaking, which keeps the delay low; it has a free credit and no card is needed. Its weakness is that one language is listened to at a time, so the direction comes from the selectors. Whisper on Groq is free and detects the language itself, which allows "detect who is speaking", but it sends each sentence after a pause (not streaming) and is slower. Soniox streams and handles all languages at once, but runs on free credits and failed to connect with our key, so it is untested here |
-| Translation | Groq, `gpt-oss-120b` | Fast; free without a card. Limit: about 100 requests a day |
+| Translation | Groq, `gpt-oss-120b` | Fast; free without a card. Limit on the free plan, per Groq's rate-limits page (checked 2026-12-20): 10 requests a minute, 100 a day |
 | Voice | Cartesia Sonic, Edge TTS as backup | Cartesia is the voice the assignment suggests, streams audio and covers Hindi and Telugu; free plan without a card (20,000 characters a month). Edge TTS needs no key, so the app still speaks when Cartesia is unavailable |
 | Backend hosting | Render free Web Service (Docker) | Needs no card. It sleeps after 15 minutes idle, so a free UptimeRobot monitor pings it every 5 minutes. Modal was dropped because without a card it gives only $1 of credit |
 | Frontend hosting | Vercel (Vite and React) | Free, builds from GitHub. Netlify was dropped after its free credits ran out. The page holds no secrets, only the backend address |
@@ -92,9 +97,9 @@ backend would give a single URL, at the cost of a longer, riskier build, so it w
 
 ## Known limitations
 
-- Delay is at least the 0.7 s pause plus recognition, translation and voice time. About 1 s is not reachable on a free setup.
+- Delay is at least the 0.7 s pause plus recognition, translation and voice time; Hindi and Telugu wait a little longer after a pause. About 1 s is not reachable on a free setup.
 - Echo is handled by closing the microphone while the voice plays, so people take turns instead of talking over the translation.
-- Free tiers: Groq about 100 requests a day, Cartesia 20,000 characters a month, a small free server that sleeps when idle.
+- Free tiers: Groq 100 requests a day for this model, Cartesia 20,000 characters a month, a small free server that sleeps when idle.
 - A conversation has exactly two people. A third person is refused.
 - Two phones side by side: each microphone can hear the other phone's speaker. Use headphones or sit apart.
 - The page and its messages are in English; language names are shown in their own script.

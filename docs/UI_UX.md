@@ -23,6 +23,8 @@ One screen, one column, designed phone first.
 10. **Measured delay.** The page shows the median delay and a Copy button for the performance report.
 
 Accessibility: every control is a real button, select or input with a visible focus ring; status text uses `aria-live`; errors use
-`role="alert"`; colours keep strong contrast and nothing depends on colour alone.
+`role="alert"`; the transcript is a live log, so a screen reader announces new sentences; each piece of text is tagged with its language (`lang`), so Hindi and Telugu are read and drawn with the right voice and font; the mute button's name changes instead of being marked "pressed"; the page says so when JavaScript is off. Colours keep strong contrast and nothing depends on colour alone.
+
+If the browser refuses to play the translated voice on its own, a banner with a *Turn on sound* button appears. If no translated voice arrives within 9 seconds of the speaker stopping, the indicator returns to Listening instead of staying on Processing.
 
 `docs/screenshots/` should hold screenshots from a real session on the live URL.
