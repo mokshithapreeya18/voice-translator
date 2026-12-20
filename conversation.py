@@ -256,16 +256,27 @@ class Dispatcher(FrameProcessor):
 
     Why: Pipecat's own turn aggregator wipes the recognised words if its voice detector reports "speaking" after the
     words have already arrived, and on a slow server it does exactly that, so a heard sentence was never translated.
-    Here the words are kept by `Narrator` in `seat.spoken`, and this processor sends them on when either
-      - the voice detector says the person stopped (after a short moment for late words), or
-      - no new words arrived for `fallback` seconds (in case the detector is late or never says so).
+    Here the words are kept by `Narrator` in `seat.spoken`, and this processor sends them on when either of these
+    happens: the voice detector says the person stopped (plus a moment for late words), or no new words arrived for
+    `fallback` seconds (in case the detector is late or never says so).
+
+    People pause in the middle of a sentence, and translating half a sentence breaks the meaning. So the wait depends
+    on the text: if it ends like a finished sentence (. ? ! or the Hindi stop) the translation starts quickly; if it
+    ends in the middle (no punctuation) it waits `patience` seconds longer for the rest. If the person starts
+    talking again, the pending translation is held back and the new words are joined to the old ones.
     The aggregator's own request is dropped, so a sentence is never translated twice."""
 
-    def __init__(self, seat: Seat, after_stop: float = 0.25, fallback: float = 1.1, **kwargs):
+    ENDINGS = (".", "?", "!", "\u0964", "\u2026", "\"", ")")
+
+    def __init__(self, seat: Seat, after_stop: float = 0.25, fallback: float = 1.1, patience: float = 1.2, **kwargs):
         super().__init__(**kwargs)
-        self.seat, self.after_stop, self.fallback = seat, after_stop, fallback
+        self.seat, self.after_stop, self.fallback, self.patience = seat, after_stop, fallback, patience
         self._timer = None
-        seat.on_words = lambda: self._arm(self.fallback)  # restart the "no more words" wait for every new sentence piece
+        seat.on_words = lambda: self._arm(self.fallback)  # restart the "no more words" wait for every new piece
+
+    def _finished(self) -> bool:
+        text = " ".join(self.seat.spoken).strip()
+        return bool(text) and text.endswith(self.ENDINGS)
 
     def _arm(self, delay: float):
         if self._timer:
@@ -275,6 +286,8 @@ class Dispatcher(FrameProcessor):
     async def _flush_after(self, delay: float):
         try:
             await asyncio.sleep(delay)
+            if not self._finished():
+                await asyncio.sleep(self.patience)  # a sentence that stops mid-way: give the speaker time to go on
         except asyncio.CancelledError:
             return
         await self.flush()
@@ -292,7 +305,10 @@ class Dispatcher(FrameProcessor):
         await super().process_frame(frame, direction)
         if isinstance(frame, LLMContextFrame):
             return  # replaced by the request this processor builds from the recognised words
-        if isinstance(frame, UserStoppedSpeakingFrame):
+        if isinstance(frame, UserStartedSpeakingFrame):
+            if self._timer:
+                self._timer.cancel()  # the speaker is talking again: hold the translation back
+        elif isinstance(frame, UserStoppedSpeakingFrame):
             self._arm(self.after_stop)
         elif isinstance(frame, (CancelFrame, EndFrame)) and self._timer:
             self._timer.cancel()
