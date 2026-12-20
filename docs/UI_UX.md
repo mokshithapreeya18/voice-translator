@@ -3,7 +3,7 @@
 One screen, one column, designed phone first.
 
 1. **Choose how you use it.** *One device* (default) or *Two devices*, with one line saying what each means. The choice is locked during a call.
-2. **Languages first.** On one device the two selectors are "My language" and "Other person's language" (which can stay on "Detect automatically"); a tick box *Detect who is speaking* is on by default, and switching it off gives "I speak" / "They hear" with a swap button. Details: "I speak" and "They hear". Names are written in their own script (हिन्दी, తెలుగు). On one device both are
+2. **Languages first.** On one device the two selectors are "My language" and "Other person's language" (English and Hindi by default); a swap button changes direction. An optional tick box *Detect who is speaking* works out the direction from each sentence when the server uses Whisper. Details: "I speak" and "They hear". Names are written in their own script (हिन्दी, తెలుగు). On one device both are
    selectors with a swap button. With two devices "They hear" is read-only and shows the other person's language, or "Waiting…".
    The two languages can never be the same: choosing one that is already in use swaps the other. If two people pick the same
    language, a warning explains it to both.

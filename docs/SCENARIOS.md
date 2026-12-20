@@ -4,9 +4,8 @@ Status: **built** (works as designed, still to be shown on the live site), **par
 
 | Situation | Status | How it is handled |
 |---|---|---|
-| Listening to someone, a meeting, a lecture, a shop counter | Built | One device, other language on "Detect": whatever is not your language is translated into yours |
-| Face to face, one phone between two people | Built | One device with detection: each sentence is translated into the other language. No buttons |
-| Don't know the other person's language | Partly | Leave it on "Detect": it is learned from their first sentence. Only English, Hindi and Telugu can be spoken back; any other language is translated into yours but cannot be answered |
+| Face to face, one phone between two people | Built | One device, swap button changes direction. Optional detection (Whisper option) works out who is speaking |
+| Don't know the other person's language | Partly | Needs the Whisper option and the "Detect" choice: it is learned from their first sentence. Only English, Hindi and Telugu can be spoken back; any other language is translated into yours but cannot be answered |
 | Someone picked the wrong language, or mixes two (Hinglish) | Built | Recognition tags what was actually spoken, and every request names its target language, so a wrong pick does not break it. Accuracy is not yet measured |
 | No headphones | Built | The microphone is closed while the translation plays, so the app does not hear and translate itself. People take turns; interrupting needs headphones |
 | Two people on a call, each on their own device | Built | Two devices, one code. Each hears the other in their own language |

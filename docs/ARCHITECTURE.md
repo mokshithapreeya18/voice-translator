@@ -28,7 +28,7 @@ flowchart LR
 
 ## One pipeline (per seat)
 
-`transport.input → HalfDuplex → STT (Whisper on Groq by default; Soniox or Deepgram by setting) → Narrator(original) → user aggregator (Silero VAD, 0.7 s pause ends the turn) → Gate → LatestOnly → Groq LLM → Narrator(translation) → voice → Handoff → injector → transport.output`
+`transport.input → HalfDuplex → STT (Deepgram Nova-3 streaming by default; Whisper on Groq or Soniox by setting) → Narrator(original) → user aggregator (Silero VAD, 0.7 s pause ends the turn) → Gate → LatestOnly → Groq LLM → Narrator(translation) → voice → Handoff → injector → transport.output`
 
 | Piece | Job |
 |---|---|
@@ -81,7 +81,7 @@ listener's browser cannot know when the speaker stopped.
 |---|---|---|
 | Backend framework | Pipecat (Python) | Required by the assignment. Gives streaming audio, voice activity detection, interruption handling and service switching |
 | Audio transport | WebRTC (Pipecat SmallWebRTC) | Low-delay audio both ways, echo cancellation in the browser. A TURN relay (free, from Hugging Face) lets audio cross different networks |
-| Speech to text | Whisper on Groq (default), Soniox or Deepgram by setting | Whisper on Groq is free, needs no new account (same key as the translation) and works out the language by itself, which is what automatic direction needs. It transcribes after each pause, so it is slower than a streaming service. Soniox is a streaming service the assignment suggests, with the best handling of mixed speech, but it is paid after free credits. Deepgram needs the language chosen in advance |
+| Speech to text | Deepgram Nova-3 (default), Whisper on Groq or Soniox by setting | The assignment asks for streaming recognition, and Deepgram streams words while the person is still speaking, which keeps the delay low; it has a free credit and no card is needed. Its weakness is that one language is listened to at a time, so the direction comes from the selectors. Whisper on Groq is free and detects the language itself, which allows "detect who is speaking", but it sends each sentence after a pause (not streaming) and is slower. Soniox streams and handles all languages at once, but runs on free credits and failed to connect with our key, so it is untested here |
 | Translation | Groq, `gpt-oss-120b` | Fast; free without a card. Limit: about 100 requests a day |
 | Voice | Cartesia Sonic, Edge TTS as backup | Cartesia is the voice the assignment suggests, streams audio and covers Hindi and Telugu; free plan without a card (20,000 characters a month). Edge TTS needs no key, so the app still speaks when Cartesia is unavailable |
 | Backend hosting | Render free Web Service (Docker) | Needs no card. It sleeps after 15 minutes idle, so a free UptimeRobot monitor pings it every 5 minutes. Modal was dropped because without a card it gives only $1 of credit |
