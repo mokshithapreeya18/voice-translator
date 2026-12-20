@@ -103,3 +103,29 @@ backend would give a single URL, at the cost of a longer, riskier build, so it w
 - A conversation has exactly two people. A third person is refused.
 - Two phones side by side: each microphone can hear the other phone's speaker. Use headphones or sit apart.
 - The page and its messages are in English; language names are shown in their own script.
+
+## Two devices: who may speak (the floor)
+
+In a two-device conversation the first person to speak holds the floor. While they speak, while their sentence is
+recognised and translated, and until the translated voice has finished playing on the other device (plus a short echo
+tail), the other person's microphone is closed on the server: their audio is dropped (one silent frame every 0.3 s keeps
+the connection alive), and any words recognised for them are discarded. Each page is told `free`, `you` or `them` and
+shows it. If both start at the same moment, the first loud frames decide; the other side may leak a few tens of
+milliseconds before being closed. Loud noise that the voice detector does not call speech cannot hold the floor for more
+than about 4 s. One-device mode is not affected. Not covered: two devices in the same room (the microphones hear each
+other's speakers). Checked by offline tests (`tests/test_floor.py`), not yet by a timed live run.
+
+### What is said out of turn is kept
+While a person's microphone is closed because the other person has the floor, the server keeps what they say (up to 12
+seconds, only when the loudness check hears speech, plus a short pre-roll so the first word is not lost). When the floor
+is free the saved audio is played into the same pipeline a little faster than real time (two saved chunks for every live
+one), so it is recognised and translated like anything else, and the person holds the floor while that happens.
+Without headphones nothing is kept while their own speaker plays, because the microphone would only hear that voice.
+The listener also gets the speaker's words as live captions (at most two updates a second), since they cannot hear the
+speaker, only the translation afterwards.
+
+### When the translation request is sent
+A request is sent after the voice detector reports the end of speech plus a short wait (0.25 s, 0.2 s more for
+non-English). If the recognised words arrive after the stop and already end a sentence, the same short wait is used
+instead of the long "more words may come" wait (1.1 s). If the words stop in the middle of a sentence the longer waits
+still apply, so a speaker who pauses is not cut in two. A pause longer than about 2.3 s is still translated as two parts.

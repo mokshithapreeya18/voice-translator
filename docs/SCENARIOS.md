@@ -19,3 +19,10 @@ Status: **built** (works as designed, still to be shown on the live site), **par
 | Free quota used up | Partly | Groq's free plan lists 100 requests a day for this model; the page shows an error. Cartesia's voice falls back to Edge by itself |
 
 Not built, in order of value: automatic reconnect, spoken instructions, a screen that stays awake, more languages, more than two people.
+
+## Two devices (checked offline with simulated audio and words; not yet timed on two real devices)
+- One person speaks, the other tries to talk over them: the other microphone is closed, the speaker is never cut off.
+- Both start at the same moment: one gets the turn; the other may leak under 0.1 s before being closed.
+- The second person speaks while waiting: up to 12 s is kept and translated after the first translation has played.
+- Hindi speaker with a pause of 1 to 2 s in the middle of a sentence: one translation, not two.
+- Not covered: two devices in one room without headphones (each microphone hears the other's speaker).

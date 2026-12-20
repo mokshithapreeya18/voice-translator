@@ -387,3 +387,144 @@ def test_what_a_visitor_with_a_code_would_find():
     hub.leave(b)
     assert hub.info("ABCD23")["state"] == "waiting"
     del third
+
+
+# --- what is said out of turn is kept and translated afterwards ------------------------------------------------
+def test_what_the_second_person_says_is_kept_and_played_in_once_the_floor_is_free():
+    async def run():
+        clock, hub, a, b = make_room()
+        told = []
+        b.notify = lambda m: _append(told, m)
+        ga, gb = gate_for(a, hub, clock), gate_for(b, hub, clock)
+        a.talking = True  # the voice detector agrees that A is speaking
+        await speak(ga, clock, 5)  # A has the floor
+        for _ in range(60):  # B speaks 1.2 s over A, and A goes on
+            await gb.process_frame(frame(), None)
+            await ga.process_frame(frame(), None)
+            clock.tick()
+        sent_while_closed = passed(gb)
+        saved = len(gb._saved)
+        clock.tick(10.0)  # A is done: the floor is free
+        before = len(gb.out)
+        for _ in range(150):  # B is quiet now, live frames carry on
+            await gb.process_frame(frame(False), None)
+            clock.tick()
+        return hub, clock, b, gb, told, sent_while_closed, saved, len(gb.out) - before
+
+    hub, clock, b, gb, told, sent_while_closed, saved, replayed = asyncio.run(run())
+    assert sent_while_closed == 0  # still nothing reached the pipeline while it was not their turn
+    assert saved > 40  # but their words are kept (at most the first few chunks before speech was certain are missing)
+    assert gb._saved == type(gb._saved)()  # all of it has been played in
+    assert replayed == saved + 150  # in order, followed by every live frame: nothing lost, nothing doubled
+    states = [m["state"] for m in told if m.get("type") == "saved"]
+    assert states == ["saving", "done"]
+
+
+def test_the_first_person_can_not_be_cut_off_by_a_replay():
+    async def run():
+        clock, hub, a, b = make_room()
+        ga, gb = gate_for(a, hub, clock), gate_for(b, hub, clock)
+        a.talking = True
+        await speak(ga, clock, 5)
+        for _ in range(40):
+            await gb.process_frame(frame(), None)
+            await ga.process_frame(frame(), None)
+            clock.tick()
+        clock.tick(10.0)
+        await gb.process_frame(frame(False), None)  # B's saved words start to play: B holds the floor again
+        before = passed(ga)
+        await speak(ga, clock, 20)  # A starts again straight away
+        ga.after = passed(ga) - before
+        return hub, clock, a, b, ga, gb
+
+    hub, clock, a, b, ga, gb = asyncio.run(run())
+    assert gb._saved  # B's saved words are still being played in
+    assert ga.after == 0  # so A has to wait: the replay is not cut into by A
+
+
+def test_only_so_much_is_kept_and_nothing_while_the_own_speaker_plays():
+    async def run():
+        clock, hub, a, b = make_room()
+        told = []
+        b.notify = lambda m: _append(told, m)
+        ga, gb = gate_for(a, hub, clock), gate_for(b, hub, clock)
+        a.talking = True
+        await speak(ga, clock, 5)
+        for _ in range(900):  # 18 s of B talking while A keeps the floor
+            await ga.process_frame(frame(), None)
+            await gb.process_frame(frame(), None)
+            clock.tick()
+        long_kept = gb._saved_secs
+        # a second room: the speaker of B is playing something, so B's microphone would only hear that
+        clock2, hub2, a2, b2 = make_room()
+        ga2, gb2 = gate_for(a2, hub2, clock2), gate_for(b2, hub2, clock2)
+        a2.talking = True
+        await speak(ga2, clock2, 5)
+        b2.playing_until = clock2() + 30.0
+        for _ in range(100):
+            await ga2.process_frame(frame(), None)
+            await gb2.process_frame(frame(), None)
+            clock2.tick()
+        return long_kept, len(gb2._saved), [m["state"] for m in told if m.get("type") == "saved"]
+
+    kept, kept_while_playing, states = asyncio.run(run())
+    assert 11.0 < kept <= c.SAVE_MAX_SECS and states == ["saving", "full"]
+    assert kept_while_playing == 0
+
+
+def test_quiet_while_waiting_saves_nothing():
+    async def run():
+        clock, hub, a, b = make_room()
+        ga, gb = gate_for(a, hub, clock), gate_for(b, hub, clock)
+        a.talking = True
+        await speak(ga, clock, 5)
+        for _ in range(100):
+            await ga.process_frame(frame(), None)
+            await gb.process_frame(frame(False), None)
+            clock.tick()
+        return gb
+
+    assert len(asyncio.run(run())._saved) == 0
+
+
+def test_the_listener_sees_the_words_of_the_speaker_as_they_come():
+    async def run():
+        clock, hub, a, b = make_room()
+        seen = []
+        b.notify = lambda m: _append(seen, m)
+        a.notify = lambda m: _append([], m)
+        heard = c.Narrator(a, hub, "original")
+
+        async def keep(f, direction=None):
+            pass
+
+        heard.push_frame = keep
+        for word in ("he", "hell", "hello"):  # three updates in a burst: only the first is passed on
+            await heard.process_frame(InterimTranscriptionFrame(word, "u", "t"), None)
+        clock.tick(0.6)
+        await heard.process_frame(InterimTranscriptionFrame("hello there", "u", "t"), None)
+        return seen
+
+    seen = asyncio.run(run())
+    assert [m["text"] for m in seen] == ["he", "hello there"] and all(m["type"] == "caption" for m in seen)
+
+
+def test_a_finished_sentence_that_arrives_after_the_stop_is_translated_without_the_long_wait():
+    async def run(text):
+        clock, hub, a, b = make_room()
+        d = c.Dispatcher(a, hub=hub, after_stop=0.05, fallback=1.0, patience=0.0, extra=0.05)
+        out = []
+
+        async def keep(f, direction=None):
+            out.append(f)
+
+        d.push_frame = keep
+        await d.process_frame(UserStartedSpeakingFrame(), None)
+        await d.process_frame(UserStoppedSpeakingFrame(), None)  # the voice detector heard the end first
+        a.spoken.append(text)
+        a.on_words()  # the words arrive afterwards (Hindi and Telugu are often late)
+        await asyncio.sleep(0.4)
+        return len([f for f in out if isinstance(f, LLMContextFrame)])
+
+    assert asyncio.run(run("मुझे पानी चाहिए.")) == 1  # clearly finished: sent after the short wait
+    assert asyncio.run(run("मुझे पानी")) == 0  # may continue: still waits for more

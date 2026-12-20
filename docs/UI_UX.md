@@ -28,3 +28,12 @@ Accessibility: every control is a real button, select or input with a visible fo
 If the browser refuses to play the translated voice on its own, a banner with a *Turn on sound* button appears. If no translated voice arrives within 9 seconds of the speaker stopping, the indicator returns to Listening instead of staying on Processing.
 
 `docs/screenshots/` should hold screenshots from a real session on the live URL.
+
+## Two-device join and turn-taking
+The invite link carries the code and the host's language (`?room=CODE&from=en`). Before pressing anything, the joiner's
+page asks the server about the code and shows "Someone is waiting for you. They speak English. You will speak Hindi." with
+a "Join conversation" button; a full or invalid code shows a message. The host can copy or share the link. A status line
+shows "Anyone can speak", "You're speaking" or "Wait. The other person is speaking." and a notice appears when the other
+person leaves. The headphones option is hidden in two-device mode.
+In two-device mode the listener sees "They are saying: …" with the other person's words as they arrive, and a person
+who speaks out of turn sees that their words are kept and will be translated right after.

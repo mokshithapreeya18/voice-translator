@@ -131,6 +131,9 @@ export default function App() {
   const [floor, setFloor] = useState("free"); // two devices: free | you | them
   const [invite, setInvite] = useState(null); // what the server says about the code in the link: {state, partner_lang}
   const [leftNote, setLeftNote] = useState(false);
+  const [saved, setSaved] = useState(""); // two devices: "saving" | "full" while what I say out of turn is being kept
+  const [caption, setCaption] = useState(""); // two devices: the words the other person is saying right now
+  const captionTimer = useRef(null);
   const hadPartner = useRef(false);
   const presetFor = useRef("");
   const linkCode = useRef(urlRoom()); // the code this page was opened with (an invite); a host starts without one
@@ -157,7 +160,7 @@ export default function App() {
   const settings = (withRoom) => {
     const l = langsRef.current;
     return modeRef.current === "room"
-      ? { source: l.source, headphones: false, ...(withRoom ? { room: roomRef.current } : {}) }
+      ? { source: l.source, headphones: l.headphones, ...(withRoom ? { room: roomRef.current } : {}) }
       : { source: l.source, target: l.target, auto: l.auto, headphones: l.headphones };
   };
 
@@ -181,6 +184,8 @@ export default function App() {
     setInterim("");
     setRoomState(null);
     setFloor("free");
+    setSaved("");
+    setCaption("");
     setSoundBlocked(false);
     if (audioRef.current) audioRef.current.srcObject = null;
   }, []);
@@ -237,10 +242,16 @@ export default function App() {
         onServerMessage: (m) => {
           if (!m || typeof m !== "object") return;
           if (m.type === "room") setRoomState(m);
-          else if (m.type === "floor") setFloor(m.state === "you" || m.state === "them" ? m.state : "free");
+          else if (m.type === "saved") setSaved(m.state === "saving" || m.state === "full" ? m.state : "");
+          else if (m.type === "caption") {
+            setCaption(m.text);
+            clearTimeout(captionTimer.current);
+            captionTimer.current = setTimeout(() => setCaption(""), 4000);
+          } else if (m.type === "floor") setFloor(m.state === "you" || m.state === "them" ? m.state : "free");
           else if (m.type === "interim") setInterim(m.text);
           else if (m.type === "original") {
             if (m.who === "me") setInterim("");
+            else setCaption("");
             dispatch({ type: "original", who: m.who, id: ++idRef.current, text: m.text, lang: m.lang });
           } else if (m.type === "translation") {
             dispatch({ type: "translation", who: m.who, text: m.text, lang: m.lang });
@@ -502,12 +513,12 @@ export default function App() {
             Detect who is speaking (no buttons needed)
           </label>
         )}
-        {!inRoom && (
-          <label>
-            <input type="checkbox" checked={headphones} onChange={(e) => toggleHeadphones(e.target.checked)} />
-            I'm wearing headphones (lets you interrupt the translation)
-          </label>
-        )}
+        <label>
+          <input type="checkbox" checked={headphones} onChange={(e) => toggleHeadphones(e.target.checked)} />
+          {inRoom
+            ? "I'm wearing headphones (what you say while the other person's translation plays is kept, not lost)"
+            : "I'm wearing headphones (lets you interrupt the translation)"}
+        </label>
       </div>
       {!inRoom && live && roomState?.problem === "unknown" && (
         <p className="warn-note">The other person's language is not known yet. Ask them to speak first, or choose their language.</p>
@@ -526,6 +537,9 @@ export default function App() {
               {floor === "you" ? "You're speaking. Keep going." : floor === "them" ? "Wait. The other person is speaking." : "Anyone can speak."}
             </p>
           )}
+          {roomState?.partner && floor === "them" && caption && <p className="caption">They are saying: {caption}</p>}
+          {saved === "saving" && <p className="note">It's their turn, so your microphone is paused. What you said is kept and will be translated right after.</p>}
+          {saved === "full" && <p className="note">You spoke for a long time. Only the first 12 seconds are kept.</p>}
           {leftNote && !roomState?.partner && <p className="warn">The other person left. Share the link to invite them again.</p>}
           {roomState?.problem === "same" && (
             <p className="warn">You both speak {name(source)}. One of you needs to choose another language.</p>

@@ -11,6 +11,7 @@ Frames never leave the server: audio goes from one pipeline to the other inside 
 import asyncio
 import time
 from array import array
+from collections import deque
 from dataclasses import dataclass, field
 
 from loguru import logger
@@ -51,7 +52,9 @@ FLOOR_WAIT_VOICE = 6.0  # the sentence went to translation: how long to wait for
 KEEPALIVE_SECS = 0.3  # a closed microphone still sends one silent frame this often, so speech recognition stays connected
 DISCARD_SECS = 2.5  # words recognised this soon after losing the floor belong to speech that lost, and are dropped
 NOISY_AFTER = 4.0  # loud sound that the voice detector never calls speech for this long is treated as noise...
-NOISY_PAUSE = 15.0  # ...and cannot claim the floor for this long
+NOISY_PAUSE = 15.0
+SAVE_MAX_SECS = 12.0  # most that is kept of what someone says while the other person has the floor
+PREROLL_FRAMES = 10  # the moments just before they were heard speaking, so the first word is not lost  # ...and cannot claim the floor for this long
 
 
 def script_language(text: str) -> str | None:
@@ -337,6 +340,7 @@ class Narrator(FrameProcessor):
         super().__init__(**kwargs)
         self.seat, self.hub, self.kind, self.show_text = seat, hub, kind, show_text
         self._parts = []
+        self._last_caption = 0.0
 
     async def process_frame(self, frame, direction):
         await super().process_frame(frame, direction)
@@ -366,6 +370,12 @@ class Narrator(FrameProcessor):
                     await self.seat.notify(self.hub.state(self.seat))
             elif isinstance(frame, InterimTranscriptionFrame) and frame.text.strip() and self.seat.notify:
                 await self.seat.notify({"type": "interim", "text": frame.text.strip()})
+                # The listener cannot hear the speaker (only the translation later), so they see the words as they come.
+                other = self.hub.partner(self.seat) if self.seat.room is not None else None
+                now = self.hub.clock()
+                if other is not None and other.notify and now - self._last_caption >= 0.5:
+                    self._last_caption = now
+                    await other.notify({"type": "caption", "text": frame.text.strip()})
         else:
             if isinstance(frame, LLMTextFrame):
                 self._parts.append(frame.text)
@@ -452,7 +462,12 @@ class Dispatcher(FrameProcessor):
         floor = self._floor()
         if floor is not None:
             floor.claim(self.seat, self._now(), FLOOR_AFTER_STOP)  # words are still arriving: keep the floor
-        self._arm(self.fallback)  # restart the "no more words" wait for every new piece
+        if not self._speaking and self._finished():
+            # The voice detector already heard the end and the recogniser's words end a sentence (Hindi and Telugu
+            # words often arrive after the stop): no reason to wait the long "more words may come" time.
+            self._arm(self.after_stop + (self.extra if self.seat.lang != "en" else 0.0))
+        else:
+            self._arm(self.fallback)  # restart the "no more words" wait for every new piece
 
     def _finished(self) -> bool:
         text = " ".join(self.seat.spoken).strip()
@@ -566,12 +581,69 @@ class HalfDuplex(FrameProcessor):
         self._announced = 0.0
         self._last_keepalive = 0.0
         self._unconfirmed = None  # since when loud sound has been claiming the floor without the voice detector agreeing
+        self._recent = deque(maxlen=PREROLL_FRAMES)  # the last quiet moments while closed (kept only as a pre-roll)
+        self._saved = deque()  # what was said while closed; played into the pipeline once the floor is free
+        self._saved_secs = 0.0
+        self._saving = False
+        self._told = False
 
     @staticmethod
     def _silence(frame):
         return InputAudioRawFrame(
             audio=b"\x00" * len(frame.audio), sample_rate=frame.sample_rate, num_channels=frame.num_channels
         )
+
+    @staticmethod
+    def _secs(frame) -> float:
+        return len(frame.audio) / (2 * max(1, frame.sample_rate) * max(1, frame.num_channels))
+
+    async def _tell(self, message: dict):
+        if self.seat.notify:
+            await self.seat.notify(message)
+
+    async def _save(self, frame, now: float):
+        """Keeps what the person says while it is not their turn, to translate it afterwards. Not while their own
+        speaker plays (without headphones the microphone would hear the translation, not them)."""
+        seat = self.seat
+        speech = seat.detector.update(frame_peak(frame.audio), now)
+        if not seat.headphones and now < seat.playing_until + ECHO_TAIL_SECS:
+            self._recent.clear()
+            return
+        if not speech:
+            self._saving = False
+            self._recent.append(frame)
+            return
+        if not self._saving:
+            self._saving = True
+            for old in self._recent:
+                self._saved.append(old)
+                self._saved_secs += self._secs(old)
+            self._recent.clear()
+        if self._saved_secs + self._secs(frame) <= SAVE_MAX_SECS:
+            self._saved.append(frame)
+            self._saved_secs += self._secs(frame)
+            if not self._told:
+                self._told = True
+                await self._tell({"type": "saved", "state": "saving"})
+        elif self._told != "full":
+            self._told = "full"
+            await self._tell({"type": "saved", "state": "full"})
+
+    async def _replay(self, frame):
+        """The floor is free for this person and something was saved: play the saved audio first, a little faster than
+        real time so the delay shrinks, then carry on with the live audio."""
+        self._saved.append(frame)
+        self._saved_secs += self._secs(frame)
+        for _ in range(2):
+            if self._saved:
+                old = self._saved.popleft()
+                self._saved_secs -= self._secs(old)
+                await self.push_frame(old)
+        if not self._saved:
+            self._saved_secs, self._saving = 0.0, False
+            if self._told:
+                self._told = False
+                await self._tell({"type": "saved", "state": "done"})
 
     async def _take_turns(self, frame, now: float):
         """Returns the frame to pass on (maybe a silent one), or None to drop it."""
@@ -599,9 +671,13 @@ class HalfDuplex(FrameProcessor):
                 logger.warning("Loud sound that is not speech: it cannot claim the floor for a while")
                 seat.noisy_until, self._unconfirmed = now + NOISY_PAUSE, None
                 floor.release(seat)
+        if closed is None and self._saved and not floor.claim(seat, now, FLOOR_SPEAKING):
+            closed = "floor"  # the other person started in the meantime: keep waiting, keep saving
         if closed is None:
             self._closed = False
             return frame
+        if closed == "floor":
+            await self._save(frame, now)
         if not self._closed:
             self._closed = True
             if closed == "floor":
@@ -620,6 +696,9 @@ class HalfDuplex(FrameProcessor):
             if self.hub is not None and self.seat.room is not None:
                 frame = await self._take_turns(frame, now)
                 if frame is None:
+                    return
+                if not self._closed and self._saved:
+                    await self._replay(frame)
                     return
             if not self.seat.headphones and now < self.seat.playing_until + ECHO_TAIL_SECS:
                 frame = self._silence(frame)

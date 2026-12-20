@@ -105,3 +105,4 @@ h1 { margin: 0; font-size: 1.25rem; }
 .floor.you { background: var(--accent); color: #fff; }
 .floor.them { background: var(--warn-soft); color: var(--warn); }
 .invite { margin: 0 0 8px; padding: 10px 14px; border: 1px solid var(--rule); border-radius: 10px; background: var(--accent-soft); }
+.caption { margin: 4px 0 0; padding: 6px 12px; border-left: 4px solid var(--warn); background: var(--warn-soft); font-style: italic; }
