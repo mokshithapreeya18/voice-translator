@@ -364,9 +364,9 @@ def test_detection_works_when_the_speech_service_does_not_name_the_language():
 
 # --- Dispatcher: sends heard sentences to translation by itself -------------------------------------------------
 
-def _dispatcher(after_stop=0.02, fallback=0.05):
+def _dispatcher(after_stop=0.02, fallback=0.05, patience=0.0):
     seat = c.Seat(lang="en", hears="hi")
-    d = c.Dispatcher(seat, after_stop=after_stop, fallback=fallback)
+    d = c.Dispatcher(seat, after_stop=after_stop, fallback=fallback, patience=patience)
     out = []
 
     async def capture(frame, direction=None):
@@ -477,3 +477,54 @@ def test_microphone_audio_stops_after_the_turn_detector():
 
     asyncio.run(run())
     assert [type(f).__name__ for f in out] == ["UserStoppedSpeakingFrame"]
+
+
+def test_dispatcher_waits_longer_when_the_sentence_stops_in_the_middle():
+    from pipecat.frames.frames import UserStoppedSpeakingFrame
+
+    seat, d, out = _dispatcher(patience=0.3)
+
+    async def run():
+        seat.spoken.append("I would like to book a table for")  # no full stop: the speaker is thinking
+        await d.process_frame(UserStoppedSpeakingFrame(), None)
+        await asyncio.sleep(0.15)
+        early = len(_requests(out))
+        await asyncio.sleep(0.4)
+        return early
+
+    early = asyncio.run(run())
+    assert early == 0 and _requests(out) == ["I would like to book a table for"]
+
+
+def test_dispatcher_is_quick_when_the_sentence_is_finished():
+    from pipecat.frames.frames import UserStoppedSpeakingFrame
+
+    seat, d, out = _dispatcher(patience=5.0)
+
+    async def run():
+        seat.spoken.append("I would like a table for four.")
+        await d.process_frame(UserStoppedSpeakingFrame(), None)
+        await asyncio.sleep(0.15)
+
+    asyncio.run(run())
+    assert _requests(out) == ["I would like a table for four."]
+
+
+def test_dispatcher_joins_the_rest_of_a_sentence_after_a_pause():
+    from pipecat.frames.frames import UserStartedSpeakingFrame, UserStoppedSpeakingFrame
+
+    seat, d, out = _dispatcher(patience=0.3)
+
+    async def run():
+        seat.spoken.append("I would like to book a table for")
+        await d.process_frame(UserStoppedSpeakingFrame(), None)
+        await asyncio.sleep(0.1)
+        await d.process_frame(UserStartedSpeakingFrame(), None)  # talking again before the wait is over
+        await asyncio.sleep(0.4)
+        seat.spoken.append("four people at 8 pm.")
+        seat.on_words()
+        await d.process_frame(UserStoppedSpeakingFrame(), None)
+        await asyncio.sleep(0.2)
+
+    asyncio.run(run())
+    assert _requests(out) == ["I would like to book a table for four people at 8 pm."]
