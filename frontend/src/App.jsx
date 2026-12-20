@@ -461,11 +461,13 @@ export default function App() {
       ? "Waking up the free server. The first connection after a quiet spell can take up to a minute."
       : "Setting up your session…"
     : !connected
-    ? "Allow the microphone when asked. Headphones work best."
+    ? "Allow the microphone when asked. Headphones work best. The first start can take up to a minute."
     : !ready
     ? "Almost ready…"
     : !micOn
     ? "Tap the microphone to unmute."
+    : phase === "speaking" && talkover === "queue"
+    ? "Keep talking if you like. It will translate that next."
     : PHASES[phase].hint;
   const customSettings = pace !== "normal" || talkover !== "stop" || gender !== "unspecified";
   const paceName = PACE_CHOICES.find((c) => c.value === pace)?.title;
@@ -480,7 +482,7 @@ export default function App() {
       <select value={value} onChange={(e) => onChange(e.target.value)} aria-label={caption}>
         {LANGUAGES.map((l) => (
           <option key={l.code} value={l.code}>
-            {l.label} ({l.native})
+            {l.code === "en" ? l.label : `${l.label} (${l.native})`}
           </option>
         ))}
       </select>
