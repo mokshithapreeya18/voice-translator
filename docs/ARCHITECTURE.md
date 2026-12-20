@@ -27,6 +27,44 @@ flowchart LR
 One WebRTC connection carries audio both ways. The same connection carries small RTVI messages: the page sends
 `set-languages` and receives transcript and speaking-state events.
 
+## Two people in one conversation (room mode)
+
+The assignment is an interpreter between two people, so the main mode is a room. Both people open the page; the
+first presses *Start a conversation*, which makes a 6-character code and a link, and the second opens the link or
+types the code. Each person has their **own browser connection and their own pipeline** on the same server:
+
+```mermaid
+flowchart LR
+  subgraph A["Person A (speaks Hindi)"]
+    AM[Mic] --> AIN[transport.input] --> ASTT[STT hi] --> ALLM["LLM hi to en"] --> ATTS["TTS en"] --> ALINK[RoomLink]
+    AOUT[transport.output] --> ASPK[Speaker]
+  end
+  subgraph B["Person B (speaks English)"]
+    BM[Mic] --> BIN[transport.input] --> BSTT[STT en] --> BLLM["LLM en to hi"] --> BTTS["TTS hi"] --> BLINK[RoomLink]
+    BOUT[transport.output] --> BSPK[Speaker]
+  end
+  ALINK -- "translated voice" --> BINJ[B injector] --> BOUT
+  BLINK -- "translated voice" --> AINJ[A injector] --> AOUT
+```
+
+- After connecting, the page sends the RTVI message `join-room` (code, my language). The server keeps a small
+  registry (`rooms.py`): two people per code, a third is refused with a clear message.
+- A person only chooses **their own** language. The language their speech is translated into is the other person's
+  language, and it is updated automatically whenever either of them changes it (`ROOMS.sync`).
+- `RoomLink` sits after the voice. In a room it hands the translated audio to the other person's `PeerInjector`
+  (a pass-through just before that person's output) and never to the speaker. Alone, it passes audio through, which
+  is the "Just me" mode.
+- Transcripts: each person sees their own words and the translation, and the other person's words (original and
+  translation for them), sent as RTVI server messages (`peer-original`, `peer-translation`).
+- Interruption: when B talks while A's translation is playing to B, B's own pipeline interrupts, which clears B's
+  output queue. A's pipeline is not cut.
+- Nothing is translated while the room has one person, or when both chose the same language (the page says so);
+  this also saves the free translation quota.
+- Latency is logged on the server as `ROOM LATENCY`: time from the end of A's turn to the first translated sound
+  being handed to B's connection. It excludes network travel to B and B's playback buffer.
+- Cost of this design: one conversation means two sessions, so the free server (about 0.1 CPU) carries two
+  speech-recognition streams, two voice-activity detectors and two audio encoders.
+
 ## Request flow for one sentence
 
 1. The browser streams microphone audio to the server.
@@ -109,6 +147,7 @@ Both were tested at unit level and manually; see PERFORMANCE.md for what has bee
 - Translation quality is that of a general LLM: idioms, rare names and code-mixed speech can be wrong.
 - Short words and numbers are sometimes mis-recognised by speech recognition.
 - Hindi and Telugu mark the speaker's gender in verbs. Without the "My voice is" option the model guesses.
+- In a room, if a speaker plays the translation out loud the microphone can hear it and translate it back; headphones are needed.
 - Headphones are needed; there is no acoustic echo handling beyond the browser's own.
 - Only three languages. Adding one means adding it to `LANGUAGES` in `bot.py` and a voice in `edge_tts_service.py`.
 - Public capacity is small by design (free tiers).

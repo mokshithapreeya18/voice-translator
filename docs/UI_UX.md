@@ -58,3 +58,10 @@ People who can speak a language do not always read it, and not everyone reads En
 - Icons sit next to the progress steps (listening, translating, speaking), and the start button is a large microphone, so the main path works with little reading.
 - Where the device has a voice for the language, the first instruction (when the language is chosen) and any error message are also read aloud by the device (browser speech). Many devices have no Hindi or Telugu voice, so this is a help, not something to rely on.
 - The Hindi and Telugu text was written by an AI assistant and has to be read by a native speaker before it is treated as final.
+
+## Two-person conversations
+
+- The first screen offers *Two people* (default) and *Just me*. In *Two people* the person chooses only their own language, then presses *Start a conversation*, or types a code to join. The same code works as a link (`?room=CODE`), so the second person can open it from a message.
+- While connected, the code and a *Copy link* button stay on screen, with one plain line of status: waiting for the other person, connected (and their language), both chose the same language, or the other person left.
+- The conversation shows two kinds of cards: **You** (what you said and how it was translated) and **Other person** (what they said, and the translation you hear), with a coloured edge on theirs. Their cards show how long their translation took to reach you, when the server could measure it.
+- A third person opening a full code is told it already has two people.
