@@ -4,7 +4,7 @@ A real-time voice translation agent built on [Pipecat](https://github.com/pipeca
 Speak in one language in your browser and hear the translation spoken back. Supports **English, Hindi and Telugu**
 in any direction, and you can switch direction in the middle of a call.
 
-- **Live demo:** _add your public URL here_
+- **Live demo:** https://voice-translator-tau.vercel.app (the first load can take up to a minute while the free server wakes up)
 - **Architecture and trade-offs:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - **Performance report:** [docs/PERFORMANCE.md](docs/PERFORMANCE.md)
 - **UI/UX notes:** [docs/UI_UX.md](docs/UI_UX.md)
@@ -18,10 +18,11 @@ in any direction, and you can switch direction in the middle of a call.
 | Translation | LLM (Groq `gpt-oss-120b` by default, Gemini optional), one sentence at a time, no history |
 | Spoken reply | Edge neural voices (free, no key), streamed to the browser as audio |
 | Two-way, switch without restart | Language dropdowns send an RTVI `set-languages` message; STT, prompt and voice update live |
-| Interruption (barge-in) | Pipecat interruptions: speaking while the bot talks stops playback and starts a new turn |
+| Interruption (barge-in) | Setting "When I talk over the voice": *Stop and listen* (Pipecat interruption, default) or *Let it finish* (interpreter style: the voice is not cut and your new speech is queued) |
+| Different speakers | "Waiting style": Automatic learns your pace as you speak; Quick, Patient and Speech support (for stutter and long pauses) are fixed; **Translate now** ends a turn by hand |
 | UI | Language selectors, swap button, mic/mute, connection status, listening / translating / speaking indicators, live transcript with original and translation |
 | Failure handling | Mic permission denied or missing, server unreachable, dropped connection, free-tier rate limits: each shows a plain-language message |
-| Secrets | API keys only in environment variables (`.env` locally, Space secrets when deployed) |
+| Secrets | API keys only in environment variables (`.env` locally, Render environment settings when deployed) |
 
 ## Run it on your computer
 
@@ -53,12 +54,13 @@ You need Python 3.12 or 3.13, Node.js 20+, and **headphones** (otherwise the mic
 pip install -r requirements-dev.txt
 python -m pytest -q
 ```
-The tests run offline. They cover language validation, prompt building, voice selection, stateless translation and TURN credential handling.
+The tests run offline. They cover language validation, prompt building, voice selection, turn-taking (pace, joining words, learned tempo, Translate now, queue mode), TURN credential handling, the server-busy gate and the voice retry.
 
 ## Deploying
 
-- **Backend:** a free Hugging Face Space using the included `Dockerfile` (SDK: Docker, port 7860). Add `DEEPGRAM_API_KEY`, `GROQ_API_KEY` and `HF_TOKEN` as Space secrets.
-- **Frontend:** build with `VITE_BOT_URL=https://<your-space>.hf.space npm run build`, then publish the `frontend/dist` folder on any static host (Netlify, Vercel, GitHub Pages).
+- **Backend:** a free Render *Web Service* from this repo, runtime Docker (uses the `Dockerfile`). Environment: `PORT=7860`, `DEEPGRAM_API_KEY`, `GROQ_API_KEY`, `HF_TOKEN`. A free UptimeRobot monitor pinging the Render URL every 5 minutes keeps it from sleeping.
+- **Frontend:** Vercel project from this repo, Root Directory `frontend`, preset Vite, environment `VITE_BOT_URL=https://<your-service>.onrender.com`. Only that one variable; never put API keys on the frontend host.
+- Any other Docker host works too; the backend listens on port 7860.
 
 ## Limits you should know about
 
@@ -67,8 +69,8 @@ These come from the free services, not the design:
 - Groq's free plan allows about 100 requests per day, so roughly 100 translated sentences a day. When it runs out the page says so.
 - The TURN relay gives 1 GB per month, which is many hours of voice.
 - Edge voices are free but unofficial, so Microsoft could change them.
-- Free Hugging Face Spaces go to sleep after inactivity. The first load after a sleep is slow.
-- A public server allows 3 simultaneous sessions of at most 10 minutes (`MAX_SESSIONS`, `MAX_SESSION_SECS`) to protect those quotas.
+- Free Render services sleep after 15 minutes without traffic (the monitor prevents this) and have a small share of one CPU, which limits audio quality under load. See the performance notes.
+- A public server allows 3 simultaneous sessions of at most 10 minutes (`MAX_SESSIONS`, `MAX_SESSION_SECS`) to protect those quotas. A fourth caller gets a "server is busy" message, and a call that never connects frees its place after 60 seconds.
 - Free-tier text sent to an LLM provider may be used by that provider to improve its products. Do not translate private information.
 
 See [docs/PERFORMANCE.md](docs/PERFORMANCE.md) for measured behaviour and the full list of known limitations.
@@ -78,11 +80,14 @@ See [docs/PERFORMANCE.md](docs/PERFORMANCE.md) for measured behaviour and the fu
 ```
 bot.py                  Pipecat pipeline and language switching
 edge_tts_service.py     Free text-to-speech service for Pipecat
+sentence_turn.py        Adaptive end-of-turn logic (pace, joining words, learned tempo)
+gate.py                 Polite "server is busy" answer when all places are taken
+perfmon.py              Logs CPU and event-loop delay to find overload
 turn.py, serve.py       TURN relay credentials and server start
 frontend/               React + Vite web page
 tests/                  Offline unit tests
 scripts/analyze_latency.py   Summarises latency_log.csv
-Dockerfile              Image used by the Hugging Face Space
+Dockerfile              Image used by the backend host
 ```
 
 ## License
