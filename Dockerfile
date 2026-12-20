@@ -15,7 +15,7 @@ WORKDIR /home/user/app
 COPY --chown=user requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY --chown=user bot.py serve.py turn.py edge_tts_service.py ./
+COPY --chown=user *.py ./
 
 EXPOSE 7860
 CMD ["python", "serve.py", "--host", "0.0.0.0", "--port", "7860"]
