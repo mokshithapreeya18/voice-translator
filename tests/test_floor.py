@@ -1080,16 +1080,16 @@ def test_a_sentence_cut_in_the_middle_by_a_lost_connection_is_never_translated_o
     assert len(cut) == 1 and "market" in cut[0]["text"]  # told once it is back, with what to say again
 
 
-def test_a_finished_sentence_is_still_translated_when_the_connection_goes_right_after():
+def test_anything_not_yet_sent_is_thrown_away_when_the_connection_goes_even_if_it_looked_finished():
     clock, hub, a, b, got = _room_with_pages()
-    a.on_gate = lambda: (_ for _ in ()).throw(AssertionError("a finished sentence must not be dropped"))
+    a.on_gate = lambda: a.spoken.clear()
     a.spoken = ["Please send the file today."]
-    a.talking = False  # the speaker had stopped
+    a.talking = False
     a.last_audio = clock()
     clock.t += c.LINK_BAD_SECS + 1
     asyncio.run(hub.check_link(a, clock()))
-    assert a.spoken == ["Please send the file today."]
-    assert not any(m.get("type") == "peer_cut" for m in got[b])
+    assert a.spoken == [] and a.cut_text == "Please send the file today."  # one simple rule: say it again
+    assert any(m.get("type") == "peer_cut" for m in got[b])
 
 
 def test_what_counts_as_a_finished_sentence():

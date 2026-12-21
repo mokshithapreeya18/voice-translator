@@ -154,7 +154,7 @@ export default function App() {
   const [source, setSource] = useState("en");
   const [target, setTarget] = useState("hi"); // one device: the right-hand card. Two devices: not used (the other person's language comes from the server)
   const [patience, setPatience] = useState(() => {
-    try { const v = localStorage.getItem("patience"); return v === "0" ? 0 : v === "2" ? 2 : 1; } catch { return 1; }
+    try { const v = localStorage.getItem("patience"); return v === "0" ? 0 : v === "2" ? 2 : v === "3" ? 3 : 1; } catch { return 1; }
   }); // how long to wait when the speaker pauses: 0 short, 1 normal, 2 long. People speak at very different speeds.
   const [engine, setEngine] = useState(() => {
     if (import.meta.env.DEV && new URLSearchParams(window.location.search).get("engine") === "direct") return "direct"; // development preview only
@@ -346,28 +346,22 @@ export default function App() {
 
   // Remembers what was being translated when the connection dropped, so it can be carried on afterwards: a sentence
   // whose translation had not arrived, one whose voice was still playing, and words still being recognised.
-  // What was going on when the connection dropped, in two kinds:
-  //  - "restart": a finished sentence was being translated or spoken. It is translated again from its text.
-  //  - "repeat": the person was still in the middle of saying something. Half a sentence is never translated; the person
-  //    is told to say the whole thing again (they know where they were, and the translation then has its full context).
+  // One simple rule: if the connection drops, the last thing the person said that has not been translated yet is dropped,
+  // wherever it had got to, and they are asked to say it again. (A sentence whose translation already arrived is left alone.)
   const rememberUnfinished = () => {
     if (resumeRef.current) return;
     const entries = logRef.current.filter((e) => modeRef.current !== "room" || e.who === "me");
     const last = entries[entries.length - 1];
-    const working = phaseRef.current === "processing" || (phaseRef.current === "speaking" && modeRef.current !== "room");
     const spoken = (interimRef.current || "").trim();
-    if (last && working) resumeRef.current = { kind: "restart", text: last.original, id: last.id };
-    else if (last && !last.translated) resumeRef.current = { kind: "repeat", text: `${last.original} ${spoken}`.trim(), id: last.id };
-    else if (spoken) resumeRef.current = { kind: "repeat", text: spoken, id: null };
+    if (last && !last.translated) resumeRef.current = { text: `${last.original} ${spoken}`.trim(), id: last.id };
+    else if (spoken) resumeRef.current = { text: spoken, id: null };
   };
-  const continueUnfinished = (client) => {
+  const continueUnfinished = () => {
     const r = resumeRef.current;
     resumeRef.current = null;
     if (!r) return;
-    const note = (kind) => setDropped((d) => [...d.slice(-2), { id: ++idRef.current, text: (r.text || "").slice(0, 300), kind }]);
-    if (r.id != null) dispatch({ type: "remove", id: r.id }); // shown again, whole, in a moment (or the person says it again)
-    if (r.kind === "repeat") { note("repeat"); return; }
-    client.sendClientRequest("retranslate", { text: r.text }, 10000).catch(() => note("lost"));
+    if (r.id != null) dispatch({ type: "remove", id: r.id });
+    setDropped((d) => [...d.slice(-2), { id: ++idRef.current, text: (r.text || "").slice(0, 300), kind: "repeat" }]);
   };
 
   // The translation always plays to the end. If the browser or the system pauses the voice by itself (some headsets and
@@ -838,12 +832,18 @@ export default function App() {
 
       <div className="patience" role="radiogroup" aria-label={t("patienceLabel")}>
         <span>{t("patienceLabel")}</span>
-        {[0, 1, 2].map((level) => (
+        {(directOn ? [0, 1, 2] : [0, 1, 2, 3]).map((level) => (
           <button key={level} role="radio" aria-checked={patience === level} className={patience === level ? "on" : ""} onClick={() => choosePatience(level)}>
             {t(`patience${level}`)}
           </button>
         ))}
       </div>
+
+      {live && patience === 3 && !directOn && (
+        <button type="button" className="done-btn" onClick={() => clientRef.current?.sendClientMessage("end-turn", {})}>
+          {t("doneSpeaking")}
+        </button>
+      )}
 
       {inRoom && (
         <div className="options">
@@ -968,7 +968,7 @@ export default function App() {
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      <p className="build-stamp">Page version: 21 Dec 2026, update K (half sentences are never translated)</p>
+      <p className="build-stamp">Page version: 21 Dec 2026, update O (drop the last sentence)</p>
       <footer className="controls">
         {!live ? (
           inRoom ? (

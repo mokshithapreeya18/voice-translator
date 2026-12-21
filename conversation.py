@@ -56,6 +56,9 @@ FLOOR_SPEAKING = 2.0  # the voice detector confirms speech: keep the floor this 
 FLOOR_AFTER_STOP = 3.0  # after the person stops: time for late words to arrive and the translation to start
 FLOOR_WAIT_VOICE = 6.0  # the sentence went to translation: how long to wait for its voice before giving up
 KEEPALIVE_SECS = 0.3  # a closed microphone still sends one silent frame this often, so speech recognition stays connected
+MANUAL_FALLBACK_SECS = 20.0  # "I will tap Done" mode: if they forget to tap, it is sent after this long
+CONTINUE_SECS = 12.0  # a piece that follows an unfinished one within this long is translated as its continuation
+CUT_GAP_SECS = 2.5  # no microphone audio for this long when a sentence is about to be sent: it was cut, not finished
 LINK_BAD_SECS = 4.0  # no microphone audio from a person for this long: their connection is poor
 JOURNAL_KEEP = 40  # how many spoken/translated lines a room remembers for someone who comes back
 REJOIN_SECS = 180.0  # after a drop, the person may come back to their room for this long, even if it emptied meanwhile
@@ -298,6 +301,10 @@ class Seat:
     said: list = field(default_factory=list)  # what was heard since the last translation (to keep it if the translation cannot happen)
     resend: object = None  # async callable(text): puts a sentence back in at the start of this person's pipeline
     last_audio: float = 0.0  # when microphone audio last arrived from this person's page
+    manual: bool = False  # the person ends each turn by tapping Done (nothing is sent on a timer)
+    last_source: str = ""  # the last sentence sent for translation and what it was translated to (context for a continuation)
+    last_translation: str = ""
+    last_sent_at: float = 0.0
     cut_text: str = ""  # the half sentence that was not translated because the connection went in the middle of it
     link: str = "good"  # "bad" while the audio has stopped arriving for a few seconds (the other person is told)
     rejoined: bool = False  # this seat replaced someone who had just dropped (it may be sent what it missed)
@@ -495,10 +502,11 @@ class Hub:
         connection is dead for about half a minute, but it notices missing audio within seconds).
 
         When the audio stops: the other person is told the connection is poor. If the person was in the middle of a
-        sentence (or what was heard so far does not look finished), that half sentence is NOT translated: the server has
+        sentence, or had said anything that was not yet sent for translation, it is NOT translated: the server may have
         lost the end of it, and a half translation spoken to the listener is worse than none. The other person is told
-        it was cut off, and the speaker is told to say it again once their connection is back. A sentence that was
-        already finished keeps going and is translated as normal."""
+        it was cut off, and the speaker is told to say it again once their connection is back. One rule, no guessing
+        whether it "looked finished": when in doubt, say it again. A sentence already sent for translation before the
+        audio stopped is not touched: it finishes and is spoken to the listener."""
         if not seat.last_audio:
             return  # nothing has arrived yet: the call is just starting
         state = "bad" if now - seat.last_audio > LINK_BAD_SECS else "good"
@@ -506,7 +514,7 @@ class Hub:
         if state == "bad" and seat.link != "bad":
             seat.link = "bad"
             pending = " ".join(seat.spoken).strip()
-            if pending and (seat.talking or not looks_finished(pending)):
+            if pending:  # anything not yet sent for translation is thrown away: the person says it again
                 seat.cut_text = pending
                 if seat.on_gate:
                     seat.on_gate()  # forgets the half sentence and its timer
@@ -522,10 +530,10 @@ class Hub:
             seat.link = "good"
             if other is not None and other.notify:
                 await other.notify({"type": "peer_link", "state": "good"})
-            if seat.cut_text:
-                text, seat.cut_text = seat.cut_text, ""
-                if seat.notify:
-                    await seat.notify({"type": "dropped", "reason": "cut", "text": text})
+        if state == "good" and seat.cut_text:
+            text, seat.cut_text = seat.cut_text, ""
+            if seat.notify:
+                await seat.notify({"type": "dropped", "reason": "cut", "text": text})
 
     async def deliver_unsent(self, seats) -> None:
         """Sentences that were heard while nobody was there to hear the translation: now that someone is, send them."""
@@ -612,6 +620,7 @@ class Narrator(FrameProcessor):
                     elif self.seat.room is None and (self.seat.auto or self.seat.alternate):
                         self.seat.echo_text, self.seat.echo_until = text, self.hub.clock() + ECHO_WINDOW  # this speaker plays it
                     self.seat.said.clear()  # it was translated: nothing is waiting
+                    self.seat.last_translation = text
                     logger.info(f"TRANSLATED: {text if self.show_text else str(len(text.split())) + ' words'}")
                     await self.hub.publish(
                         self.seat,
@@ -658,6 +667,12 @@ class Dispatcher(FrameProcessor):
         "\u0914\u0930 \u0932\u0947\u0915\u093f\u0928 \u092a\u0930 \u0915\u094d\u092f\u094b\u0902\u0915\u093f \u091c\u092c \u0924\u094b \u0915\u093f \u092e\u0947\u0902 \u0915\u094b \u0938\u0947 \u0915\u093e \u0915\u0940 \u0915\u0947 \u092d\u0940 \u092f\u093e "
         "\u0c2e\u0c30\u0c3f\u0c2f\u0c41 \u0c15\u0c3e\u0c28\u0c3f \u0c0e\u0c02\u0c26\u0c41\u0c15\u0c02\u0c1f\u0c47".split()
     )
+    # Words that leave a thought open only when nothing closes it ("My name is" is open, "Yes I can." is not).
+    DANGLING = frozenset(
+        "is are was were am be been have has had will would can could should shall may might must do does did not very "
+        "from by about as than these those um uh umm er hmm well actually basically "
+        "\u0928\u0947 \u0924\u0915 \u0932\u093f\u090f \u0938\u093e\u0925 \u0905\u0917\u0930 \u092f\u093e\u0928\u0940 \u092e\u0924\u0932\u092c".split()
+    )
     MAX_INCOMPLETE_WAIT = 6.0  # never wait longer than this for a sentence to go on
     MAX_LEARNED = 3.0
     # Even a sentence that ends in a full stop may be only the first part of a longer thought: the recogniser puts a
@@ -691,6 +706,7 @@ class Dispatcher(FrameProcessor):
         self._flushed_unfinished = False
         self._flushed_open = False  # a sentence was just sent and the speaker has not started again yet
         self._speaking = False  # the voice detector says the person is talking right now
+        self._sent_unfinished = False  # the last thing sent looked unfinished (the next piece is probably its continuation)
         self._last_words = 0.0
         seat.on_words = self._on_words
         seat.on_gate = self._drop_pending
@@ -730,13 +746,22 @@ class Dispatcher(FrameProcessor):
             + (self.extra if self.seat.lang != "en" else 0.0)
         )
 
-    def _finished(self) -> bool:
-        text = " ".join(self.seat.spoken).strip()
+    def _finished_text(self, text: str) -> bool:
+        text = text.strip()
         return bool(text) and text.endswith(self.ENDINGS)
 
+    def _ends_on_connector_text(self, text: str) -> bool:
+        text = text.strip().lower()
+        words = text.rstrip(".,;:!?\u0964\u2026").split()
+        if not words:
+            return False
+        return words[-1] in self.CONNECTORS or (words[-1] in self.DANGLING and not text.endswith(self.ENDINGS))
+
+    def _finished(self) -> bool:
+        return self._finished_text(" ".join(self.seat.spoken))
+
     def _ends_on_connector(self) -> bool:
-        words = " ".join(self.seat.spoken).strip().lower().rstrip(".,;:!?\u0964\u2026").split()
-        return bool(words) and words[-1] in self.CONNECTORS
+        return self._ends_on_connector_text(" ".join(self.seat.spoken))
 
     def mid_sentence_wait(self) -> float:
         """How long to keep waiting when the words stop in the middle of a sentence: the base wait, scaled by what the
@@ -760,7 +785,9 @@ class Dispatcher(FrameProcessor):
         try:
             self._keep_floor(delay + 1.0)
             await asyncio.sleep(delay)
-            if not self._finished() or self._ends_on_connector():
+            if self.seat.manual:
+                pass  # the person decides when they are done (a tap); this is only the safety net
+            elif not self._finished() or self._ends_on_connector():
                 wait = self.mid_sentence_wait()
                 self._keep_floor(wait + 1.0)
                 await asyncio.sleep(wait)  # a sentence that stops mid-way: give the speaker time to go on
@@ -774,8 +801,34 @@ class Dispatcher(FrameProcessor):
             return
         await self.flush()
 
+    async def end_turn(self):
+        """The person tapped Done: send what they said now, without waiting for any pause."""
+        if self._timer:
+            self._timer.cancel()
+        if self.seat.spoken:
+            await self.flush()
+
+    async def _cut(self, text: str):
+        """The end of what this person was saying never arrived (their microphone audio stopped): do not translate half of it."""
+        seat = self.seat
+        logger.info("Audio stopped in the middle of a sentence: the half sentence is not translated")
+        seat.cut_text = text
+        seat.spoken.clear()
+        seat.said.clear()
+        set_stage(seat, "", self._now())
+        if self.hub is not None:
+            self.hub.release_floor(seat)
+            other = self.hub.partner(seat) if seat.room else None
+            if other is not None and other.notify:
+                await other.notify({"type": "peer_cut"})
+
     async def flush(self):
         text = " ".join(self.seat.spoken).strip()
+        last = self.seat.last_audio
+        if text and last and time.monotonic() - last > CUT_GAP_SECS:
+            # Microphone audio normally arrives every 20 ms, silence included. A gap means the connection is failing.
+            await self._cut(text)
+            return
         self._flushed_unfinished = not self._finished() or self._ends_on_connector()
         self._flushed_at = asyncio.get_running_loop().time()
         self._flushed_open = bool(text)
@@ -791,7 +844,16 @@ class Dispatcher(FrameProcessor):
         if floor is not None:
             floor.claim(self.seat, self._now(), FLOOR_WAIT_VOICE)  # keep it until the translated voice has played
         context = LLMContext()
+        seat = self.seat
+        now = time.monotonic()
+        if self._sent_unfinished and seat.last_source and seat.last_translation and now - seat.last_sent_at < CONTINUE_SECS:
+            # The speaker paused in the middle of a thought and went on: the model is shown the piece before and its
+            # translation, so this piece is translated as a continuation of it, not as a sentence out of nowhere.
+            context.add_message({"role": "user", "content": seat.last_source})
+            context.add_message({"role": "assistant", "content": seat.last_translation})
         context.add_message({"role": "user", "content": text})
+        self._sent_unfinished = not self._finished_text(text) or self._ends_on_connector_text(text)
+        seat.last_source, seat.last_translation, seat.last_sent_at = text, "", now
         await self.push_frame(LLMContextFrame(context))
 
     async def process_frame(self, frame, direction):
@@ -822,7 +884,7 @@ class Dispatcher(FrameProcessor):
             self._speaking = False
             if floor is not None:
                 floor.settle(self.seat, self._now() + FLOOR_AFTER_STOP)
-            self._arm(self.finished_wait())
+            self._arm(MANUAL_FALLBACK_SECS if self.seat.manual else self.finished_wait())
         elif isinstance(frame, (CancelFrame, EndFrame)) and self._timer:
             self._timer.cancel()
         await self.push_frame(frame, direction)

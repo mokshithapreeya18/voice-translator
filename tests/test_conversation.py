@@ -536,7 +536,7 @@ def test_a_speaker_who_carries_on_right_after_a_translation_makes_the_app_wait_l
     seat, d, out = _dispatcher(patience=0.2)
 
     async def run():
-        seat.spoken.append("I graduated in 2024 and I am passionate about")
+        seat.spoken.append("I graduated in 2024 and I am passionate")
         await d.process_frame(UserStoppedSpeakingFrame(), None)
         await asyncio.sleep(0.7)  # the translation of the unfinished sentence has been sent
         await d.process_frame(UserStartedSpeakingFrame(), None)  # ...and they carry on
@@ -970,3 +970,107 @@ def test_kept_speech_catches_up_even_when_played_back_at_a_gentle_speed():
     for rate in (1.25, 2.0):
         frames_needed, played = asyncio.run(run(rate))
         assert frames_needed < 1000 and played >= 100, (rate, frames_needed, played)  # all kept speech came out, and it caught up
+
+
+def test_a_sentence_is_not_translated_when_the_microphone_audio_stopped_before_it_was_sent():
+    """The case from a real test: 'Hi. My name is' was translated after the connection was cut."""
+    import time
+
+    async def run(gap, text):
+        seat = c.Seat(lang="en", hears="hi", auto=True)
+        seat.last_audio = time.monotonic() - gap
+        sent, told = [], []
+
+        async def notify(m):
+            told.append(m)
+
+        seat.notify = notify
+        d = c.Dispatcher(seat, settle=0.0)
+
+        async def cap(f, direction=None):
+            sent.append(f)
+
+        d.push_frame = cap
+        seat.spoken.append(text)
+        await d.flush()
+        return seat, sent
+
+    seat, sent = asyncio.run(run(4.0, "Hi. My name is"))
+    assert sent == [] and seat.cut_text == "Hi. My name is" and seat.spoken == []  # audio stopped: kept back, remembered
+    seat, sent = asyncio.run(run(0.1, "Hi. My name is"))
+    assert len(sent) == 1 and seat.cut_text == ""  # audio is arriving: the speaker simply stopped, so it is translated
+    seat, sent = asyncio.run(run(4.0, "Please send the file today."))
+    assert sent == [] and seat.cut_text == "Please send the file today."  # one rule: not sent yet and audio stopped, so say it again
+
+
+# --- a speaker who stops to think -----------------------------------------------------------------------------------
+def test_sentences_cannot_end_on_words_that_leave_the_thought_open():
+    seat = c.Seat(lang="en", hears="hi", auto=True)
+    d = c.Dispatcher(seat, settle=0.0)
+    for text in ("Hi. My name is", "I think he was", "We have not", "I will", "so um", "I want it from", "मैं राम की", "वो मेरे साथ"):
+        assert d._ends_on_connector_text(text), text
+    for text in ("My name is Mokshita", "I saw him", "Thank you", "Where is it", "ठीक है", "मुझे पानी चाहिए", "Yes I can.", "I do not.", "I want more."):
+        assert not d._ends_on_connector_text(text), text
+
+
+def test_a_piece_after_an_unfinished_one_is_translated_as_its_continuation():
+    async def run():
+        seat = c.Seat(lang="en", hears="hi", auto=True)
+        d = c.Dispatcher(seat, settle=0.0)
+        sent = []
+
+        async def cap(f, direction=None):
+            sent.append(f)
+
+        d.push_frame = cap
+        await d.flush_with("Hi. My name is")
+        seat.last_translation = "हाय। मेरा नाम है"  # what the first piece came out as
+        await d.flush_with("Mokshita.")
+        await d.flush_with("It is nice to meet you.")  # a new sentence: no history now
+        return sent
+
+    first, second, third = asyncio.run(run())
+    assert [m["role"] for m in first.context.messages] == ["user"]
+    assert [m["role"] for m in second.context.messages] == ["user", "assistant", "user"]
+    assert second.context.messages[0]["content"] == "Hi. My name is" and second.context.messages[1]["content"] == "हाय। मेरा नाम है"
+    assert [m["role"] for m in third.context.messages] == ["user"]
+
+
+def test_done_mode_sends_nothing_on_a_pause_and_sends_everything_when_done_is_tapped():
+    from pipecat.frames.frames import UserStartedSpeakingFrame, UserStoppedSpeakingFrame
+
+    async def run():
+        seat = c.Seat(lang="en", hears="hi", auto=True)
+        seat.manual = True
+        d = c.Dispatcher(seat, after_stop=0.01, fallback=0.01, patience=0.0, settle=0.0)
+        sent = []
+
+        async def cap(f, direction=None):
+            sent.append(f)
+
+        d.push_frame = cap
+        seat.spoken.append("My name is")
+        await d.process_frame(UserStartedSpeakingFrame(), None)
+        await d.process_frame(UserStoppedSpeakingFrame(), None)
+        await asyncio.sleep(0.5)  # a long pause: normally it would have been sent long ago
+        waited = len([f for f in sent if hasattr(f, "context")])
+        seat.spoken.append("Mokshita.")
+        await d.end_turn()
+        return waited, [f for f in sent if hasattr(f, "context")]
+
+    waited, sent = asyncio.run(run())
+    assert waited == 0
+    assert len(sent) == 1 and sent[0].context.messages[-1]["content"] == "My name is Mokshita."
+
+
+def test_done_mode_still_sends_if_the_person_forgets_to_tap():
+    from pipecat.frames.frames import UserStoppedSpeakingFrame
+
+    seat = c.Seat(lang="en", hears="hi", auto=True)
+    seat.manual = True
+    d = c.Dispatcher(seat, settle=0.0)
+    delays = []
+    d._arm = lambda delay: delays.append(delay)
+    seat.spoken.append("hello")
+    asyncio.run(d.process_frame(UserStoppedSpeakingFrame(), None))
+    assert delays == [c.MANUAL_FALLBACK_SECS]
