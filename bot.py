@@ -449,7 +449,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         auto=(body_mode == "solo") if direct else (provider in AUTO_PROVIDERS and body_mode == "pair"),
     )
     seat.provider = provider
-    logger.info("BACKEND VERSION: 21 Dec 2026, update D")
+    logger.info("BACKEND VERSION: 21 Dec 2026, update F (rooms reconnect)")
     seat.engine = "direct" if direct else "standard"
     seat.replay_rate = 1.25 if direct else 2.0  # the speech-to-speech model expects audio at about live speed
     seat.alternate = body_mode == "solo" and not direct  # one device, tap-to-speak: the turn passes to the other card after each translation
@@ -628,6 +628,8 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                 code = clean_code(data["room"])
                 if code is None:
                     raise ValueError("That room code is not valid. Use 4 to 8 letters or numbers.")
+                cid = data.get("client_id")
+                seat.client_id = cid[:64] if isinstance(cid, str) else ""
                 HUB.join(code, seat, create=bool(data.get("create", False)))
             if seat.room is None:
                 # One device. The other language is a code, or "auto" (learn it from the first other-language speech).

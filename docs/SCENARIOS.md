@@ -73,3 +73,9 @@ Not covered: real Google, Groq, Deepgram or Cartesia behaviour (no access from t
 - **Never silent:** if words are still set aside as echo, the page shows "Set aside, not translated: ..." with a dismiss button, so the speaker can repeat them.
 - **Not measured:** how a real recogniser reacts to sped-up replay, and real microphone echo. Simulated rigs lost 0 words; the live result needs checking with the Render log lines `KEPT:` and `Ignored words that repeat the translation`.
 - **Closed-microphone log:** every 250 frames while the microphone is closed, the server logs `MIC CLOSED: loudest ..., background ..., counted as speech ..., kept so far ...`. This shows whether the microphone heard anything at all. The keep detector is now more sensitive (peak 300, 2 frames in a row, factor 2.0).
+
+## Wi-Fi drops and comes back (Built, same idea as meeting apps)
+- Page: when the network returns, the dead connection is closed and a new one starts at once; up to 6 attempts, none wasted while offline.
+- Rooms: each tab has a random ID. A returning person replaces their own stale seat immediately, and may walk back into their room for 3 minutes (`REJOIN_SECS`) even if it emptied while both were offline. A stranger still cannot open or enter a room.
+- The other person sees "disconnected, may be reconnecting" and the call continues by itself when they return.
+- Not tested with real networks.

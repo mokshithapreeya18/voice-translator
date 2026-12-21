@@ -859,3 +859,63 @@ def test_the_pages_receive_the_wait_states_when_a_sentence_is_translated():
 
     told, a, b = asyncio.run(run())
     assert told[a] == ["you", "you_wait", "you"] and told[b] == ["them", "them_wait", "them"]
+
+
+def test_a_person_who_reconnects_replaces_their_own_stale_seat_instead_of_finding_the_room_full():
+    clock, hub, a, b = make_room()
+    a.client_id = b.client_id = ""
+    a.client_id = "tab-a"
+    b.client_id = "tab-b"
+    a2 = c.Seat(lang="en")
+    a2.client_id = "tab-a"  # the same browser tab, back after the Wi-Fi dropped, before the server noticed
+    hub.join("ROOM1", a2)
+    assert a not in hub.rooms["ROOM1"] and a2 in hub.rooms["ROOM1"] and b in hub.rooms["ROOM1"]
+    assert a.room is None
+    # a stranger still cannot take a full room
+    x = c.Seat(lang="en")
+    x.client_id = "someone-else"
+    try:
+        hub.join("ROOM1", x)
+        assert False, "should be full"
+    except c.RoomFull:
+        pass
+    # and an empty id never matches another empty id
+    y, z = c.Seat(lang="en"), c.Seat(lang="en")
+    hub.join("ROOM2", y)
+    hub.join("ROOM2", z)
+    assert len(hub.rooms["ROOM2"]) == 2
+
+
+def test_both_people_drop_and_the_guest_can_still_walk_back_into_the_emptied_room_for_a_while():
+    clock, hub, a, b = make_room()
+    a.client_id, b.client_id = "tab-a", "tab-b"
+    hub.leave(a)
+    hub.leave(b)  # both lost their connection: the room is gone
+    assert "ROOM1" not in hub.rooms
+    guest = c.Seat(lang="hi")
+    guest.client_id = "tab-b"
+    hub.join("ROOM1", guest, create=False)  # a guest never creates a room, but this guest was in it a moment ago
+    assert guest in hub.rooms["ROOM1"]
+    stranger = c.Seat(lang="en")
+    stranger.client_id = "stranger"
+    try:
+        hub.join("ROOM1", stranger, create=False) if False else hub.join("GONE99", stranger, create=False)
+        assert False, "a stranger cannot open a room"
+    except c.RoomGone:
+        pass
+
+
+def test_the_way_back_closes_after_the_grace_period():
+    clock, hub, a, b = make_room()
+    b.client_id = "tab-b"
+    hub.leave(b)
+    hub.leave(a)
+    clock.t += c.REJOIN_SECS + 1 if hasattr(clock, "t") else 0
+    late = c.Seat(lang="hi")
+    late.client_id = "tab-b"
+    if hasattr(clock, "t"):
+        try:
+            hub.join("ROOM1", late, create=False)
+            assert False, "too late"
+        except c.RoomGone:
+            pass

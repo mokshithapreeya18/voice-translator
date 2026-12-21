@@ -7,7 +7,7 @@ import { LANGUAGES, colorOf, isLive, nameOf, nativeOf } from "./languages.js";
 // Development only (npm run dev, ?media=wav): skips a browser-library download that the sandbox cannot reach.
 // Removed from the production build.
 const TEST_WAV = import.meta.env.DEV && new URLSearchParams(window.location.search).get("media") === "wav";
-const MAX_RETRIES = 3; // automatic reconnect attempts after a dropped call
+const MAX_RETRIES = 6; // automatic reconnect attempts after a dropped call (each waits a little longer, up to 6 s)
 const BOT_URL = (import.meta.env.VITE_BOT_URL || "http://localhost:7860").replace(/\/$/, "");
 
 // One device: the language being spoken now and the language it is translated into. Two cards, and the person taps
@@ -57,6 +57,15 @@ const urlWantsRoom = () => {
   try { return new URLSearchParams(window.location.search).get("mode") === "room"; } catch { return false; }
 };
 
+// Random per browser tab. Sent when joining a room, so that after a dropped connection the server knows the person who
+// comes back is the same one, and replaces their old seat at once instead of waiting half a minute to notice the drop.
+const TAB_ID = (() => {
+  try {
+    let v = sessionStorage.getItem("tabId");
+    if (!v) { v = Math.random().toString(36).slice(2) + Date.now().toString(36); sessionStorage.setItem("tabId", v); }
+    return v;
+  } catch { return Math.random().toString(36).slice(2); }
+})();
 const PHASES = ["listening", "processing", "speaking"];
 
 // The language of the page (what the person says they speak). Read by explain(), which lives outside the component.
@@ -187,6 +196,8 @@ export default function App() {
   const retries = useRef(0);       // automatic reconnect attempts since the last good start
   const connectRef = useRef(null);
   const retryTimer = useRef(null);
+  const wasLive = useRef(false);   // a call is (or was a moment ago) running: used to reconnect as soon as the network is back
+  const forcing = useRef(false);   // we are closing a dead connection on purpose, so its disconnect must not start another retry
   const [retrying, setRetrying] = useState(0); // 0 = not reconnecting, otherwise the attempt number
   const waitTimer = useRef(null);
   const idRef = useRef(0);
@@ -199,7 +210,27 @@ export default function App() {
   const [offline, setOffline] = useState(() => typeof navigator !== "undefined" && navigator.onLine === false);
   useEffect(() => {
     const down = () => setOffline(true);
-    const up = () => setOffline(false);
+    const up = () => {
+      setOffline(false);
+      // The network is back. Do not wait for the browser to notice the dead connection (that can take half a minute):
+      // if a call was running or a retry was waiting for the network, start a fresh connection right now.
+      setServer("ready");
+      if (wasLive.current && !endedByUser.current) {
+        clearTimeout(retryTimer.current);
+        const old = clientRef.current;
+        (async () => {
+          if (old) {
+            forcing.current = true;
+            try { await old.disconnect(); } catch { /* it was dead already */ }
+            await new Promise((ok) => setTimeout(ok, 150));
+            forcing.current = false;
+          }
+          retries.current = 0;
+          setRetrying(1);
+          connectRef.current?.(true);
+        })();
+      }
+    };
     window.addEventListener("offline", down);
     window.addEventListener("online", up);
     return () => { window.removeEventListener("offline", down); window.removeEventListener("online", up); };
@@ -270,7 +301,7 @@ export default function App() {
   const settings = (withRoom) => {
     const l = langsRef.current;
     if (modeRef.current === "room") {
-      return { source: l.source, patience: l.patience, headphones: false, same_room: l.sameRoom, ...(withRoom ? { room: roomRef.current, create: createRef.current } : {}) };
+      return { source: l.source, patience: l.patience, headphones: false, same_room: l.sameRoom, client_id: TAB_ID, ...(withRoom ? { room: roomRef.current, create: createRef.current } : {}) };
     }
     const [from, to] = speakingPair(l);
     return { source: from, target: to, patience: l.patience, auto: false, headphones: false };
@@ -332,13 +363,15 @@ export default function App() {
       enableMic: true,
       enableCam: false,
       callbacks: {
-        onConnected: () => setConn("connected"),
+        onConnected: () => { wasLive.current = true; setConn("connected"); },
         onDisconnected: () => {
+          if (forcing.current) return; // closed on purpose just before a fresh connection
           setConn("disconnected");
           cleanup();
-          if (endedByUser.current) return;
+          if (endedByUser.current) { wasLive.current = false; return; }
           // The server ended the call on purpose (nobody spoke for a while). That is not a drop: do not start another one.
           if (endReason.current) {
+            wasLive.current = false;
             setError(tr(uiLang, endReason.current === "idle" ? "idleEnded" : "sessionEnded"));
             endReason.current = "";
             return;
@@ -347,7 +380,10 @@ export default function App() {
             retries.current += 1;
             setRetrying(retries.current);
             clearTimeout(retryTimer.current);
-            retryTimer.current = setTimeout(() => connectRef.current?.(true), 2000 * retries.current);
+            retryTimer.current = setTimeout(() => {
+              if (navigator.onLine === false) return; // no network: the "online" event reconnects at once, no attempt is wasted
+              connectRef.current?.(true);
+            }, Math.min(6000, 2000 * retries.current));
             return;
           }
           setRetrying(0);
@@ -772,7 +808,7 @@ export default function App() {
             </p>
           )}
           {roomState?.partner && floor === "them" && caption && <p className="caption">{t("theySaying", { text: caption })}</p>}
-          {leftNote && !roomState?.partner && <p className="warn">The other person left. Share the link to invite them again.</p>}
+          {leftNote && !roomState?.partner && <p className="warn">The other person disconnected. They may be reconnecting; the call continues by itself when they are back. Otherwise share the link again.</p>}
           {roomState?.problem === "same" && (
             <p className="warn">You both speak {name(source)}. One of you needs to choose another language.</p>
           )}
@@ -868,7 +904,7 @@ export default function App() {
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      <p className="build-stamp">Page version: 21 Dec 2026, update D</p>
+      <p className="build-stamp">Page version: 21 Dec 2026, update F (rooms reconnect)</p>
       <footer className="controls">
         {!live ? (
           inRoom ? (

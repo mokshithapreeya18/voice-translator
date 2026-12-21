@@ -56,6 +56,7 @@ FLOOR_SPEAKING = 2.0  # the voice detector confirms speech: keep the floor this 
 FLOOR_AFTER_STOP = 3.0  # after the person stops: time for late words to arrive and the translation to start
 FLOOR_WAIT_VOICE = 6.0  # the sentence went to translation: how long to wait for its voice before giving up
 KEEPALIVE_SECS = 0.3  # a closed microphone still sends one silent frame this often, so speech recognition stays connected
+REJOIN_SECS = 180.0  # after a drop, the person may come back to their room for this long, even if it emptied meanwhile
 DISCARD_SECS = 2.5  # words recognised this soon after losing the floor belong to speech that lost, and are dropped
 NOISY_AFTER = 4.0  # loud sound that the voice detector never calls speech for this long is treated as noise...
 NOISY_PAUSE = 15.0
@@ -282,8 +283,7 @@ class Seat:
     stt_lang: str | None = None  # language the speech recognition is listening for (None: not known)
     echo_text: str = ""  # the translation just played on this seat's speaker (to recognise it if the microphone hears it back)
     echo_until: float = 0.0
-    echo_text: str = ""  # the translation just played on this seat's speaker, to recognise it if the microphone hears it back
-    echo_until: float = 0.0
+    client_id: str = ""  # random per browser tab: lets a person who reconnects replace their own stale seat
     same_room: bool = False  # two devices in one room: each microphone also hears the other person, so nothing is kept out of turn
     spoken: list = field(default_factory=list)  # recognised sentences of the current turn, not yet sent to translation
 
@@ -295,11 +295,20 @@ class Hub:
         self.rooms: dict[str, list[Seat]] = {}
         self.floors: dict[str, Floor] = {}
         self.clock = clock
+        self.recent: dict[tuple[str, str], float] = {}  # (room, tab id) -> until when that person may walk back into their room
         self.auto_available = False  # set by the app: can it tell from speech which language was spoken?
 
     def join(self, code: str, seat: Seat, create: bool = True) -> None:
-        if not create and not self.rooms.get(code):
-            raise RoomGone(code)  # a visitor cannot open a room with an old or guessed code
+        now = self.clock()
+        self.recent = {k: t for k, t in self.recent.items() if t > now}
+        came_back = bool(seat.client_id) and self.recent.get((code, seat.client_id), 0.0) > now
+        if not create and not self.rooms.get(code) and not came_back:
+            raise RoomGone(code)  # a visitor cannot open a room with an old or guessed code. Someone who was in it a moment ago can.
+        # A person whose connection dropped comes back before the server has noticed (that can take half a minute): the old
+        # seat is theirs, so it is replaced at once instead of making the room look full.
+        for stale in list(self.rooms.get(code, [])):
+            if stale is not seat and seat.client_id and stale.client_id == seat.client_id:
+                self.leave(stale)
         existing = self.rooms.get(code, [])
         if len(existing) >= 2 and seat not in existing:
             raise RoomFull(code)  # checked before anything changes: a refused join leaves the person where they were
@@ -314,6 +323,8 @@ class Hub:
     def leave(self, seat: Seat) -> list[Seat]:
         """Removes the seat. Returns the seats that are left in its room (to be told)."""
         code, seat.room = seat.room, None
+        if code and seat.client_id:
+            self.recent[(code, seat.client_id)] = self.clock() + REJOIN_SECS  # like a meeting app: you may walk back in
         seats = self.rooms.get(code, [])
         if seat in seats:
             seats.remove(seat)
