@@ -10,6 +10,10 @@ const TEST_WAV = import.meta.env.DEV && new URLSearchParams(window.location.sear
 const MAX_RETRIES = 3; // automatic reconnect attempts after a dropped call
 const BOT_URL = (import.meta.env.VITE_BOT_URL || "http://localhost:7860").replace(/\/$/, "");
 
+// One device: the language being spoken now and the language it is translated into. Two cards, and the person taps
+// the card of whoever is about to speak: the same as the talk buttons on Google Translate and Pocketalk.
+const speakingPair = (l) => (l.side === 1 ? [l.target, l.source] : [l.source, l.target]);
+
 // One language list for every picker (see languages.js). A dropdown scales to any number of languages, and the
 // phone's own list opens for it. Each language has its own colour, used again on the speaker buttons and the bubbles.
 function LangSelect({ label, value, onPick, allow }) {
@@ -18,7 +22,6 @@ function LangSelect({ label, value, onPick, allow }) {
     <label className="pick" data-lang={value} style={colorOf(value)}>
       <span className="picker-label">{label}</span>
       <span className="select">
-        <b aria-hidden="true">{nativeOf(value).slice(0, 1)}</b>
         <span className="chosen" lang={value}>{nativeOf(value)}{nativeOf(value) !== nameOf(value) && <small lang="en">{nameOf(value)}</small>}</span>
         <select value={value} onChange={(e) => onPick(e.target.value)} aria-label={label}>
           {list.map((l) => (
@@ -131,16 +134,11 @@ function median(values) {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }
 
-// The older one-direction mode (choose a direction, press a swap button) stays reachable at ?classic=1, as a fallback
-// when the server cannot tell from speech which language was spoken.
-const CLASSIC = typeof location !== "undefined" && new URLSearchParams(location.search).has("classic");
-
 export default function App() {
   const [mode, setMode] = useState(() => (urlRoom() || urlWantsRoom() ? "room" : "solo"));
   const [source, setSource] = useState("en");
-  const [target, setTarget] = useState("hi"); // one device: the other person's language ("auto" = detect it); with two devices too
-  const [auto, setAuto] = useState(!CLASSIC); // one device: two languages, the server works out from each sentence who is speaking
-  const [headphones, setHeadphones] = useState(false);
+  const [target, setTarget] = useState("hi"); // one device: the right-hand card. Two devices: not used (the other person's language comes from the server)
+  const [side, setSide] = useState(0); // one device: which card is speaking now. 0 = left ("I speak"), 1 = right ("They speak")
   const [sameRoom, setSameRoom] = useState(false); // two devices in one room
   const [conn, setConn] = useState("idle");
   const [phase, setPhase] = useState("listening");
@@ -158,7 +156,6 @@ export default function App() {
   const [leftNote, setLeftNote] = useState(false);
   const [saved, setSaved] = useState(""); // two devices: "saving" | "full" while what I say out of turn is being kept
   const [caption, setCaption] = useState(""); // two devices: the words the other person is saying right now
-  const [forced, setForced] = useState(""); // one device: the language the person tapped for the next sentence
   const startedLive = useRef(true); // was the language at the start one the streaming recogniser handles?
   const captionTimer = useRef(null);
   const hadPartner = useRef(false);
@@ -173,7 +170,6 @@ export default function App() {
   const modeRef = useRef(mode);
   const roomRef = useRef("");
   const endedByUser = useRef(false);
-  const connectedAt = useRef(0);   // when the current call started, to tell a dropped call from the 10-minute limit
   const retries = useRef(0);       // automatic reconnect attempts since the last good start
   const connectRef = useRef(null);
   const retryTimer = useRef(null);
@@ -210,9 +206,26 @@ export default function App() {
     })();
     return () => { stop = true; ctl.abort(); };
   }, []);
+  // Development only (npm run dev, ?demo=1): shows the page as it looks during a call, to check the layout without a server.
+  useEffect(() => {
+    if (!import.meta.env.DEV || !new URLSearchParams(window.location.search).get("demo") || idRef.current > 0) return;
+    setServer("ready");
+    setConn("connected");
+    setSide(1);
+    if (modeRef.current === "room") { setRoom("K7M2QX"); roomRef.current = "K7M2QX"; setRoomState({ type: "room", partner: true, partner_lang: "hi" }); }
+    const say = (who, from, to, original, translated, delay) => {
+      const id = ++idRef.current;
+      dispatch({ type: "original", who, id, text: original, lang: from });
+      dispatch({ type: "translation", who, text: translated, lang: to });
+      dispatch({ type: "latency", who, secs: delay });
+    };
+    say("me", "en", "hi", "Where is the nearest pharmacy?", "सबसे नज़दीकी दवा की दुकान कहाँ है?", 1.9);
+    say("peer", "hi", "en", "सीधे जाइए, फिर दाएँ मुड़िए।", "Go straight, then turn right.", 2.2);
+    say("me", "en", "hi", "How far is it from here?", "यहाँ से यह कितनी दूर है?", 1.7);
+  }, []);
   useEffect(() => { document.documentElement.lang = source; document.title = tr(source, "title"); }, [source]);
   const peerLang = roomState?.partner_lang || null;
-  langsRef.current = { source, target, auto, headphones, sameRoom };
+  langsRef.current = { source, target, side, sameRoom };
   modeRef.current = mode;
 
   const busy = conn === "connecting";
@@ -221,9 +234,11 @@ export default function App() {
   // What the server needs to know about the languages (and, once, the room).
   const settings = (withRoom) => {
     const l = langsRef.current;
-    return modeRef.current === "room"
-      ? { source: l.source, headphones: l.headphones, same_room: l.sameRoom, ...(withRoom ? { room: roomRef.current, create: createRef.current } : {}) }
-      : { source: l.source, target: l.target, auto: l.auto, headphones: l.headphones };
+    if (modeRef.current === "room") {
+      return { source: l.source, headphones: false, same_room: l.sameRoom, ...(withRoom ? { room: roomRef.current, create: createRef.current } : {}) };
+    }
+    const [from, to] = speakingPair(l);
+    return { source: from, target: to, auto: false, headphones: false };
   };
 
   // Plays the translated voice. Browsers may refuse to start sound on their own; then the person gets a button,
@@ -268,16 +283,14 @@ export default function App() {
       return;
     }
 
-    startedLive.current = isLive(langsRef.current.source);
+    startedLive.current = isLive(modeRef.current === "room" ? langsRef.current.source : speakingPair(langsRef.current)[0]);
     const client = new PipecatClient({
       transport: new SmallWebRTCTransport(TEST_WAV ? { mediaManager: new WavMediaManager() } : undefined),
       enableMic: true,
       enableCam: false,
       callbacks: {
-        onConnected: () => { connectedAt.current = Date.now(); setConn("connected"); },
+        onConnected: () => setConn("connected"),
         onDisconnected: () => {
-          const lived = connectedAt.current ? (Date.now() - connectedAt.current) / 1000 : 0;
-          connectedAt.current = 0;
           setConn("disconnected");
           cleanup();
           if (endedByUser.current) return;
@@ -300,17 +313,9 @@ export default function App() {
         onBotReady: () => {
           setPhase("listening");
           // First message: languages, and the room when there is one. A refused room (full, bad code) ends the call.
-          client.sendClientRequest("set-languages", settings(true), 10000).then((res) => {
+          client.sendClientRequest("set-languages", settings(true), 10000).then(() => {
             retries.current = 0;
             setRetrying(0);
-            const st = res?.data ?? res;
-            if (st && st.auto_available === false && modeRef.current === "solo") {
-              // This server cannot tell from speech which language was spoken: fall back to a fixed direction.
-              const wanted = langsRef.current.auto || langsRef.current.target === "auto";
-              setAuto(false);
-              if (langsRef.current.target === "auto") setTarget(langsRef.current.source === "hi" ? "en" : "hi");
-              if (wanted) setError("Automatic detection is not available on this server. Use the swap button to change direction.");
-            }
           }).catch((e) => {
             setError(explain(e));
             endedByUser.current = true;
@@ -334,7 +339,6 @@ export default function App() {
           } else if (m.type === "floor") setFloor(m.state === "you" || m.state === "them" ? m.state : "free");
           else if (m.type === "interim") setInterim(m.text);
           else if (m.type === "original") {
-            setForced("");
             if (m.who === "me") setInterim("");
             else setCaption("");
             dispatch({ type: "original", who: m.who, id: ++idRef.current, text: m.text, lang: m.lang });
@@ -375,9 +379,9 @@ export default function App() {
           createDailyRoom: false,
           enableDefaultIceServers: true,
           transport: "webrtc",
-          source: langsRef.current.source,
-          mode: modeRef.current === "room" ? "room" : langsRef.current.auto ? "pair" : "solo",
-          target: modeRef.current === "room" ? roomTarget(langsRef.current.source) : langsRef.current.target,
+          source: modeRef.current === "room" ? langsRef.current.source : speakingPair(langsRef.current)[0],
+          mode: modeRef.current === "room" ? "room" : "solo",
+          target: modeRef.current === "room" ? roomTarget(langsRef.current.source) : speakingPair(langsRef.current)[1],
         },
       });
       setMicOn(true);
@@ -407,11 +411,12 @@ export default function App() {
     }
   }, [cleanup]);
 
-  // One device: "the next sentence is in this language". For when the app picked the wrong language.
-  const force = (code) => {
-    if (!live) return;
-    setForced(code);
-    try { clientRef.current?.sendClientMessage("force-language", { lang: code }); } catch (e) { console.warn(e); }
+  // One device: the person taps the card of whoever speaks next. Applies from the next sentence.
+  const chooseSide = (i) => {
+    if (!live || i === side) return;
+    langsRef.current = { ...langsRef.current, side: i };
+    setSide(i);
+    send();
   };
 
   const chatText = () =>
@@ -438,21 +443,9 @@ export default function App() {
   // Never the same language on both sides: choosing the other side's language trades places with it.
   const pickSource = (code) => apply(code, code === target ? source : target);
   const pickTarget = (code) => apply(code === source ? target : source, code);
-  const swap = () => apply(target, source);
-  const toggleAuto = (on) => {
-    langsRef.current = { ...langsRef.current, auto: on, target: !on && langsRef.current.target === "auto" ? (source === "hi" ? "en" : "hi") : langsRef.current.target };
-    setAuto(on);
-    setTarget(langsRef.current.target);
-    send();
-  };
   const toggleSameRoom = (on) => {
     langsRef.current = { ...langsRef.current, sameRoom: on };
     setSameRoom(on);
-    send();
-  };
-  const toggleHeadphones = (on) => {
-    langsRef.current = { ...langsRef.current, headphones: on };
-    setHeadphones(on);
     send();
   };
 
@@ -481,7 +474,7 @@ export default function App() {
       setCopied(what);
       setTimeout(() => setCopied(null), 2000);
     } catch {
-      setError(text);
+      setError("Could not copy. Select the text and copy it by hand.");
     }
   };
 
@@ -552,7 +545,6 @@ export default function App() {
   };
 
   const name = nameOf;
-  const learned = roomState?.hears || null; // one device: the other language, once it has been heard
   const partnerLine = !live
     ? null
     : !roomState?.partner
@@ -560,12 +552,13 @@ export default function App() {
       : t("connectedPartner", { lang: name(peerLang) });
 
   // The bar across the top of the page: whose turn it is (two devices) or what the app is doing (one device).
+  const [speaking, hearing] = speakingPair({ side, source, target }); // one device: who talks now, and the language it becomes
   const barState = !live ? "off" : inRoom ? floor : phase;
   const barLang = !live
     ? ""
     : inRoom
       ? floor === "them" ? peerLang : floor === "you" ? source : ""
-      : phase === "speaking" ? target : source;
+      : phase === "speaking" ? hearing : speaking;
 
   return (
     <main className="app">
@@ -593,39 +586,48 @@ export default function App() {
           </button>
         ))}
       </div>
-      <p className="mode-note">
-        {inRoom ? t("roomNote") : auto ? t("pairNote") : t("soloNote")}
-      </p>
+      <p className="mode-note">{inRoom ? t("roomNote") : t("soloNote")}</p>
 
-      <section className="langs" aria-label="Languages">
-        <LangSelect
-          label={t("iSpeak")}
-          value={source}
-          onPick={pickSource}
-          allow={inRoom && live ? (l) => l.live === startedLive.current : null}
-        />
+      <section className={`sides ${inRoom ? "room" : "solo"}`} aria-label="Languages">
+        <div className={`side ${!inRoom && live && side === 0 ? "active" : ""}`} data-lang={source} style={colorOf(source)}>
+          <LangSelect
+            label={t("iSpeak")}
+            value={source}
+            onPick={pickSource}
+            allow={inRoom && live ? (l) => l.live === startedLive.current : null}
+          />
+          {!inRoom && (
+            <button className="talk" aria-pressed={live && side === 0} disabled={!live} onClick={() => chooseSide(0)} title={live ? undefined : t("pressStartFirst")}>
+              {MIC}
+              <span>{live && side === 0 ? t("listeningNow") : t("tapToSpeak")}</span>
+            </button>
+          )}
+        </div>
         {inRoom ? (
-          <div className="pick fixed" aria-live="polite" data-lang={peerLang || ""} style={colorOf(peerLang)}>
-            <span className="picker-label">{t("theySpeak")}</span>
-            <span className="select">
-              <span className="chosen" lang={peerLang || undefined}>
-                {peerLang ? nativeOf(peerLang) : t("waiting")}
-                {peerLang && <small lang="en">{nameOf(peerLang)}</small>}
+          <div className="side" data-lang={peerLang || ""} style={colorOf(peerLang)}>
+            <div className="pick fixed" aria-live="polite">
+              <span className="picker-label">{t("theySpeak")}</span>
+              <span className="select">
+                <span className="chosen" lang={peerLang || undefined}>
+                  {peerLang ? nativeOf(peerLang) : t("waiting")}
+                  {peerLang && nativeOf(peerLang) !== nameOf(peerLang) && <small lang="en">{nameOf(peerLang)}</small>}
+                </span>
               </span>
-            </span>
+            </div>
           </div>
         ) : (
-          <>
-            {auto ? null : (
-              <button className="swap" onClick={swap} aria-label={t("swap")} title={t("swap")}>⇅</button>
-            )}
+          <div className={`side ${live && side === 1 ? "active" : ""}`} data-lang={target} style={colorOf(target)}>
             <LangSelect label={t("theySpeak")} value={target} onPick={pickTarget} />
-          </>
+            <button className="talk" aria-pressed={live && side === 1} disabled={!live} onClick={() => chooseSide(1)} title={live ? undefined : t("pressStartFirst")}>
+              {MIC}
+              <span>{live && side === 1 ? t("listeningNow") : t("tapToSpeak")}</span>
+            </button>
+          </div>
         )}
       </section>
 
-      <div className="options">
-        {inRoom ? (
+      {inRoom && (
+        <div className="options">
           <details className="more">
             <summary>{t("moreOptions")}</summary>
             <label>
@@ -633,15 +635,7 @@ export default function App() {
               {t("sameRoom")}
             </label>
           </details>
-        ) : auto ? null : (
-          <label>
-            <input type="checkbox" checked={headphones} onChange={(e) => toggleHeadphones(e.target.checked)} />
-            {t("interrupt")}
-          </label>
-        )}
-      </div>
-      {!inRoom && live && roomState?.problem === "unknown" && (
-        <p className="warn-note">The other person's language is not known yet. Ask them to speak first, or choose their language.</p>
+        </div>
       )}
 
       {inRoom && live && (
@@ -697,52 +691,37 @@ export default function App() {
           {log.length === 0 && !interim ? (
             <div className="empty">
               <p>
-                <strong>
-                  {inRoom
-                    ? t("emptyRoom")
-                    : auto
-                      ? t("emptyPair")
-                      : t("emptySolo", { a: name(source), b: name(target) })}
-                </strong>
+                <strong>{inRoom ? t("emptyRoom") : t("emptySolo")}</strong>
               </p>
               <ol>
                 {inRoom ? (
                   <>
                     <li>{t("roomStep1")}</li>
                     <li>{t("roomStep2")}</li>
-                  </>
-                ) : auto ? (
-                  <>
-                    <li>{t("pairStep1")}</li>
-                    <li>{t("pairStep2")}</li>
-                    <li>{t("pairStep3")}</li>
+                    <li>{t("roomStep3")}</li>
                   </>
                 ) : (
                   <>
                     <li>{t("soloStep1")}</li>
                     <li>{t("soloStep2")}</li>
+                    <li>{t("soloStep3")}</li>
                   </>
-                )}
-                {inRoom ? (
-                  <li>{t("roomStep3")}</li>
-                ) : auto ? null : (
-                  <li>{t("soloStep3")}</li>
                 )}
               </ol>
             </div>
           ) : (
-            log.map((t) => (
+            log.map((x) => (
               <article
-                className={`turn ${t.who}`}
-                key={t.id}
-                data-lang={t.from || ""}
-                data-side={(inRoom ? t.who === "me" : t.from === source || !t.from) ? "a" : "b"}
-                style={colorOf(t.from)}
+                className={`turn ${x.who}`}
+                key={x.id}
+                data-lang={x.from || ""}
+                data-side={(inRoom ? x.who === "me" : x.from === source || !x.from) ? "a" : "b"}
+                style={colorOf(x.from)}
               >
-                {inRoom && <p className="who">{t.who === "me" ? tr(source, "you") : tr(source, "other")}</p>}
-                <p className="orig" lang={t.from || undefined}><small lang="en">{name(t.from)}</small>{t.original}</p>
-                <p className="trans" lang={t.to || undefined}><small lang="en">{name(t.to) || "…"}</small>{t.translated || "…"}</p>
-                {t.delay != null && <p className="delay">Translated voice ready {t.delay.toFixed(1)} s after the sentence ended</p>}
+                {inRoom && <p className="who">{x.who === "me" ? t("you") : t("other")}</p>}
+                <p className="orig" lang={x.from || undefined}><small lang="en">{name(x.from)}</small>{x.original}</p>
+                <p className="trans" lang={x.to || undefined}><small lang="en">{name(x.to) || "…"}</small>{x.translated || "…"}</p>
+                {x.delay != null && <p className="delay">Voice ready {x.delay.toFixed(1)} s after you stopped</p>}
               </article>
             ))
           )}
@@ -750,19 +729,6 @@ export default function App() {
         </div>
       </section>
 
-      {live && !inRoom && auto && (
-        <section className="talkbar" aria-label={t("whoSpeaks")}>
-          <p>{forced ? t("nextIs", { lang: name(forced) }) : t("justTalk")}</p>
-          <div>
-            {[source, target].map((code) => (
-              <button key={code} className={forced === code ? "on" : ""} style={colorOf(code)} onClick={() => force(code)}>
-                {MIC}
-                <span lang={code}>{nativeOf(code)}</span>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
       {log.length > 0 && (
         <button className="savechat" onClick={() => copy("chat", chatText())}>
           {copied === "chat" ? t("copied") : t("copyChat")}
@@ -838,9 +804,11 @@ export default function App() {
             </>
           )}
         </div>
-        <p className="note">
-          Delay is measured on the server: from the end of a sentence to the moment the translated voice leaves it. Network time is not included.
-        </p>
+        {med != null && (
+          <p className="note">
+            Delay is measured on the server: from the end of a sentence to the moment the translated voice leaves it. Network time is not included.
+          </p>
+        )}
       </footer>
 
       <audio ref={audioRef} autoPlay />

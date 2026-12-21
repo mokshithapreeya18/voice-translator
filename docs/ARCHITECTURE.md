@@ -156,27 +156,22 @@ and so the echo is transcribed in the same language as the translation that was 
 - **Reconnect.** The page retries up to 3 times (after 2, 4 and 6 seconds) when a call drops. It does not retry after the server ended the call because nobody spoke (the page is told with a `call_end` message), so a forgotten tab cannot keep using the free allowances. A guest whose host has gone gets "conversation ended" instead of a retry loop.
 - **Per-address limit.** `SessionGate` counts new calls per address (the one the host's proxy added) and answers 429 `too_many_sessions` above `MAX_STARTS_PER_HOUR` (20).
 
-## One device, two languages ("pair" mode)
+## One device: tap the language you speak ("solo" mode)
 
-Real interpreting has no direction switch: two people share a phone and each just talks. The page asks for two
-languages once. The call is started with `mode: "pair"`, and `provider_for()` then builds the call with a recogniser
-that detects the spoken language itself: Whisper on Groq by default (free, same key as the translation), or Soniox when
-`STT_PROVIDER=soniox`. Two-device calls keep Deepgram, which streams faster and needs no detection because each device
-knows its own language.
+Real interpreters do not guess: Google Translate's manual mode and Pocketalk have one talk button per language. The page
+shows two equal cards, one per language, each with a **Tap to speak** button. The call is started with `mode: "solo"`.
 
-- **Who spoke.** The language of each sentence is read from the letters of the transcript (Devanagari, Telugu script or
-  Latin). Whisper sometimes writes Hindi in Urdu letters; that audio is asked for again with Hindi forced. Answers
-  Whisper marks as probably not speech, and the phrases it invents on silence ("Thank you."), are dropped.
-- **Translation target.** Language 1 spoken means translate into language 2, anything else into language 1
-  (`Hub.target`).
-- **Nothing is lost.** While the voice plays, the microphone is closed (the earlier "no headphones" safeguard) but
-  speech is saved, up to 12 seconds, and replayed into the pipeline right after the voice finishes, using the same
-  `HalfDuplex` code as two-device mode.
-- **Hearing itself.** If the microphone picks up the translation anyway, the transcript is compared with the text that was
-  just played; 60 % or more overlap within 40 seconds is ignored.
-- **Cost of the choice.** Whisper sends a sentence after the pause instead of while the person talks, so it is slower
-  than Deepgram. The delay was not measured for this mode; measure it before quoting a number. Whisper is expected to be
-  weaker on Telugu; that has not been tested.
+- **Direction.** Tapping a card sends `set-languages` with that language as `source` and the other as `target`. It applies
+  from the next sentence. No direction is guessed from the audio.
+- **Recogniser.** `provider_for_language(.., "solo")` returns Whisper on Groq with the language fixed to the tapped one
+  (`AutoLanguageGroqSTT.fixed`). The direction changes with every tap, and Deepgram would have to reconnect (seconds,
+  audio lost) each time. Whisper sends a sentence after the pause instead of while the person talks, so it is slower than
+  Deepgram; the delay for this mode has not been measured.
+- **Mic and voice.** The microphone is closed while a translation plays (`HalfDuplex`), so the app cannot translate its own
+  voice. Speech during that time is not kept in this mode, because the direction would be unknown.
+- **Language detection (not used).** The server can still detect the spoken language (`mode: "pair"`, `force-language`);
+  the page does not offer it. It was removed because a wrong guess garbles the translation and the person cannot see why.
+  It stays in the code, with its tests, in case it is wanted again.
 
 ## Languages (3 on, 22 ready)
 
@@ -193,10 +188,10 @@ and one flag, `live`. The page has the same list (`frontend/src/languages.js`); 
 - **One recogniser per call.** It is chosen when the call starts. During a two-device call the page therefore offers only
   languages handled by the same recogniser, and the server refuses a switch that would need the other one
   (`restart_needed`).
-- **Who spoke (one device).** Whisper's language name is mapped to a code. If it names a language that is neither of the
+- **Who spoke (detection, not used by the page).** Whisper's language name is mapped to a code. If it names a language that is neither of the
   two (it sometimes says Nepali for Hindi), the letters of the text decide when only one of the two languages uses that
   script (`settle_language`). Two languages in the same script (for example Spanish and French) rely on Whisper alone.
-- **Correcting a wrong guess.** The page has one button per language; tapping one sends `force-language`, and the next
+- **Correcting a wrong guess (detection only).** The page has one button per language; tapping one sends `force-language`, and the next
   sentence is transcribed as that language only.
 - **Voice.** Cartesia Sonic (its list covers all 25) with the Edge voice of the language as a backup. The Edge voice
   names are from memory of Microsoft's list, not tested; a wrong name only affects the backup voice of that language.

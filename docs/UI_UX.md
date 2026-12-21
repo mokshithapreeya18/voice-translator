@@ -3,8 +3,8 @@
 One screen, one column, designed phone first.
 
 1. **Choose how you use it.** *One device* (default) or *Two devices*, with one line saying what each means. The choice is locked during a call.
-2. **Languages first.** On one device the two selectors are "My language" and "Other person's language" (English and Hindi by default); a swap button changes direction. (A "detect who is speaking" option was removed from the page: it only works with the Whisper setting, not with the live Deepgram one.) Details: "I speak" and "They hear". Names are written in their own script (हिन्दी, తెలుగు). On one device both are
-   selectors with a swap button. With two devices "They hear" is read-only and shows the other person's language, or "Waiting…".
+2. **Languages first.** Two cards: "I speak" and "They speak" (English and Hindi by default). On one device each card has a tap-to-speak button, which sets the direction. Names are written in their own script (हिन्दी, తెలుగు).
+   With two devices the right card is read-only and shows the other person's language, or "Waiting…".
    The two languages can never be the same: choosing one that is already in use swaps the other. If two people pick the same
    language, a warning explains it to both.
 3. **Two devices: a code, not a sign-up.** Start creates a six-character code (no look-alike characters such as 0/O or 1/I) with a *Copy invite link* button.
@@ -27,7 +27,7 @@ Accessibility: every control is a real button, select or input with a visible fo
 
 If the browser refuses to play the translated voice on its own, a banner with a *Turn on sound* button appears. If no translated voice arrives within 9 seconds of the speaker stopping, the indicator returns to Listening instead of staying on Processing.
 
-`docs/screenshots/` should hold screenshots from a real session on the live URL.
+`docs/screenshots/` holds only the two idle pages (no conversation). Screenshots of a real conversation, with real delays, must be taken on the live URL: pictures made without a server would show invented numbers.
 
 ## Two-device join and turn-taking
 The invite link carries the code and the host's language (`?room=CODE&from=en`). Before pressing anything, the joiner's
@@ -64,19 +64,22 @@ The page contacts the server as soon as it opens, so the free server wakes up wh
 explains the wait, and a second note appears if the server never answers. During a conversation the page shows the time
 left in the free ten-minute session and warns in the last minute.
 
-## Language pickers and the conversation view (design notes)
+## Language cards and the conversation view (design notes)
 
-Modelled on what real translators do (Google Translate's conversation mode, Pocketalk, Timekettle): two languages
-chosen up front, then a conversation, not a direction to set before every sentence.
+Modelled on what real translators do (Google Translate's manual conversation mode, Pocketalk, Timekettle's touch mode):
+two languages chosen up front, then a conversation.
 
-- **Dropdowns, not tiles.** 25 languages do not fit on tiles. A native `<select>` opens the phone's own picker, works with
-  a keyboard and a screen reader, and each option shows the language in its own script and in English.
-- **No arrow.** On one device the two languages are equal; the app detects who spoke. The two speaker buttons under the
-  conversation are an override (the real devices have the same: Google's manual mode, Pocketalk's talk button).
-- **Chat bubbles.** Each side's sentences sit on their own side, translation large, original small, like a messaging app.
-  The colour of a language follows it everywhere (dropdown, speaker button, bubble).
+- **Two equal cards.** Each card holds a language dropdown and, on one device, a **Tap to speak** button. Both cards have
+  the same height and structure, so nothing looks uneven. The card whose turn it is lights up in its language colour and
+  says "Listening…".
+- **Tap, not detect.** Whoever speaks next taps their card. The app does not guess the language, because a wrong guess
+  garbles the translation. (Automatic detection was tried and removed.) The buttons are disabled until Start is pressed.
+- **Dropdowns.** A native `<select>` opens the phone's own picker, works with a keyboard and a screen reader, and shows each
+  language in its own script and in English. Only English, Hindi and Telugu are offered for now.
+- **Chat bubbles.** The left card's language on the left, the other on the right; translation large, original small.
+  The colour of a language is the same on its card, its button and its bubbles.
 - **Copy the conversation.** Real translators let you save the transcript.
-- **Left out on purpose.** A headphones box, an interrupt box, a direction swap. None of them is something a person in a
-  conversation would think about.
+- **No countdown.** A call ends only after 5 minutes of silence (or a 4-hour safety limit).
+- **Left out on purpose.** A headphones box, an interrupt box, a swap arrow, a timer.
 - **Not built yet.** Face-to-face split screen (half the screen upside down for the other person), tapping a bubble to
   hear it again, text size.

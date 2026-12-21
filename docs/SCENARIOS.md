@@ -4,9 +4,9 @@ Status: **built** (works as designed, still to be shown on the live site), **par
 
 | Situation | Status | How it is handled |
 |---|---|---|
-| Face to face, one phone between two people | Built | One device, swap button changes direction. Optional detection (Whisper option) works out who is speaking |
-| Don't know the other person's language | Partly | Needs the Whisper option and the "Detect" choice: it is learned from their first sentence. Only English, Hindi and Telugu can be spoken back; any other language is translated into yours but cannot be answered |
-| Someone picked the wrong language, or mixes two (Hinglish) | Partly | With Whisper or Soniox, recognition tags what was actually spoken, so a wrong pick does not break it. With Deepgram (the default) it listens in the selected language only, so speech in another language is transcribed poorly until the swap button is pressed. Accuracy is not yet measured |
+| Face to face, one phone between two people | Built | One device, two cards with a tap-to-speak button each; whoever speaks next taps theirs |
+| Don't know the other person's language | Not covered | Both languages are chosen first; the app does not guess. Only English, Hindi and Telugu are offered for now |
+| Someone taps the wrong card, or mixes two languages (Hinglish) | Partly | Whisper is told the tapped language, so speech in the other language is transcribed poorly until the right card is tapped. Accuracy is not yet measured |
 | No headphones | Built | The microphone is closed while the translation plays, so the app does not hear and translate itself. What is said meanwhile is kept and translated right after |
 | Two people on a call, each on their own device | Built | Two devices, one code. Each hears the other in their own language |
 | Two phones side by side | Not covered | Each microphone can hear the other phone. Use headphones or sit apart |

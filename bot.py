@@ -126,7 +126,9 @@ def provider_for_language(source: str, mode: str) -> str:
     """Which speech recogniser a call uses. One device with two languages ("pair") must detect the language itself.
     Two devices know each person's language, so they use the streaming recogniser (Deepgram) when it is trusted for
     that language, and Whisper (with the language fixed) when it is not."""
-    if mode == "pair":
+    if mode in ("pair", "solo"):
+        # "solo": one device, the person taps the language they are about to speak. The direction changes with every
+        # tap, so the recogniser must not reconnect when it does (Deepgram would): Whisper takes the language per sentence.
         return PAIR_PROVIDER
     if STT_PROVIDER == "deepgram" and not LANGUAGES[source]["live"]:
         return "groq"
@@ -136,7 +138,7 @@ def provider_for_language(source: str, mode: str) -> str:
 def provider_for(runner_args) -> str:
     body = getattr(runner_args, "body", None)
     body = body if isinstance(body, dict) else {}
-    return provider_for_language(requested_languages(runner_args)[0], "pair" if body.get("mode") == "pair" else "room")
+    return provider_for_language(requested_languages(runner_args)[0], body.get("mode") if body.get("mode") in ("pair", "solo") else "room")
 
 
 def language_frames(
@@ -417,7 +419,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
 
     first_source, first_target = requested_languages(runner_args)
     body_mode = (getattr(runner_args, "body", None) or {}).get("mode")
-    seat = Seat(lang=first_source, hears=first_target, auto=provider in AUTO_PROVIDERS)
+    seat = Seat(lang=first_source, hears=first_target, auto=provider in AUTO_PROVIDERS and body_mode == "pair")
     seat.provider = provider
     seat.can_detect = provider in AUTO_PROVIDERS
     seat.voice = first_target  # what the voice is built to speak
@@ -557,7 +559,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             if seat.room is None:
                 # One device. The other language is a code, or "auto" (learn it from the first other-language speech).
                 other = data.get("target")
-                seat.auto = seat.can_detect and bool(data.get("auto", True))
+                seat.auto = seat.can_detect and bool(data.get("auto", False))
                 if other == "auto" and seat.auto:
                     seat.hears = None
                 else:

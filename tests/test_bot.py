@@ -387,3 +387,11 @@ def test_only_english_hindi_and_telugu_are_offered_by_default():
     finally:
         os.environ["LANGUAGES_ENABLED"] = old
         importlib.reload(L)
+
+
+def test_one_device_uses_whisper_so_tapping_the_other_language_never_reconnects():
+    import bot
+
+    for code in ("en", "hi", "te"):
+        assert bot.provider_for_language(code, "solo") == bot.PAIR_PROVIDER == "groq"
+    assert bot.provider_for_language("en", "room") == bot.STT_PROVIDER  # two devices keep the streaming recogniser
