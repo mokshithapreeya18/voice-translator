@@ -41,7 +41,7 @@ from pipecat.services.settings import TTSSettings
 from pipecat.transcriptions.language import Language
 
 CODE_LENGTH = (4, 8)
-SUPPORTED = ("en", "hi", "te")  # languages the app can speak
+from languages import CODES as SUPPORTED, candidates, script_of  # noqa: E402  (languages the app can speak)
 ECHO_TAIL_SECS = 0.35  # keep the microphone closed a moment after the translated voice ends
 
 # Turn-taking with two devices: whoever starts speaking first "has the floor"; the other person's microphone stays
@@ -62,17 +62,21 @@ PREROLL_FRAMES = 10  # the moments just before they were heard speaking, so the 
 
 def script_language(text: str) -> str | None:
     """Which of our languages a text is written in, judged by its letters: Devanagari = Hindi, Telugu script =
-    Telugu, Latin = English. Used when the speech service does not say which language it heard."""
-    counts = {"hi": 0, "te": 0, "en": 0}
-    for ch in text:
-        if "\u0900" <= ch <= "\u097f":
-            counts["hi"] += 1
-        elif "\u0c00" <= ch <= "\u0c7f":
-            counts["te"] += 1
-        elif ch.isascii() and ch.isalpha():
-            counts["en"] += 1
-    best = max(counts, key=counts.get)
-    return best if counts[best] else None
+    Telugu, Latin = English, and so on. Used when the speech service does not say which language it heard. Scripts
+    shared by several languages (Latin, Devanagari, Arabic) give the first one in the list; `settle_language` is the
+    careful version that knows which two languages are in play."""
+    options = candidates(script_of(text))
+    return options[0] if options else None
+
+
+def settle_language(detected: str | None, text: str, pair: tuple) -> str | None:
+    """Which of the two languages of a conversation a sentence was spoken in. The recogniser's answer wins when it is
+    one of the two. Otherwise (Whisper sometimes names a neighbouring language) the letters decide, if only one of the
+    two languages is written in that script. None = cannot tell."""
+    if detected in pair:
+        return detected
+    here = [code for code in pair if code in candidates(script_of(text))]
+    return here[0] if len(here) == 1 else None
 
 
 def language_code(language) -> str | None:
@@ -390,7 +394,11 @@ class Narrator(FrameProcessor):
                 text = frame.text.strip()
                 spoken = self.seat.lang
                 if self.seat.room is None and self.seat.auto:
-                    spoken = language_code(getattr(frame, "language", None)) or script_language(text) or self.seat.lang
+                    pair = tuple(code for code in (self.seat.lang, self.seat.hears) if code)
+                    said = language_code(getattr(frame, "language", None))
+                    spoken = (
+                        settle_language(said, text, pair) if len(pair) == 2 else None
+                    ) or said or script_language(text) or self.seat.lang
                     self.seat.heard = spoken
                     if self.seat.hears is None and spoken != self.seat.lang and spoken in SUPPORTED:
                         self.seat.hears = spoken  # learned the other person's language

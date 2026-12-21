@@ -63,3 +63,20 @@ who speaks out of turn sees that their words are kept and will be translated rig
 The page contacts the server as soon as it opens, so the free server wakes up while the person chooses languages. A note
 explains the wait, and a second note appears if the server never answers. During a conversation the page shows the time
 left in the free ten-minute session and warns in the last minute.
+
+## Language pickers and the conversation view (design notes)
+
+Modelled on what real translators do (Google Translate's conversation mode, Pocketalk, Timekettle): two languages
+chosen up front, then a conversation, not a direction to set before every sentence.
+
+- **Dropdowns, not tiles.** 25 languages do not fit on tiles. A native `<select>` opens the phone's own picker, works with
+  a keyboard and a screen reader, and each option shows the language in its own script and in English.
+- **No arrow.** On one device the two languages are equal; the app detects who spoke. The two speaker buttons under the
+  conversation are an override (the real devices have the same: Google's manual mode, Pocketalk's talk button).
+- **Chat bubbles.** Each side's sentences sit on their own side, translation large, original small, like a messaging app.
+  The colour of a language follows it everywhere (dropdown, speaker button, bubble).
+- **Copy the conversation.** Real translators let you save the transcript.
+- **Left out on purpose.** A headphones box, an interrupt box, a direction swap. None of them is something a person in a
+  conversation would think about.
+- **Not built yet.** Face-to-face split screen (half the screen upside down for the other person), tapping a bubble to
+  hear it again, text size.

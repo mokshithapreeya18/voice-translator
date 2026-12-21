@@ -19,12 +19,7 @@ from pipecat.services.settings import TTSSettings
 from pipecat.services.tts_service import TTSService
 from pipecat.utils.tracing.service_decorators import traced_tts
 
-# language prefix -> Edge voice
-VOICES = {
-    "en": "en-US-AvaNeural",
-    "hi": "hi-IN-SwaraNeural",
-    "te": "te-IN-ShrutiNeural",
-}
+from languages import EDGE_VOICES as VOICES  # language prefix -> Edge voice (one table for the whole app)
 SAMPLE_RATE = 24000
 CHUNK_BYTES = 9600  # 0.2 s of 24 kHz 16-bit mono
 FIRST_CHUNK_BYTES = 4800  # play as soon as 0.1 s of speech is decoded

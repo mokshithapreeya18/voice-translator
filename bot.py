@@ -26,6 +26,7 @@ from pipecat.audio.vad.silero import SileroVADAnalyzer
 from pipecat.frames.frames import (
     ErrorFrame,
     LLMContextFrame,
+    TranscriptionFrame,
     LLMUpdateSettingsFrame,
     STTUpdateSettingsFrame,
     TTSUpdateSettingsFrame,
@@ -52,6 +53,7 @@ from pipecat.turns.user_stop.speech_timeout_user_turn_stop_strategy import Speec
 from pipecat.turns.user_turn_strategies import UserTurnStrategies, default_user_turn_start_strategies
 from pipecat.workers.runner import WorkerRunner
 
+from languages import LANGUAGES as LANGUAGE_TABLE, WHISPER_NAMES
 from conversation import SUPPORTED, Dispatcher, DropAudio, Gate, Handoff, HalfDuplex, Hub, Narrator, RoomFull, RoomGone, Seat, clean_code  # noqa: F401  (SUPPORTED is used by the tests)
 from edge_tts_service import EdgeTTSService
 
@@ -88,11 +90,7 @@ PAIR_PROVIDER = os.getenv("STT_PAIR_PROVIDER") or ("soniox" if STT_PROVIDER == "
 HUB = Hub()  # who sits in which room (see conversation.py)
 # -------------------------------------------------------------------------------------------------------------
 
-LANGUAGES = {
-    "en": {"name": "English", "language": Language.EN, "write": "English"},
-    "hi": {"name": "Hindi", "language": Language.HI, "write": "Hindi in Devanagari script"},
-    "te": {"name": "Telugu", "language": Language.TE, "write": "Telugu in Telugu script"},
-}
+LANGUAGES = LANGUAGE_TABLE  # code -> name, own name, Pipecat language, how to write it, ... (see languages.py)
 DEFAULT_SOURCE, DEFAULT_TARGET = "en", "hi"
 
 
@@ -120,12 +118,21 @@ def validate_language(code) -> str:
     return code
 
 
+def provider_for_language(source: str, mode: str) -> str:
+    """Which speech recogniser a call uses. One device with two languages ("pair") must detect the language itself.
+    Two devices know each person's language, so they use the streaming recogniser (Deepgram) when it is trusted for
+    that language, and Whisper (with the language fixed) when it is not."""
+    if mode == "pair":
+        return PAIR_PROVIDER
+    if STT_PROVIDER == "deepgram" and not LANGUAGES[source]["live"]:
+        return "groq"
+    return STT_PROVIDER
+
+
 def provider_for(runner_args) -> str:
-    """Which speech recogniser a call uses. One device with two languages ("pair") must detect the language itself;
-    two devices know each person's language, so the faster streaming recogniser is used there."""
     body = getattr(runner_args, "body", None)
     body = body if isinstance(body, dict) else {}
-    return PAIR_PROVIDER if body.get("mode") == "pair" else STT_PROVIDER
+    return provider_for_language(requested_languages(runner_args)[0], "pair" if body.get("mode") == "pair" else "room")
 
 
 def language_frames(
@@ -173,19 +180,28 @@ def _message_text(message) -> str:
 
 
 class AutoLanguageGroqSTT(GroqSTTService):
-    """Groq Whisper that works out the language by itself.
+    """Groq Whisper that can work out the language by itself, or be told it.
 
     Pipecat's own Groq service refuses to run without a fixed language (it asserts one is set), so it can never
-    detect anything. This version leaves the language out of the request and Whisper picks it; which language was
-    spoken is then read from the letters of the text (see conversation.script_language).
+    detect anything. This version asks Whisper for the language when none is fixed, and reports which language it
+    heard in `self.detected` (read by `DetectedLanguage` just after this step).
 
-    Two known Whisper habits are handled here. It sometimes writes Hindi speech in Urdu letters: that sentence is
-    asked for again with Hindi forced. And on quiet or noisy audio it can invent text ("Thank you."): a segment it
-    marks as probably not speech is dropped."""
+    - `fixed`: the language to listen for (two devices: this person's language). None = detect.
+    - `force`: used once for the next sentence, then cleared (the person tapped "this is Hindi").
+    - `pair`: the two languages of a one-device conversation, used to correct Whisper when it names a neighbour.
+
+    Two Whisper habits are handled. It sometimes writes Hindi in Urdu letters: that sentence is asked for again with
+    Hindi forced (only when Urdu is not one of the two languages). And on quiet or noisy audio it can invent text
+    ("Thank you."): a segment it marks as probably not speech is dropped."""
 
     NO_SPEECH = 0.6  # Whisper's own "this is not speech" score above which a sentence is ignored
     INVENTED = {"thank you", "thank you.", "thanks for watching", "thanks for watching.", "you", "you.", "bye", "bye."}
-    RETRY_AS = {"urdu": "hi", "ur": "hi"}  # Whisper calls it one thing, the speaker meant another
+    RETRY_AS = {"ur": "hi"}  # Whisper calls it one thing, the speaker meant another
+
+    fixed: str | None = None
+    force: str | None = None
+    pair: tuple = ()
+    detected: str | None = None
 
     async def _call(self, audio: bytes, language: str | None):
         kwargs = {
@@ -215,13 +231,34 @@ class AutoLanguageGroqSTT(GroqSTTService):
         return text
 
     async def _transcribe(self, audio: bytes):
-        response = await self._call(audio, None)
-        forced = self.RETRY_AS.get(str(getattr(response, "language", "") or "").lower())
-        if forced:
-            logger.info(f"Whisper heard '{response.language}': asking again as '{forced}'")
-            response = await self._call(audio, forced)
+        language, self.force = self.force or self.fixed, None
+        response = await self._call(audio, language)
+        if language:
+            self.detected = language
+        else:
+            heard = WHISPER_NAMES.get(str(getattr(response, "language", "") or "").lower())
+            retry = self.RETRY_AS.get(heard)
+            if retry and retry in self.pair and heard not in self.pair:
+                logger.info(f"Whisper heard '{response.language}': asking again as '{retry}'")
+                response, heard = await self._call(audio, retry), retry
+            self.detected = heard
         response.text = self.judge(response)
         return response
+
+
+class DetectedLanguage(FrameProcessor):
+    """Puts the language Whisper reported on the sentence it just transcribed, so the next step knows who spoke."""
+
+    def __init__(self, stt, **kwargs):
+        super().__init__(**kwargs)
+        self.stt = stt
+
+    async def process_frame(self, frame, direction):
+        await super().process_frame(frame, direction)
+        code = getattr(self.stt, "detected", None)
+        if isinstance(frame, TranscriptionFrame) and code in LANGUAGES and getattr(frame, "language", None) is None:
+            frame.language = LANGUAGES[code]["language"]
+        await self.push_frame(frame, direction)
 
 
 class Trace(FrameProcessor):
@@ -375,6 +412,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             raise RuntimeError(f"{name} is missing. Check your .env file or the Render environment.")
 
     first_source, first_target = requested_languages(runner_args)
+    body_mode = (getattr(runner_args, "body", None) or {}).get("mode")
     seat = Seat(lang=first_source, hears=first_target, auto=provider in AUTO_PROVIDERS)
     seat.provider = provider
     seat.can_detect = provider in AUTO_PROVIDERS
@@ -403,6 +441,8 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             api_key=os.environ["GROQ_API_KEY"],
             settings=AutoLanguageGroqSTT.Settings(model="whisper-large-v3-turbo", language=None),
         )
+        stt.fixed = None if body_mode == "pair" else first_source  # two devices: this person's language is known
+        stt.pair = (first_source, first_target)
     first_model, backup_model = current_model()
     llm = GroqLLMService(api_key=os.environ["GROQ_API_KEY"], settings=llm_settings(first_model))
     tts = build_tts(first_target)
@@ -445,6 +485,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             transport.input(),
             HalfDuplex(seat, hub=HUB),
             stt,
+            *([DetectedLanguage(stt)] if isinstance(stt, AutoLanguageGroqSTT) else []),
             Narrator(seat, HUB, "original", show_text=LOG_TRANSCRIPTS),
             user_aggregator,
             DropAudio(),
@@ -471,6 +512,10 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         source, target = seat.lang, HUB.target(seat) or seat.hears or seat.lang
         frames = language_frames(source, target, listening=seat.stt_lang, speaking=seat.voice, provider=seat.provider)
         seat.stt_lang, seat.voice = source, target
+        if isinstance(stt, AutoLanguageGroqSTT):
+            detecting = seat.room is None and seat.auto  # one device with two languages: Whisper tells them apart
+            stt.fixed = None if detecting else source
+            stt.pair = (seat.lang, seat.hears) if detecting and seat.hears else ()
         if frames:  # nothing to change when the other person only joined or left
             await task.queue_frames(frames)
 
@@ -482,11 +527,20 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
 
     @task.rtvi.event_handler("on_client_message")
     async def on_client_message(rtvi, msg):
+        if msg.type == "force-language":
+            # One device: the person tapped a language because the app picked the wrong one for the next sentence.
+            wanted = (msg.data or {}).get("lang")
+            if isinstance(stt, AutoLanguageGroqSTT) and seat.room is None and wanted in (seat.lang, seat.hears):
+                stt.force = wanted
+                logger.info(f"The next sentence is taken as {wanted}")
+            return
         if msg.type != "set-languages":
             return
         data = msg.data or {}
         try:
             source = validate_language(data.get("source"))
+            if (data.get("room") is not None or seat.room is not None) and provider_for_language(source, "room") != seat.provider:
+                raise ValueError("restart_needed")  # this language needs the other speech recogniser, which was chosen at the start
             if data.get("room") is not None and seat.room is None:
                 code = clean_code(data["room"])
                 if code is None:

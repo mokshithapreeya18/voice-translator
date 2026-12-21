@@ -603,3 +603,15 @@ def test_dispatcher_stops_waiting_if_the_stop_never_arrives():
 
     asyncio.run(run())
     assert _requests(out) == ["Hello there."]
+
+
+def test_which_of_the_two_languages_was_spoken_even_when_whisper_names_a_neighbour():
+    pair = ("en", "hi")
+    assert c.settle_language("hi", "anything", pair) == "hi"  # the recogniser's answer wins when it fits
+    assert c.settle_language("ne", "मुझे पानी चाहिए", pair) == "hi"  # Nepali is not one of the two: the letters decide
+    assert c.settle_language("de", "Where is the station", pair) == "en"
+    assert c.settle_language("es", "hola", ("fr", "es")) == "es"
+    assert c.settle_language("pt", "olá", ("fr", "es")) is None  # two Latin languages: cannot tell from letters
+    assert c.script_language("இது ஒரு சோதனை") == "ta"
+    assert c.script_language("これはテストです") == "ja"
+    assert c.script_language("Привет, как дела?") == "ru"

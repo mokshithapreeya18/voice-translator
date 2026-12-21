@@ -2,6 +2,7 @@ import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { PipecatClient } from "@pipecat-ai/client-js";
 import { SmallWebRTCTransport, WavMediaManager } from "@pipecat-ai/small-webrtc-transport";
 import { tr } from "./strings.js";
+import { LANGUAGES, colorOf, isLive, nameOf, nativeOf } from "./languages.js";
 
 // Development only (npm run dev, ?media=wav): skips a browser-library download that the sandbox cannot reach.
 // Removed from the production build.
@@ -10,40 +11,32 @@ const MAX_RETRIES = 3; // automatic reconnect attempts after a dropped call
 const SESSION_SECS = 600; // the free server ends every session after this long (MAX_SESSION_SECS on the server)
 const BOT_URL = (import.meta.env.VITE_BOT_URL || "http://localhost:7860").replace(/\/$/, "");
 
-// Names are written in their own script, so a speaker can find their language without reading English.
-const LANGUAGES = [
-  { code: "en", name: "English", native: "English", latin: "English", glyph: "A" },
-  { code: "hi", name: "हिन्दी (Hindi)", native: "हिन्दी", latin: "Hindi", glyph: "अ" },
-  { code: "te", name: "తెలుగు (Telugu)", native: "తెలుగు", latin: "Telugu", glyph: "అ" },
-];
-
-// Three big tiles, one per language, each in its own colour. The same colour marks that language on the turn bar and
-// in the transcript, so you can tell at a glance who said what.
-function LangPicker({ label, value, onPick }) {
+// One language list for every picker (see languages.js). A dropdown scales to any number of languages, and the
+// phone's own list opens for it. Each language has its own colour, used again on the speaker buttons and the bubbles.
+function LangSelect({ label, value, onPick, allow }) {
+  const list = LANGUAGES.filter((l) => !allow || allow(l) || l.code === value);
   return (
-    <div className="picker" role="radiogroup" aria-label={label}>
+    <label className="pick" data-lang={value} style={colorOf(value)}>
       <span className="picker-label">{label}</span>
-      <div className="tiles">
-        {LANGUAGES.map((l) => (
-          <button
-            key={l.code}
-            type="button"
-            role="radio"
-            aria-checked={value === l.code}
-            className={value === l.code ? "on" : ""}
-            data-lang={l.code}
-            lang={l.code}
-            onClick={() => onPick(l.code)}
-          >
-            <b aria-hidden="true">{l.glyph}</b>
-            <span>{l.native}</span>
-            {l.latin !== l.native && <small lang="en">{l.latin}</small>}
-          </button>
-        ))}
-      </div>
-    </div>
+      <span className="select">
+        <b aria-hidden="true">{nativeOf(value).slice(0, 1)}</b>
+        <span className="chosen" lang={value}>{nativeOf(value)}{nativeOf(value) !== nameOf(value) && <small lang="en">{nameOf(value)}</small>}</span>
+        <select value={value} onChange={(e) => onPick(e.target.value)} aria-label={label}>
+          {list.map((l) => (
+            <option key={l.code} value={l.code}>{l.native === l.name ? l.name : `${l.native} (${l.name})`}</option>
+          ))}
+        </select>
+      </span>
+    </label>
   );
 }
+
+const MIC = (
+  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+    <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" stroke="none" />
+    <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+  </svg>
+);
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O or 1/I: easy to read out loud
 const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (n) => CODE_ALPHABET[n % CODE_ALPHABET.length]).join("");
@@ -81,6 +74,8 @@ function explain(e) {
   if (/room_gone/i.test(msg)) return "This conversation has ended or the link is old. Ask for a new link, or start your own conversation.";
   if (/room_full/i.test(msg)) return "This conversation already has two people. Ask for a new code.";
   if (/room code is not valid/i.test(msg)) return "That code is not valid. Use 4 to 8 letters or numbers.";
+  if (/restart_needed/i.test(msg))
+    return "That language needs a new call. Press Stop, choose the language and press Start again.";
   if (/too_many_sessions/i.test(msg))
     return "You have started many conversations in the last hour. Please wait a little before starting another one.";
   if (/server_busy|\b503\b|service unavailable/i.test(msg))
@@ -164,6 +159,8 @@ export default function App() {
   const [leftNote, setLeftNote] = useState(false);
   const [saved, setSaved] = useState(""); // two devices: "saving" | "full" while what I say out of turn is being kept
   const [caption, setCaption] = useState(""); // two devices: the words the other person is saying right now
+  const [forced, setForced] = useState(""); // one device: the language the person tapped for the next sentence
+  const startedLive = useRef(true); // was the language at the start one the streaming recogniser handles?
   const captionTimer = useRef(null);
   const hadPartner = useRef(false);
   const presetFor = useRef("");
@@ -278,6 +275,7 @@ export default function App() {
       return;
     }
 
+    startedLive.current = isLive(langsRef.current.source);
     const client = new PipecatClient({
       transport: new SmallWebRTCTransport(TEST_WAV ? { mediaManager: new WavMediaManager() } : undefined),
       enableMic: true,
@@ -341,6 +339,7 @@ export default function App() {
           } else if (m.type === "floor") setFloor(m.state === "you" || m.state === "them" ? m.state : "free");
           else if (m.type === "interim") setInterim(m.text);
           else if (m.type === "original") {
+            setForced("");
             if (m.who === "me") setInterim("");
             else setCaption("");
             dispatch({ type: "original", who: m.who, id: ++idRef.current, text: m.text, lang: m.lang });
@@ -413,6 +412,16 @@ export default function App() {
     }
   }, [cleanup]);
 
+  // One device: "the next sentence is in this language". For when the app picked the wrong language.
+  const force = (code) => {
+    if (!live) return;
+    setForced(code);
+    try { clientRef.current?.sendClientMessage("force-language", { lang: code }); } catch (e) { console.warn(e); }
+  };
+
+  const chatText = () =>
+    log.map((x) => `${nameOf(x.from)}: ${x.original}\n${nameOf(x.to)}: ${x.translated}`).join("\n\n");
+
   const toggleMic = () => {
     const next = !micOn;
     clientRef.current?.enableMic(next);
@@ -432,8 +441,8 @@ export default function App() {
     send();
   };
   // Never the same language on both sides: choosing the other side's language trades places with it.
-  const pickSource = (code) => apply(code, code === target ? (auto && !inRoom ? source : source === "hi" ? "en" : "hi") : target);
-  const pickTarget = (code) => apply(code === source && code !== "auto" ? target : source, code);
+  const pickSource = (code) => apply(code, code === target ? source : target);
+  const pickTarget = (code) => apply(code === source ? target : source, code);
   const swap = () => apply(target, source);
   const toggleAuto = (on) => {
     langsRef.current = { ...langsRef.current, auto: on, target: !on && langsRef.current.target === "auto" ? (source === "hi" ? "en" : "hi") : langsRef.current.target };
@@ -547,7 +556,7 @@ export default function App() {
     );
   };
 
-  const name = (code) => LANGUAGES.find((l) => l.code === code)?.name ?? code;
+  const name = nameOf;
   const learned = roomState?.hears || null; // one device: the other language, once it has been heard
   const partnerLine = !live
     ? null
@@ -594,17 +603,29 @@ export default function App() {
       </p>
 
       <section className="langs" aria-label="Languages">
-        <LangPicker label={auto && !inRoom ? t("pairA") : t("iSpeak")} value={source} onPick={pickSource} />
-        {inRoom || auto ? null : (
-          <button className="swap" onClick={swap} aria-label={t("swap")} title={t("swap")}>⇅</button>
-        )}
+        <LangSelect
+          label={t("iSpeak")}
+          value={source}
+          onPick={pickSource}
+          allow={inRoom && live ? (l) => l.live === startedLive.current : null}
+        />
         {inRoom ? (
-          <div className="fixed" aria-live="polite" data-lang={peerLang || ""}>
-            <span className="picker-label">{t("theyHear")}</span>
-            <b lang={peerLang || undefined}>{peerLang ? name(peerLang) : t("waiting")}</b>
+          <div className="pick fixed" aria-live="polite" data-lang={peerLang || ""} style={colorOf(peerLang)}>
+            <span className="picker-label">{t("theySpeak")}</span>
+            <span className="select">
+              <span className="chosen" lang={peerLang || undefined}>
+                {peerLang ? nativeOf(peerLang) : t("waiting")}
+                {peerLang && <small lang="en">{nameOf(peerLang)}</small>}
+              </span>
+            </span>
           </div>
         ) : (
-          <LangPicker label={auto ? t("pairB") : t("theyHear")} value={target} onPick={pickTarget} />
+          <>
+            {auto ? null : (
+              <button className="swap" onClick={swap} aria-label={t("swap")} title={t("swap")}>⇅</button>
+            )}
+            <LangSelect label={t("theySpeak")} value={target} onPick={pickTarget} />
+          </>
         )}
       </section>
 
@@ -716,7 +737,13 @@ export default function App() {
             </div>
           ) : (
             log.map((t) => (
-              <article className={`turn ${t.who}`} key={t.id} data-lang={t.from || ""}>
+              <article
+                className={`turn ${t.who}`}
+                key={t.id}
+                data-lang={t.from || ""}
+                data-side={(inRoom ? t.who === "me" : t.from === source || !t.from) ? "a" : "b"}
+                style={colorOf(t.from)}
+              >
                 {inRoom && <p className="who">{t.who === "me" ? tr(source, "you") : tr(source, "other")}</p>}
                 <p className="orig" lang={t.from || undefined}><small lang="en">{name(t.from)}</small>{t.original}</p>
                 <p className="trans" lang={t.to || undefined}><small lang="en">{name(t.to) || "…"}</small>{t.translated || "…"}</p>
@@ -727,6 +754,25 @@ export default function App() {
           {interim && <p className="interim">{interim}</p>}
         </div>
       </section>
+
+      {live && !inRoom && auto && (
+        <section className="talkbar" aria-label={t("whoSpeaks")}>
+          <p>{forced ? t("nextIs", { lang: name(forced) }) : t("justTalk")}</p>
+          <div>
+            {[source, target].map((code) => (
+              <button key={code} className={forced === code ? "on" : ""} style={colorOf(code)} onClick={() => force(code)}>
+                {MIC}
+                <span lang={code}>{nativeOf(code)}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+      {log.length > 0 && (
+        <button className="savechat" onClick={() => copy("chat", chatText())}>
+          {copied === "chat" ? t("copied") : t("copyChat")}
+        </button>
+      )}
 
       {!live && <p className="privacy">{t("privacy")}</p>}
       <footer className="controls">

@@ -14,7 +14,7 @@ def test_valid_language():
     assert set(bot.LANGUAGES) == set(bot.SUPPORTED)
 
 
-@pytest.mark.parametrize("code", [None, "", "xx", "fr", 5])
+@pytest.mark.parametrize("code", [None, "", "xx", "sv", 5])
 def test_invalid_language(code):
     with pytest.raises(ValueError):
         bot.validate_language(code)
@@ -326,7 +326,7 @@ def test_whisper_answers_that_are_probably_not_speech_are_dropped_and_urdu_is_as
 
     class Fake(Stt):
         def __init__(self):
-            pass
+            self.fixed, self.force, self.pair, self.detected = None, None, ("en", "hi"), None
 
         async def _call(self, audio, language):
             asked.append(language)
@@ -337,3 +337,53 @@ def test_whisper_answers_that_are_probably_not_speech_are_dropped_and_urdu_is_as
     answer = asyncio.run(Fake()._transcribe(b"x"))
     assert asked == [None, "hi"]
     assert answer.text == "मुझे पानी चाहिए"
+    asked.clear()
+    both_urdu = Fake()
+    both_urdu.pair = ("ur", "en")  # Urdu really is one of the two languages: believe Whisper
+    asyncio.run(both_urdu._transcribe(b"x"))
+    assert asked == [None] and both_urdu.detected == "ur"
+
+
+def test_many_languages_each_with_a_voice_a_script_and_a_recogniser_choice(monkeypatch):
+    import languages as L
+
+    assert len(L.CODES) >= 25
+    for code, info in L.LANGUAGES.items():
+        assert info["edge"].startswith(code), code  # the backup voice speaks this language
+        assert info["write"] and info["native"] and info["language"], code
+    # two devices: Deepgram only where it is trusted, Whisper (language fixed) everywhere else
+    monkeypatch.setattr(bot, "STT_PROVIDER", "deepgram")
+    assert bot.provider_for_language("hi", "room") == "deepgram"
+    assert bot.provider_for_language("ta", "room") == "groq"
+    assert bot.provider_for_language("ta", "pair") == bot.PAIR_PROVIDER
+    # the prompt names the right language and script for any of them
+    assert "Tamil in Tamil script" in bot.directive("ta")
+
+
+def test_the_page_offers_exactly_the_languages_the_server_knows():
+    import re
+    from pathlib import Path
+
+    import languages as L
+
+    js = (Path(__file__).resolve().parents[1] / "frontend" / "src" / "languages.js").read_text(encoding="utf-8")
+    on_page = re.findall(r'code:\s*"([a-z]{2})"', js)
+    assert on_page == list(L.CODES)  # the whole table (tests switch every language on)
+    shown = re.search(r'ENABLED\s*=\s*\[(.*?)\]', js).group(1)
+    assert re.findall(r'"([a-z]{2})"', shown) == ["en", "hi", "te"]  # what the page offers today
+    live = re.findall(r'code:\s*"([a-z]{2})".*?live:\s*(true|false)', js)
+    assert {c for c, v in live if v == "true"} == {c for c, i in L.LANGUAGES.items() if i["live"]}
+
+
+def test_only_english_hindi_and_telugu_are_offered_by_default():
+    import importlib
+    import os
+    import languages as L
+
+    old = os.environ.pop("LANGUAGES_ENABLED")
+    try:
+        importlib.reload(L)
+        assert tuple(L.LANGUAGES) == ("en", "hi", "te")
+    finally:
+        os.environ["LANGUAGES_ENABLED"] = old
+        importlib.reload(L)

@@ -2,9 +2,13 @@
 // they speak ("I speak"), so people who cannot read English can still use it. Anything missing falls back to English.
 // The Hindi and Telugu text should be checked by a native speaker.
 const en = {
+  theySpeak: "They speak", whoSpeaks: "Who is speaking",
+  justTalk: "Just talk. It hears which language it is. Picked the wrong one? Tap the right language, then speak.",
+  nextIs: "Next sentence: {lang}. Speak now.",
+  copyChat: "Copy the conversation",
   pairA: "One of us speaks", pairB: "The other speaks",
   roomNote: "Each person uses their own phone or computer. Share the code to connect.",
-  pairNote: "Put the phone between you. Either of you just talks: it hears which language it is and translates into the other one.",
+  pairNote: "Choose the two languages, put the phone between you and just talk. It hears which language it is and translates into the other one.",
   soloNote: "Speak and hear the translation on this device. Press ⇅ to reply the other way.",
   emptyPair: "Put the phone between you and the other person.",
   pairStep1: "Choose the two languages, press Start and allow the microphone.",
@@ -52,6 +56,10 @@ const en = {
 };
 
 const hi = {
+  theySpeak: "वे बोलते हैं", whoSpeaks: "कौन बोल रहा है",
+  justTalk: "बस बोलिए। ऐप खुद पहचान लेता है कि कौन सी भाषा है। गलत भाषा चुनी? सही भाषा दबाइए, फिर बोलिए।",
+  nextIs: "अगला वाक्य: {lang}। अब बोलिए।",
+  copyChat: "बातचीत कॉपी करें",
   pairA: "हम में से एक बोलता है", pairB: "दूसरा बोलता है",
   roomNote: "हर व्यक्ति अपना फ़ोन या कंप्यूटर इस्तेमाल करता है। जुड़ने के लिए कोड साझा करें।",
   pairNote: "फ़ोन को अपने बीच रखिए। कोई भी बोले: ऐप खुद पहचान लेता है कि कौन सी भाषा है और दूसरी भाषा में अनुवाद करता है।",
@@ -102,6 +110,10 @@ const hi = {
 };
 
 const te = {
+  theySpeak: "వారు మాట్లాడతారు", whoSpeaks: "ఎవరు మాట్లాడుతున్నారు",
+  justTalk: "మాట్లాడండి చాలు. ఏ భాషో యాప్ తానే గుర్తిస్తుంది. తప్పు భాష ఎంచుకుంటే, సరైన భాషను నొక్కి, ఆపై మాట్లాడండి.",
+  nextIs: "తర్వాతి వాక్యం: {lang}. ఇప్పుడు మాట్లాడండి.",
+  copyChat: "సంభాషణను కాపీ చేయండి",
   pairA: "మాలో ఒకరు మాట్లాడతారు", pairB: "రెండో వారు మాట్లాడతారు",
   roomNote: "ప్రతి ఒక్కరూ తమ ఫోన్ లేదా కంప్యూటర్ వాడతారు. కలవడానికి కోడ్ పంచుకోండి.",
   pairNote: "ఫోన్‌ను మీ ఇద్దరి మధ్య పెట్టండి. ఎవరైనా మాట్లాడండి: ఏ భాషో యాప్ తానే గుర్తించి, రెండో భాషలోకి అనువదిస్తుంది.",

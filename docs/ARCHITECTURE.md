@@ -177,3 +177,27 @@ knows its own language.
 - **Cost of the choice.** Whisper sends a sentence after the pause instead of while the person talks, so it is slower
   than Deepgram. The delay was not measured for this mode; measure it before quoting a number. Whisper is expected to be
   weaker on Telugu; that has not been tested.
+
+## Languages (3 on, 22 ready)
+
+Only English, Hindi and Telugu are offered for now (`LANGUAGES_ENABLED`, default `en,hi,te`, and `ENABLED` in
+`frontend/src/languages.js`). The rest of this section describes the full table that is already in the code.
+
+All languages live in `languages.py`: code, names, the script the translation must be written in, the free Edge voice
+and one flag, `live`. The page has the same list (`frontend/src/languages.js`); a test fails if the two drift apart.
+
+- **Speech recognition per call.** One device ("pair") always uses Whisper on Groq, which knows all 25 and reports the
+  language it heard. Two devices use Deepgram when `live` is true for the speaker's language, and Whisper with the
+  language fixed otherwise. `live` is true only where Deepgram's change log mentions live support (I could not confirm
+  per-language streaming support from its documentation); `DEEPGRAM_LANGS` overrides it.
+- **One recogniser per call.** It is chosen when the call starts. During a two-device call the page therefore offers only
+  languages handled by the same recogniser, and the server refuses a switch that would need the other one
+  (`restart_needed`).
+- **Who spoke (one device).** Whisper's language name is mapped to a code. If it names a language that is neither of the
+  two (it sometimes says Nepali for Hindi), the letters of the text decide when only one of the two languages uses that
+  script (`settle_language`). Two languages in the same script (for example Spanish and French) rely on Whisper alone.
+- **Correcting a wrong guess.** The page has one button per language; tapping one sends `force-language`, and the next
+  sentence is transcribed as that language only.
+- **Voice.** Cartesia Sonic (its list covers all 25) with the Edge voice of the language as a backup. The Edge voice
+  names are from memory of Microsoft's list, not tested; a wrong name only affects the backup voice of that language.
+- **Not measured.** Accuracy and delay per language. Whisper is expected to be weaker on the smaller languages.
