@@ -1038,3 +1038,63 @@ def test_a_sentence_that_cannot_be_translated_because_nobody_is_there_is_kept_an
     asyncio.run(gate.process_frame(LLMContextFrame(LLMContext()), None))
     assert a.unsent == ["I will be late"] and a.said == []
     assert any(m.get("type") == "dropped" and m.get("reason") == "alone" and "late" in m["text"] for m in got[a])
+
+
+def test_the_other_person_is_told_when_a_connection_goes_quiet_and_when_it_is_back():
+    clock, hub, a, b, got = _room_with_pages()
+    a.last_audio = clock()
+    asyncio.run(hub.check_link(a, clock()))
+    assert [m for m in got[b] if m.get("type") == "peer_link"] == []  # healthy: nothing said
+    clock.t += c.LINK_BAD_SECS + 1
+    asyncio.run(hub.check_link(a, clock()))
+    asyncio.run(hub.check_link(a, clock()))  # a second check does not repeat the message
+    assert [m["state"] for m in got[b] if m.get("type") == "peer_link"] == ["bad"]
+    a.last_audio = clock()  # audio is arriving again
+    asyncio.run(hub.check_link(a, clock()))
+    assert [m["state"] for m in got[b] if m.get("type") == "peer_link"] == ["bad", "good"]
+    assert [m for m in got[a] if m.get("type") == "peer_link"] == []  # the person with the problem is not told by this
+
+
+def test_a_call_that_has_not_started_sending_audio_is_not_called_poor():
+    clock, hub, a, b, got = _room_with_pages()
+    clock.t += 100
+    asyncio.run(hub.check_link(a, clock()))
+    assert [m for m in got[b] if m.get("type") == "peer_link"] == []
+
+
+def test_a_sentence_cut_in_the_middle_by_a_lost_connection_is_never_translated_or_spoken_to_the_listener():
+    clock, hub, a, b, got = _room_with_pages()
+    dropped = []
+    a.on_gate = lambda: (dropped.append(True), a.spoken.clear())
+    a.spoken = ["I was going to the market and"]
+    a.talking = True  # the voice detector never heard the end: no audio arrived
+    a.last_audio = clock()
+    clock.t += c.LINK_BAD_SECS + 1
+    asyncio.run(hub.check_link(a, clock()))
+    assert dropped and a.spoken == []  # forgotten, so no timer can translate it
+    assert any(m.get("type") == "peer_cut" for m in got[b]) and any(m.get("state") == "bad" for m in got[b])
+    assert not any(m.get("reason") == "cut" for m in got[a])  # the speaker cannot be told until the link is back
+    a.last_audio = clock()
+    asyncio.run(hub.check_link(a, clock()))
+    cut = [m for m in got[a] if m.get("reason") == "cut"]
+    assert len(cut) == 1 and "market" in cut[0]["text"]  # told once it is back, with what to say again
+
+
+def test_a_finished_sentence_is_still_translated_when_the_connection_goes_right_after():
+    clock, hub, a, b, got = _room_with_pages()
+    a.on_gate = lambda: (_ for _ in ()).throw(AssertionError("a finished sentence must not be dropped"))
+    a.spoken = ["Please send the file today."]
+    a.talking = False  # the speaker had stopped
+    a.last_audio = clock()
+    clock.t += c.LINK_BAD_SECS + 1
+    asyncio.run(hub.check_link(a, clock()))
+    assert a.spoken == ["Please send the file today."]
+    assert not any(m.get("type") == "peer_cut" for m in got[b])
+
+
+def test_what_counts_as_a_finished_sentence():
+    assert c.looks_finished("Please send the file today.")
+    assert c.looks_finished("क्या आप आ सकते हैं?")
+    assert not c.looks_finished("I was going to the market and")
+    assert not c.looks_finished("I was going to the market and.")  # a full stop after a joining word is still a pause
+    assert not c.looks_finished("")

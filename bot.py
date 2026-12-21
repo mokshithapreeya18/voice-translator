@@ -449,7 +449,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         auto=(body_mode == "solo") if direct else (provider in AUTO_PROVIDERS and body_mode == "pair"),
     )
     seat.provider = provider
-    logger.info("BACKEND VERSION: 21 Dec 2026, update H (two-way drops)")
+    logger.info("BACKEND VERSION: 21 Dec 2026, update K (half sentences are never translated)")
     seat.engine = "direct" if direct else "standard"
     seat.replay_rate = 1.25 if direct else 2.0  # the speech-to-speech model expects audio at about live speed
     seat.alternate = body_mode == "solo" and not direct  # one device, tap-to-speak: the turn passes to the other card after each translation
@@ -735,6 +735,13 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         await asyncio.sleep(0.5)
         await task.cancel()
 
+    async def link_watch():
+        """Tells the other person (and keeps a half sentence from being translated) when this person's connection stops delivering audio."""
+        await connected.wait()
+        while True:
+            await asyncio.sleep(1)
+            await HUB.check_link(seat, time.monotonic())
+
     async def turn_passer():
         """One device: after a translation has been spoken, the other card gets the turn (most talk alternates). A tap on
         a card always wins: it cancels a pending pass. The page is told which language is speaking now."""
@@ -779,7 +786,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                 logger.info(f"LOAD: busiest delay {worst * 1000:.0f} ms, app used {100 * cpu / wall:.0f}% of one processor")
                 last_cpu, last_wall, worst = time.process_time(), time.monotonic(), 0.0
 
-    timers = [asyncio.create_task(session_timer()), asyncio.create_task(connect_watch()), asyncio.create_task(load_watch()), asyncio.create_task(turn_passer())]
+    timers = [asyncio.create_task(session_timer()), asyncio.create_task(connect_watch()), asyncio.create_task(load_watch()), asyncio.create_task(turn_passer()), asyncio.create_task(link_watch())]
     try:
         await WorkerRunner(handle_sigint=runner_args.handle_sigint).run(task)
     finally:

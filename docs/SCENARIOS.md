@@ -93,3 +93,21 @@ Not covered: real Google, Groq, Deepgram or Cartesia behaviour (no access from t
 | Free server asleep when the network returns | The page waits (up to 90 s) until the server answers, then reconnects. |
 | Stranger or a late joiner | Never sent the room's history; only a returning seat with the same tab ID is. |
 | Not covered | Stored (kept) speech on a dropped server; the voice of a sentence the listener missed (they get the text); speech-to-speech (audio only, so the page says what to say again). |
+
+## Simple recovery rules (Built; simulated, not tried on real networks)
+These replace the earlier idea of recording the microphone in the browser and sending it again (removed: more moving parts, more privacy surface, and the person knows where they stopped).
+- **A finished sentence was being translated or spoken when the connection dropped:** after reconnecting, the page sends that sentence's text again and it is translated from the start.
+- **The person was still in the middle of saying something:** that half sentence is not translated. The page shows "Your connection dropped while you were saying: ... Please say the whole sentence again." The half line is removed from the transcript.
+- **Two people, one connection is poor:** the server notices when a person's microphone audio stops arriving for 4 s and tells the other person ("The other person's connection is poor..."). It clears by itself when audio returns.
+- **Two people, one comes back:** they keep their earlier transcript and are shown the lines they missed. What the other person was saying at the moment of the drop is not recovered; they know, and say it again.
+- Not known: whether every browser sends a steady audio stream when the microphone is muted (the poor-connection notice depends on it).
+
+## Connection lost in the middle of a sentence, two people (Built; simulated, not tried on real networks)
+| Situation | What happens |
+|---|---|
+| A was in the middle of a sentence (the voice detector never saw the end, or what was heard does not look finished) when A's audio stopped for 4 s | The half sentence is forgotten on the server. It is not translated and B never hears half of it. B is told "connection is poor" and "their sentence was cut off", and the half line disappears from B's screen. When A is back, A is told what to say again. |
+| A had finished the sentence (stopped, full stop) and then the connection went | It is translated and spoken to B as normal. A only misses B's answers until back. |
+| B speaks while A is offline | B's sentence is translated; the text waits in the room's journal and A sees it on return. A does not hear the voice. B is told A's connection is poor, so B knows A may not have heard. |
+| Both lose the connection | Both sentences that were half-said are dropped; both are told to say them again; the room is kept for 3 minutes. |
+| Same for one person on one device | The half sentence is not translated (nobody is waiting for it); the person is told to say it again. |
+Judging "finished": a full stop or question mark that is not after a joining word ("and", "but", ...). A speaker who pauses at a full stop and then carries on, and loses the connection exactly then, may have the first part translated; this cannot be told apart.

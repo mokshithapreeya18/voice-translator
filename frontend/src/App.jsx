@@ -129,6 +129,10 @@ function turns(state, action) {
       }
       return state;
     }
+    case "dropHalf": {
+      const i = lastOf(action.who);
+      return i >= 0 && !state[i].translated ? state.filter((_, j) => j !== i) : state; // a line that was cut off and never translated
+    }
     case "remove":
       return state.filter((t) => t.id !== action.id);
     case "clear":
@@ -166,6 +170,7 @@ export default function App() {
   const phaseRef = useRef("listening");
   phaseRef.current = phase;
   const [micOn, setMicOn] = useState(true);
+
   const [interim, setInterim] = useState("");
   const interimRef = useRef("");
   interimRef.current = interim;
@@ -181,6 +186,7 @@ export default function App() {
   const [floor, setFloor] = useState("free"); // two devices: free | you | them
   const [invite, setInvite] = useState(null); // what the server says about the code in the link: {state, partner_lang}
   const [leftNote, setLeftNote] = useState(false);
+  const [peerLink, setPeerLink] = useState("good"); // the other person's connection, as seen by the server
   const [savedMax, setSavedMax] = useState(30); // how many seconds the server keeps of what is said out of turn
   const [dropped, setDropped] = useState([]); // words the server set aside as an echo: shown so nothing is lost silently
   const [saved, setSaved] = useState(""); // two devices: "saving" | "full" while what I say out of turn is being kept
@@ -340,25 +346,28 @@ export default function App() {
 
   // Remembers what was being translated when the connection dropped, so it can be carried on afterwards: a sentence
   // whose translation had not arrived, one whose voice was still playing, and words still being recognised.
+  // What was going on when the connection dropped, in two kinds:
+  //  - "restart": a finished sentence was being translated or spoken. It is translated again from its text.
+  //  - "repeat": the person was still in the middle of saying something. Half a sentence is never translated; the person
+  //    is told to say the whole thing again (they know where they were, and the translation then has its full context).
   const rememberUnfinished = () => {
     if (resumeRef.current) return;
     const entries = logRef.current.filter((e) => modeRef.current !== "room" || e.who === "me");
     const last = entries[entries.length - 1];
-    let text = "";
-    let id = null;
-    if (last && (!last.translated || (phaseRef.current === "speaking" && modeRef.current !== "room"))) { text = last.original; id = last.id; }
+    const working = phaseRef.current === "processing" || (phaseRef.current === "speaking" && modeRef.current !== "room");
     const spoken = (interimRef.current || "").trim();
-    if (spoken && !text.includes(spoken)) text = `${text} ${spoken}`.trim();
-    if (text) resumeRef.current = { text, id };
+    if (last && working) resumeRef.current = { kind: "restart", text: last.original, id: last.id };
+    else if (last && !last.translated) resumeRef.current = { kind: "repeat", text: `${last.original} ${spoken}`.trim(), id: last.id };
+    else if (spoken) resumeRef.current = { kind: "repeat", text: spoken, id: null };
   };
   const continueUnfinished = (client) => {
     const r = resumeRef.current;
     resumeRef.current = null;
     if (!r) return;
-    if (r.id != null) dispatch({ type: "remove", id: r.id }); // it is shown again, translated, in a moment
-    client.sendClientRequest("retranslate", { text: r.text }, 10000).catch(() => {
-      setDropped((d) => [...d.slice(-2), { id: ++idRef.current, text: r.text.slice(0, 300), kind: "lost" }]);
-    });
+    const note = (kind) => setDropped((d) => [...d.slice(-2), { id: ++idRef.current, text: (r.text || "").slice(0, 300), kind }]);
+    if (r.id != null) dispatch({ type: "remove", id: r.id }); // shown again, whole, in a moment (or the person says it again)
+    if (r.kind === "repeat") { note("repeat"); return; }
+    client.sendClientRequest("retranslate", { text: r.text }, 10000).catch(() => note("lost"));
   };
 
   // The translation always plays to the end. If the browser or the system pauses the voice by itself (some headsets and
@@ -376,6 +385,7 @@ export default function App() {
     setRoomState(null);
     setFloor("free");
     setSaved("");
+    setPeerLink("good");
     setCaption("");
     setSoundBlocked(false);
     if (audioRef.current) audioRef.current.srcObject = null;
@@ -474,7 +484,11 @@ export default function App() {
             const next = m.lang === l.source ? 0 : m.lang === l.target ? 1 : null;
             if (next !== null && next !== l.side) { langsRef.current = { ...l, side: next }; setSide(next); }
           } else if (m.type === "call_end") endReason.current = m.reason === "idle" ? "idle" : "max";
-          else if (m.type === "dropped") { if (typeof m.text === "string" && m.text) setDropped((d) => [...d.slice(-2), { id: ++idRef.current, text: m.text.slice(0, 300), kind: m.reason === "alone" ? "alone" : "echo" }]); }
+          else if (m.type === "peer_cut") {
+            dispatch({ type: "dropHalf", who: "peer" });
+            setDropped((d) => [...d.slice(-2), { id: ++idRef.current, text: "", kind: "peercut" }]);
+          } else if (m.type === "peer_link") setPeerLink(m.state === "bad" ? "bad" : "good");
+          else if (m.type === "dropped") { if (m.reason === "cut") dispatch({ type: "dropHalf", who: "me" }); if (typeof m.text === "string" && m.text) setDropped((d) => [...d.slice(-2), { id: ++idRef.current, text: m.text.slice(0, 300), kind: m.reason === "alone" ? "alone" : m.reason === "cut" ? "repeat" : "echo" }]); }
           else if (m.type === "saved") { setSaved(m.state === "saving" || m.state === "full" ? m.state : ""); if (Number(m.max) > 0) setSavedMax(Number(m.max)); }
           else if (m.type === "caption") {
             setCaption(m.text);
@@ -683,6 +697,7 @@ export default function App() {
     if (!live || !inRoom) { hadPartner.current = false; return; }
     if (roomState?.partner) { hadPartner.current = true; setLeftNote(false); }
     else if (hadPartner.current) { hadPartner.current = false; setLeftNote(true); }
+    setPeerLink("good"); // a new or returning partner: their connection starts fresh
   }, [roomState?.partner, live, inRoom]);
 
   const share = async () => {
@@ -856,6 +871,7 @@ export default function App() {
             </p>
           )}
           {roomState?.partner && floor === "them" && caption && <p className="caption">{t("theySaying", { text: caption })}</p>}
+          {roomState?.partner && peerLink === "bad" && <p className="warn" role="status">{t("peerLinkBad")}</p>}
           {leftNote && !roomState?.partner && <p className="warn">The other person disconnected. They may be reconnecting; the call continues by itself when they are back. Otherwise share the link again.</p>}
           {roomState?.problem === "same" && (
             <p className="warn">You both speak {name(source)}. One of you needs to choose another language.</p>
@@ -937,7 +953,7 @@ export default function App() {
           )}
           {dropped.map((d) => (
             <p key={d.id} className="dropped" role="status">
-              {t(d.kind === "lost" ? "resumeLost" : d.kind === "alone" ? "droppedAlone" : "droppedEcho", { text: d.text })}
+              {t(d.kind === "lost" ? "resumeLost" : d.kind === "repeat" ? "resumeRepeat" : d.kind === "peercut" ? "peerCut" : d.kind === "alone" ? "droppedAlone" : "droppedEcho", { text: d.text })}
               <button type="button" onClick={() => setDropped((list) => list.filter((x) => x.id !== d.id))} aria-label={t("dismiss")}>×</button>
             </p>
           ))}
@@ -952,7 +968,7 @@ export default function App() {
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      <p className="build-stamp">Page version: 21 Dec 2026, update H (two-way drops)</p>
+      <p className="build-stamp">Page version: 21 Dec 2026, update K (half sentences are never translated)</p>
       <footer className="controls">
         {!live ? (
           inRoom ? (
