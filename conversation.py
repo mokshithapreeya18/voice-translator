@@ -784,7 +784,6 @@ class HalfDuplex(FrameProcessor):
         self._kept_total = 0.0  # seconds kept during this stretch of closed microphone (for the log)
         self._over_limit = 0.0  # seconds that did not fit in the limit
         self._seen_frames = self._seen_peak = self._seen_kept = 0  # for the MIC CLOSED log line
-        self._spk_sent, self._spk_on = float("-inf"), False
 
     @property
     def saved_secs(self) -> float:
@@ -805,16 +804,6 @@ class HalfDuplex(FrameProcessor):
         if self.seat.notify:
             await self.seat.notify(message)
 
-    async def _announce_speaking(self, speech: bool, now: float):
-        """Tells the page that the person is talking over a translation, for the optional "pause while I speak" setting.
-        Sent again every second while they talk, so a lost message can never leave the voice paused."""
-        if speech and now - self._spk_sent >= 1.0:
-            self._spk_sent, self._spk_on = now, True
-            await self._tell({"type": "speaking", "on": True})
-        elif not speech and self._spk_on:
-            self._spk_sent, self._spk_on = float("-inf"), False
-            await self._tell({"type": "speaking", "on": False})
-
     async def _save(self, frame, now: float):
         """Keeps what the person says while it is not their turn, to translate it afterwards. The browser's own echo
         cancellation keeps the translated voice out of the microphone. Two devices in one room cannot do this (each
@@ -832,7 +821,6 @@ class HalfDuplex(FrameProcessor):
                 f"counted as speech {self._seen_kept}, kept so far {self._saved_secs:.1f}s"
             )
             self._seen_frames = self._seen_peak = self._seen_kept = 0
-        await self._announce_speaking(speech, now)
         if seat.same_room:
             self._recent.clear()
             return

@@ -970,23 +970,3 @@ def test_kept_speech_catches_up_even_when_played_back_at_a_gentle_speed():
     for rate in (1.25, 2.0):
         frames_needed, played = asyncio.run(run(rate))
         assert frames_needed < 1000 and played >= 100, (rate, frames_needed, played)  # all kept speech came out, and it caught up
-
-
-def test_page_is_told_when_the_person_talks_over_a_translation_and_when_they_stop():
-    seat = c.Seat(lang="en", hears="hi", auto=True)
-    h = c.HalfDuplex(seat)
-    told = []
-
-    async def tell(m):
-        told.append(m)
-
-    h._tell = tell
-
-    async def run():
-        for i in range(30):
-            await h._announce_speaking(True, i * 0.1)  # 3 s of talking: a message about once a second
-        await h._announce_speaking(False, 3.1)
-        await h._announce_speaking(False, 3.2)  # already off: nothing more
-
-    asyncio.run(run())
-    assert [m["on"] for m in told] == [True, True, True, False]
