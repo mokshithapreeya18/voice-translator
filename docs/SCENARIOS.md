@@ -42,3 +42,20 @@ Speech-to-speech (speech to speech):
 - **Long pause between sentences (more than 2 minutes)** (Built): the model closes the idle connection; it is reopened on the next speech, with the first words kept in a buffer.
 - **Someone talks while the translation plays** (Built): the microphone is closed meanwhile; what is said is kept (up to 30 s) and sent afterwards.
 - **Speech in a third language** (Not handled specially): both connections may answer; only the first is played.
+
+## Attack testing (adversarial checks, all offline)
+What was thrown at the app on purpose, and what it does. Each line with a test name is covered by a test in `tests/`.
+
+- **Random speech sequences into the sentence timer** (300 random runs, English, Hindi and Telugu timings, odd text such as empty strings, 500-character words and sentences ending on "and"): every word was translated exactly once and in order, nothing was left over, and no timer kept running. The fuzz script is not part of the repo.
+- **Random room activity** (3,000 random join, leave, claim and release sequences across 5 people and 3 codes): a room never holds more than two people and a person is never in two rooms. This found that `Hub.join` allowed two rooms; fixed (`test_a_seat_is_never_in_two_rooms_and_a_refused_join_changes_nothing`).
+- **Random text and audio into the Direct segmenter** (3,000 streams) and **hostile microphone audio** (300 streams with odd byte counts, 8 to 48 kHz, stereo, empty frames): no crashes.
+- **Garbage from Google** (numbers where text should be, empty fields, half a sample of audio, missing fields): ignored, the connection stays up and the next real sentence works. This found that one bad message used to end the connection; fixed (`test_garbage_messages_from_the_model_never_break_the_call`).
+- **A failing callback** (the page is gone while a delay is being reported): the translation still plays and shows (`test_a_crashing_latency_callback_does_not_kill_the_voice`).
+- **Closing the call while Google is still connecting, a connection that never opens, the partner closing their tab mid-sentence, changing language mid-call**: no hang, nothing sent for an empty room, connections follow the languages.
+- **A "set languages" request that is rejected** no longer changes the saved pair, and a request that is not an object is rejected, not crashed on.
+- **A stranger sending a huge request to a full server**: refused with 413 before it is held in memory (256 KB limit); garbage bodies get the normal "busy" answer; a caller who hangs up mid-request is ignored.
+- **A sentence held back on purpose in a room** keeps the speaking turn, so the other person cannot take it and make the waiting sentence stale (`test_a_sentence_held_back_on_purpose_keeps_the_floor_until_it_is_sent`).
+- **The page with corrupted saved settings, storage that throws, injected script in the address, null bytes, a 5,000-character code, repeated parameters, and the server unreachable** (12 cases in a real browser): no white screen, no console errors, nothing injected ran.
+- **A call that is started and never connects** is cancelled by Pipecat's own idle timeout after 300 s, which frees its slot. Until then it counts towards `MAX_SESSIONS`.
+
+Not covered: real Google, Groq, Deepgram or Cartesia behaviour (no access from the test environment), real microphones and echo, and slow real networks.

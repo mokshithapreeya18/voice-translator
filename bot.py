@@ -607,14 +607,17 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     async def on_client_message(rtvi, msg):
         if msg.type == "force-language":
             # One device: the person tapped a language because the app picked the wrong one for the next sentence.
-            wanted = (msg.data or {}).get("lang")
+            wanted = (msg.data if isinstance(msg.data, dict) else {}).get("lang")
             if isinstance(stt, AutoLanguageGroqSTT) and seat.room is None and wanted in (seat.lang, seat.hears):
                 stt.force = wanted
                 logger.info(f"The next sentence is taken as {wanted}")
             return
         if msg.type != "set-languages":
             return
-        data = msg.data or {}
+        data = msg.data
+        if not isinstance(data, dict):
+            await rtvi.send_error_response(msg, "Unreadable language request.")
+            return
         try:
             source = validate_language(data.get("source"))
             if not direct and (data.get("room") is not None or seat.room is not None) and provider_for_language(source, "room") != seat.provider:
@@ -627,13 +630,14 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             if seat.room is None:
                 # One device. The other language is a code, or "auto" (learn it from the first other-language speech).
                 other = data.get("target")
-                seat.auto = direct or (seat.can_detect and bool(data.get("auto", False)))
-                if other == "auto" and seat.auto:
-                    seat.hears = None
+                auto = direct or (seat.can_detect and bool(data.get("auto", False)))
+                if other == "auto" and auto:
+                    hears = None
                 else:
-                    seat.hears = validate_language(other)
-                    if seat.hears == source:
+                    hears = validate_language(other)
+                    if hears == source:
                         raise ValueError("The two languages must be different.")
+                seat.auto, seat.hears = auto, hears  # only after every check passed: a rejected request changes nothing
                 seat.heard = None
             seat.pass_pending = False  # a tap decides: do not pass the turn over it
             seat.detect_until = 0.0

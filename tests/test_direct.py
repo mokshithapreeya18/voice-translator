@@ -640,3 +640,146 @@ def test_a_delay_is_measured_from_the_latest_speech_not_from_an_unanswered_one(m
 
     latencies = asyncio.run(run())
     assert len(latencies) == 1 and latencies[0][0] < 0.45
+
+
+# --- attack tests: hostile or broken input ------------------------------------------------------------------------------
+def test_garbage_messages_from_the_model_never_break_the_call():
+    world = World()
+    garbage = [
+        NS(server_content=NS(input_transcription=NS(text=123, language_code=5))),
+        NS(server_content=NS(input_transcription=NS(text=None, language_code=None))),
+        NS(server_content=NS(output_transcription=NS(text=["not", "text"]))),
+        NS(server_content=NS(model_turn=NS(parts=[NS(inline_data=NS(data=None))]))),
+        NS(server_content=NS(model_turn=NS(parts=None))),
+        NS(server_content=NS(model_turn=NS(parts=[NS(inline_data=NS(data=b"\x01"))]))),  # one byte: half a sample
+        NS(server_content=None),
+        NS(),
+        NS(go_away=NS(time_left="50s")),
+    ]
+
+    async def run():
+        interp, seat, hub, pushed, latencies, failures = build(world)
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)
+        await interp.process_frame(pcm(100), None)
+        for message in garbage:
+            world.current("hi").q.put_nowait(message)
+        await settle(0.3)
+        # the call still works afterwards
+        await interp.process_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2), None)
+        await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)
+        await interp.process_frame(pcm(100), None)
+        await settle(0.2)
+        s = world.current("hi")
+        s.say(input_transcription=heard("Where is the pharmacy", "en"), model_turn=voice())
+        s.say(output_transcription=heard("फार्मेसी कहाँ है"))
+        await interp.process_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2), None)
+        await settle(0.8)
+        await interp.stop()
+        return pushed
+
+    pushed = asyncio.run(run())
+    assert [f.text for f in pushed if isinstance(f, LLMTextFrame)][-1:] == ["फार्मेसी कहाँ है"]
+    for f in pushed:
+        if isinstance(f, TTSAudioRawFrame):
+            assert len(f.audio) % 2 == 0  # never half a sample, which would break the speaker's encoder
+
+
+def test_stopping_the_call_while_a_connection_is_still_opening_does_not_hang():
+    class Slow:
+        def open_session(self, target):
+            @contextlib.asynccontextmanager
+            async def cm():
+                await asyncio.sleep(30)
+                yield None
+
+            return cm()
+
+    async def run():
+        interp, seat, hub, pushed, latencies, failures = build(Slow())
+        await interp.refresh()
+        await asyncio.sleep(0.1)
+        await asyncio.wait_for(interp.stop(), 2)  # must return promptly
+
+    asyncio.run(run())
+
+
+def test_a_crashing_latency_callback_does_not_kill_the_voice():
+    world = World()
+
+    async def run():
+        interp, seat, hub, pushed, latencies, failures = build(world)
+
+        async def boom(*a, **k):
+            raise RuntimeError("page gone")
+
+        interp.on_latency = boom
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)
+        await interp.process_frame(pcm(100), None)
+        await settle(0.1)
+        s = world.current("hi")
+        s.say(input_transcription=heard("Hello there", "en"), model_turn=voice())
+        s.say(output_transcription=heard("नमस्ते"))
+        s.say(model_turn=voice())
+        await interp.process_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2), None)
+        await settle(0.8)
+        await interp.stop()
+        return pushed
+
+    pushed = asyncio.run(run())
+    assert sum(isinstance(f, TTSAudioRawFrame) for f in pushed) >= 1
+    assert [f.text for f in pushed if isinstance(f, LLMTextFrame)] == ["नमस्ते"]
+
+
+def test_the_partner_leaving_in_the_middle_closes_the_connection_and_drops_the_voice():
+    world = World()
+
+    async def run():
+        hub = c.Hub()
+        a, b = c.Seat(lang="en"), c.Seat(lang="hi")
+        hub.join("ROOM1", a)
+        hub.join("ROOM1", b)
+        interp, seat, hub, pushed, latencies, failures = build(world, seat=a, hub=hub)
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        assert world.opened == ["hi"]
+        await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)
+        await interp.process_frame(pcm(100), None)
+        await settle(0.1)
+        hub.leave(b)  # the other person closes their tab
+        await interp.refresh()
+        await settle(0.1)
+        audio_before = sum(isinstance(f, TTSAudioRawFrame) for f in pushed)
+        await interp.process_frame(pcm(100), None)  # still talking into an empty room
+        await settle(0.2)
+        await interp.stop()
+        return world, audio_before
+
+    world, _ = asyncio.run(run())
+    assert world.current("hi").closed  # nothing is sent to Google for a room with nobody in it
+    assert world.sent("hi") == 3200  # only what was said while the partner was still there
+
+
+def test_changing_language_in_the_middle_of_a_call_moves_the_connections():
+    world = World()
+
+    async def run():
+        interp, seat, hub, pushed, latencies, failures = build(world)
+        await interp.refresh()
+        await settle(0.1)
+        seat.hears = "te"  # the person picks Telugu instead of Hindi
+        await interp.refresh()
+        await settle(0.1)
+        opened = sorted(world.opened)
+        closed_hi = world.current("hi").closed
+        await interp.stop()
+        return opened, closed_hi
+
+    opened, closed_hi = asyncio.run(run())
+    assert opened == ["en", "hi", "te"] and closed_hi

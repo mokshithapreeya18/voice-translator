@@ -255,9 +255,12 @@ class Hub:
     def join(self, code: str, seat: Seat, create: bool = True) -> None:
         if not create and not self.rooms.get(code):
             raise RoomGone(code)  # a visitor cannot open a room with an old or guessed code
+        existing = self.rooms.get(code, [])
+        if len(existing) >= 2 and seat not in existing:
+            raise RoomFull(code)  # checked before anything changes: a refused join leaves the person where they were
+        if seat.room is not None and seat.room != code:
+            self.leave(seat)  # one seat is never in two rooms
         seats = self.rooms.setdefault(code, [])
-        if len(seats) >= 2 and seat not in seats:
-            raise RoomFull(code)
         if seat not in seats:
             seats.append(seat)
         seat.room = code

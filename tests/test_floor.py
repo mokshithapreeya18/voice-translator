@@ -738,3 +738,22 @@ def test_a_sentence_held_back_on_purpose_keeps_the_floor_until_it_is_sent(monkey
     other_may_speak = asyncio.run(run())
     assert other_may_speak is False  # the other person could not take the floor and make this sentence stale
     assert any(type(f).__name__ == "LLMContextFrame" for f in sent)
+
+
+def test_a_seat_is_never_in_two_rooms_and_a_refused_join_changes_nothing():
+    hub = c.Hub()
+    a, b, x, y = c.Seat(lang="en"), c.Seat(lang="hi"), c.Seat(lang="te"), c.Seat(lang="en")
+    hub.join("AAAA", a)
+    hub.join("BBBB", b)
+    hub.join("BBBB", x)
+    # a joins BBBB, which is full: refused, and a is still in AAAA
+    try:
+        hub.join("BBBB", a)
+        raise AssertionError("should be full")
+    except c.RoomFull:
+        pass
+    assert a.room == "AAAA" and a in hub.rooms["AAAA"]
+    # y moves from one room to another: left the old one
+    hub.join("CCCC", y)
+    hub.join("DDDD", y)
+    assert y.room == "DDDD" and "CCCC" not in hub.rooms

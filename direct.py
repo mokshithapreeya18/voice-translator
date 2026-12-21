@@ -298,7 +298,10 @@ class GeminiLink:
                 async for message in self._session.receive():
                     if gen != self._gen:
                         return
-                    await self._read(message)
+                    try:
+                        await self._read(message)
+                    except Exception as e:  # one bad message (or a failing callback) must not end the call
+                        logger.warning(f"DIRECT [{self.target}]: ignored a message that could not be handled: {type(e).__name__}: {e}")
         except asyncio.CancelledError:
             raise
         except Exception as e:
@@ -320,20 +323,19 @@ class GeminiLink:
         if content is None:
             return
         t = self.target
-        got = getattr(content, "input_transcription", None)
-        if got is not None and getattr(got, "text", None):
-            await self._event(t, "input", text=got.text, lang=getattr(got, "language_code", None), interim=False)
-        got = getattr(content, "interim_input_transcription", None)
-        if got is not None and getattr(got, "text", None):
-            await self._event(t, "input", text=got.text, lang=getattr(got, "language_code", None), interim=True)
+        for name, interim in (("input_transcription", False), ("interim_input_transcription", True)):
+            got = getattr(content, name, None)
+            if got is not None and isinstance(getattr(got, "text", None), str) and got.text:
+                await self._event(t, "input", text=got.text, lang=getattr(got, "language_code", None), interim=interim)
         got = getattr(content, "output_transcription", None)
-        if got is not None and getattr(got, "text", None):
+        if got is not None and isinstance(getattr(got, "text", None), str) and got.text:
             await self._event(t, "output", text=got.text)
         turn = getattr(content, "model_turn", None)
         for part in getattr(turn, "parts", None) or []:
             blob = getattr(part, "inline_data", None)
-            if blob is not None and getattr(blob, "data", None):
-                await self._event(t, "audio", data=blob.data)
+            data = getattr(blob, "data", None) if blob is not None else None
+            if isinstance(data, (bytes, bytearray)) and len(data) >= 2:
+                await self._event(t, "audio", data=bytes(data[: len(data) // 2 * 2]))  # never half a sample
         if getattr(content, "turn_complete", None):
             await self._event(t, "turn_complete")
 
@@ -551,7 +553,10 @@ class DirectInterpreter(FrameProcessor):
             if self._began is not None:
                 secs, self._began = now - self._began, None
                 if self.on_latency:
-                    await self.on_latency(secs, basis="start")
+                    try:
+                        await self.on_latency(secs, basis="start")
+                    except Exception as e:  # measuring the delay must never cost the person their translation
+                        logger.warning(f"DIRECT: could not report the delay: {type(e).__name__}: {e}")
         await self.push_frame(TTSAudioRawFrame(audio=audio, sample_rate=OUTPUT_RATE, num_channels=1))
 
     async def _failure(self, error, first: bool):
@@ -562,7 +567,10 @@ class DirectInterpreter(FrameProcessor):
             self._failed = True
             logger.warning(f"DIRECT: unavailable ({reason}): {error}")
             if self.on_failed:
-                await self.on_failed(reason)
+                try:
+                    await self.on_failed(reason)
+                except Exception as e:
+                    logger.warning(f"DIRECT: could not tell the page: {type(e).__name__}: {e}")
 
     async def _tick(self):
         while True:

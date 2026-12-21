@@ -9,6 +9,8 @@ from collections import defaultdict, deque
 
 BUSY_BODY = json.dumps({"detail": "server_busy"}).encode()
 TOO_MANY_BODY = json.dumps({"detail": "too_many_sessions"}).encode()
+TOO_LARGE_BODY = json.dumps({"detail": "request_too_large"}).encode()
+MAX_OFFER_BYTES = 256 * 1024  # a real connection offer is a few thousand bytes; anything near this is not one
 
 
 class SessionGate:
@@ -74,9 +76,16 @@ class SessionGate:
             if not self.busy():
                 return await self.app(scope, receive, send)
             chunks, more = [], True
+            size = 0
             while more:  # read the body so we can look at it, then hand it on unchanged
                 message = await receive()
-                chunks.append(message.get("body", b""))
+                if message.get("type") == "http.disconnect":
+                    return  # the caller left: nothing to answer
+                part = message.get("body", b"")
+                size += len(part)
+                if size > MAX_OFFER_BYTES:
+                    return await self._answer(send, 413, TOO_LARGE_BODY, b"60")  # never hold a stranger's huge body in memory
+                chunks.append(part)
                 more = message.get("more_body", False)
             body = b"".join(chunks)
             try:

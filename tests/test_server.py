@@ -190,3 +190,62 @@ def test_checking_room_codes_one_after_another_is_slowed_down():
         return out + [sent[0]["status"]]
 
     assert asyncio.run(run()) == [200, 200, 200, 429, 429, 200]
+
+
+# --- attack tests: what a stranger can send ---------------------------------------------------------------------------------
+def test_a_huge_request_to_a_full_server_is_refused_without_being_held_in_memory():
+    status, body, reached, _ = asyncio.run(_call(_gate(True), "POST", "/sessions/abc/api/offer", b"x" * (300 * 1024)))
+    assert status == 413 and not reached and json.loads(body) == {"detail": "request_too_large"}
+
+
+def test_a_huge_request_sent_in_many_chunks_is_cut_off_too():
+    sent = []
+
+    async def inner(scope, receive, send):
+        raise AssertionError("must not reach the app")
+
+    chunks = [{"type": "http.request", "body": b"x" * 65536, "more_body": True} for _ in range(10)]
+
+    async def receive():
+        return chunks.pop(0) if chunks else {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(message):
+        sent.append(message)
+
+    app = SessionGate(inner, busy=lambda: True)
+    asyncio.run(app({"type": "http", "method": "POST", "path": "/api/offer"}, receive, send))
+    assert sent[0]["status"] == 413
+
+
+def test_garbage_bodies_to_a_full_server_get_the_busy_answer_not_a_crash():
+    for body in (b"", b"not json", b"[1,2,3]", b'{"pc_id": null}', b"\xff\xfe\x00", b'"just a string"', b"null"):
+        status, _, reached, _ = asyncio.run(_call(_gate(True), "POST", "/api/offer", body))
+        assert status == 503 and not reached, body
+
+
+def test_a_caller_who_hangs_up_while_sending_does_not_crash_the_gate():
+    sent = []
+
+    async def inner(scope, receive, send):
+        raise AssertionError("must not reach the app")
+
+    async def receive():
+        return {"type": "http.disconnect"}
+
+    async def send(message):
+        sent.append(message)
+
+    app = SessionGate(inner, busy=lambda: True)
+    asyncio.run(app({"type": "http", "method": "POST", "path": "/api/offer"}, receive, send))
+    assert sent == []
+
+
+def test_odd_room_lookups_never_crash_and_never_reveal_a_room():
+    import conversation as c
+
+    hub = c.Hub()
+    hub.join("ABCD12", c.Seat(lang="en"))
+    for raw in ("", " ", "../../etc/passwd", "A" * 5000, "ab", "ABCD12;DROP", "é\u0000z", "ABCD12/", "%00", "abcd12"):
+        info = hub.info(raw)
+        assert set(info) <= {"state", "partner_lang"}
+    assert hub.info("ABCD12")["state"] == "waiting" and hub.info("ZZZZ99")["state"] == "open"
