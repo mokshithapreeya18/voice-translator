@@ -54,7 +54,7 @@ from pipecat.turns.user_turn_strategies import UserTurnStrategies, default_user_
 from pipecat.workers.runner import WorkerRunner
 
 from languages import LANGUAGES as LANGUAGE_TABLE, WHISPER_NAMES
-from conversation import SUPPORTED, Dispatcher, DropAudio, Gate, Handoff, HalfDuplex, Hub, Narrator, RoomFull, RoomGone, Seat, clean_code  # noqa: F401  (SUPPORTED is used by the tests)
+from conversation import SUPPORTED, Dispatcher, DropAudio, Gate, Handoff, HalfDuplex, Hub, Narrator, RoomFull, RoomGone, Seat, clean_code, pass_due  # noqa: F401  (SUPPORTED is used by the tests)
 from edge_tts_service import EdgeTTSService
 
 load_dotenv(override=True)
@@ -421,6 +421,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     body_mode = (getattr(runner_args, "body", None) or {}).get("mode")
     seat = Seat(lang=first_source, hears=first_target, auto=provider in AUTO_PROVIDERS and body_mode == "pair")
     seat.provider = provider
+    seat.alternate = body_mode == "solo"  # one device, tap-to-speak: the turn passes to the other card after each translation
     seat.can_detect = provider in AUTO_PROVIDERS
     seat.voice = first_target  # what the voice is built to speak
     seat.stt_lang = first_source if provider == "deepgram" else None  # what Deepgram is built to listen for
@@ -567,6 +568,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                     if seat.hears == source:
                         raise ValueError("The two languages must be different.")
                 seat.heard = None
+            seat.pass_pending = False  # a tap decides: do not pass the turn over it
             seat.headphones = bool(data.get("headphones", False))
             seat.same_room = bool(data.get("same_room", False))
             seat.lang = source
@@ -620,6 +622,18 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         await asyncio.sleep(0.5)
         await task.cancel()
 
+    async def turn_passer():
+        """One device: after a translation has been spoken, the other card gets the turn (most talk alternates). A tap on
+        a card always wins: it cancels a pending pass. The page is told which language is speaking now."""
+        await connected.wait()
+        while True:
+            await asyncio.sleep(0.1)
+            if pass_due(seat, time.monotonic()) and seat.hears:
+                seat.pass_pending = False
+                seat.lang, seat.hears = seat.hears, seat.lang
+                await HUB.sync([seat])
+                await notify({"type": "speaker", "lang": seat.lang})
+
     async def connect_watch():
         try:
             await asyncio.wait_for(connected.wait(), CONNECT_TIMEOUT_SECS)
@@ -640,7 +654,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                 logger.info(f"LOAD: busiest delay {worst * 1000:.0f} ms, app used {100 * cpu / wall:.0f}% of one processor")
                 last_cpu, last_wall, worst = time.process_time(), time.monotonic(), 0.0
 
-    timers = [asyncio.create_task(session_timer()), asyncio.create_task(connect_watch()), asyncio.create_task(load_watch())]
+    timers = [asyncio.create_task(session_timer()), asyncio.create_task(connect_watch()), asyncio.create_task(load_watch()), asyncio.create_task(turn_passer())]
     try:
         await WorkerRunner(handle_sigint=runner_args.handle_sigint).run(task)
     finally:

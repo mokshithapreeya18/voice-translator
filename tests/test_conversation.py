@@ -15,6 +15,7 @@ from pipecat.frames.frames import (  # noqa: E402
     TranscriptionFrame,
     TTSAudioRawFrame,
     TTSStartedFrame,
+    TTSStoppedFrame,
     UserStartedSpeakingFrame,
     UserStoppedSpeakingFrame,
 )
@@ -615,3 +616,40 @@ def test_which_of_the_two_languages_was_spoken_even_when_whisper_names_a_neighbo
     assert c.script_language("இது ஒரு சோதனை") == "ta"
     assert c.script_language("これはテストです") == "ja"
     assert c.script_language("Привет, как дела?") == "ru"
+
+
+def test_one_device_passes_the_turn_only_after_the_translation_has_been_spoken_and_played():
+    seat = c.Seat(lang="en", hears="hi", alternate=True)
+    assert not c.pass_due(seat, 100.0)  # nothing was said yet
+
+    async def run(frames):
+        handoff = c.Handoff(seat, c.Hub())
+        task = PipelineTask(Pipeline([handoff, Sink()]))
+        runner = asyncio.create_task(PipelineRunner(handle_sigint=False).run(task))
+        await asyncio.sleep(0.3)
+        await task.queue_frames(frames)
+        await asyncio.sleep(0.3)
+        await task.queue_frame(EndFrame())
+        await runner
+
+    from pipecat.frames.frames import LLMFullResponseEndFrame, LLMFullResponseStartFrame
+
+    # The text is still being written, or the voice is still making it: not yet
+    asyncio.run(run([LLMFullResponseStartFrame(), TTSStartedFrame(), sound()]))
+    assert seat.pass_pending is False and not c.pass_due(seat, 1e9)
+    # The voice finished, but the text is not complete: still not
+    asyncio.run(run([TTSStoppedFrame()]))
+    assert seat.pass_pending is True and seat.llm_open and not c.pass_due(seat, 1e9)
+    # Everything is finished: due only after the voice has ended and a short pause
+    asyncio.run(run([LLMFullResponseEndFrame()]))
+    assert not c.pass_due(seat, seat.playing_until + c.PASS_DELAY_SECS - 0.01)
+    assert c.pass_due(seat, seat.playing_until + c.PASS_DELAY_SECS + 0.01)
+    # A tap cancels it
+    seat.pass_pending = False
+    assert not c.pass_due(seat, 1e9)
+
+
+def test_the_turn_is_never_passed_with_two_devices_or_when_not_asked_for():
+    for seat in (c.Seat(lang="en", hears="hi"), c.Seat(lang="en", hears="hi", alternate=True, room="ROOM1")):
+        seat.pass_pending = True
+        assert not c.pass_due(seat, 1e9)

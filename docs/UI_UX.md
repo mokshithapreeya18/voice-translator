@@ -72,7 +72,9 @@ two languages chosen up front, then a conversation.
 - **Two equal cards.** Each card holds a language dropdown and, on one device, a **Tap to speak** button. Both cards have
   the same height and structure, so nothing looks uneven. The card whose turn it is lights up in its language colour and
   says "Listening…".
-- **Tap, not detect.** Whoever speaks next taps their card. The app does not guess the language, because a wrong guess
+- **The turn passes by itself.** After each translation has been played, the other card lights up. The card that has the turn says what is happening: "Listening…", "Translating…" or "Playing translation…" (the microphone is closed while the voice plays, so this tells people to wait). Before the first sentence the page says "Tap the card of whoever speaks first".
+- **Screen stays awake** during a call (Screen Wake Lock), because a locked phone screen stops the microphone. Browsers without it work as before.
+- **Tap, not detect.** Whoever speaks twice in a row taps their card. The app does not guess the language, because a wrong guess
   garbles the translation. (Automatic detection was tried and removed.) The buttons are disabled until Start is pressed.
 - **Dropdowns.** A native `<select>` opens the phone's own picker, works with a keyboard and a screen reader, and shows each
   language in its own script and in English. Only English, Hindi and Telugu are offered for now.

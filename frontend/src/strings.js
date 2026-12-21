@@ -2,6 +2,7 @@
 // they speak ("I speak"), so people who cannot read English can still use it. Anything missing falls back to English.
 // The Hindi and Telugu text should be checked by a native speaker.
 const en = {
+  translatingNow: "Translating…", playingNow: "Playing translation…", tapFirst: "Tap the card of whoever speaks first. After each translation the turn passes to the other card.",
   soloNote: "Choose the two languages and put the phone between you. Tap your language, then speak.",
   emptySolo: "Tap your language, then speak.",
   soloStep1: "Choose the two languages, press Start and allow the microphone.",
@@ -52,6 +53,7 @@ const en = {
   waitingFor: "Someone is waiting for you. They speak {them}. You will speak {me}.",
 };
 const hi = {
+  translatingNow: "अनुवाद हो रहा है…", playingNow: "अनुवाद सुनाया जा रहा है…", tapFirst: "जो पहले बोलेगा उसकी भाषा का कार्ड दबाइए। हर अनुवाद के बाद बारी अपने आप दूसरे कार्ड पर चली जाती है।",
   soloNote: "दोनों भाषाएँ चुनिए और फ़ोन अपने बीच रखिए। अपनी भाषा दबाइए, फिर बोलिए।",
   emptySolo: "अपनी भाषा दबाइए, फिर बोलिए।",
   soloStep1: "दोनों भाषाएँ चुनिए, शुरू करें दबाइए और माइक की अनुमति दीजिए।",
@@ -102,6 +104,7 @@ const hi = {
   waitingFor: "कोई आपका इंतज़ार कर रहा है। वे {them} बोलते हैं। आप {me} बोलेंगे।",
 };
 const te = {
+  translatingNow: "అనువదిస్తోంది…", playingNow: "అనువాదం వినిపిస్తోంది…", tapFirst: "ముందు ఎవరు మాట్లాడతారో వారి కార్డును నొక్కండి. ప్రతి అనువాదం తర్వాత వంతు ఆటోమేటిక్‌గా రెండో కార్డుకు వెళ్తుంది.",
   soloNote: "రెండు భాషలను ఎంచుకుని, ఫోన్‌ను మీ మధ్య ఉంచండి. మీ భాషను నొక్కి, ఆపై మాట్లాడండి.",
   emptySolo: "మీ భాషను నొక్కి, ఆపై మాట్లాడండి.",
   soloStep1: "రెండు భాషలను ఎంచుకుని, ప్రారంభించండి నొక్కి, మైక్ అనుమతి ఇవ్వండి.",

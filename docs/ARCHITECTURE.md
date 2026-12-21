@@ -167,6 +167,11 @@ shows two equal cards, one per language, each with a **Tap to speak** button. Th
   (`AutoLanguageGroqSTT.fixed`). The direction changes with every tap, and Deepgram would have to reconnect (seconds,
   audio lost) each time. Whisper sends a sentence after the pause instead of while the person talks, so it is slower than
   Deepgram; the delay for this mode has not been measured.
+- **The turn passes by itself.** Most talk alternates, so after a translation has been written, spoken and played (plus
+  0.5 s) the server swaps the two languages and tells the page (`speaker` message); the other card lights up. `Handoff`
+  tracks the text (`LLMFullResponse*`) and voice (`TTSStarted/Stopped`) so the turn never passes in the middle of a
+  translation, and `pass_due()` checks it. A tap on a card always wins: `set-languages` cancels a pending pass. If the
+  same person speaks twice in a row, they tap their card.
 - **Mic and voice.** The microphone is closed while a translation plays (`HalfDuplex`), so the app cannot translate its own
   voice. Speech during that time is not kept in this mode, because the direction would be unknown.
 - **Language detection (not used).** The server can still detect the spoken language (`mode: "pair"`, `force-language`);

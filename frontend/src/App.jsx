@@ -230,6 +230,22 @@ export default function App() {
 
   const busy = conn === "connecting";
   const live = conn === "connected";
+  // What the card that has the turn says: waiting for the translation to finish is part of taking turns.
+  const turnLabel = phase === "processing" ? t("translatingNow") : phase === "speaking" ? t("playingNow") : t("listeningNow");
+
+  // Keep the screen awake during a call: on a phone, a locked screen stops the microphone.
+  useEffect(() => {
+    if (!live || !("wakeLock" in navigator)) return undefined;
+    let lock = null;
+    let gone = false;
+    const take = async () => {
+      try { lock = await navigator.wakeLock.request("screen"); if (gone) lock.release().catch(() => {}); } catch { /* not allowed (low battery, old browser): the call still works */ }
+    };
+    const again = () => { if (document.visibilityState === "visible") take(); };
+    take();
+    document.addEventListener("visibilitychange", again);
+    return () => { gone = true; document.removeEventListener("visibilitychange", again); lock?.release().catch(() => {}); };
+  }, [live]);
 
   // What the server needs to know about the languages (and, once, the room).
   const settings = (withRoom) => {
@@ -330,7 +346,12 @@ export default function App() {
         onServerMessage: (m) => {
           if (!m || typeof m !== "object") return;
           if (m.type === "room") setRoomState(m);
-          else if (m.type === "call_end") endReason.current = m.reason === "idle" ? "idle" : "max";
+          else if (m.type === "speaker") {
+            // One device: the server passed the turn to the other card after a translation was spoken.
+            const l = langsRef.current;
+            const next = m.lang === l.source ? 0 : m.lang === l.target ? 1 : null;
+            if (next !== null && next !== l.side) { langsRef.current = { ...l, side: next }; setSide(next); }
+          } else if (m.type === "call_end") endReason.current = m.reason === "idle" ? "idle" : "max";
           else if (m.type === "saved") setSaved(m.state === "saving" || m.state === "full" ? m.state : "");
           else if (m.type === "caption") {
             setCaption(m.text);
@@ -586,7 +607,7 @@ export default function App() {
           </button>
         ))}
       </div>
-      <p className="mode-note">{inRoom ? t("roomNote") : t("soloNote")}</p>
+      <p className="mode-note">{inRoom ? t("roomNote") : live && log.length === 0 ? t("tapFirst") : t("soloNote")}</p>
 
       <section className={`sides ${inRoom ? "room" : "solo"}`} aria-label="Languages">
         <div className={`side ${!inRoom && live && side === 0 ? "active" : ""}`} data-lang={source} style={colorOf(source)}>
@@ -599,7 +620,7 @@ export default function App() {
           {!inRoom && (
             <button className="talk" aria-pressed={live && side === 0} disabled={!live} onClick={() => chooseSide(0)} title={live ? undefined : t("pressStartFirst")}>
               {MIC}
-              <span>{live && side === 0 ? t("listeningNow") : t("tapToSpeak")}</span>
+              <span>{live && side === 0 ? turnLabel : t("tapToSpeak")}</span>
             </button>
           )}
         </div>
@@ -620,7 +641,7 @@ export default function App() {
             <LangSelect label={t("theySpeak")} value={target} onPick={pickTarget} />
             <button className="talk" aria-pressed={live && side === 1} disabled={!live} onClick={() => chooseSide(1)} title={live ? undefined : t("pressStartFirst")}>
               {MIC}
-              <span>{live && side === 1 ? t("listeningNow") : t("tapToSpeak")}</span>
+              <span>{live && side === 1 ? turnLabel : t("tapToSpeak")}</span>
             </button>
           </div>
         )}

@@ -29,6 +29,7 @@ from pipecat.frames.frames import (
     StartFrame,
     TranscriptionFrame,
     TTSAudioRawFrame,
+    LLMFullResponseStartFrame,
     TTSStartedFrame,
     TTSStoppedFrame,
     TTSUpdateSettingsFrame,
@@ -42,6 +43,7 @@ from pipecat.transcriptions.language import Language
 
 CODE_LENGTH = (4, 8)
 from languages import CODES as SUPPORTED, candidates, script_of  # noqa: E402  (languages the app can speak)
+PASS_DELAY_SECS = 0.5  # one device: pass the turn this long after the translated voice has ended
 ECHO_TAIL_SECS = 0.35  # keep the microphone closed a moment after the translated voice ends
 
 # Turn-taking with two devices: whoever starts speaking first "has the floor"; the other person's microphone stays
@@ -211,6 +213,10 @@ class Seat:
     turn_target: str | None = None  # language the current sentence is being translated into
     voice: str | None = None  # language the voice was last set to
     playing_until: float = 0.0  # when the translated voice now playing to this person ends
+    alternate: bool = False  # one device, tap-to-speak: after a translation has played, the other card gets the turn
+    pass_pending: bool = False  # a translation was spoken and the turn has not been passed yet
+    tts_open: bool = False  # the voice is still producing the translation (its sentences may have gaps)
+    llm_open: bool = False  # the translation text is still being written
     room: str | None = None
     talking: bool = False  # the person is speaking right now
     injector: Injector = field(default_factory=Injector)
@@ -761,6 +767,18 @@ class HalfDuplex(FrameProcessor):
         await self.push_frame(frame, direction)
 
 
+def pass_due(seat: Seat, now: float) -> bool:
+    """One device: a translation has been spoken, is not still being made or played, and nobody tapped meanwhile."""
+    return (
+        seat.alternate
+        and seat.pass_pending
+        and not seat.tts_open
+        and not seat.llm_open
+        and seat.room is None
+        and now >= seat.playing_until + PASS_DELAY_SECS
+    )
+
+
 class Handoff(FrameProcessor):
     """After the voice. In a room, the translated voice goes to the other person's speaker instead of this
     person's own (and is dropped if nobody is there). On one device it simply continues to the speaker.
@@ -783,6 +801,16 @@ class Handoff(FrameProcessor):
         elif isinstance(frame, UserStoppedSpeakingFrame):
             self.seat.talking = False
             self._stopped_at = self._clock()
+
+        if self.seat.alternate:
+            if isinstance(frame, LLMFullResponseStartFrame):
+                self.seat.llm_open, self.seat.pass_pending = True, False
+            elif isinstance(frame, LLMFullResponseEndFrame):
+                self.seat.llm_open = False
+            elif isinstance(frame, TTSStartedFrame):
+                self.seat.tts_open, self.seat.pass_pending = True, False
+            elif isinstance(frame, TTSStoppedFrame):
+                self.seat.tts_open, self.seat.pass_pending = False, True
 
         if isinstance(frame, self.SOUND):
             listener = self.hub.partner(self.seat) if self.seat.room else None
