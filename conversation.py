@@ -147,11 +147,11 @@ class KeepDetector(SpeechDetector):
     reacts to softer and shorter speech and holds on longer, to keep the gaps between words. It is separate from the
     detector that decides who has the floor, which must not be set off by background noise."""
 
-    MIN_PEAK = 500
-    RUN = 3
-    HANG = 1.0
-    FACTOR = 2.5
-    NOISE_CAP = 1200.0
+    MIN_PEAK = 300
+    RUN = 2
+    HANG = 1.2
+    FACTOR = 2.0
+    NOISE_CAP = 800.0
 
 
 class Floor:
@@ -783,6 +783,7 @@ class HalfDuplex(FrameProcessor):
         self._credit = 0.0  # fractions of a frame owed to the replay speed
         self._kept_total = 0.0  # seconds kept during this stretch of closed microphone (for the log)
         self._over_limit = 0.0  # seconds that did not fit in the limit
+        self._seen_frames = self._seen_peak = self._seen_kept = 0  # for the MIC CLOSED log line
 
     @property
     def saved_secs(self) -> float:
@@ -808,7 +809,18 @@ class HalfDuplex(FrameProcessor):
         cancellation keeps the translated voice out of the microphone. Two devices in one room cannot do this (each
         microphone also hears the other person talking), so there nothing is kept."""
         seat = self.seat
-        speech = seat.keeper.update(frame_peak(frame.audio), now)
+        peak = frame_peak(frame.audio)
+        speech = seat.keeper.update(peak, now)
+        # Evidence for the log: what the closed microphone actually heard, so a "nothing was kept" report can be read.
+        self._seen_frames += 1
+        self._seen_peak = max(self._seen_peak, peak)
+        self._seen_kept += 1 if speech else 0
+        if self._seen_frames >= 250:
+            logger.info(
+                f"MIC CLOSED: last {self._seen_frames} frames, loudest {self._seen_peak}, background {seat.keeper.noise:.0f}, "
+                f"counted as speech {self._seen_kept}, kept so far {self._saved_secs:.1f}s"
+            )
+            self._seen_frames = self._seen_peak = self._seen_kept = 0
         if seat.same_room:
             self._recent.clear()
             return
