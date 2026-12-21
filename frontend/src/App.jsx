@@ -33,6 +33,12 @@ function LangSelect({ label, value, onPick, allow }) {
   );
 }
 
+const MIC_OFF = (
+  <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+    <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" stroke="none" />
+    <path d="M5 11a7 7 0 0 0 14 0M12 18v3M4 4l16 16" />
+  </svg>
+);
 const MIC = (
   <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
     <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" stroke="none" />
@@ -84,6 +90,7 @@ function explain(e) {
     return tr(uiLang, "noMic");
   if (/room_gone/i.test(msg)) return "This conversation has ended or the link is old. Ask for a new link, or start your own conversation.";
   if (/room_full/i.test(msg)) return "This conversation already has two people. Ask for a new code.";
+  if (/engine_mismatch/i.test(msg)) return "This conversation uses the other engine, chosen by the person who started it. Press Join again.";
   if (/room code is not valid/i.test(msg)) return "That code is not valid. Use 4 to 8 letters or numbers.";
   if (/restart_needed/i.test(msg))
     return "That language needs a new call. Press Stop, choose the language and press Start again.";
@@ -158,7 +165,7 @@ export default function App() {
   }); // how long to wait when the speaker pauses: 0 short, 1 normal, 2 long. People speak at very different speeds.
   const [engine, setEngine] = useState(() => {
     if (import.meta.env.DEV && new URLSearchParams(window.location.search).get("engine") === "direct") return "direct"; // development preview only
-    try { return localStorage.getItem("engine") === "direct" ? "direct" : "standard"; } catch { return "standard"; }
+    return "standard"; // never remembered: every visit starts with Cascading, and speech-to-speech only runs if it is tapped this time
   }); // "standard": recogniser + translator + voice. "direct": one speech-to-speech model.
   const [notice, setNotice] = useState(() =>
     import.meta.env.DEV && new URLSearchParams(window.location.search).get("notice") ? tr("en", "directFailed_limit") : ""
@@ -195,6 +202,8 @@ export default function App() {
   const captionTimer = useRef(null);
   const hadPartner = useRef(false);
   const presetFor = useRef("");
+  const engineSwitched = useRef(false); // the engine was already changed once to follow the room's creator
+  const engineFailed = useRef(false); // Speech-to-speech stopped working in this call: a reconnect says so, so the room can carry on with Cascading
   const createRef = useRef(false); // true only for the person who starts a conversation; joining never creates a room
   const linkCode = useRef(urlRoom()); // the code this page was opened with (an invite); a host starts without one
 
@@ -304,6 +313,8 @@ export default function App() {
   const live = conn === "connected";
   // What the server really runs (it falls back to Standard when Direct voice is not set up there).
   const directOn = (live ? roomState?.engine ?? engine : engine) === "direct";
+  // A visitor (a link or a code) never chooses the engine: the person who created the room did.
+  const engineLocked = inRoom && ((!live && invite?.state === "waiting" && !!invite.engine) || (live && !createRef.current));
   // What the card that has the turn says: waiting for the translation to finish is part of taking turns.
   const turnLabel = phase === "processing" ? t("translatingNow") : phase === "speaking" ? t("playingNow") : t("listeningNow");
 
@@ -325,7 +336,7 @@ export default function App() {
   const settings = (withRoom) => {
     const l = langsRef.current;
     if (modeRef.current === "room") {
-      return { source: l.source, patience: l.patience, headphones: false, same_room: l.sameRoom, client_id: TAB_ID, since: lastN.current, ...(withRoom ? { room: roomRef.current, create: createRef.current } : {}) };
+      return { source: l.source, patience: l.patience, headphones: false, same_room: l.sameRoom, client_id: TAB_ID, since: lastN.current, ...(withRoom ? { room: roomRef.current, create: createRef.current, ...(engineFailed.current ? { engine_failed: true } : {}) } : {}) };
     }
     const [from, to] = speakingPair(l);
     return { source: from, target: to, patience: l.patience, auto: false, headphones: false };
@@ -386,7 +397,7 @@ export default function App() {
   }, []);
 
   const connect = useCallback(async (isRetry = false) => {
-    if (isRetry !== true) { retries.current = 0; setRetrying(0); resumeRef.current = null; lastN.current = 0; }
+    if (isRetry !== true) { retries.current = 0; setRetrying(0); resumeRef.current = null; lastN.current = 0; engineFailed.current = false; engineSwitched.current = false; }
     setError(null);
     setConn("connecting");
     endedByUser.current = false;
@@ -443,6 +454,19 @@ export default function App() {
             setRetrying(0);
             continueUnfinished(client);
           }).catch((e) => {
+            // The room's creator chose the other engine (this page did not know yet): switch to theirs and join again.
+            const mismatch = /engine_mismatch:(standard|direct)/.exec(String(e?.message ?? e?.data?.error ?? e?.data?.message ?? JSON.stringify(e ?? "")));
+            if (mismatch && !engineSwitched.current) {
+              engineSwitched.current = true; // once: a second refusal is shown as an error instead of looping
+              engineRef.current = mismatch[1];
+              setEngine(mismatch[1]);
+              setNotice(tr(uiLang, "engineSwitched", { engine: tr(uiLang, mismatch[1] === "direct" ? "engineDirect" : "engineStandard") }));
+              endedByUser.current = true; // a planned restart, not a dropped connection
+              client.disconnect().catch(() => {});
+              clearTimeout(retryTimer.current);
+              retryTimer.current = setTimeout(() => connectRef.current?.(true), 600);
+              return;
+            }
             setError(explain(e));
             endedByUser.current = true;
             client.disconnect().catch(() => {});
@@ -468,6 +492,7 @@ export default function App() {
             setNotice(tr(uiLang, `directFailed_${why}`));
             engineRef.current = "standard";
             setEngine("standard");
+            engineFailed.current = true;
             endedByUser.current = true; // this is a planned restart, not a dropped connection
             client.disconnect().catch(() => {});
             clearTimeout(retryTimer.current);
@@ -482,7 +507,7 @@ export default function App() {
             dispatch({ type: "dropHalf", who: "peer" });
             setDropped((d) => [...d.slice(-2), { id: ++idRef.current, text: "", kind: "peercut" }]);
           } else if (m.type === "peer_link") setPeerLink(m.state === "bad" ? "bad" : "good");
-          else if (m.type === "dropped") { if (m.reason === "cut") dispatch({ type: "dropHalf", who: "me" }); if (typeof m.text === "string" && m.text) setDropped((d) => [...d.slice(-2), { id: ++idRef.current, text: m.text.slice(0, 300), kind: m.reason === "alone" ? "alone" : m.reason === "cut" ? "repeat" : "echo" }]); }
+          else if (m.type === "dropped") { if (m.reason === "cut") dispatch({ type: "dropHalf", who: "me" }); if (typeof m.text === "string" && m.text) setDropped((d) => [...d.slice(-2), { id: ++idRef.current, text: m.text.slice(0, 300), kind: m.reason === "cut" ? "repeat" : "echo" }]); }
           else if (m.type === "saved") { setSaved(m.state === "saving" || m.state === "full" ? m.state : ""); if (Number(m.max) > 0) setSavedMax(Number(m.max)); }
           else if (m.type === "caption") {
             setCaption(m.text);
@@ -571,7 +596,15 @@ export default function App() {
 
   // One device: the person taps the card of whoever speaks next. Applies from the next sentence.
   const chooseSide = (i) => {
-    if (!live || i === side) return;
+    if (!live) {
+      // Before the call: tapping a microphone starts it, with that side as the first speaker.
+      if (busy) return;
+      langsRef.current = { ...langsRef.current, side: i };
+      setSide(i);
+      connect();
+      return;
+    }
+    if (i === side) return;
     langsRef.current = { ...langsRef.current, side: i };
     setSide(i);
     send();
@@ -612,7 +645,6 @@ export default function App() {
     engineRef.current = value;
     setEngine(value);
     setNotice("");
-    try { localStorage.setItem("engine", value); } catch { /* private mode: it just is not remembered */ }
   };
   const toggleSameRoom = (on) => {
     langsRef.current = { ...langsRef.current, sameRoom: on };
@@ -620,6 +652,7 @@ export default function App() {
     send();
   };
 
+  const startFromRoom = () => (["full", "open", "invalid"].includes(invite?.state) && urlRoom() ? startRoom("") : startRoom(linkCode.current || ""));
   const pickMode = (m) => {
     if (live || busy || m === mode) return;
     setMode(m);
@@ -672,6 +705,11 @@ export default function App() {
       .then((info) => {
         if (!info || typeof info.state !== "string") return;
         setInvite(info);
+        if (info.state === "waiting" && (info.engine === "standard" || info.engine === "direct")) {
+          engineRef.current = info.engine; // the creator chose: a visitor follows
+          setEngine(info.engine);
+          setNotice("");
+        }
         // Someone is waiting: the joiner speaks the other language, unless they already chose one.
         const theirs = info.partner_lang || urlFrom();
         if (info.state === "waiting" && theirs && presetFor.current !== wantedCode) {
@@ -737,7 +775,7 @@ export default function App() {
       : phase === "speaking" ? hearing : speaking;
 
   return (
-    <main className="app">
+    <main className={`app ${live ? "is-live" : ""}`}>
       <div className="turnbar" data-state={barState} data-lang={barLang || ""} aria-hidden="true" />
       <header className="top">
         <h1>{t("title")}</h1>
@@ -755,6 +793,8 @@ export default function App() {
         </p>
       )}
 
+      {!live && (
+      <>
       <div className="modes" role="group" aria-label="How you use it">
         {[["solo", t("solo")], ["room", t("room")]].map(([m, label]) => (
           <button key={m} className={mode === m ? "on" : ""} aria-pressed={mode === m} onClick={() => pickMode(m)} disabled={live || busy}>
@@ -767,12 +807,23 @@ export default function App() {
       <div className="engine" role="radiogroup" aria-label={t("engineLabel")}>
         <span>{t("engineLabel")}</span>
         {[["standard", t("engineStandard")], ["direct", t("engineDirect")]].map(([value, label]) => (
-          <button key={value} role="radio" aria-checked={engine === value} className={engine === value ? "on" : ""} onClick={() => chooseEngine(value)} disabled={live || busy}>
+          <button key={value} role="radio" aria-checked={engine === value} className={engine === value ? "on" : ""} onClick={() => chooseEngine(value)} disabled={live || busy || engineLocked}>
             {label}
           </button>
         ))}
       </div>
-      {!live && <p className="engine-note">{engine === "direct" ? t("engineDirectNote") : t("engineStandardNote")}</p>}
+      {engineLocked && (
+        <p className="engine-lock" role="status">{t("engineLocked", { engine: engine === "direct" ? t("engineDirect") : t("engineStandard") })}</p>
+      )}
+      {!live && inRoom && !engineLocked && <p className="engine-lock" role="status">{t("engineCreator")}</p>}
+      {!live && (
+        <details className="engine-note">
+          <summary>{t("engineHow")}</summary>
+          {engine === "direct" ? t("engineDirectNote") : t("engineStandardNote")}
+        </details>
+      )}
+      </>
+      )}
       {live && saved && <p className="note kept" role="status" aria-live="polite">{saved === "full" ? t("keptFull", { s: savedMax }) : t(inRoom ? "keptSavingRoom" : "keptSavingSolo", { s: savedMax })}</p>}
       {live && (
         <p className="engine-live" data-engine={directOn ? "direct" : "standard"}>
@@ -787,7 +838,40 @@ export default function App() {
         </p>
       )}
 
+      {inRoom && live && roomState?.partner && (
+        <div className={`speakbar ${floor}`} role="status" aria-live="assertive" data-state={floor}>
+          <span className="eq" aria-hidden="true"><i /><i /><i /><i /><i /></span>
+          <div>
+            <strong>{t({ you: "sbYou", you_wait: "sbYouWait", them: "sbThem", them_wait: "sbThemWait" }[floor] || "sbFree")}</strong>
+            <small>{t({ you: "floorYou", you_wait: "floorYouWait", them: "floorThem", them_wait: "floorThemWait" }[floor] || "floorFree")}</small>
+            {floor === "them" && caption && <em className="caption-line">{t("theySaying", { text: caption })}</em>}
+          </div>
+        </div>
+      )}
+      {inRoom && live && (
+        <section className="roombox" aria-label="Conversation code">
+          <div>
+            <span>{t("code")}</span> <b className="code">{room}</b>
+          </div>
+          <button onClick={() => copy("link", inviteLink(room, source))}>{copied === "link" ? t("copied") : t("copyLink")}</button>
+          <button onClick={share}>{t("share")}</button>
+          <p aria-live="polite">{partnerLine}</p>
+          {roomState?.partner && roomState.partner_engine && (
+            <p className="engine-pair">
+              {t("engineRunning")}: <b>{roomState.engine === "direct" ? t("engineDirect") : t("engineStandard")}</b> ({t("enginesYou")}) · <b>{roomState.partner_engine === "direct" ? t("engineDirect") : t("engineStandard")}</b> ({t("enginesThem")})
+            </p>
+          )}
+          {roomState?.partner && peerLink === "bad" && <p className="warn" role="status">{t("peerLinkBad")}</p>}
+          {leftNote && !roomState?.partner && <p className="warn">The other person disconnected. They may be reconnecting; the call continues by itself when they are back. Otherwise share the link again.</p>}
+          {roomState?.problem === "same" && (
+            <p className="warn">You both speak {name(source)}. One of you needs to choose another language.</p>
+          )}
+        </section>
+      )}
       <section className={`sides ${inRoom ? "room" : "solo"}`} aria-label="Languages">
+        {!inRoom && (
+          <button type="button" className="swap" onClick={() => apply(target, source)} aria-label={t("swapLangs")} title={t("swapLangs")}>⇄</button>
+        )}
         <div className={`side ${!inRoom && !directOn && live && side === 0 ? "active" : ""}`} data-lang={source} style={colorOf(source)}>
           <LangSelect
             label={t("iSpeak")}
@@ -796,12 +880,17 @@ export default function App() {
             allow={inRoom && live && !directOn ? (l) => l.live === startedLive.current : null}
           />
           {!inRoom && !directOn && (
-            <button className="talk" aria-pressed={live && side === 0} disabled={!live} onClick={() => chooseSide(0)} title={live ? undefined : t("pressStartFirst")}>
+            <button className="talk" aria-pressed={live && side === 0} disabled={busy} onClick={() => chooseSide(0)}>
               {MIC}
               <span>{live && side === 0 ? turnLabel : t("tapToSpeak")}</span>
             </button>
           )}
-          {!inRoom && directOn && <p className="hears" data-on={live}>{MIC}<span>{live ? (phase === "speaking" ? t("directSpeaking") : t("directListening")) : t("directIdle")}</span></p>}
+          {inRoom && !live && (
+            <button className="talk" disabled={busy} onClick={startFromRoom}>{MIC}<span>{t("tapToSpeak")}</span></button>
+          )}
+          {!inRoom && directOn && (live
+            ? <p className="hears" data-on="true">{MIC}<span>{phase === "speaking" ? t("directSpeaking") : t("directListening")}</span></p>
+            : <button className="talk" disabled={busy} onClick={() => connect()}>{MIC}<span>{t("tapToSpeak")}</span></button>)}
         </div>
         {inRoom ? (
           <div className="side" data-lang={peerLang || ""} style={colorOf(peerLang)}>
@@ -821,7 +910,7 @@ export default function App() {
             {directOn ? (
               <p className="hears" data-on={live}>{MIC}<span>{live ? (phase === "speaking" ? t("directSpeaking") : t("directListening")) : t("directIdle")}</span></p>
             ) : (
-              <button className="talk" aria-pressed={live && side === 1} disabled={!live} onClick={() => chooseSide(1)} title={live ? undefined : t("pressStartFirst")}>
+              <button className="talk" aria-pressed={live && side === 1} disabled={busy} onClick={() => chooseSide(1)}>
                 {MIC}
                 <span>{live && side === 1 ? turnLabel : t("tapToSpeak")}</span>
               </button>
@@ -830,6 +919,9 @@ export default function App() {
         )}
       </section>
 
+      {live ? (
+        <details className="more patience-more">
+          <summary>{t("patienceLabel")}</summary>
       <div className="patience" role="radiogroup" aria-label={t("patienceLabel")}>
         <span>{t("patienceLabel")}</span>
         {(directOn ? [0, 1, 2] : [0, 1, 2, 3]).map((level) => (
@@ -838,6 +930,19 @@ export default function App() {
           </button>
         ))}
       </div>
+
+        </details>
+      ) : (
+      <div className="patience" role="radiogroup" aria-label={t("patienceLabel")}>
+        <span>{t("patienceLabel")}</span>
+        {(directOn ? [0, 1, 2] : [0, 1, 2, 3]).map((level) => (
+          <button key={level} role="radio" aria-checked={patience === level} className={patience === level ? "on" : ""} onClick={() => choosePatience(level)}>
+            {t(`patience${level}`)}
+          </button>
+        ))}
+      </div>
+
+      )}
 
       {live && patience === 3 && !directOn && (
         <button type="button" className="done-btn" onClick={() => clientRef.current?.sendClientMessage("end-turn", {})}>
@@ -857,27 +962,7 @@ export default function App() {
         </div>
       )}
 
-      {inRoom && live && (
-        <section className="roombox" aria-label="Conversation code">
-          <div>
-            <span>{t("code")}</span> <b className="code">{room}</b>
-          </div>
-          <button onClick={() => copy("link", inviteLink(room, source))}>{copied === "link" ? t("copied") : t("copyLink")}</button>
-          <button onClick={share}>{t("share")}</button>
-          <p aria-live="polite">{partnerLine}</p>
-          {roomState?.partner && (
-            <p className={`floor ${floor}`} aria-live="polite">
-              {t({ you: "floorYou", you_wait: "floorYouWait", them: "floorThem", them_wait: "floorThemWait" }[floor] || "floorFree")}
-            </p>
-          )}
-          {roomState?.partner && floor === "them" && caption && <p className="caption">{t("theySaying", { text: caption })}</p>}
-          {roomState?.partner && peerLink === "bad" && <p className="warn" role="status">{t("peerLinkBad")}</p>}
-          {leftNote && !roomState?.partner && <p className="warn">The other person disconnected. They may be reconnecting; the call continues by itself when they are back. Otherwise share the link again.</p>}
-          {roomState?.problem === "same" && (
-            <p className="warn">You both speak {name(source)}. One of you needs to choose another language.</p>
-          )}
-        </section>
-      )}
+
 
       {soundBlocked && live && (
         <p className="error" role="alert">
@@ -953,7 +1038,7 @@ export default function App() {
           )}
           {dropped.map((d) => (
             <p key={d.id} className="dropped" role="status">
-              {t(d.kind === "lost" ? "resumeLost" : d.kind === "repeat" ? "resumeRepeat" : d.kind === "peercut" ? "peerCut" : d.kind === "alone" ? "droppedAlone" : "droppedEcho", { text: d.text })}
+              {t(d.kind === "lost" ? "resumeLost" : d.kind === "repeat" ? "resumeRepeat" : d.kind === "peercut" ? "peerCut" : "droppedEcho", { text: d.text })}
               <button type="button" onClick={() => setDropped((list) => list.filter((x) => x.id !== d.id))} aria-label={t("dismiss")}>×</button>
             </p>
           ))}
@@ -968,39 +1053,9 @@ export default function App() {
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      <p className="build-stamp">Page version: 21 Dec 2026, update O (drop the last sentence)</p>
-      <footer className="controls">
-        {!live ? (
-          inRoom ? (
-            <>
-              {invite?.state === "waiting" && (
-                <p className="invite" aria-live="polite">
-                  {t("waitingFor", { them: name(invite.partner_lang), me: name(source) })}
-                </p>
-              )}
-              {invite?.state === "open" && urlRoom() && (
-                <p className="warn" role="alert">This link has expired: that conversation has ended. Ask for a new link, or start your own below.</p>
-              )}
-              {invite?.state === "full" && (
-                <p className="warn" role="alert">This conversation already has two people. Start a new one below.</p>
-              )}
-              {invite?.state === "invalid" && urlRoom() && (
-                <p className="warn" role="alert">This link is not valid. Check it or start a new conversation.</p>
-              )}
-              <button
-                className="start"
-                onClick={() => (["full", "open", "invalid"].includes(invite?.state) && urlRoom() ? startRoom("") : startRoom(linkCode.current || ""))}
-                disabled={busy}
-              >
-                {busy
-                  ? t("connectingLong")
-                  : invite?.state === "waiting" || (linkCode.current && !invite)
-                    ? t("join")
-                    : ["full", "open", "invalid"].includes(invite?.state) && urlRoom()
-                      ? t("startNew")
-                      : t("startRoom")}
-              </button>
-              <div className="join">
+      <p className="build-stamp">Page version: 21 Dec 2026, update U (waiting in a room is not cut off, stricter server checks)</p>
+      {!live && inRoom && (
+        <div className="join">
                 <input
                   value={codeInput}
                   onChange={(e) => setCodeInput(cleanCode(e.target.value))}
@@ -1011,20 +1066,8 @@ export default function App() {
                 />
                 <button onClick={joinWithCode} disabled={busy}>Join</button>
               </div>
-            </>
-          ) : (
-            <button className="start" onClick={connect} disabled={busy}>
-              {busy ? t("connectingLong") : t("startSolo")}
-            </button>
-          )
-        ) : (
-          <>
-            <button className={`mic ${micOn ? "" : "off"}`} onClick={toggleMic}>
-              {micOn ? t("mute") : t("unmute")}
-            </button>
-            <button className="end" onClick={disconnect}>{t("end")}</button>
-          </>
-        )}
+      )}
+      <div className="measure-wrap">
         <div className="measure">
           {med == null ? (
             <span>{t("measureNone")}</span>
@@ -1044,6 +1087,57 @@ export default function App() {
               : "Delay is measured on the server: from the moment you stopped speaking (including the short wait to be sure you finished) to the moment the translated voice leaves it. Network time is not included."}
           </p>
         )}
+      </div>
+      <footer className="controls">
+        <div className="actions">
+        {!live ? (
+          inRoom ? (
+            <>
+              {invite?.state === "waiting" && (
+                <p className="invite" aria-live="polite">
+                  {t("waitingFor", { them: name(invite.partner_lang), me: name(source) })}
+                </p>
+              )}
+              {invite?.state === "open" && urlRoom() && (
+                <p className="warn" role="alert">This link has expired: that conversation has ended. Ask for a new link, or start your own below.</p>
+              )}
+              {invite?.state === "full" && (
+                <p className="warn" role="alert">This conversation already has two people. Start a new one below.</p>
+              )}
+              {invite?.state === "invalid" && urlRoom() && (
+                <p className="warn" role="alert">This link is not valid. Check it or start a new conversation.</p>
+              )}
+              <button
+                className="start"
+                onClick={startFromRoom}
+                disabled={busy}
+              >
+                {busy
+                  ? t("connectingLong")
+                  : invite?.state === "waiting" || (linkCode.current && !invite)
+                    ? t("join")
+                    : ["full", "open", "invalid"].includes(invite?.state) && urlRoom()
+                      ? t("startNew")
+                      : t("startRoom")}
+                {!busy && <span className="start-engine">{engine === "direct" ? t("engineDirect") : t("engineStandard")}</span>}
+              </button>
+            </>
+          ) : (
+            <button className="start" onClick={connect} disabled={busy}>
+              {busy ? t("connectingLong") : t("startSolo")}
+              {!busy && <span className="start-engine">{engine === "direct" ? t("engineDirect") : t("engineStandard")}</span>}
+            </button>
+          )
+        ) : (
+          <>
+            <button className={`mic ${micOn ? "" : "off"}`} onClick={toggleMic} aria-pressed={!micOn}>
+              {micOn ? MIC : MIC_OFF}
+              <span>{micOn ? t("micOn") : t("micOff")}</span>
+            </button>
+            <button className="end" onClick={disconnect}>{t("end")}</button>
+          </>
+        )}
+        </div>
       </footer>
 
       <audio ref={audioRef} autoPlay onPause={onVoicePaused} />

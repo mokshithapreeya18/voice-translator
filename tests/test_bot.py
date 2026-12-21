@@ -527,3 +527,11 @@ def test_a_sentence_sent_again_after_a_reconnect_is_translated_like_spoken_words
         return seen
 
     assert "LLMContextFrame" in asyncio.run(run())
+
+
+def test_waiting_alone_in_a_room_is_not_cut_off_after_five_minutes():
+    import bot as b
+
+    assert b.idle_limit(in_room=True, has_partner=False) >= 1800   # the other person may take a while to arrive
+    assert b.idle_limit(in_room=True, has_partner=True) == b.IDLE_END_SECS
+    assert b.idle_limit(in_room=False, has_partner=False) == b.IDLE_END_SECS  # one device keeps the normal rule

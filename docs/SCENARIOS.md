@@ -121,3 +121,34 @@ Real interpreters wait for a thought to finish, and when a speaker pauses mid-th
 3. **"I'll tap Done" mode** (fourth choice next to Short / Normal / Long, cascading only). Nothing is sent on a pause: the person taps **Done** and everything said is translated at once, in one device and in a room. If they forget, it is sent after 20 s. This is the walkie-talkie "over" that real interpreter booths and push-to-talk apps use, and it cannot cut a thought. Speech-to-speech has no turns, so it does not offer it.
 
 **Final rule on dropped connections (update O):** whatever the person said last that has not been translated yet is dropped, wherever it had got to, and they are asked to say it again ("Your connection dropped while you were saying: ... Please say the whole sentence again."). Nothing is re-sent automatically. A sentence whose translation had already arrived is left alone, so it is never said twice. This replaces the automatic "translate it again" step.
+
+## Alone in a room, and who is speaking (Built; update P; simulated, not tried with real speakers)
+| Situation | What happens |
+|---|---|
+| Only one person is in the room | Their microphone is closed on the server: only silence reaches speech recognition. Nothing is heard, recorded, kept, shown or translated. The page says so. When the other person joins they see no earlier speech, and the person who waited does not get anything "sent later". |
+| The other person leaves in the middle of a sentence | What was half heard is forgotten at once. Late words that arrive afterwards are ignored. |
+| Both people started to talk at the same time before either knew | The floor goes to whoever the sound detector heard first; the other one's speech is kept (up to 60 s) and translated right after, as before. |
+| The other person is speaking | A banner stays at the top of the page: "The other person is speaking" with moving bars. It comes from the sound detector, so it also appears for Hindi and Telugu, where the recogniser sends no partial words. Live words are shown under it when the recogniser does send them. |
+| Their sentence is being recognised, translated or played | The banner says "Translating what they said" (striped). It never goes back to "free" while any part is still in flight, even when that takes longer than the floor timer. |
+| You talk while they are talking, or while their translation plays | Nothing stops. What you say is kept and translated right after (up to 60 s). |
+| Chat | Not built (dropped on purpose: too much). |
+| Hearing the speaker's own voice in their language too | Not built. It would need a second audio path per person (mixing and resampling, extra CPU on a 0.1 CPU server) and would make the translation harder to follow, since two voices would overlap. The banner and the translated voice are the signs instead. |
+
+## Which engine does a room use? (Built; update Q; tested with simulated rooms and a mocked page, not with real speakers or a real Gemini key)
+
+**Rule:** the person who creates the room chooses the engine (Cascading or Speech-to-speech). Everybody who joins with the link or a code uses the same one. The visitor sees it already chosen, with the text "Chosen by the person who started this conversation", and the buttons are locked.
+
+Why: each person's microphone runs through its own pipeline, built when the call starts. A visitor who chose the other engine would run a different pipeline from the creator, which is confusing and hard to explain ("who is using what?"). One choice per room removes the question.
+
+| Case | What happens |
+|---|---|
+| Creator picks Speech-to-speech, visitor opens the link | The page asks the server (`/room/CODE`) before Join, adopts the creator's engine and locks the buttons. |
+| The visitor presses Join before that answer arrives | The server refuses the join with `engine_mismatch:<engine>`; the page switches to that engine by itself, says so, and joins again (once; a second refusal is shown as an error, so there is no loop). |
+| A visitor tries to force the other engine (an old page, a hand-made request) | The server enforces the rule; the page cannot override it. |
+| Speech-to-speech stops working (key refused, free limit reached, model or region) | The room carries on with Cascading: the server records Cascading as the room's engine, so the person who reconnects is not turned away. A visitor whose Speech-to-speech failed is let in with Cascading only when the page says so (`engine_failed`); the flag never lets anyone switch to Speech-to-speech. |
+| The creator leaves and a third person arrives | The room keeps the engine that was chosen until it is empty; then it is forgotten and the next creator chooses. |
+| One device (no room) | Unchanged: the person chooses. |
+
+What the invite check reveals: besides the state and the other person's language, it now also says which engine the room uses, and only for a code that is in use.
+
+Not tested: a real room with a real Gemini key. Both engines are covered by simulated tests; Cascading has been run live on two devices (update O).

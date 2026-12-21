@@ -10,6 +10,7 @@ from collections import defaultdict, deque
 BUSY_BODY = json.dumps({"detail": "server_busy"}).encode()
 TOO_MANY_BODY = json.dumps({"detail": "too_many_sessions"}).encode()
 TOO_LARGE_BODY = json.dumps({"detail": "request_too_large"}).encode()
+MAX_START_BYTES = 64 * 1024  # the page sends a few hundred bytes to /start; the server keeps what it receives, so a stranger cannot make it keep megabytes
 MAX_OFFER_BYTES = 256 * 1024  # a real connection offer is a few thousand bytes; anything near this is not one
 
 
@@ -31,9 +32,13 @@ class SessionGate:
     @staticmethod
     def _who(scope) -> str:
         """The caller's address. Behind the host's proxy the last X-Forwarded-For entry is the one the proxy added."""
-        for name, value in scope.get("headers", []):
-            if name == b"x-forwarded-for" and value.strip():
-                return value.decode("latin-1").split(",")[-1].strip()
+        headers = dict(scope.get("headers", []))
+        real = headers.get(b"cf-connecting-ip", b"").strip()  # set by Cloudflare (the tunnel); a caller cannot choose it
+        if real:
+            return real.decode("latin-1")
+        value = headers.get(b"x-forwarded-for", b"").strip()
+        if value:
+            return value.decode("latin-1").split(",")[-1].strip()
         client = scope.get("client")
         return client[0] if client else "unknown"
 
@@ -66,6 +71,9 @@ class SessionGate:
             return await self.app(scope, receive, send)
         path = scope["path"].rstrip("/")
         if path.endswith("/start"):
+            declared = dict(scope.get("headers", [])).get(b"content-length", b"0")
+            if declared.isdigit() and int(declared) > MAX_START_BYTES:
+                return await self._answer(send, 413, TOO_LARGE_BODY, b"60")
             if self.busy():
                 refuse = True
             elif self._too_many(scope):

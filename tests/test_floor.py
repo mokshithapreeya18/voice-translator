@@ -16,6 +16,7 @@ from pipecat.frames.frames import (  # noqa: E402
     TranscriptionFrame,
     TTSAudioRawFrame,
     TTSStartedFrame,
+    TTSStoppedFrame,
     UserStartedSpeakingFrame,
     UserStoppedSpeakingFrame,
 )
@@ -349,11 +350,12 @@ def test_handoff_keeps_the_floor_until_the_voice_has_played():
         pcm = array.array("h", [1000] * 16000).tobytes()  # one second of voice at 16 kHz
         await handoff.process_frame(TTSStartedFrame(), None)
         await handoff.process_frame(TTSAudioRawFrame(audio=pcm, sample_rate=16000, num_channels=1), None)
+        await handoff.process_frame(TTSStoppedFrame(), None)  # the voice is generated; what is left is playing at the listener
         return hub, clock, a, b
 
     hub, clock, a, b = asyncio.run(run())
-    assert hub.floor_view(b, clock() + 1.0) == "them_wait"  # their translation is still playing for me
-    assert hub.floor_view(a, clock() + 1.0) == "you_wait"  # and the speaker is told it is being played for them
+    assert hub.floor_view(b, clock() + 0.5) == "them_wait"  # their translation is still playing for me
+    assert hub.floor_view(a, clock() + 0.5) == "you_wait"  # and the speaker is told it is being played for them
     assert hub.floor_view(b, clock() + 1.0 + c.ECHO_TAIL_SECS + 0.1) == "free"  # done, with the echo tail
 
 
@@ -386,7 +388,7 @@ def test_what_a_visitor_with_a_code_would_find():
     assert hub.info("abcd23") == {"state": "open", "partner_lang": None}
     a, b, third = c.Seat(lang="te"), c.Seat(lang="en"), c.Seat(lang="hi")
     hub.join("ABCD23", a)
-    assert hub.info("abcd23") == {"state": "waiting", "partner_lang": "te"}
+    assert hub.info("abcd23") == {"state": "waiting", "partner_lang": "te", "engine": "standard"}
     hub.join("ABCD23", b)
     assert hub.info(" abcd-23 ")["state"] == "full"
     hub.leave(b)
@@ -1003,32 +1005,14 @@ def test_the_journal_stays_small():
     assert len(hub.journal["ROOM1"]["items"]) == c.JOURNAL_KEEP
 
 
-def test_a_sentence_spoken_while_the_other_person_is_gone_is_translated_when_they_are_back():
-    clock, hub, a, b, got = _room_with_pages()
-    sent = []
-
-    async def resend(text):
-        sent.append(text)
-
-    a.resend = resend
-    a.unsent = ["I will be late"]
-    hub.leave(b)
-    asyncio.run(hub.deliver_unsent([a]))
-    assert sent == [] and a.unsent == ["I will be late"]  # nobody there yet: it waits
-    b2 = c.Seat(lang="hi")
-    b2.client_id = "tab-b"
-    hub.join("ROOM1", b2, create=False)
-    asyncio.run(hub.deliver_unsent([a]))
-    assert sent == ["I will be late"] and a.unsent == []
-
-
-def test_a_sentence_that_cannot_be_translated_because_nobody_is_there_is_kept_and_the_speaker_told():
+def test_alone_in_a_room_nothing_is_kept_for_later():
     from pipecat.processors.aggregators.llm_context import LLMContext
     from pipecat.processors.aggregators.llm_response_universal import LLMContextFrame
 
     clock, hub, a, b, got = _room_with_pages()
     hub.leave(b)  # the partner is gone, the speaker does not know yet
     a.said = ["I will be late"]
+    a.spoken = ["I will be late"]
     gate = c.Gate(a, hub)
 
     async def keep(f, direction=None):
@@ -1036,8 +1020,57 @@ def test_a_sentence_that_cannot_be_translated_because_nobody_is_there_is_kept_an
 
     gate.push_frame = keep
     asyncio.run(gate.process_frame(LLMContextFrame(LLMContext()), None))
-    assert a.unsent == ["I will be late"] and a.said == []
-    assert any(m.get("type") == "dropped" and m.get("reason") == "alone" and "late" in m["text"] for m in got[a])
+    assert a.said == [] and a.spoken == []
+    assert not any(m.get("type") == "dropped" for m in got[a])  # nothing is promised for later: nothing was kept
+    assert not hasattr(a, "unsent")
+
+
+def test_alone_in_a_room_the_microphone_is_closed_and_nothing_is_heard_or_kept():
+    clock, hub, a, b, got = _room_with_pages()
+    hub.leave(b)
+    ga = gate_for(a, hub, clock)
+    a.spoken, a.said = ["half a sentence"], ["half a sentence"]
+
+    async def run():
+        await speak(ga, clock, 40)  # loud speech, nobody there
+        return passed(ga)
+
+    out = asyncio.run(run())
+    assert out == 0  # only silence reaches the speech recogniser
+    assert ga.saved_secs == 0.0 and a.spoken == [] and a.said == []
+    assert hub.floor_view(a, clock()) == "free"
+    assert hub.floor(a).current(clock()) is None  # speaking alone claims nothing
+
+
+def test_words_that_arrive_late_while_alone_are_ignored():
+    clock, hub, a, b, got = _room_with_pages()
+    hub.leave(b)
+    n = c.Narrator(a, hub, "original")
+
+    async def keep(f, direction=None):
+        pass
+
+    n.push_frame = keep
+    asyncio.run(n.process_frame(TranscriptionFrame(text="hello there", user_id="u", timestamp="t"), None))
+    assert a.spoken == [] and a.said == [] and not any(m.get("type") == "original" for m in got[a])
+
+
+def test_the_page_state_is_never_free_while_a_sentence_is_still_in_flight():
+    clock, hub, a, b, got = _room_with_pages()
+    now = clock()
+    hub.floor(a).claim(a, now, 3.0)  # a spoke; the floor timer is 3 s
+    c.set_stage(a, "translating", now)  # a slow recogniser plus translation: still going after the timer ran out
+    later = now + 8.0
+    assert hub.floor(a).current(later) is None  # the floor timer expired...
+    c.set_stage(a, "translating", later - 1.0)
+    assert hub.floor_view(a, later) == "you_wait" and hub.floor_view(b, later) == "them_wait"  # ...but the signs still agree
+
+
+def test_the_listener_is_shown_that_the_other_person_speaks_from_the_sound_alone():
+    clock, hub, a, b, got = _room_with_pages()
+    now = clock()
+    a.speech_at = now  # the sound detector heard speech; no words recognised yet (Whisper sends none until the end)
+    assert hub.floor_view(b, now + 0.3) == "them" and hub.floor_view(a, now + 0.3) == "you"
 
 
 def test_the_other_person_is_told_when_a_connection_goes_quiet_and_when_it_is_back():
@@ -1098,3 +1131,10 @@ def test_what_counts_as_a_finished_sentence():
     assert not c.looks_finished("I was going to the market and")
     assert not c.looks_finished("I was going to the market and.")  # a full stop after a joining word is still a pause
     assert not c.looks_finished("")
+
+
+def test_each_person_is_told_which_engine_runs_for_whom():
+    clock, hub, a, b = make_room()
+    a.engine, b.engine = "direct", "standard"  # one chose speech-to-speech, the other cascading: each seat runs its own
+    assert hub.state(a)["engine"] == "direct" and hub.state(a)["partner_engine"] == "standard"
+    assert hub.state(b)["engine"] == "standard" and hub.state(b)["partner_engine"] == "direct"

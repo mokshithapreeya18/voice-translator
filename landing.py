@@ -24,6 +24,9 @@ def landing_page(frontend_url: str = FRONTEND_URL) -> bytes:
     ).encode()
 
 
+HIDDEN = {"/docs", "/redoc", "/openapi.json", "/docs/oauth2-redirect"}
+
+
 class Landing:
     """ASGI middleware. `/` and `/client...` show a short page that links to the app. `/health` answers `{"status":"ok"}`.
     `/room/<code>` says whether a conversation code is open, waiting for a second person, or full (so the invite page
@@ -39,6 +42,9 @@ class Landing:
         if scope["type"] != "http" or scope["method"] not in ("GET", "HEAD"):
             return await self.app(scope, receive, send)
         path = scope["path"].rstrip("/") or "/"
+        if path in HIDDEN:  # the framework's own API pages: nobody needs them on the public address
+            await send({"type": "http.response.start", "status": 404, "headers": [(b"content-type", b"application/json")]})
+            return await send({"type": "http.response.body", "body": b'{"detail":"Not Found"}'})
         if path == "/health":
             body, kind = b'{"status":"ok"}', b"application/json"
         elif path == "/" or path == "/client" or path.startswith("/client/"):

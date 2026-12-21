@@ -73,9 +73,10 @@ and two-device turn-taking (who has the turn, simultaneous starts, noise, what i
 
 ## Deploying
 
-- **Backend:** a free Render *Web Service* from this repo, runtime Docker. Environment: `PORT=7860`, `DEEPGRAM_API_KEY`,
-  `GROQ_API_KEY`, `HF_TOKEN`, and optionally `CARTESIA_API_KEY` and `CARTESIA_VOICE_ID`. Add `DEEPGRAM_API_KEY` for streaming speech recognition (default when present); without it the app uses free Whisper on Groq. `STT_PROVIDER` forces one.
-- **Frontend:** a Vercel project from this repo, Root Directory `frontend`, preset Vite, environment `VITE_BOT_URL=https://<your-service>.onrender.com`.
+- **Backend (current):** one Oracle Cloud VM running the Docker image with Podman, reached through a free Cloudflare tunnel. The exact commands, the update script and the weak points are in [docs/ORACLE.md](docs/ORACLE.md). Keys live in an env file on the server, never in this repo.
+- **Backend (fallback):** a free Render *Web Service* from this repo, runtime Docker (slower under two-person load, see docs/PERFORMANCE.md). Environment for either host: `PORT=7860`, `DEEPGRAM_API_KEY`,
+  `GROQ_API_KEY`, `HF_TOKEN`, and optionally `CARTESIA_API_KEY`, `CARTESIA_VOICE_ID` and `GEMINI_API_KEY` (for the Speech-to-speech engine). Add `DEEPGRAM_API_KEY` for streaming speech recognition (default when present); without it the app uses free Whisper on Groq. `STT_PROVIDER` forces one. `MAX_SESSIONS` (default 3; a two-person conversation uses two) can be raised on a bigger machine.
+- **Frontend:** a Vercel project from this repo, Root Directory `frontend`, preset Vite, environment `VITE_BOT_URL=<the backend address, no slash at the end>`.
   Never put API keys on the frontend host.
 
 ## Limits of the free setup

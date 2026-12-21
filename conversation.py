@@ -54,6 +54,7 @@ ECHO_TAIL_SECS = 0.35  # keep the microphone closed a moment after the translate
 FLOOR_TENTATIVE = 0.8  # a run of loud audio claims the floor this long, renewed while the sound lasts
 FLOOR_SPEAKING = 2.0  # the voice detector confirms speech: keep the floor this long after the latest speech
 FLOOR_AFTER_STOP = 3.0  # after the person stops: time for late words to arrive and the translation to start
+SPEECH_LINGER = 0.7  # the page still says "speaking" this long after the last speech sound (short gaps between words)
 FLOOR_WAIT_VOICE = 6.0  # the sentence went to translation: how long to wait for its voice before giving up
 KEEPALIVE_SECS = 0.3  # a closed microphone still sends one silent frame this often, so speech recognition stays connected
 MANUAL_FALLBACK_SECS = 20.0  # "I will tap Done" mode: if they forget to tap, it is sent after this long
@@ -109,6 +110,14 @@ class RoomFull(Exception):
 
 class RoomGone(Exception):
     """The code is not in use: the conversation ended, or the link is old. Only a host creates a room."""
+
+
+class EngineMismatch(Exception):
+    """A visitor asked for a different engine than the one the room's creator chose. `expected` is the room's engine."""
+
+    def __init__(self, code: str, expected: str):
+        super().__init__(f"room {code} runs the {expected} engine")
+        self.expected = expected
 
 
 def frame_peak(audio: bytes) -> int:
@@ -281,6 +290,7 @@ class Seat:
     detect_until: float = 0.0  # one device: until then the language of each sentence is detected (kept speech is replayed)
     room: str | None = None
     talking: bool = False  # the person is speaking right now
+    speech_at: float = -1e9  # when the sound detector last heard speech from this microphone (quicker than `talking`)
     injector: Injector = field(default_factory=Injector)
     apply: object = None  # async callable(): point this seat's pipeline at its current language pair
     notify: object = None  # async callable(dict): send a message to this seat's page
@@ -297,9 +307,7 @@ class Seat:
     stt_lang: str | None = None  # language the speech recognition is listening for (None: not known)
     echo_text: str = ""  # the translation just played on this seat's speaker (to recognise it if the microphone hears it back)
     echo_until: float = 0.0
-    unsent: list = field(default_factory=list)  # sentences heard while nobody was there to hear the translation: sent when they come back
     said: list = field(default_factory=list)  # what was heard since the last translation (to keep it if the translation cannot happen)
-    resend: object = None  # async callable(text): puts a sentence back in at the start of this person's pipeline
     last_audio: float = 0.0  # when microphone audio last arrived from this person's page
     manual: bool = False  # the person ends each turn by tapping Done (nothing is sent on a timer)
     last_source: str = ""  # the last sentence sent for translation and what it was translated to (context for a continuation)
@@ -322,9 +330,10 @@ class Hub:
         self.clock = clock
         self.journal: dict[str, dict] = {}  # room -> {"n": last number, "items": [...], "until": None or the time it may be forgotten}
         self.recent: dict[tuple[str, str], float] = {}  # (room, tab id) -> until when that person may walk back into their room
+        self.engines: dict[str, str] = {}  # room -> the engine the creator chose: every visitor must use the same one
         self.auto_available = False  # set by the app: can it tell from speech which language was spoken?
 
-    def join(self, code: str, seat: Seat, create: bool = True) -> None:
+    def join(self, code: str, seat: Seat, create: bool = True, fallback: bool = False) -> None:
         now = self.clock()
         self.recent = {k: t for k, t in self.recent.items() if t > now}
         came_back = bool(seat.client_id) and self.recent.get((code, seat.client_id), 0.0) > now
@@ -342,12 +351,20 @@ class Hub:
         existing = self.rooms.get(code, [])
         if len(existing) >= 2 and seat not in existing:
             raise RoomFull(code)  # checked before anything changes: a refused join leaves the person where they were
+        wanted = self.room_engine(code)
+        # `fallback`: this visitor's speech-to-speech engine just failed and the page carries on with the standard one. That
+        # is the only way in with a different engine than the creator's, and the room then runs the standard engine.
+        downgrading = fallback and seat.engine == "standard" and wanted == "direct"
+        if not create and wanted and seat not in existing and seat.engine != wanted and not downgrading:
+            raise EngineMismatch(code, wanted)  # the creator decides the engine; a visitor cannot pick another one
         if seat.room is not None and seat.room != code:
             self.leave(seat)  # one seat is never in two rooms
         seats = self.rooms.setdefault(code, [])
         if seat not in seats:
             seats.append(seat)
         seat.room = code
+        if create or downgrading:
+            self.engines[code] = seat.engine  # whoever creates the room decides (and a creator who comes back may change it)
         seat.floor_sent = None
         seat.rejoined = came_back
 
@@ -365,10 +382,24 @@ class Hub:
         if not seats:
             self.rooms.pop(code, None)
             self.floors.pop(code, None)
+            self.engines.pop(code, None)
             if code in self.journal:
                 self.journal[code]["until"] = self.clock() + REJOIN_SECS  # kept for a while: someone may come back
         seat.floor_sent = None
         return list(seats)
+
+    def room_engine(self, code: str) -> str | None:
+        """The engine every person in this room must use: the creator's. None when nobody is in the room."""
+        seats = self.rooms.get(code, [])
+        if not seats:
+            return None
+        return self.engines.get(code) or seats[0].engine
+
+    def downgrade_engine(self, code: str | None) -> None:
+        """The speech-to-speech engine stopped working for someone here (key, limit, model, region): the room carries on
+        with the standard engine, so a person who reconnects with it is not turned away as a mismatch."""
+        if code and code in self.rooms:
+            self.engines[code] = "standard"
 
     def info(self, raw) -> dict:
         """What a person who holds a code would find: used by the invite page before they join."""
@@ -380,7 +411,7 @@ class Hub:
             return {"state": "open", "partner_lang": None}  # nobody is there yet: the visitor would be first
         if len(seats) >= 2:
             return {"state": "full", "partner_lang": None}
-        return {"state": "waiting", "partner_lang": seats[0].lang}
+        return {"state": "waiting", "partner_lang": seats[0].lang, "engine": self.room_engine(code)}
 
     # --- turn-taking ---------------------------------------------------------------------------------------
     def floor(self, seat) -> Floor | None:
@@ -402,15 +433,24 @@ class Hub:
         return sentence_in_flight(seat, now) or bool(other is not None and now < other.playing_until)
 
     def floor_view(self, seat, now: float) -> str:
-        """"free", "you" (speaking), "you_wait" (my sentence is being translated or played for them), "them" (they are
-        speaking), "them_wait" (their translation is being made or played for me)."""
+        """One honest state for the page, from what is really happening (not from a timer):
+        "you" (speaking), "you_wait" (my sentence is being recognised, translated or played for them), "them" (they are
+        speaking), "them_wait" (their sentence is being recognised or translated, or its voice is playing for me),
+        "free" (nothing is going on). It is never "free" while a sentence is still in flight, even after the floor timer ran out."""
+        other = self.partner(seat)
+        if other is None:
+            return "free"
         floor = self.floor(seat)
         holder = floor.current(now) if floor else None
-        if holder is None:
-            return "free"
-        if holder is seat:
-            return "you_wait" if not seat.talking and self._busy(seat, now) else "you"
-        return "them_wait" if not holder.talking and self._busy(holder, now) else "them"
+        if seat.talking or now - seat.speech_at < SPEECH_LINGER:
+            return "you"
+        if other.talking or now - other.speech_at < SPEECH_LINGER:
+            return "them"
+        if self._busy(seat, now) or seat.spoken:
+            return "you_wait"  # stopped talking: the words are being recognised, translated or played
+        if self._busy(other, now) or other.spoken or now < seat.playing_until:
+            return "them_wait"
+        return "you" if holder is seat else "them" if holder is other else "free"  # floor still held a moment, nothing in flight
 
     async def announce_floor(self, seat, now: float) -> None:
         """Tell each page whether it is free to speak, when that has changed."""
@@ -459,6 +499,7 @@ class Hub:
             "auto": seat.auto,
             "auto_available": seat.can_detect,
             "engine": seat.engine,
+            "partner_engine": other.engine if other else None,
         }
 
     async def sync(self, seats) -> None:
@@ -468,7 +509,6 @@ class Hub:
                 await s.apply()
             if s.notify:
                 await s.notify(self.state(s))
-        await self.deliver_unsent(seats)
 
     async def publish(self, speaker: Seat, message: dict) -> None:
         """Send a message to the speaker's page and, in a room, to the other person's page."""
@@ -535,14 +575,6 @@ class Hub:
             if seat.notify:
                 await seat.notify({"type": "dropped", "reason": "cut", "text": text})
 
-    async def deliver_unsent(self, seats) -> None:
-        """Sentences that were heard while nobody was there to hear the translation: now that someone is, send them."""
-        for s in seats:
-            if s.unsent and s.resend and self.partner(s) is not None:
-                texts, s.unsent = s.unsent, []
-                for text in texts:
-                    await s.resend(text)
-
 
 class Narrator(FrameProcessor):
     """Tells the pages what was said (kind="original", after speech recognition) and what it was translated into
@@ -564,6 +596,8 @@ class Narrator(FrameProcessor):
             ):
                 logger.info("Ignored words heard while the other person has the floor")
                 return
+            if isinstance(frame, (TranscriptionFrame, InterimTranscriptionFrame)) and self.seat.room is not None and self.hub.partner(self.seat) is None:
+                return  # alone in a room: nothing is shown, kept or translated until the other person is in
             if (
                 isinstance(frame, TranscriptionFrame)
                 and (self.seat.room is not None or self.seat.auto or self.seat.alternate)  # one device hears itself too
@@ -892,7 +926,7 @@ class Dispatcher(FrameProcessor):
 
 class Gate(FrameProcessor):
     """Decides, for each sentence, which language it is translated into, and makes the voice speak that language.
-    A translation nobody could hear (alone in a room, the same language on both sides, language 2 not known yet)
+    A translation nobody could hear (alone in a room: nothing is kept for later, the same language on both sides, language 2 not known yet)
     is skipped, which also saves the free translation quota."""
 
     def __init__(self, seat: Seat, hub: Hub, **kwargs):
@@ -905,13 +939,9 @@ class Gate(FrameProcessor):
             reason = self.hub.blocked(self.seat)
             if reason:
                 logger.info(f"Skipped a translation ({reason})")
-                if reason == "alone" and self.seat.said:
-                    # Not lost: it is translated as soon as the other person is back, and the speaker is told.
-                    text = " ".join(self.seat.said)[-1500:]
-                    self.seat.said.clear()
-                    self.seat.unsent = (self.seat.unsent + [text])[-3:]
-                    if self.seat.notify:
-                        await self.seat.notify({"type": "dropped", "reason": "alone", "text": text})
+                if reason == "alone":
+                    self.seat.said.clear()  # nobody is there: nothing is kept for later
+                    self.seat.spoken.clear()
                 set_stage(self.seat, "")
                 self.hub.release_floor(self.seat)
                 if self.seat.notify:
@@ -1054,12 +1084,16 @@ class HalfDuplex(FrameProcessor):
             await hub.announce_floor(seat, now)
         floor, partner = hub.floor(seat), hub.partner(seat)
         closed = None
-        if not floor.allows(seat, now):
+        if partner is None:
+            closed = "alone"  # nobody to hear it: nothing is heard, kept, recognised or translated until the other person is in
+        elif not floor.allows(seat, now):
             closed = "floor"
         elif partner is not None and seat.same_room and not partner.headphones and now < partner.playing_until + ECHO_TAIL_SECS:
             closed = "echo"  # only when both devices are in one room and the other person's speaker is audible here
         else:
             speaking = now >= seat.noisy_until and seat.detector.update(frame_peak(frame.audio), now)
+            if speaking:
+                seat.speech_at = now
             if not speaking:
                 self._unconfirmed = None
             elif not floor.claim(seat, now, FLOOR_SPEAKING if seat.talking else FLOOR_TENTATIVE):
@@ -1079,6 +1113,14 @@ class HalfDuplex(FrameProcessor):
             return frame
         if closed == "floor":
             await self._save(frame, now)
+        if closed == "alone" and (self._saved or seat.spoken or seat.said or seat.stage):
+            self._saved.clear()
+            self._saved_secs = 0.0
+            seat.said.clear()
+            seat.spoken.clear()
+            set_stage(seat, "", now)
+            if seat.on_gate:
+                seat.on_gate()  # forgets anything half heard and its timer
         if not self._closed:
             self._closed = True
             if closed == "floor":

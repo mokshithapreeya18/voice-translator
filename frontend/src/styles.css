@@ -70,7 +70,7 @@ h1 { margin: 0; font-family: var(--display); font-size: 1.15rem; font-weight: 70
 .select select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
 .select:has(select)::after { content: "▾"; margin-left: auto; color: var(--muted); }
 .pick.fixed .select { background: transparent; border: 2px dashed var(--rule); border-left: 6px solid var(--c, var(--rule)); }
-.talk { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 56px; padding: 10px 12px; border: 2px solid var(--c); border-radius: 999px; background: var(--sheet); color: var(--c); font-weight: 700; font-size: 1rem; cursor: pointer; transition: background-color 0.15s, color 0.15s; }
+.talk { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; min-height: 88px; padding: 10px 8px; line-height: 1.2; text-align: center; border: 2px solid var(--c); border-radius: 22px; background: var(--sheet); color: var(--c); font-weight: 700; font-size: 1rem; cursor: pointer; transition: background-color 0.15s, color 0.15s; }
 .talk:hover:not(:disabled):not([aria-pressed="true"]) { background: color-mix(in srgb, var(--c) 10%, var(--sheet)); }
 .talk[aria-pressed="true"] { background: var(--c); color: #fff; cursor: default; }
 .talk:disabled { border-color: var(--rule); background: var(--paper); color: var(--muted); cursor: not-allowed; }
@@ -128,15 +128,16 @@ h1 { margin: 0; font-family: var(--display); font-size: 1.15rem; font-weight: 70
 .savechat { align-self: flex-start; font-size: 0.88rem; }
 
 .controls { display: grid; gap: 12px; }
-.controls > button { padding: 18px; border: 0; border-radius: 999px; font-family: var(--display); font-size: 1.15rem; font-weight: 700; cursor: pointer; }
+.actions > button { padding: 14px; border: 0; border-radius: 999px; font-family: var(--display); font-size: 1.15rem; font-weight: 700; cursor: pointer; }
 .start { background: var(--ink); color: #fff; }
 .start:hover:not(:disabled) { background: var(--en); }
 .start:disabled { opacity: 0.7; cursor: wait; }
 .mic { background: var(--en); color: #fff; }
 .mic.off { background: var(--warn); }
 .end { background: var(--sheet); border: 2px solid var(--rule) !important; padding: 16px 26px !important; }
-.controls:has(.mic) { grid-template-columns: 1fr auto; }
-.controls:has(.join) { grid-template-columns: 1fr; }
+.actions { display: grid; gap: 12px; }
+.actions:has(.mic) { grid-template-columns: 1fr auto; }
+.actions .join { display: grid; }
 .measure, .note { grid-column: 1 / -1; }
 .measure { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid var(--rule); font-size: 0.95rem; }
 .note { margin: 0; font-size: 0.8rem; color: var(--muted); }
@@ -158,6 +159,8 @@ h1 { margin: 0; font-family: var(--display); font-size: 1.15rem; font-weight: 70
 .engine button.on { border-color: var(--ink); background: var(--ink); color: #fff; }
 .engine button:disabled { cursor: not-allowed; opacity: 0.7; }
 .engine-note { margin: -4px 0 0; font-size: 0.88rem; color: var(--muted); max-width: 60ch; }
+.engine-lock { margin: -2px 0 0; font-size: 0.9rem; max-width: 60ch; padding: 8px 12px; border-left: 3px solid var(--accent, currentColor); background: color-mix(in srgb, currentColor 6%, transparent); border-radius: 0 8px 8px 0; }
+.engine button:disabled { cursor: not-allowed; }
 .hears { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 56px; margin: 0; padding: 10px 12px; border: 2px dashed var(--rule); border-radius: 999px; color: var(--muted); font-weight: 600; font-size: 0.95rem; }
 .hears[data-on="true"] { border-style: solid; border-color: var(--ink); color: var(--ink); }
 .warn-note .x { margin-left: 10px; border: 0; background: transparent; font-size: 1.1rem; cursor: pointer; }
@@ -179,3 +182,60 @@ h1 { margin: 0; font-family: var(--display); font-size: 1.15rem; font-weight: 70
 
 .done-btn { display: block; margin: 10px auto; padding: 14px 28px; font-size: 1.05rem; font-weight: 600; border-radius: 999px; border: 2px solid #111a3a; background: #111a3a; color: #fff; cursor: pointer; }
 .done-btn:focus-visible { outline: 3px solid #6b7cff; outline-offset: 2px; }
+
+/* The one clear sign of whose turn it is (two devices). It stays on screen while the page scrolls. */
+.speakbar { position: sticky; top: 0; z-index: 20; display: flex; gap: 14px; align-items: center; padding: 12px 16px; margin: 0 0 10px; border-left: 8px solid var(--rule); background: var(--sheet); }
+.speakbar strong { display: block; font-size: 1.15rem; }
+.speakbar small { display: block; opacity: .8; }
+.speakbar .caption-line { display: block; margin-top: 4px; font-style: italic; }
+.speakbar .eq { display: inline-flex; align-items: flex-end; gap: 3px; height: 26px; min-width: 34px; }
+.speakbar .eq i { width: 5px; height: 6px; background: currentColor; opacity: .35; border-radius: 2px; }
+.speakbar.you { border-left-color: var(--en); background: #e9ebfd; }
+.speakbar.them { border-left-color: var(--hi); background: #fdeee8; }
+.speakbar.you_wait { border-left-color: var(--en); background: repeating-linear-gradient(90deg, #e9ebfd 0 18px, #f3f4fd 18px 36px); }
+.speakbar.them_wait { border-left-color: var(--hi); background: repeating-linear-gradient(90deg, #fdeee8 0 18px, #fef6f2 18px 36px); }
+.speakbar.you .eq i, .speakbar.them .eq i { opacity: 1; animation: eqbar .9s ease-in-out infinite; }
+.speakbar .eq i:nth-child(2) { animation-delay: .15s; } .speakbar .eq i:nth-child(3) { animation-delay: .3s; }
+.speakbar .eq i:nth-child(4) { animation-delay: .45s; } .speakbar .eq i:nth-child(5) { animation-delay: .6s; }
+.speakbar.you_wait .eq i, .speakbar.them_wait .eq i { opacity: .8; animation: eqwait 1.4s ease-in-out infinite; }
+@keyframes eqbar { 0%,100% { height: 6px; } 50% { height: 24px; } }
+@keyframes eqwait { 0%,100% { height: 6px; opacity: .3; } 50% { height: 12px; opacity: .9; } }
+@media (prefers-reduced-motion: reduce) { .speakbar .eq i { animation: none !important; height: 14px; } }
+
+.start .start-engine { display: block; margin-top: 2px; font-size: 0.78rem; font-weight: 500; opacity: 0.85; }
+
+/* The Start / mute / End buttons stay on screen however far the page is scrolled */
+.controls { position: sticky; bottom: 0; z-index: 10; margin: 0 -18px -28px; padding: 10px 18px calc(12px + env(safe-area-inset-bottom)); background: var(--paper); border-top: 1px solid var(--rule); }
+.measure-wrap { display: grid; gap: 8px; }
+.talk:not(:disabled):not([aria-pressed="true"]) { cursor: pointer; }
+
+details.engine-note { margin: -4px 0 0; font-size: 0.88rem; }
+details.engine-note summary { cursor: pointer; color: var(--muted); }
+@media (max-height: 800px) { .hero { font-size: clamp(1.6rem, 7vw, 2.4rem); margin: 0; } .app { gap: 12px; } }
+
+.talk svg { width: 30px; height: 30px; }
+.sides { position: relative; }
+.swap { position: absolute; left: 50%; top: 92px; transform: translateX(-50%); z-index: 2; width: 40px; height: 40px; border: 2px solid var(--rule); border-radius: 50%; background: var(--sheet); font-size: 1.2rem; line-height: 1; cursor: pointer; }
+.swap:hover { border-color: var(--ink); }
+.actions .mic { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 1rem; }
+.actions .mic svg { flex: none; }
+.actions .end { background: var(--warn-soft); color: var(--warn); border: 2px solid var(--warn) !important; }
+.patience button, .engine button, .modes button { min-height: 44px; }
+.patience-more { font-size: 0.9rem; color: var(--muted); }
+.patience-more summary { cursor: pointer; min-height: 32px; }
+
+/* During a call the setup is out of the way and the conversation gets the screen */
+.app.is-live { height: 100dvh; }
+.app.is-live .stage { min-height: 0; overflow: hidden; }
+.app.is-live .transcript { max-height: none; min-height: 0; }
+.app.is-live .controls { margin-bottom: -28px; }
+.app.is-live .build-stamp, .app.is-live .measure-wrap .note, .app.is-live .privacy { display: none; }
+.app.is-live .stage { flex: 1 1 auto; min-height: 150px; }
+.app.is-live .measure { padding: 0; font-size: 0.85rem; }
+.app.is-live .measure button { padding: 4px 12px; font-size: 0.85rem; }
+.app.is-live { gap: 8px; }
+.app.is-live .savechat { padding: 4px 12px; }
+.app.is-live .engine-live { padding: 4px 10px; font-size: 0.85rem; }
+.app.is-live .engine-live span { display: none; }
+.app.is-live .phases { padding-bottom: 4px; }
+.app.is-live .roombox { padding: 6px 0; }

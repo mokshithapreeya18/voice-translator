@@ -247,5 +247,44 @@ def test_odd_room_lookups_never_crash_and_never_reveal_a_room():
     hub.join("ABCD12", c.Seat(lang="en"))
     for raw in ("", " ", "../../etc/passwd", "A" * 5000, "ab", "ABCD12;DROP", "é\u0000z", "ABCD12/", "%00", "abcd12"):
         info = hub.info(raw)
-        assert set(info) <= {"state", "partner_lang"}
+        assert set(info) <= {"state", "partner_lang", "engine"}  # the engine is shown only to someone who holds a code that is in use
     assert hub.info("ABCD12")["state"] == "waiting" and hub.info("ZZZZ99")["state"] == "open"
+    assert "engine" not in hub.info("ZZZZ99")  # nothing about a room that is not there
+
+
+def _post_start(app, headers):
+    sent = []
+
+    async def receive():
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(m):
+        sent.append(m)
+
+    asyncio.run(app({"type": "http", "method": "POST", "path": "/start", "headers": headers}, receive, send))
+    return next(m for m in sent if m["type"] == "http.response.start")["status"]
+
+
+async def _ok(scope, receive, send):
+    await send({"type": "http.response.start", "status": 204, "headers": []})
+    await send({"type": "http.response.body", "body": b""})
+
+
+def test_a_huge_start_request_is_refused_by_its_declared_size():
+    app = SessionGate(_ok, busy=lambda: False)
+    assert _post_start(app, [(b"content-length", b"300")]) == 204
+    assert _post_start(app, [(b"content-length", b"3000000")]) == 413
+    assert _post_start(app, []) == 204  # no declared size: the normal page request
+
+
+def test_callers_behind_cloudflare_are_told_apart_by_the_address_cloudflare_adds():
+    app = SessionGate(_ok, busy=lambda: False, max_per_hour=1)
+    a = [(b"cf-connecting-ip", b"5.5.5.5"), (b"x-forwarded-for", b"127.0.0.1")]
+    b = [(b"cf-connecting-ip", b"6.6.6.6"), (b"x-forwarded-for", b"127.0.0.1")]
+    assert [_post_start(app, a), _post_start(app, a), _post_start(app, b)] == [204, 429, 204]
+
+
+def test_the_framework_api_pages_are_not_shown_on_the_public_address():
+    for path in ("/docs", "/redoc", "/openapi.json"):
+        status, _, reached, _ = asyncio.run(_call(_landing(), "GET", path))
+        assert status == 404 and not reached

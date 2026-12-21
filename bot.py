@@ -59,7 +59,7 @@ from pipecat.turns.user_turn_strategies import UserTurnStrategies, default_user_
 from pipecat.workers.runner import WorkerRunner
 
 from languages import LANGUAGES as LANGUAGE_TABLE, WHISPER_NAMES
-from conversation import SUPPORTED, Dispatcher, DropAudio, Gate, Handoff, HalfDuplex, Hub, Narrator, RoomFull, RoomGone, Seat, clean_code, next_speaker, pass_due  # noqa: F401  (SUPPORTED is used by the tests)
+from conversation import SUPPORTED, Dispatcher, DropAudio, EngineMismatch, Gate, Handoff, HalfDuplex, Hub, Narrator, RoomFull, RoomGone, Seat, clean_code, next_speaker, pass_due  # noqa: F401  (SUPPORTED is used by the tests)
 from direct import DirectInterpreter, google_sessions
 from edge_tts_service import EdgeTTSService
 
@@ -71,6 +71,17 @@ MAX_SESSIONS = int(os.getenv("MAX_SESSIONS", "3"))  # protects the free API quot
 # not use up the free quotas) or, as a safety net, after many hours.
 IDLE_END_SECS = int(os.getenv("IDLE_END_SECS", "300"))
 MAX_CALL_SECS = int(os.getenv("MAX_CALL_SECS", "14400"))
+# Someone who started a conversation and sent the link must not be thrown out while the other person is still on the
+# way (finding the link, opening it, allowing the microphone can take many minutes). Alone in a room nothing is heard,
+# recorded or translated, so waiting costs nothing.
+WAIT_ALONE_SECS = int(os.getenv("WAIT_ALONE_SECS", "1800"))
+
+
+def idle_limit(in_room: bool, has_partner: bool) -> int:
+    """How many silent seconds end a call. 0 = never."""
+    if not IDLE_END_SECS:
+        return 0
+    return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
 PATIENCE = {0: 0.7, 1: 1.0, 2: 1.8, 3: 1.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
 CONNECT_TIMEOUT_SECS = int(os.getenv("CONNECT_TIMEOUT_SECS", "60"))
@@ -461,7 +472,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         auto=(body_mode == "solo") if direct else (provider in AUTO_PROVIDERS and body_mode == "pair"),
     )
     seat.provider = provider
-    logger.info("BACKEND VERSION: 21 Dec 2026, update O (drop the last sentence)")
+    logger.info("BACKEND VERSION: 21 Dec 2026, update U (waiting in a room is not cut off, stricter server checks)")
     seat.engine = "direct" if direct else "standard"
     seat.replay_rate = 1.25 if direct else 2.0  # the speech-to-speech model expects audio at about live speed
     seat.alternate = body_mode == "solo" and not direct  # one device, tap-to-speak: the turn passes to the other card after each translation
@@ -553,6 +564,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     async def on_failed(reason):
         # The page offers the standard engine (key refused, free allowance used up, model not available, or no connection).
         logger.warning(f"Direct voice failed: {reason}")
+        HUB.downgrade_engine(seat.room)  # the room carries on with the standard engine: nobody who reconnects is turned away
         await notify({"type": "engine_failed", "reason": reason})
 
     interpreter = (
@@ -617,14 +629,6 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
 
     seat.apply, seat.notify = apply, notify
 
-
-    async def resend(text):
-        await task.queue_frame(
-            TranscriptionFrame(text=str(text).strip()[:2000], user_id="resume", timestamp=time.strftime("%Y-%m-%dT%H:%M:%S"))
-        )
-
-    seat.resend = resend
-
     @task.rtvi.event_handler("on_client_message")
     async def on_client_message(rtvi, msg):
         if msg.type == "force-language":
@@ -655,7 +659,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                     raise ValueError("That room code is not valid. Use 4 to 8 letters or numbers.")
                 cid = data.get("client_id")
                 seat.client_id = cid[:64] if isinstance(cid, str) else ""
-                HUB.join(code, seat, create=bool(data.get("create", False)))
+                HUB.join(code, seat, create=bool(data.get("create", False)), fallback=bool(data.get("engine_failed", False)))
             if seat.room is None:
                 # One device. The other language is a code, or "auto" (learn it from the first other-language speech).
                 other = data.get("target")
@@ -681,6 +685,10 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             return
         except RoomGone:
             await rtvi.send_error_response(msg, "room_gone")
+            return
+        except EngineMismatch as e:
+            logger.info(f"Refused a visitor: the room's creator chose the {e.expected} engine")
+            await rtvi.send_error_response(msg, f"engine_mismatch:{e.expected}")
             return
         except ValueError as e:
             logger.warning(f"set-languages rejected: {e}")
@@ -724,8 +732,9 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                 logger.warning(f"Call reached the {MAX_CALL_SECS}s safety limit, ending it")
                 await task.rtvi.send_server_message({"type": "call_end", "reason": "max"})
                 break
-            if IDLE_END_SECS and now - last_active[0] >= IDLE_END_SECS:
-                logger.info(f"Nobody spoke for {IDLE_END_SECS}s, ending the call")
+            limit = idle_limit(bool(seat.room), HUB.partner(seat) is not None)
+            if limit and now - last_active[0] >= limit:
+                logger.info(f"Nobody spoke for {limit}s, ending the call")
                 await task.rtvi.send_server_message({"type": "call_end", "reason": "idle"})
                 break
         await asyncio.sleep(0.5)

@@ -102,3 +102,10 @@ Every sentence is split into four measured parts, logged as `LATENCY BREAKDOWN`,
 - Speech recognition listens in one language at a time: with two devices each person's own, on one device the card that was tapped. Someone who speaks the other language is transcribed poorly.
 - No server-side echo cancellation: use headphones, or take turns (the microphone is closed while the voice plays).
 - The free server sleeps when idle; the first connection can take up to a minute.
+
+
+### Why two people can feel slower than one (what is known and what is not)
+- **Known (documented):** Render's free web service has 0.1 CPU and 512 MB RAM (https://render.com/docs/compute-plans).
+- **Measured in the build sandbox (not on Render):** the audio path of one live microphone (frame handling plus the voice detector, no network, no speech recognition, no voice) used about 10.7% of one sandbox core. A closed microphone costs almost nothing because its frames are dropped. The sandbox core is not a Render core, so this shows the order of magnitude, not the real figure.
+- **Reasoned, not measured on Render:** with 0.1 CPU one live microphone already uses a large part of the share, and two sessions (two voice detectors, two web connections, one voice being generated and resampled) can push the server behind real time, so everything on the page arrives late. The server prints `LOAD: busiest delay ... ms, app used ...% of one processor` every 5 seconds; a busiest delay of several hundred milliseconds or more during a two-person test means the server is the bottleneck. This is what to check before changing anything else.
+- **Not the cause:** the fixed waits are the same for one device and for two, and one device uses Whisper for every language while a room uses streaming recognition for English, so the recogniser choice does not explain a gap in that direction.
