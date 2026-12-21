@@ -220,20 +220,20 @@ and one flag, `live`. The page has the same list (`frontend/src/languages.js`); 
 - **Not measured.** Accuracy and delay per language. Whisper is expected to be weaker on the smaller languages.
 
 
-## Direct voice: a second engine (speech to speech)
+## Speech-to-speech: a second engine (speech to speech)
 
-The Standard engine is a cascade: recognise, translate, speak. **Direct voice** replaces the three steps with one
+The Cascading engine is a cascade: recognise, translate, speak. **Speech-to-speech** replaces the three steps with one
 speech-to-speech model, Google's `gemini-4-live-translate`, reached from `direct.py`. The page offers both as "Engine";
 the choice is made at the start of a call (a call never switches engine halfway, except the automatic fall back below).
 
 ```
-Standard:  mic -> HalfDuplex -> recogniser -> aggregator -> Dispatcher -> Gate -> LLM -> TTS -> Handoff -> speaker
+Cascading:  mic -> HalfDuplex -> recogniser -> aggregator -> Dispatcher -> Gate -> LLM -> TTS -> Handoff -> speaker
 Direct:    mic -> HalfDuplex -> VADProcessor -> DirectInterpreter -> Narrator x2 -> Handoff -> speaker
 ```
 
 Everything after the engine is shared: the narrators that tell the page what was said and translated, the hand-over of
 the voice to the other seat, the floor (two devices), the echo protections, idle ending. `DirectInterpreter` makes the same
-frames the standard engine makes (recognised words, translated words, the voice), so none of that was rewritten.
+frames the cascading engine makes (recognised words, translated words, the voice), so none of that was rewritten.
 
 **Why a custom connector.** Pipecat has a Gemini Live service, but it is built for conversation agents and has no setting
 for the translation model (`translation_config`). `GeminiLink` uses Google's SDK directly and speaks the same protocol.
@@ -247,9 +247,9 @@ for the translation model (`translation_config`). `GeminiLink` uses Google's SDK
 | Two devices | One connection per seat, into the other person's language | The other person's language is known |
 | What is sent | Only speech (Silero VAD), with 1 s before and 1.5 s after, in 100 ms chunks. The closed microphone's silent frames are dropped | Saves the free allowance; lets a connection sit unused (the model closes it after 120 s) |
 | Connections | Opened when the call starts (so a refused key shows at once), closed after 90 s unused, reopened on the next speech with the speech so far held in a buffer; replaced when the model announces it will hang up (60 min limit) | Real calls have long pauses |
-| Echo | The microphone is closed while the voice plays (as in Standard) and what is said meanwhile is kept and sent afterwards. A sentence that repeats the translation just played is dropped | Two connections hearing each other's voice would otherwise translate in a loop |
-| Delay | Measured from the start of speech to the first translated sound, and shown that way. Never mixed with the Standard numbers (`latency_log.csv` has `engine` and `measured_from` columns) | A model that translates while you talk has no single "end of sentence" to measure from |
-| Failure | Key refused, free allowance used up, model or region not available, or no first connection: the server tells the page (`engine_failed`), which restarts the call on Standard and says why, keeping the transcript. Without `GEMINI_API_KEY` the server uses Standard from the start and the page says so | A person in a conversation must never be left with a dead screen |
+| Echo | The microphone is closed while the voice plays (as in Cascading) and what is said meanwhile is kept and sent afterwards. A sentence that repeats the translation just played is dropped | Two connections hearing each other's voice would otherwise translate in a loop |
+| Delay | Measured from the start of speech to the first translated sound, and shown that way. Never mixed with the Cascading numbers (`latency_log.csv` has `engine` and `measured_from` columns) | A model that translates while you talk has no single "end of sentence" to measure from |
+| Failure | Key refused, free allowance used up, model or region not available, or no first connection: the server tells the page (`engine_failed`), which restarts the call on Cascading and says why, keeping the transcript. Without `GEMINI_API_KEY` the server uses Cascading from the start and the page says so | A person in a conversation must never be left with a dead screen |
 
 **Privacy.** On Google's free tier the audio may be used to improve its products. The page says this under the engine
 choice. Without a preset voice (`GEMINI_VOICE`), the model copies each speaker's own voice for the translation.

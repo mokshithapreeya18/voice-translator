@@ -707,3 +707,34 @@ def test_tap_mode_keeps_the_microphone_open_while_the_translation_is_still_being
         return passed(gate)
 
     assert asyncio.run(run()) == 20
+
+
+def test_a_sentence_held_back_on_purpose_keeps_the_floor_until_it_is_sent(monkeypatch):
+    from pipecat.frames.frames import UserStartedSpeakingFrame, UserStoppedSpeakingFrame
+
+    monkeypatch.setattr(c, "FLOOR_AFTER_STOP", 0.15)  # the usual hold after speaking is shorter than the wait on purpose
+    hub = c.Hub()
+    a, b = c.Seat(lang="en"), c.Seat(lang="hi")
+    hub.join("ROOM1", a)
+    hub.join("ROOM1", b)
+    d = c.Dispatcher(a, hub=hub, after_stop=0.02, fallback=0.5, patience=0.5, settle=0.5)
+    sent = []
+
+    async def capture(frame, direction=None):
+        sent.append(frame)
+
+    d.push_frame = capture
+
+    async def run():
+        await d.process_frame(UserStartedSpeakingFrame(), None)
+        await d.process_frame(UserStoppedSpeakingFrame(), None)
+        a.spoken.append("I would like a glass of water.")
+        a.on_words()
+        await asyncio.sleep(0.35)  # past the usual hold, still inside the wait on purpose
+        other_may_speak = hub.floor(b).allows(b, hub.clock())
+        await asyncio.sleep(0.5)
+        return other_may_speak
+
+    other_may_speak = asyncio.run(run())
+    assert other_may_speak is False  # the other person could not take the floor and make this sentence stale
+    assert any(type(f).__name__ == "LLMContextFrame" for f in sent)

@@ -34,11 +34,11 @@ Different speakers and talking over the translation:
 - **Fast speaker** (Built): A finished sentence is sent right after the pause; "Short" shortens the other waits
 - **Someone talks while the translation plays** (Built): The translation is never cut off; what is said meanwhile is kept and translated right after
 
-Direct voice (speech to speech):
+Speech-to-speech (speech to speech):
 
 - **One device, either person speaks, nobody taps** (Built, tested with a fake model, not tried with the real one): both languages are heard; whichever is not the language spoken answers.
-- **Key refused, free allowance used up, region or model not available** (Built): the page says why and restarts the call on Standard, keeping the transcript.
-- **No `GEMINI_API_KEY` on the server** (Built): Standard is used and the page says so.
+- **Key refused, free allowance used up, region or model not available** (Built): the page says why and restarts the call on Cascading, keeping the transcript.
+- **No `GEMINI_API_KEY` on the server** (Built): Cascading is used and the page says so.
 - **Long pause between sentences (more than 2 minutes)** (Built): the model closes the idle connection; it is reopened on the next speech, with the first words kept in a buffer.
 - **Someone talks while the translation plays** (Built): the microphone is closed meanwhile; what is said is kept (up to 30 s) and sent afterwards.
 - **Speech in a third language** (Not handled specially): both connections may answer; only the first is played.

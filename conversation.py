@@ -211,6 +211,7 @@ class Seat:
     can_detect: bool = False  # the speech recogniser in use can tell which language was spoken
     provider: str = ""  # which speech recogniser this call uses
     engine: str = "standard"  # "standard" (recogniser, translator, voice) or "direct" (one speech-to-speech model)
+    marks: dict = field(default_factory=dict)  # when each stage of the sentence in flight finished (see Handoff)
     headphones: bool = False  # True lets the person interrupt a translation; False keeps the microphone closed while it plays
     heard: str | None = None  # language detected in the latest sentence
     turn_target: str | None = None  # language the current sentence is being translated into
@@ -433,6 +434,7 @@ class Narrator(FrameProcessor):
         else:
             if isinstance(frame, LLMTextFrame):
                 self._parts.append(frame.text)
+                self.seat.marks.setdefault("translated", time.monotonic())  # the first translated words came out
             elif isinstance(frame, LLMFullResponseEndFrame):
                 text = "".join(self._parts).strip()
                 self._parts = []
@@ -538,6 +540,7 @@ class Dispatcher(FrameProcessor):
         self.seat.spoken.clear()
 
     def _on_words(self):
+        self.seat.marks["words"] = time.monotonic()
         self._last_words = asyncio.get_running_loop().time()
         floor = self._floor()
         if floor is not None:
@@ -577,11 +580,21 @@ class Dispatcher(FrameProcessor):
             self._timer.cancel()
         self._timer = asyncio.get_running_loop().create_task(self._flush_after(delay))
 
+    def _keep_floor(self, secs: float):
+        """Two devices: while this sentence is deliberately being held back, the other person must not be able to take
+        the floor, or the held sentence would be thrown away as stale."""
+        floor = self._floor()
+        if floor is not None:
+            floor.claim(self.seat, self._now(), secs)
+
     async def _flush_after(self, delay: float):
         try:
+            self._keep_floor(delay + 1.0)
             await asyncio.sleep(delay)
             if not self._finished() or self._ends_on_connector():
-                await asyncio.sleep(self.mid_sentence_wait())  # a sentence that stops mid-way: give the speaker time to go on
+                wait = self.mid_sentence_wait()
+                self._keep_floor(wait + 1.0)
+                await asyncio.sleep(wait)  # a sentence that stops mid-way: give the speaker time to go on
             loop = asyncio.get_running_loop()
             # Recognition for Hindi and Telugu can be seconds behind the voice. While the voice detector still says
             # the person is talking, silence from the recogniser is not the end of the sentence: keep waiting for
@@ -598,6 +611,8 @@ class Dispatcher(FrameProcessor):
         self._flushed_at = asyncio.get_running_loop().time()
         self._flushed_open = bool(text)
         self.seat.spoken.clear()
+        if text:
+            self.seat.marks["sent"] = time.monotonic()
         await self.flush_with(text)
 
     async def flush_with(self, text: str):
@@ -883,6 +898,23 @@ class Handoff(FrameProcessor):
         self._vad_stopped_at = None  # when the voice detector heard the speech end: the honest start of the delay
         self._muted = False  # the listener started talking: drop the rest of the sentence they interrupted
 
+    def _breakdown(self, began: float, now: float) -> dict | None:
+        """Where the delay went, in seconds: recognising the words, the wait on purpose (so a sentence is not cut in two),
+        translating, and making the voice. Only when every stage was seen on this clock; otherwise nothing is guessed."""
+        m = self.seat.marks
+        if self._clock is not time.monotonic or not all(k in m for k in ("words", "sent", "translated")):
+            return None
+        words, sent, translated, ended = m["words"], m["sent"], m["translated"], time.monotonic()
+        if not began <= sent <= translated <= ended:
+            return None
+        reached = max(words, began)
+        return {
+            "recognise": round(max(0.0, reached - began), 2),
+            "wait": round(max(0.0, sent - reached), 2),
+            "translate": round(translated - sent, 2),
+            "voice": round(ended - translated, 2),
+        }
+
     async def process_frame(self, frame, direction):
         await super().process_frame(frame, direction)
         if isinstance(frame, UserStartedSpeakingFrame):
@@ -936,9 +968,12 @@ class Handoff(FrameProcessor):
                     self._on_delivered()
                 if self._stopped_at is not None:
                     began = min(t for t in (self._stopped_at, self._vad_stopped_at) if t is not None)
-                    secs, self._stopped_at, self._vad_stopped_at = self._clock() - began, None, None
+                    now = self._clock()
+                    secs, self._stopped_at, self._vad_stopped_at = now - began, None, None
+                    parts = self._breakdown(began, now)
+                    self.seat.marks.clear()
                     if self._on_latency:
-                        await self._on_latency(secs)
+                        await (self._on_latency(secs, parts=parts) if parts else self._on_latency(secs))
             if self.seat.room is not None:
                 return
         await self.push_frame(frame, direction)

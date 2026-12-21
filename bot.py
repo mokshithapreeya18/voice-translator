@@ -510,19 +510,27 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     # Delay: from "the speaker stopped talking" to "the translated voice leaves the server".
     samples = []
 
-    async def on_latency(secs, basis="stop"):
+    async def on_latency(secs, basis="stop", parts=None):
         """`basis` "stop": from the end of the sentence to the first translated sound (standard engine). "start": from
         the moment the person began to speak (direct voice translates while they talk, so there is no single end)."""
         samples.append(secs)
         target = seat.turn_target or seat.hears
         logger.info(f"LATENCY ({basis}): {secs:.2f}s | median of {len(samples)}: {statistics.median(samples):.2f}s")
+        if parts:
+            logger.info(
+                "LATENCY BREAKDOWN: speech recognition {recognise:.2f}s | waiting for you to finish (on purpose) {wait:.2f}s"
+                " | translation {translate:.2f}s | voice {voice:.2f}s".format(**parts)
+            )
         new_file = not LATENCY_LOG.exists()
         with LATENCY_LOG.open("a", newline="", encoding="utf-8") as f:
             w = csv.writer(f)
             if new_file:
-                w.writerow(["time", "latency_secs", "source", "target", "engine", "measured_from"])
-            w.writerow([time.strftime("%Y-%m-%d %H:%M:%S"), f"{secs:.3f}", seat.lang, target, seat.engine, basis])
-        await HUB.publish(seat, {"type": "latency", "secs": round(secs, 2), "basis": basis})
+                w.writerow(["time", "latency_secs", "source", "target", "engine", "measured_from",
+                            "recognise_secs", "wait_secs", "translate_secs", "voice_secs"])
+            p = parts or {}
+            w.writerow([time.strftime("%Y-%m-%d %H:%M:%S"), f"{secs:.3f}", seat.lang, target, seat.engine, basis,
+                        *[p.get(k, "") for k in ("recognise", "wait", "translate", "voice")]])
+        await HUB.publish(seat, {"type": "latency", "secs": round(secs, 2), "basis": basis, **({"parts": parts} if parts else {})})
 
     half = HalfDuplex(seat, hub=HUB)
     dispatcher = Dispatcher(seat, hub=HUB, fallback=PAUSE_SECS + 0.4, patience=INCOMPLETE_WAIT, extra=INDIC_EXTRA_WAIT)

@@ -28,5 +28,5 @@ These are choices I made on purpose to ship a working version on free services, 
   and more languages.
 - Accounts or a passcode for rooms (now: a random six-character code that only works while the room is open).
 
-- Direct voice with headphones: keep the microphone open while the translation plays, for true simultaneous interpreting (needs a safe way to stop two connections hearing each other's voice).
-- Direct voice: a preset voice per language instead of copying the speaker's voice.
+- Speech-to-speech with headphones: keep the microphone open while the translation plays, for true simultaneous interpreting (needs a safe way to stop two connections hearing each other's voice).
+- Speech-to-speech: a preset voice per language instead of copying the speaker's voice.

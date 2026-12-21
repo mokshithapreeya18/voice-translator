@@ -846,3 +846,42 @@ def test_the_call_learns_from_a_speaker_who_carries_on_right_after_a_finished_lo
 
     first, later = asyncio.run(run())
     assert first == 0.5 and later == 0.5
+
+
+def test_the_delay_is_split_into_recognition_wait_translation_and_voice():
+    import time as _t
+
+    seat = c.Seat(lang="en", hears="hi")
+    hub = c.Hub()
+    got = []
+
+    async def on_latency(secs, parts=None):
+        got.append((secs, parts))
+
+    handoff = c.Handoff(seat, hub, on_latency=on_latency)  # the real clock
+
+    async def push(frame, direction=None):
+        pass
+
+    handoff.push_frame = push
+
+    async def run():
+        await handoff.process_frame(UserStoppedSpeakingFrame(), None)
+        t0 = _t.monotonic()
+        await asyncio.sleep(0.1)
+        seat.marks["words"] = _t.monotonic()  # the recogniser's words arrived
+        await asyncio.sleep(0.2)
+        seat.marks["sent"] = _t.monotonic()  # after the wait on purpose
+        await asyncio.sleep(0.15)
+        seat.marks["translated"] = _t.monotonic()
+        await asyncio.sleep(0.1)
+        await handoff.process_frame(TTSStartedFrame(), None)
+        await handoff.process_frame(sound(), None)
+        return t0
+
+    asyncio.run(run())
+    (secs, parts), = got
+    assert abs(parts["recognise"] - 0.1) < 0.08 and abs(parts["wait"] - 0.2) < 0.08
+    assert abs(parts["translate"] - 0.15) < 0.08 and abs(parts["voice"] - 0.1) < 0.08
+    assert abs(sum(parts.values()) - secs) < 0.1  # the four parts add up to the whole delay
+    assert seat.marks == {}  # ready for the next sentence

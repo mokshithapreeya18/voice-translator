@@ -32,3 +32,20 @@ for (engine, basis), part in sorted(by_kind.items()):
         groups[f"{r['source']}->{r['target']}"].append(float(r["latency_secs"]))
     for name, vals in sorted(groups.items()):
         print(f"{name:9}", summary(vals))
+
+
+# Where the time goes (cascading engine only: the stages are measured inside the server).
+STAGES = [("recognise_secs", "speech recognition"), ("wait_secs", "waiting on purpose (so a sentence is not cut in two)"),
+          ("translate_secs", "translation"), ("voice_secs", "voice")]
+staged = [r for r in rows if (r.get("engine") or "standard") == "standard" and all(r.get(k) not in (None, "") for k, _ in STAGES)]
+if staged:
+    print()
+    print(f"== Where the delay goes (cascading engine, {len(staged)} sentences with a breakdown), median seconds")
+    medians = {}
+    for key, label in STAGES:
+        medians[label] = statistics.median([float(r[key]) for r in staged])
+        print(f"{label:58} {medians[label]:.2f}s")
+    total = statistics.median([float(r["latency_secs"]) for r in staged])
+    biggest = max(medians, key=medians.get)
+    print(f"{'whole delay':58} {total:.2f}s")
+    print(f"Largest part: {biggest} ({medians[biggest]:.2f}s of {total:.2f}s)")

@@ -22,7 +22,7 @@ delay a listener actually feels is longer than the number shown. Say this whenev
 | | English to Hindi | | | | | |
 | | English to Telugu | | | | | |
 
-### Direct voice (speech to speech)
+### Speech-to-speech (speech to speech)
 
 Measured from the start of the speech to the first translated sound (the model translates while the person talks, so
 there is no end of sentence to measure from). Record these in their own rows and never compare them directly with the
@@ -85,6 +85,18 @@ Note meaning, naturalness, and errors with numbers and names. Ask a fluent speak
 ## Known limitations
 
 - Delay is at least the 0.7 s pause plus recognition, translation and voice time. Hindi and Telugu add a further wait after a pause (0.65 s by default), because their speech recognition reports words later and speakers often continue after a short pause. About 1 s is not reachable on a free setup.
+
+### Where the delay goes (cascading engine)
+Every sentence is split into four measured parts, logged as `LATENCY BREAKDOWN`, saved in `latency_log.csv` (`recognise_secs`, `wait_secs`, `translate_secs`, `voice_secs`) and shown under each sentence on the page:
+
+| Part | What it is | Median (fill in from a real run) |
+|---|---|---|
+| Speech recognition | End of speech until the recogniser's words arrive | |
+| Waiting on purpose | The wait that stops one sentence being cut in two (depends on "Wait after I pause") | |
+| Translation | Words sent to the translator until the first translated words | |
+| Voice | First translated words until the first sound leaves the server | |
+
+`python scripts/analyze_latency.py latency_log.csv` prints these medians and names the largest. Nothing is filled in here until it has been measured: the part that dominates is a measurement, not a guess.
 - The free Render server has a small share of one processor. The server log line `LOAD:` showed the app using about 13 to 15 % of one processor while a call was running, and the server's clock running up to about 90 ms late during speech (once 216 ms). That is consistent with the voice sometimes breaking up on that server; it is not a controlled benchmark.
 - Free tiers cap usage. Groq's rate-limits page (checked 2026-12-20) lists `openai/gpt-oss-120b` at 10 requests a minute and 100 a day on the free plan, so every translated sentence counts and testing uses the same daily allowance as the demo. Cartesia's free plan is 20,000 credits a month, about 1 credit per character.
 - Speech recognition listens in one language at a time: with two devices each person's own, on one device the card that was tapped. Someone who speaks the other language is transcribed poorly.

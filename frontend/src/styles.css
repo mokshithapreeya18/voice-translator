@@ -161,3 +161,9 @@ h1 { margin: 0; font-family: var(--display); font-size: 1.15rem; font-weight: 70
 .hears { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 56px; margin: 0; padding: 10px 12px; border: 2px dashed var(--rule); border-radius: 999px; color: var(--muted); font-weight: 600; font-size: 0.95rem; }
 .hears[data-on="true"] { border-style: solid; border-color: var(--ink); color: var(--ink); }
 .warn-note .x { margin-left: 10px; border: 0; background: transparent; font-size: 1.1rem; cursor: pointer; }
+
+.engine-live { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin: 0; padding: 8px 12px; border-left: 4px solid var(--ink); background: var(--sheet); font-size: 0.9rem; }
+.engine-live[data-engine="direct"] { border-left-color: #1a7f5a; }
+.engine-live span { color: var(--muted); }
+.delay b { font-weight: 700; color: var(--ink); }
+.delay.parts { margin-top: 0 !important; }

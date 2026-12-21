@@ -106,7 +106,7 @@ function turns(state, action) {
       if (i === state.length - 1 && i >= 0 && !state[i].translated) {
         return patch(i, { original: `${state[i].original} ${action.text}` });
       }
-      return [...state, { id: action.id, who: action.who, original: action.text, translated: "", from: action.lang, to: null, delay: null }];
+      return [...state, { id: action.id, who: action.who, original: action.text, translated: "", from: action.lang, to: null, delay: null, engine: action.engine || "standard" }];
     }
     case "translation": {
       const i = lastOf(action.who);
@@ -116,7 +116,7 @@ function turns(state, action) {
     }
     case "latency": {
       for (let i = state.length - 1; i >= 0; i--) {
-        if (state[i].who === action.who && state[i].delay == null) return patch(i, { delay: action.secs, basis: action.basis === "start" ? "start" : "stop" });
+        if (state[i].who === action.who && state[i].delay == null) return patch(i, { delay: action.secs, basis: action.basis === "start" ? "start" : "stop", parts: action.parts || null });
       }
       return state;
     }
@@ -229,7 +229,7 @@ export default function App() {
     if (modeRef.current === "room") { setRoom("K7M2QX"); roomRef.current = "K7M2QX"; setRoomState({ type: "room", partner: true, partner_lang: "hi" }); }
     const say = (who, from, to, original, translated, delay) => {
       const id = ++idRef.current;
-      dispatch({ type: "original", who, id, text: original, lang: from });
+      dispatch({ type: "original", who, id, text: original, lang: from, engine: engineRef.current });
       dispatch({ type: "translation", who, text: translated, lang: to });
       dispatch({ type: "latency", who, secs: delay, basis: new URLSearchParams(window.location.search).get("demo") === "direct" ? "start" : "stop" });
     };
@@ -396,12 +396,12 @@ export default function App() {
           else if (m.type === "original") {
             if (m.who === "me") setInterim("");
             else setCaption("");
-            dispatch({ type: "original", who: m.who, id: ++idRef.current, text: m.text, lang: m.lang });
+            dispatch({ type: "original", who: m.who, id: ++idRef.current, text: m.text, lang: m.lang, engine: engineRef.current });
           } else if (m.type === "translation") {
             dispatch({ type: "translation", who: m.who, text: m.text, lang: m.lang });
             // With two devices my own translation is played to the other person, so nothing is heard here.
             if (m.who === "me" && modeRef.current === "room") setPhase((p) => (p === "processing" ? "listening" : p));
-          } else if (m.type === "latency") dispatch({ type: "latency", who: m.who, secs: m.secs, basis: m.basis });
+          } else if (m.type === "latency") dispatch({ type: "latency", who: m.who, secs: m.secs, basis: m.basis, parts: m.parts });
         },
         onTrackStarted: (track, participant) => {
           if (track.kind === "audio" && !participant?.local && audioRef.current) {
@@ -609,7 +609,7 @@ export default function App() {
   const delayText = () => {
     const sorted = [...delays].sort((a, b) => a - b);
     return (
-      `${directOn ? "Direct voice, measured from when the speaker started" : "Standard engine, measured from when the speaker stopped"}: ` +
+      `${directOn ? "Speech-to-speech, measured from when the speaker started" : "Cascading engine, measured from when the speaker stopped"}: ` +
       `${delays.length} sentences, median ${med.toFixed(2)} s, fastest ${sorted[0].toFixed(2)} s, ` +
       `slowest ${sorted[sorted.length - 1].toFixed(2)} s. Each: ${delays.map((d) => d.toFixed(2)).join(", ")} s`
     );
@@ -668,6 +668,12 @@ export default function App() {
         ))}
       </div>
       {!live && <p className="engine-note">{engine === "direct" ? t("engineDirectNote") : t("engineStandardNote")}</p>}
+      {live && (
+        <p className="engine-live" data-engine={directOn ? "direct" : "standard"}>
+          <strong>{t("engineRunning")}: {directOn ? t("engineDirect") : t("engineStandard")}</strong>
+          <span>{directOn ? t("pipeDirect") : t("pipeStandard")}</span>
+        </p>
+      )}
       {notice && (
         <p className="warn-note" role="status">
           {notice}
@@ -822,7 +828,15 @@ export default function App() {
                 {inRoom && <p className="who">{x.who === "me" ? t("you") : t("other")}</p>}
                 <p className="orig" lang={x.from || undefined}><small lang="en">{name(x.from)}</small>{x.original}</p>
                 <p className="trans" lang={x.to || undefined}><small lang="en">{name(x.to) || "…"}</small>{x.translated || "…"}</p>
-                {x.delay != null && <p className="delay">{t(x.basis === "start" ? "delayFromStart" : "delayFromStop", { s: x.delay.toFixed(1) })}</p>}
+                <p className="delay">
+                  <b>{x.engine === "direct" ? t("engineDirect") : t("engineStandard")}</b>
+                  {x.delay != null && <> · {t(x.basis === "start" ? "delayFromStart" : "delayFromStop", { s: x.delay.toFixed(1) })}</>}
+                </p>
+                {x.parts && (
+                  <p className="delay parts">
+                    {t("delayParts", { r: x.parts.recognise.toFixed(1), w: x.parts.wait.toFixed(1), t: x.parts.translate.toFixed(1), v: x.parts.voice.toFixed(1) })}
+                  </p>
+                )}
               </article>
             ))
           )}
@@ -836,7 +850,7 @@ export default function App() {
         </button>
       )}
 
-      {!live && <p className="privacy">{t("privacy")}</p>}
+      {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
       <footer className="controls">
         {!live ? (
           inRoom ? (
@@ -908,7 +922,7 @@ export default function App() {
         {med != null && (
           <p className="note">
             {directOn
-              ? "Delay is measured on the server: from the moment you started speaking to the first translated sound. Direct voice translates while you talk, so there is no single end of the sentence. Network time is not included."
+              ? "Delay is measured on the server: from the moment you started speaking to the first translated sound. Speech-to-speech translates while you talk, so there is no single end of the sentence. Network time is not included."
               : "Delay is measured on the server: from the moment you stopped speaking (including the short wait to be sure you finished) to the moment the translated voice leaves it. Network time is not included."}
           </p>
         )}

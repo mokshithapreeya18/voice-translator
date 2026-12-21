@@ -2,9 +2,9 @@
 // they speak ("I speak"), so people who cannot read English can still use it. Anything missing falls back to English.
 // The Hindi and Telugu text should be checked by a native speaker.
 const en = {
-  engineLabel: "Engine", engineStandard: "Standard", engineDirect: "Direct voice",
-  engineStandardNote: "Your speech is recognised, translated and spoken in three steps. This is the default.",
-  engineDirectNote: "One AI model (Google Gemini) listens and speaks the translation while you talk. On Google's free tier the audio may be used to improve its products: do not use it for private conversations.",
+  engineLabel: "Engine", engineStandard: "Cascading", engineDirect: "Speech-to-speech", engineRunning: "Running now",
+  engineStandardNote: "Cascading: three separate AI steps in a row. Your speech becomes text, the text is translated, and the translation is spoken by a voice model. You can read every step, and it works for every language. This is the default.",
+  engineDirectNote: "Speech-to-speech: one AI model (Google Gemini Live Translate) turns your speech straight into translated speech, with no text step in between, and it translates while you talk. On Google's free tier the audio may be used to improve its products: do not use it for private conversations.",
   directSoloNote: "Just talk. Either language is translated into the other. There is nothing to tap.",
   directIdle: "No tapping needed", directEmpty: "Speak in either language.", directListening: "Listening…", directSpeaking: "Playing translation…",
   directStep1: "Choose the two languages, press Start and allow the microphone.",
@@ -16,6 +16,8 @@ const en = {
   directFailed_model: "Direct voice is not available (the model was not found). Switched to the Standard engine.",
   directFailed_region: "Direct voice is not available in this region. Switched to the Standard engine.",
   directFailed_network: "Direct voice could not connect. Switched to the Standard engine.",
+  pipeStandard: "Speech → text → translated text → voice (3 AI steps)", pipeDirect: "Speech → translated speech (1 AI model, no text step)",
+  delayParts: "Recognising {r} s · waiting to be sure you finished {w} s · translating {t} s · voice {v} s",
   delayFromStart: "First translated sound {s} s after you started speaking",
   delayFromStop: "Voice ready {s} s after you stopped",
   patienceLabel: "Wait after I pause", patience0: "Short", patience1: "Normal", patience2: "Long",
@@ -38,6 +40,7 @@ const en = {
   sessionEnded: "The call reached its safety limit. Press Start to continue.",
   idleEnded: "The call ended because nobody spoke for 5 minutes. Press Start to continue.",
   connectionLost: "The connection was lost and could not be restored. Press Start to try again.",
+  privacyDirect: "Your voice is sent to Google (Gemini Live Translate) while you talk, and nowhere else. Nothing is recorded or kept by this app. On Google's free tier Google may use the audio to improve its products.",
   privacy: "Your voice is sent to Deepgram or Groq (speech to text), Groq (translation) and Cartesia (voice) while you talk. Nothing is recorded or kept by this app.",
 
   roomStep3: "While one person speaks, the other microphone is paused. What the other person says meanwhile is kept and translated right after. Headphones are not needed, but they make it cleaner.",
@@ -70,9 +73,9 @@ const en = {
   waitingFor: "Someone is waiting for you. They speak {them}. You will speak {me}.",
 };
 const hi = {
-  engineLabel: "इंजन", engineStandard: "सामान्य", engineDirect: "सीधी आवाज़",
-  engineStandardNote: "आपकी बात पहचानी जाती है, अनुवाद होता है और फिर बोली जाती है, तीन चरणों में। यही डिफ़ॉल्ट है।",
-  engineDirectNote: "एक AI मॉडल (Google Gemini) आपके बोलते समय ही सुनता है और अनुवाद बोलता है। Google के मुफ़्त स्तर पर ऑडियो उनके उत्पाद सुधारने में इस्तेमाल हो सकता है: निजी बातचीत के लिए इस्तेमाल न करें।",
+  engineLabel: "इंजन", engineStandard: "कैस्केडिंग", engineDirect: "स्पीच-टू-स्पीच", engineRunning: "अभी चल रहा है",
+  engineStandardNote: "कैस्केडिंग: एक के बाद एक तीन अलग AI चरण। आपकी आवाज़ टेक्स्ट बनती है, टेक्स्ट का अनुवाद होता है, फिर अनुवाद आवाज़ में बोला जाता है। हर चरण पढ़ा जा सकता है और यह सभी भाषाओं के लिए चलता है। यही डिफ़ॉल्ट है।",
+  engineDirectNote: "स्पीच-टू-स्पीच: एक AI मॉडल (Google Gemini Live Translate) आपकी आवाज़ को सीधे अनुवादित आवाज़ में बदलता है, बीच में टेक्स्ट का चरण नहीं होता, और आपके बोलते समय ही अनुवाद करता है। Google के मुफ़्त स्तर पर ऑडियो उनके उत्पाद सुधारने में इस्तेमाल हो सकता है: निजी बातचीत के लिए इस्तेमाल न करें।",
   directSoloNote: "बस बोलिए। किसी भी भाषा का अनुवाद दूसरी भाषा में होगा। कुछ दबाना नहीं है।",
   directIdle: "दबाना नहीं है", directEmpty: "किसी भी भाषा में बोलिए।", directListening: "सुन रहा है…", directSpeaking: "अनुवाद सुनाया जा रहा है…",
   directStep1: "दोनों भाषाएँ चुनिए, Start दबाइए और माइक्रोफ़ोन की अनुमति दीजिए।",
@@ -84,6 +87,8 @@ const hi = {
   directFailed_model: "सीधी आवाज़ उपलब्ध नहीं है (मॉडल नहीं मिला)। सामान्य इंजन पर लौट आए।",
   directFailed_region: "इस क्षेत्र में सीधी आवाज़ उपलब्ध नहीं है। सामान्य इंजन पर लौट आए।",
   directFailed_network: "सीधी आवाज़ जुड़ नहीं सकी। सामान्य इंजन पर लौट आए।",
+  pipeStandard: "आवाज़ → टेक्स्ट → अनुवादित टेक्स्ट → आवाज़ (3 AI चरण)", pipeDirect: "आवाज़ → अनुवादित आवाज़ (1 AI मॉडल, टेक्स्ट का चरण नहीं)",
+  delayParts: "पहचान {r} सेकंड · आपके रुकने की पुष्टि का इंतज़ार {w} सेकंड · अनुवाद {t} सेकंड · आवाज़ {v} सेकंड",
   delayFromStart: "आपके बोलना शुरू करने के {s} सेकंड बाद पहली अनुवादित आवाज़",
   delayFromStop: "आपके रुकने के {s} सेकंड बाद आवाज़ तैयार",
   patienceLabel: "मेरे रुकने के बाद इंतज़ार", patience0: "कम", patience1: "सामान्य", patience2: "ज़्यादा",
@@ -106,6 +111,7 @@ const hi = {
   sessionEnded: "कॉल अपनी सुरक्षा सीमा तक पहुँच गई। जारी रखने के लिए Start दबाएँ।",
   idleEnded: "5 मिनट तक किसी ने नहीं बोला, इसलिए कॉल खत्म हो गई। जारी रखने के लिए Start दबाएँ।",
   connectionLost: "कनेक्शन टूट गया और वापस नहीं जुड़ सका। फिर से Start दबाएँ।",
+  privacyDirect: "बोलते समय आपकी आवाज़ Google (Gemini Live Translate) को भेजी जाती है, और कहीं नहीं। यह ऐप कुछ भी रिकॉर्ड या सेव नहीं करता। Google के मुफ़्त स्तर पर Google ऑडियो को अपने उत्पाद सुधारने में इस्तेमाल कर सकता है।",
   privacy: "बोलते समय आपकी आवाज़ Deepgram या Groq (आवाज़ से टेक्स्ट), Groq (अनुवाद) और Cartesia (आवाज़) को भेजी जाती है। यह ऐप कुछ भी रिकॉर्ड या सेव नहीं करता।",
 
   roomStep3: "जब एक व्यक्ति बोलता है, तब दूसरे का माइक रुका रहता है। इस बीच दूसरा जो कहता है वह सेव होता है और तुरंत बाद अनुवाद किया जाता है। हेडफ़ोन ज़रूरी नहीं हैं।",
@@ -138,9 +144,9 @@ const hi = {
   waitingFor: "कोई आपका इंतज़ार कर रहा है। वे {them} बोलते हैं। आप {me} बोलेंगे।",
 };
 const te = {
-  engineLabel: "ఇంజిన్", engineStandard: "సాధారణ", engineDirect: "నేరుగా వాయిస్",
-  engineStandardNote: "మీ మాట గుర్తించబడి, అనువదించబడి, మూడు దశల్లో చెప్పబడుతుంది. ఇదే డిఫాల్ట్.",
-  engineDirectNote: "ఒక AI మోడల్ (Google Gemini) మీరు మాట్లాడుతుండగానే వింటూ అనువాదాన్ని చెబుతుంది. Google ఉచిత స్థాయిలో ఆడియోను వారి ఉత్పత్తులను మెరుగుపరచడానికి ఉపయోగించవచ్చు: వ్యక్తిగత సంభాషణలకు వాడకండి.",
+  engineLabel: "ఇంజిన్", engineStandard: "క్యాస్కేడింగ్", engineDirect: "స్పీచ్-టు-స్పీచ్", engineRunning: "ఇప్పుడు నడుస్తోంది",
+  engineStandardNote: "క్యాస్కేడింగ్: ఒకదాని తర్వాత ఒకటి మూడు వేర్వేరు AI దశలు. మీ మాట టెక్స్ట్ అవుతుంది, టెక్స్ట్ అనువదించబడుతుంది, తర్వాత అనువాదం వాయిస్‌లో చెప్పబడుతుంది. ప్రతి దశను చదవవచ్చు, అన్ని భాషలకు పనిచేస్తుంది. ఇదే డిఫాల్ట్.",
+  engineDirectNote: "స్పీచ్-టు-స్పీచ్: ఒక AI మోడల్ (Google Gemini Live Translate) మీ మాటను నేరుగా అనువదించిన మాటగా మారుస్తుంది, మధ్యలో టెక్స్ట్ దశ ఉండదు, మీరు మాట్లాడుతుండగానే అనువదిస్తుంది. Google ఉచిత స్థాయిలో ఆడియోను వారి ఉత్పత్తులను మెరుగుపరచడానికి ఉపయోగించవచ్చు: వ్యక్తిగత సంభాషణలకు వాడకండి.",
   directSoloNote: "మాట్లాడండి చాలు. ఏ భాషనైనా రెండవ భాషలోకి అనువదిస్తుంది. ఏమీ నొక్కాల్సిన అవసరం లేదు.",
   directIdle: "నొక్కాల్సిన పని లేదు", directEmpty: "ఏ భాషలోనైనా మాట్లాడండి.", directListening: "వింటోంది…", directSpeaking: "అనువాదం వినిపిస్తోంది…",
   directStep1: "రెండు భాషలను ఎంచుకుని, Start నొక్కి, మైక్రోఫోన్‌కు అనుమతి ఇవ్వండి.",
@@ -152,6 +158,8 @@ const te = {
   directFailed_model: "నేరుగా వాయిస్ అందుబాటులో లేదు (మోడల్ దొరకలేదు). సాధారణ ఇంజిన్‌కు మారాం.",
   directFailed_region: "ఈ ప్రాంతంలో నేరుగా వాయిస్ అందుబాటులో లేదు. సాధారణ ఇంజిన్‌కు మారాం.",
   directFailed_network: "నేరుగా వాయిస్ కనెక్ట్ కాలేదు. సాధారణ ఇంజిన్‌కు మారాం.",
+  pipeStandard: "మాట → టెక్స్ట్ → అనువదించిన టెక్స్ట్ → వాయిస్ (3 AI దశలు)", pipeDirect: "మాట → అనువదించిన మాట (1 AI మోడల్, టెక్స్ట్ దశ లేదు)",
+  delayParts: "గుర్తింపు {r} సెకన్లు · మీరు ముగించారని నిర్ధారించుకోవడానికి వేచి ఉండటం {w} సెకన్లు · అనువాదం {t} సెకన్లు · వాయిస్ {v} సెకన్లు",
   delayFromStart: "మీరు మాట్లాడటం మొదలుపెట్టిన {s} సెకన్లకు మొదటి అనువాద ధ్వని",
   delayFromStop: "మీరు ఆపిన {s} సెకన్లకు వాయిస్ సిద్ధం",
   patienceLabel: "నేను ఆగిన తర్వాత వేచి ఉండు", patience0: "తక్కువ", patience1: "సాధారణ", patience2: "ఎక్కువ",
@@ -174,6 +182,7 @@ const te = {
   sessionEnded: "కాల్ భద్రతా పరిమితికి చేరుకుంది. కొనసాగడానికి Start నొక్కండి.",
   idleEnded: "5 నిమిషాలు ఎవరూ మాట్లాడకపోవడంతో కాల్ ముగిసింది. కొనసాగడానికి Start నొక్కండి.",
   connectionLost: "కనెక్షన్ తెగింది, తిరిగి కలవలేదు. మళ్లీ Start నొక్కండి.",
+  privacyDirect: "మీరు మాట్లాడుతున్నప్పుడు మీ గొంతు Google (Gemini Live Translate)కు మాత్రమే పంపబడుతుంది. ఈ యాప్ ఏదీ రికార్డ్ చేయదు, నిల్వ చేయదు. Google ఉచిత స్థాయిలో ఆడియోను తమ ఉత్పత్తులను మెరుగుపరచడానికి ఉపయోగించవచ్చు.",
   privacy: "మీరు మాట్లాడుతున్నప్పుడు మీ గొంతు Deepgram లేదా Groq (ప్రసంగం నుండి టెక్స్ట్), Groq (అనువాదం), Cartesia (గొంతు)కు పంపబడుతుంది. ఈ యాప్ ఏదీ రికార్డ్ చేయదు, నిల్వ చేయదు.",
 
   roomStep3: "ఒకరు మాట్లాడుతున్నప్పుడు అవతలి మైక్ ఆగి ఉంటుంది. ఆ సమయంలో అవతలి వ్యక్తి చెప్పినది భద్రపరచబడి వెంటనే అనువదించబడుతుంది. హెడ్‌ఫోన్లు అవసరం లేదు.",
