@@ -8,7 +8,6 @@ import { LANGUAGES, colorOf, isLive, nameOf, nativeOf } from "./languages.js";
 // Removed from the production build.
 const TEST_WAV = import.meta.env.DEV && new URLSearchParams(window.location.search).get("media") === "wav";
 const MAX_RETRIES = 3; // automatic reconnect attempts after a dropped call
-const SESSION_SECS = 600; // the free server ends every session after this long (MAX_SESSION_SECS on the server)
 const BOT_URL = (import.meta.env.VITE_BOT_URL || "http://localhost:7860").replace(/\/$/, "");
 
 // One language list for every picker (see languages.js). A dropdown scales to any number of languages, and the
@@ -185,7 +184,7 @@ export default function App() {
   const inRoom = mode === "room";
   uiLang = source;
   const [server, setServer] = useState("waking"); // the free server sleeps when idle: wake it as soon as the page opens
-  const [secsLeft, setSecsLeft] = useState(SESSION_SECS);
+  const endReason = useRef(""); // set when the server ends the call on purpose: "idle" (nobody spoke) or "max"
   const t = (key, vars) => tr(source, key, vars);
   const [offline, setOffline] = useState(() => typeof navigator !== "undefined" && navigator.onLine === false);
   useEffect(() => {
@@ -211,12 +210,6 @@ export default function App() {
     })();
     return () => { stop = true; ctl.abort(); };
   }, []);
-  useEffect(() => {
-    if (conn !== "connected") { setSecsLeft(SESSION_SECS); return undefined; }
-    const end = Date.now() + SESSION_SECS * 1000;
-    const timer = setInterval(() => setSecsLeft(Math.max(0, Math.round((end - Date.now()) / 1000))), 1000);
-    return () => clearInterval(timer);
-  }, [conn]);
   useEffect(() => { document.documentElement.lang = source; document.title = tr(source, "title"); }, [source]);
   const peerLang = roomState?.partner_lang || null;
   langsRef.current = { source, target, auto, headphones, sameRoom };
@@ -288,9 +281,10 @@ export default function App() {
           setConn("disconnected");
           cleanup();
           if (endedByUser.current) return;
-          // The free server ends every call after 10 minutes. That is not a drop: do not start another one by itself.
-          if (lived >= SESSION_SECS - 8) {
-            setError(tr(uiLang, "sessionEnded"));
+          // The server ended the call on purpose (nobody spoke for a while). That is not a drop: do not start another one.
+          if (endReason.current) {
+            setError(tr(uiLang, endReason.current === "idle" ? "idleEnded" : "sessionEnded"));
+            endReason.current = "";
             return;
           }
           if (retries.current < MAX_RETRIES) {
@@ -331,6 +325,7 @@ export default function App() {
         onServerMessage: (m) => {
           if (!m || typeof m !== "object") return;
           if (m.type === "room") setRoomState(m);
+          else if (m.type === "call_end") endReason.current = m.reason === "idle" ? "idle" : "max";
           else if (m.type === "saved") setSaved(m.state === "saving" || m.state === "full" ? m.state : "");
           else if (m.type === "caption") {
             setCaption(m.text);
@@ -830,11 +825,6 @@ export default function App() {
             </button>
             <button className="end" onClick={disconnect}>{t("end")}</button>
           </>
-        )}
-        {live && (
-          <p className={`timer ${secsLeft <= 60 ? "low" : ""}`} role="timer" aria-live="off">
-            {secsLeft <= 60 ? t("timeLow") : t("timeLeft", { m: Math.floor(secsLeft / 60), s: String(secsLeft % 60).padStart(2, "0") })}
-          </p>
         )}
         <div className="measure">
           {med == null ? (

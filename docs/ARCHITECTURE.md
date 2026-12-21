@@ -76,7 +76,7 @@ listener's browser cannot know when the speaker stopped.
 
 ## Protecting the free quotas
 
-`MAX_SESSIONS` (3), `MAX_SESSION_SECS` (600) and a 60-second connect timeout stop a visitor from using up the free quotas.
+`MAX_SESSIONS` (3), `IDLE_END_SECS` (300: a call ends when nobody has spoken for 5 minutes), `MAX_CALL_SECS` (4 hours, a safety net) and a 60-second connect timeout stop a visitor from using up the free quotas.
 `gate.py` answers a visitor beyond the limit at once with "server busy"; a third person in a room is refused with a clear message.
 `landing.py` answers `/` and `/client` with a short page that links to the app (otherwise Pipecat's generic test page would show), and `/health` for uptime monitors; both answer GET and HEAD.
 
@@ -153,7 +153,7 @@ and so the echo is transcribed in the same language as the translation that was 
 ## Safety nets for the free tier
 
 - **Backup model.** `LatestOnly` remembers the request being translated. If Groq answers with a rate-limit or quota error, it sends an `LLMUpdateSettingsFrame` that changes the model to `GROQ_BACKUP_MODEL`, then sends the same request again. New calls start on the backup for 6 hours afterwards. Tested with simulated errors; a real limit has not been hit.
-- **Reconnect.** The page retries up to 3 times (after 2, 4 and 6 seconds) when a call drops. It does not retry after the 10-minute limit, so a forgotten tab cannot keep using the free allowances. A guest whose host has gone gets "conversation ended" instead of a retry loop.
+- **Reconnect.** The page retries up to 3 times (after 2, 4 and 6 seconds) when a call drops. It does not retry after the server ended the call because nobody spoke (the page is told with a `call_end` message), so a forgotten tab cannot keep using the free allowances. A guest whose host has gone gets "conversation ended" instead of a retry loop.
 - **Per-address limit.** `SessionGate` counts new calls per address (the one the host's proxy added) and answers 429 `too_many_sessions` above `MAX_STARTS_PER_HOUR` (20).
 
 ## One device, two languages ("pair" mode)

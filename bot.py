@@ -61,7 +61,11 @@ load_dotenv(override=True)
 
 # --- Settings (environment variables override them) ---------------------------------------------------------
 MAX_SESSIONS = int(os.getenv("MAX_SESSIONS", "3"))  # protects the free API quotas on a public URL
-MAX_SESSION_SECS = int(os.getenv("MAX_SESSION_SECS", "600"))
+# No countdown for the person. A call ends by itself only when nobody has spoken for a while (so a forgotten phone does
+# not use up the free quotas) or, as a safety net, after many hours.
+IDLE_END_SECS = int(os.getenv("IDLE_END_SECS", "300"))
+MAX_CALL_SECS = int(os.getenv("MAX_CALL_SECS", "14400"))
+ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
 CONNECT_TIMEOUT_SECS = int(os.getenv("CONNECT_TIMEOUT_SECS", "60"))
 GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 # Used automatically when the main model refuses because its free allowance is used up (each Groq model has its own
@@ -519,7 +523,11 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         if frames:  # nothing to change when the other person only joined or left
             await task.queue_frames(frames)
 
+    last_active = [time.monotonic()]
+
     async def notify(message):
+        if message.get("type") in ACTIVITY_TYPES:
+            last_active[0] = time.monotonic()
         if connected.is_set():
             await task.rtvi.send_server_message(message)
 
@@ -593,8 +601,21 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         await task.cancel()
 
     async def session_timer():
-        await asyncio.sleep(MAX_SESSION_SECS)
-        logger.warning(f"Session reached the {MAX_SESSION_SECS}s limit, ending it")
+        await connected.wait()
+        last_active[0] = time.monotonic()
+        started = time.monotonic()
+        while True:
+            await asyncio.sleep(10)
+            now = time.monotonic()
+            if now - started >= MAX_CALL_SECS:
+                logger.warning(f"Call reached the {MAX_CALL_SECS}s safety limit, ending it")
+                await task.rtvi.send_server_message({"type": "call_end", "reason": "max"})
+                break
+            if IDLE_END_SECS and now - last_active[0] >= IDLE_END_SECS:
+                logger.info(f"Nobody spoke for {IDLE_END_SECS}s, ending the call")
+                await task.rtvi.send_server_message({"type": "call_end", "reason": "idle"})
+                break
+        await asyncio.sleep(0.5)
         await task.cancel()
 
     async def connect_watch():
