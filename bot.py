@@ -1,13 +1,16 @@
 r"""Real-time voice translation agent, built with Pipecat.
 
+    Standard engine:
     your mic -> Deepgram (speech to text) -> Groq (translation) -> Cartesia (voice) -> the OTHER person's speaker
                                                                    \-> Edge TTS takes over if Cartesia fails
+    Direct voice (optional, needs GEMINI_API_KEY; see direct.py):
+    your mic -> Gemini Live Translate (hears, translates and speaks in one model) -> the OTHER person's speaker
 
 Two people open the page and join the same room code. Each speaks their own language and hears the other one.
 On one device ("one device" mode) the translation comes back to the same speaker. See conversation.py.
 
 The page sends a client message "set-languages" with {source, target} (one device) or {source, room} (two devices),
-and can send it again at any time to change languages. Two devices: speaking over a translation interrupts it. One device: a translation is never cut off.
+and can send it again at any time to change languages. A translation is never cut off, with one device or two.
 Use headphones when testing, otherwise the microphone hears the translated voice.
 """
 import asyncio
@@ -39,6 +42,7 @@ from pipecat.processors.aggregators.llm_response_universal import (
     LLMContextAggregatorPair,
     LLMUserAggregatorParams,
 )
+from pipecat.processors.audio.vad_processor import VADProcessor
 from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
 from pipecat.runner.types import RunnerArguments
 from pipecat.runner.utils import create_transport
@@ -55,7 +59,8 @@ from pipecat.turns.user_turn_strategies import UserTurnStrategies, default_user_
 from pipecat.workers.runner import WorkerRunner
 
 from languages import LANGUAGES as LANGUAGE_TABLE, WHISPER_NAMES
-from conversation import SUPPORTED, Dispatcher, DropAudio, Gate, Handoff, HalfDuplex, Hub, Narrator, RoomFull, RoomGone, Seat, clean_code, pass_due  # noqa: F401  (SUPPORTED is used by the tests)
+from conversation import SUPPORTED, Dispatcher, DropAudio, Gate, Handoff, HalfDuplex, Hub, Narrator, RoomFull, RoomGone, Seat, clean_code, next_speaker, pass_due  # noqa: F401  (SUPPORTED is used by the tests)
+from direct import DirectInterpreter, google_sessions
 from edge_tts_service import EdgeTTSService
 
 load_dotenv(override=True)
@@ -67,6 +72,7 @@ MAX_SESSIONS = int(os.getenv("MAX_SESSIONS", "3"))  # protects the free API quot
 IDLE_END_SECS = int(os.getenv("IDLE_END_SECS", "300"))
 MAX_CALL_SECS = int(os.getenv("MAX_CALL_SECS", "14400"))
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
+PATIENCE = {0: 0.7, 1: 1.0, 2: 1.8}  # the page's "wait after I pause" choice: short, normal, long
 CONNECT_TIMEOUT_SECS = int(os.getenv("CONNECT_TIMEOUT_SECS", "60"))
 GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 # Used automatically when the main model refuses because its free allowance is used up (each Groq model has its own
@@ -75,8 +81,13 @@ GROQ_BACKUP_MODEL = os.getenv("GROQ_BACKUP_MODEL", "openai/gpt-oss-20b")
 BACKUP_HOURS = 6.0  # how long new calls keep using the backup model after the main one ran out
 LLM_SWITCH = {"at": None}
 INDIC_EXTRA_WAIT = float(os.getenv("INDIC_EXTRA_WAIT", "0.65"))  # extra wait after a pause for Hindi and Telugu speakers
-INCOMPLETE_WAIT = float(os.getenv("INCOMPLETE_WAIT", "1.2"))  # extra wait when the words stop in the middle of a sentence
+INCOMPLETE_WAIT = float(os.getenv("INCOMPLETE_WAIT", "2.0"))  # extra wait when the words stop in the middle of a sentence
 PAUSE_SECS = float(os.getenv("PAUSE_SECS", "0.7"))  # silence that ends a turn; longer = patient with pauses
+# Direct voice (optional second engine): the speech goes to Google's live translation model and the translated voice
+# comes back, with no separate recogniser, translator and voice. Needs GEMINI_API_KEY; without it the page falls back to
+# the standard engine. See direct.py.
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-4-live-translate")
+GEMINI_VOICE = os.getenv("GEMINI_VOICE") or None  # a preset voice name; empty = the model copies each speaker's own voice
 LOG_TRANSCRIPTS = os.getenv("LOG_TRANSCRIPTS", "0") == "1"  # spoken text can be personal, so it stays out of the logs unless you set 1 while testing
 LATENCY_LOG = Path("latency_log.csv")
 ACTIVE_SESSIONS = 0
@@ -415,97 +426,133 @@ def build_tts(language: str = DEFAULT_TARGET):
 
 
 async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
+    body = getattr(runner_args, "body", None)
+    body = body if isinstance(body, dict) else {}
+    body_mode = body.get("mode")
+    direct = body.get("engine") == "direct" and bool(os.getenv("GEMINI_API_KEY"))
+    if body.get("engine") == "direct" and not direct:
+        logger.warning("Direct voice was asked for but GEMINI_API_KEY is not set: using the standard engine")
     needed = {"soniox": "SONIOX_API_KEY", "deepgram": "DEEPGRAM_API_KEY", "groq": "GROQ_API_KEY"}
-    provider = provider_for(runner_args)
-    for name in (needed.get(provider, "GROQ_API_KEY"), "GROQ_API_KEY"):
-        if not os.getenv(name):
-            raise RuntimeError(f"{name} is missing. Check your .env file or the Render environment.")
+    provider = "gemini" if direct else provider_for(runner_args)
+    if not direct:
+        for name in (needed.get(provider, "GROQ_API_KEY"), "GROQ_API_KEY"):
+            if not os.getenv(name):
+                raise RuntimeError(f"{name} is missing. Check your .env file or the Render environment.")
 
     first_source, first_target = requested_languages(runner_args)
-    body_mode = (getattr(runner_args, "body", None) or {}).get("mode")
-    seat = Seat(lang=first_source, hears=first_target, auto=provider in AUTO_PROVIDERS and body_mode == "pair")
+    # Direct voice, one device: nothing is tapped and nothing is detected by the app. Both languages are heard at once
+    # and the model answers whichever one is spoken, so `auto` is on for good (it is what keeps speech said during a
+    # translation, to translate it afterwards) and the turn is never "passed".
+    seat = Seat(
+        lang=first_source,
+        hears=first_target,
+        auto=(body_mode == "solo") if direct else (provider in AUTO_PROVIDERS and body_mode == "pair"),
+    )
     seat.provider = provider
-    seat.alternate = body_mode == "solo"  # one device, tap-to-speak: the turn passes to the other card after each translation
-    seat.can_detect = provider in AUTO_PROVIDERS
+    seat.engine = "direct" if direct else "standard"
+    seat.alternate = body_mode == "solo" and not direct  # one device, tap-to-speak: the turn passes to the other card after each translation
+    seat.can_detect = direct or provider in AUTO_PROVIDERS
     seat.voice = first_target  # what the voice is built to speak
     seat.stt_lang = first_source if provider == "deepgram" else None  # what Deepgram is built to listen for
 
-    if provider == "soniox":
-        stt = SonioxSTTService(
-            api_key=os.environ["SONIOX_API_KEY"],
-            settings=SonioxSTTService.Settings(
-                language_hints=[LANGUAGES[c]["language"] for c in LANGUAGES],  # bias towards our languages; others still work
-                enable_language_identification=True,  # every sentence is tagged with the language that was spoken
-            ),
-        )
-    elif provider == "deepgram":
-        stt = DeepgramSTTService(
-            api_key=os.environ["DEEPGRAM_API_KEY"],
-            settings=DeepgramSTTService.Settings(
-                model="nova-3", language=LANGUAGES[first_source]["language"], smart_format=True, punctuate=True
-            ),
-        )
-    else:
-        # Whisper on Groq: free with the same key as the translation, and it works out the language by itself
-        # (language=None). It transcribes after each pause instead of while you speak, so it is a little slower.
-        stt = AutoLanguageGroqSTT(
-            api_key=os.environ["GROQ_API_KEY"],
-            settings=AutoLanguageGroqSTT.Settings(model="whisper-large-v3-turbo", language=None),
-        )
-        stt.fixed = None if body_mode == "pair" else first_source  # two devices: this person's language is known
-        stt.pair = (first_source, first_target)
-    first_model, backup_model = current_model()
-    llm = GroqLLMService(api_key=os.environ["GROQ_API_KEY"], settings=llm_settings(first_model))
-    tts = build_tts(first_target)
-    latest = LatestOnly(seat, backup=backup_model, merge=not seat.alternate)
-    latest.on_backup = first_model != GROQ_MODEL
+    stt = llm = tts = latest = user_aggregator = assistant_aggregator = None
+    if not direct:
+        if provider == "soniox":
+            stt = SonioxSTTService(
+                api_key=os.environ["SONIOX_API_KEY"],
+                settings=SonioxSTTService.Settings(
+                    language_hints=[LANGUAGES[c]["language"] for c in LANGUAGES],  # bias towards our languages; others still work
+                    enable_language_identification=True,  # every sentence is tagged with the language that was spoken
+                ),
+            )
+        elif provider == "deepgram":
+            stt = DeepgramSTTService(
+                api_key=os.environ["DEEPGRAM_API_KEY"],
+                settings=DeepgramSTTService.Settings(
+                    model="nova-3", language=LANGUAGES[first_source]["language"], smart_format=True, punctuate=True
+                ),
+            )
+        else:
+            # Whisper on Groq: free with the same key as the translation, and it works out the language by itself
+            # (language=None). It transcribes after each pause instead of while you speak, so it is a little slower.
+            stt = AutoLanguageGroqSTT(
+                api_key=os.environ["GROQ_API_KEY"],
+                settings=AutoLanguageGroqSTT.Settings(model="whisper-large-v3-turbo", language=None),
+            )
+            stt.fixed = None if body_mode == "pair" else first_source  # two devices: this person's language is known
+            stt.pair = (first_source, first_target)
+        first_model, backup_model = current_model()
+        llm = GroqLLMService(api_key=os.environ["GROQ_API_KEY"], settings=llm_settings(first_model))
+        tts = build_tts(first_target)
+        latest = LatestOnly(seat, backup=backup_model, merge=False)  # nothing is ever cut off: every sentence is translated once
+        latest.on_backup = first_model != GROQ_MODEL
 
-    user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
-        LLMContext(),
-        user_params=LLMUserAggregatorParams(
-            # Pipecat's default: when someone speaks but nothing is recognized, it adds a note to the chat telling the
-            # model "the user said something that was not recognized, ask them to repeat" and runs the model. An
-            # interpreter must never do that (it translated that note into Hindi). Off: an empty turn is just ignored.
-            empty_user_turn=None,
-            vad_analyzer=SileroVADAnalyzer(),
-            user_turn_strategies=UserTurnStrategies(
-                # Two devices: speaking over a translation interrupts it. One device: never, a translation always plays to
-                # the end (the microphone is closed meanwhile and what is said is kept and translated afterwards).
-                start=default_user_turn_start_strategies() if not seat.alternate else [
-                    VADUserTurnStartStrategy(enable_interruptions=False),
-                    TranscriptionUserTurnStartStrategy(enable_interruptions=False),
-                ],
-                stop=[SpeechTimeoutUserTurnStopStrategy(user_speech_timeout=PAUSE_SECS)],
+        user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
+            LLMContext(),
+            user_params=LLMUserAggregatorParams(
+                # Pipecat's default: when someone speaks but nothing is recognized, it adds a note to the chat telling the
+                # model "the user said something that was not recognized, ask them to repeat" and runs the model. An
+                # interpreter must never do that (it translated that note into Hindi). Off: an empty turn is just ignored.
+                empty_user_turn=None,
+                vad_analyzer=SileroVADAnalyzer(),
+                user_turn_strategies=UserTurnStrategies(
+                    # Never interrupt: a translation always plays to the end, with one device and with two. The microphone is
+                    # closed while the voice plays and what is said meanwhile is kept and translated afterwards.
+                    start=[
+                        VADUserTurnStartStrategy(enable_interruptions=False),
+                        TranscriptionUserTurnStartStrategy(enable_interruptions=False),
+                    ],
+                    stop=[SpeechTimeoutUserTurnStopStrategy(user_speech_timeout=PAUSE_SECS)],
+                ),
             ),
-        ),
-    )
+        )
 
     # Delay: from "the speaker stopped talking" to "the translated voice leaves the server".
     samples = []
 
-    async def on_latency(secs):
+    async def on_latency(secs, basis="stop"):
+        """`basis` "stop": from the end of the sentence to the first translated sound (standard engine). "start": from
+        the moment the person began to speak (direct voice translates while they talk, so there is no single end)."""
         samples.append(secs)
         target = seat.turn_target or seat.hears
-        logger.info(f"LATENCY: {secs:.2f}s | median of {len(samples)}: {statistics.median(samples):.2f}s")
+        logger.info(f"LATENCY ({basis}): {secs:.2f}s | median of {len(samples)}: {statistics.median(samples):.2f}s")
         new_file = not LATENCY_LOG.exists()
         with LATENCY_LOG.open("a", newline="", encoding="utf-8") as f:
             w = csv.writer(f)
             if new_file:
-                w.writerow(["time", "latency_secs", "source", "target"])
-            w.writerow([time.strftime("%Y-%m-%d %H:%M:%S"), f"{secs:.3f}", seat.lang, target])
-        await HUB.publish(seat, {"type": "latency", "secs": round(secs, 2)})
+                w.writerow(["time", "latency_secs", "source", "target", "engine", "measured_from"])
+            w.writerow([time.strftime("%Y-%m-%d %H:%M:%S"), f"{secs:.3f}", seat.lang, target, seat.engine, basis])
+        await HUB.publish(seat, {"type": "latency", "secs": round(secs, 2), "basis": basis})
 
+    half = HalfDuplex(seat, hub=HUB)
+    dispatcher = Dispatcher(seat, hub=HUB, fallback=PAUSE_SECS + 0.4, patience=INCOMPLETE_WAIT, extra=INDIC_EXTRA_WAIT)
     began = time.monotonic()
+
+    async def on_failed(reason):
+        # The page offers the standard engine (key refused, free allowance used up, model not available, or no connection).
+        logger.warning(f"Direct voice failed: {reason}")
+        await notify({"type": "engine_failed", "reason": reason})
+
+    interpreter = (
+        DirectInterpreter(seat, HUB, google_sessions(os.environ["GEMINI_API_KEY"], GEMINI_MODEL, GEMINI_VOICE), on_latency=on_latency, on_failed=on_failed)
+        if direct
+        else None
+    )
+    pacer = interpreter if direct else dispatcher  # whatever decides how long a pause is (the page's "Wait after I pause")
     pipeline = Pipeline(
-        [
+        [transport.input(), half, VADProcessor(vad_analyzer=SileroVADAnalyzer()), interpreter,
+         Narrator(seat, HUB, "original", show_text=LOG_TRANSCRIPTS), Narrator(seat, HUB, "translation", show_text=LOG_TRANSCRIPTS),
+         Handoff(seat, HUB), seat.injector, transport.output()]
+        if direct
+        else [
             transport.input(),
-            HalfDuplex(seat, hub=HUB),
+            half,
             stt,
             *([DetectedLanguage(stt)] if isinstance(stt, AutoLanguageGroqSTT) else []),
             Narrator(seat, HUB, "original", show_text=LOG_TRANSCRIPTS),
             user_aggregator,
             DropAudio(),
-            Dispatcher(seat, hub=HUB, fallback=PAUSE_SECS + 0.4, patience=INCOMPLETE_WAIT, extra=INDIC_EXTRA_WAIT),
+            dispatcher,
             Trace("turn", began),
             Gate(seat, HUB),
             latest,
@@ -525,6 +572,9 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
 
     async def apply():
         """Point this seat's pipeline at its current language pair."""
+        if direct:
+            await interpreter.refresh()  # connections for the languages in use; nothing else to set
+            return
         source, target = seat.lang, HUB.target(seat) or seat.hears or seat.lang
         frames = language_frames(source, target, listening=seat.stt_lang, speaking=seat.voice, provider=seat.provider)
         seat.stt_lang, seat.voice = source, target
@@ -559,7 +609,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         data = msg.data or {}
         try:
             source = validate_language(data.get("source"))
-            if (data.get("room") is not None or seat.room is not None) and provider_for_language(source, "room") != seat.provider:
+            if not direct and (data.get("room") is not None or seat.room is not None) and provider_for_language(source, "room") != seat.provider:
                 raise ValueError("restart_needed")  # this language needs the other speech recogniser, which was chosen at the start
             if data.get("room") is not None and seat.room is None:
                 code = clean_code(data["room"])
@@ -569,7 +619,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             if seat.room is None:
                 # One device. The other language is a code, or "auto" (learn it from the first other-language speech).
                 other = data.get("target")
-                seat.auto = seat.can_detect and bool(data.get("auto", False))
+                seat.auto = direct or (seat.can_detect and bool(data.get("auto", False)))
                 if other == "auto" and seat.auto:
                     seat.hears = None
                 else:
@@ -578,6 +628,9 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                         raise ValueError("The two languages must be different.")
                 seat.heard = None
             seat.pass_pending = False  # a tap decides: do not pass the turn over it
+            seat.detect_until = 0.0
+            if isinstance(data.get("patience"), int) and data["patience"] in PATIENCE:
+                pacer.scale = PATIENCE[data["patience"]]
             seat.headphones = bool(data.get("headphones", False))
             seat.same_room = bool(data.get("same_room", False))
             seat.lang = source
@@ -637,11 +690,23 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         await connected.wait()
         while True:
             await asyncio.sleep(0.1)
-            if pass_due(seat, time.monotonic()) and seat.hears:
+            now = time.monotonic()
+            if pass_due(seat, now) and seat.hears:
                 seat.pass_pending = False
-                seat.lang, seat.hears = seat.hears, seat.lang
+                seat.lang, seat.hears = next_speaker(seat)
+                kept = half.saved_secs
+                if kept > 0.3 and seat.can_detect:
+                    # Speech was kept while the voice played. It may be the other person answering, or the first person
+                    # carrying on: until it has been played back, the language of each sentence is detected.
+                    seat.auto, seat.detect_until = True, now + kept * 0.6 + 10
+                    logger.info(f"Replaying {kept:.1f}s of speech kept during the translation (language detected)")
                 await HUB.sync([seat])
                 await notify({"type": "speaker", "lang": seat.lang})
+            elif seat.alternate and seat.auto and now >= seat.detect_until and not half.saved_secs and not (
+                seat.llm_open or seat.tts_open or seat.pass_pending
+            ):
+                seat.auto, seat.heard = False, None  # the kept speech is done: back to the language of the active card
+                await HUB.sync([seat])
 
     async def connect_watch():
         try:

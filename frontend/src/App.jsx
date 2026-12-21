@@ -116,7 +116,7 @@ function turns(state, action) {
     }
     case "latency": {
       for (let i = state.length - 1; i >= 0; i--) {
-        if (state[i].who === action.who && state[i].delay == null) return patch(i, { delay: action.secs });
+        if (state[i].who === action.who && state[i].delay == null) return patch(i, { delay: action.secs, basis: action.basis === "start" ? "start" : "stop" });
       }
       return state;
     }
@@ -138,6 +138,16 @@ export default function App() {
   const [mode, setMode] = useState(() => (urlRoom() || urlWantsRoom() ? "room" : "solo"));
   const [source, setSource] = useState("en");
   const [target, setTarget] = useState("hi"); // one device: the right-hand card. Two devices: not used (the other person's language comes from the server)
+  const [patience, setPatience] = useState(() => {
+    try { const v = localStorage.getItem("patience"); return v === "0" ? 0 : v === "2" ? 2 : 1; } catch { return 1; }
+  }); // how long to wait when the speaker pauses: 0 short, 1 normal, 2 long. People speak at very different speeds.
+  const [engine, setEngine] = useState(() => {
+    if (import.meta.env.DEV && new URLSearchParams(window.location.search).get("engine") === "direct") return "direct"; // development preview only
+    try { return localStorage.getItem("engine") === "direct" ? "direct" : "standard"; } catch { return "standard"; }
+  }); // "standard": recogniser + translator + voice. "direct": one speech-to-speech model.
+  const [notice, setNotice] = useState(() =>
+    import.meta.env.DEV && new URLSearchParams(window.location.search).get("notice") ? tr("en", "directFailed_limit") : ""
+  ); // why the engine is not the one that was chosen
   const [side, setSide] = useState(0); // one device: which card is speaking now. 0 = left ("I speak"), 1 = right ("They speak")
   const [sameRoom, setSameRoom] = useState(false); // two devices in one room
   const [conn, setConn] = useState("idle");
@@ -168,6 +178,8 @@ export default function App() {
   const listRef = useRef(null);
   const langsRef = useRef({});
   const modeRef = useRef(mode);
+  const engineRef = useRef(engine);
+  const noticed = useRef(false);
   const roomRef = useRef("");
   const endedByUser = useRef(false);
   const retries = useRef(0);       // automatic reconnect attempts since the last good start
@@ -212,12 +224,14 @@ export default function App() {
     setServer("ready");
     setConn("connected");
     setSide(1);
+    const demoDirect = new URLSearchParams(window.location.search).get("demo") === "direct";
+    if (demoDirect) { engineRef.current = "direct"; setEngine("direct"); if (modeRef.current !== "room") setRoomState({ type: "room", engine: "direct" }); }
     if (modeRef.current === "room") { setRoom("K7M2QX"); roomRef.current = "K7M2QX"; setRoomState({ type: "room", partner: true, partner_lang: "hi" }); }
     const say = (who, from, to, original, translated, delay) => {
       const id = ++idRef.current;
       dispatch({ type: "original", who, id, text: original, lang: from });
       dispatch({ type: "translation", who, text: translated, lang: to });
-      dispatch({ type: "latency", who, secs: delay });
+      dispatch({ type: "latency", who, secs: delay, basis: new URLSearchParams(window.location.search).get("demo") === "direct" ? "start" : "stop" });
     };
     say("me", "en", "hi", "Where is the nearest pharmacy?", "सबसे नज़दीकी दवा की दुकान कहाँ है?", 1.9);
     say("peer", "hi", "en", "सीधे जाइए, फिर दाएँ मुड़िए।", "Go straight, then turn right.", 2.2);
@@ -225,11 +239,14 @@ export default function App() {
   }, []);
   useEffect(() => { document.documentElement.lang = source; document.title = tr(source, "title"); }, [source]);
   const peerLang = roomState?.partner_lang || null;
-  langsRef.current = { source, target, side, sameRoom };
+  langsRef.current = { source, target, side, sameRoom, patience };
   modeRef.current = mode;
+  engineRef.current = engine;
 
   const busy = conn === "connecting";
   const live = conn === "connected";
+  // What the server really runs (it falls back to Standard when Direct voice is not set up there).
+  const directOn = (live ? roomState?.engine ?? engine : engine) === "direct";
   // What the card that has the turn says: waiting for the translation to finish is part of taking turns.
   const turnLabel = phase === "processing" ? t("translatingNow") : phase === "speaking" ? t("playingNow") : t("listeningNow");
 
@@ -251,10 +268,10 @@ export default function App() {
   const settings = (withRoom) => {
     const l = langsRef.current;
     if (modeRef.current === "room") {
-      return { source: l.source, headphones: false, same_room: l.sameRoom, ...(withRoom ? { room: roomRef.current, create: createRef.current } : {}) };
+      return { source: l.source, patience: l.patience, headphones: false, same_room: l.sameRoom, ...(withRoom ? { room: roomRef.current, create: createRef.current } : {}) };
     }
     const [from, to] = speakingPair(l);
-    return { source: from, target: to, auto: false, headphones: false };
+    return { source: from, target: to, patience: l.patience, auto: false, headphones: false };
   };
 
   // Plays the translated voice. Browsers may refuse to start sound on their own; then the person gets a button,
@@ -288,6 +305,7 @@ export default function App() {
     setError(null);
     setConn("connecting");
     endedByUser.current = false;
+    noticed.current = false;
 
     // Ask for the microphone first, so a blocked microphone is reported as exactly that.
     try {
@@ -345,8 +363,24 @@ export default function App() {
         onDeviceError: (e) => setError(explain(e)),
         onServerMessage: (m) => {
           if (!m || typeof m !== "object") return;
-          if (m.type === "room") setRoomState(m);
-          else if (m.type === "speaker") {
+          if (m.type === "room") {
+            setRoomState(m);
+            if (m.engine === "standard" && engineRef.current === "direct" && !noticed.current) {
+              noticed.current = true;
+              setNotice(tr(uiLang, "directUnavailable"));
+            }
+          } else if (m.type === "engine_failed") {
+            // Direct voice stopped working (key refused, free limit reached, not available): carry on with Standard,
+            // keeping everything said so far on the page.
+            const why = ["key", "limit", "model", "region", "network"].includes(m.reason) ? m.reason : "network";
+            setNotice(tr(uiLang, `directFailed_${why}`));
+            engineRef.current = "standard";
+            setEngine("standard");
+            endedByUser.current = true; // this is a planned restart, not a dropped connection
+            client.disconnect().catch(() => {});
+            clearTimeout(retryTimer.current);
+            retryTimer.current = setTimeout(() => connectRef.current?.(true), 600);
+          } else if (m.type === "speaker") {
             // One device: the server passed the turn to the other card after a translation was spoken.
             const l = langsRef.current;
             const next = m.lang === l.source ? 0 : m.lang === l.target ? 1 : null;
@@ -367,7 +401,7 @@ export default function App() {
             dispatch({ type: "translation", who: m.who, text: m.text, lang: m.lang });
             // With two devices my own translation is played to the other person, so nothing is heard here.
             if (m.who === "me" && modeRef.current === "room") setPhase((p) => (p === "processing" ? "listening" : p));
-          } else if (m.type === "latency") dispatch({ type: "latency", who: m.who, secs: m.secs });
+          } else if (m.type === "latency") dispatch({ type: "latency", who: m.who, secs: m.secs, basis: m.basis });
         },
         onTrackStarted: (track, participant) => {
           if (track.kind === "audio" && !participant?.local && audioRef.current) {
@@ -402,6 +436,7 @@ export default function App() {
           transport: "webrtc",
           source: modeRef.current === "room" ? langsRef.current.source : speakingPair(langsRef.current)[0],
           mode: modeRef.current === "room" ? "room" : "solo",
+          engine: engineRef.current === "direct" ? "direct" : "standard",
           target: modeRef.current === "room" ? roomTarget(langsRef.current.source) : speakingPair(langsRef.current)[1],
         },
       });
@@ -464,6 +499,19 @@ export default function App() {
   // Never the same language on both sides: choosing the other side's language trades places with it.
   const pickSource = (code) => apply(code, code === target ? source : target);
   const pickTarget = (code) => apply(code === source ? target : source, code);
+  const choosePatience = (level) => {
+    langsRef.current = { ...langsRef.current, patience: level };
+    setPatience(level);
+    try { localStorage.setItem("patience", String(level)); } catch { /* private mode: it just is not remembered */ }
+    send();
+  };
+  const chooseEngine = (value) => {
+    if (live || busy || value === engine) return;
+    engineRef.current = value;
+    setEngine(value);
+    setNotice("");
+    try { localStorage.setItem("engine", value); } catch { /* private mode: it just is not remembered */ }
+  };
   const toggleSameRoom = (on) => {
     langsRef.current = { ...langsRef.current, sameRoom: on };
     setSameRoom(on);
@@ -555,11 +603,13 @@ export default function App() {
     copy("link", url);
   };
 
-  const delays = log.filter((t) => t.delay != null).map((t) => t.delay);
+  const basisNow = directOn ? "start" : "stop"; // delays measured two different ways are never mixed
+  const delays = log.filter((t) => t.delay != null && (t.basis || "stop") === basisNow).map((t) => t.delay);
   const med = median(delays);
   const delayText = () => {
     const sorted = [...delays].sort((a, b) => a - b);
     return (
+      `${directOn ? "Direct voice, measured from when the speaker started" : "Standard engine, measured from when the speaker stopped"}: ` +
       `${delays.length} sentences, median ${med.toFixed(2)} s, fastest ${sorted[0].toFixed(2)} s, ` +
       `slowest ${sorted[sorted.length - 1].toFixed(2)} s. Each: ${delays.map((d) => d.toFixed(2)).join(", ")} s`
     );
@@ -607,22 +657,39 @@ export default function App() {
           </button>
         ))}
       </div>
-      <p className="mode-note">{inRoom ? t("roomNote") : live && log.length === 0 ? t("tapFirst") : t("soloNote")}</p>
+      <p className="mode-note">{inRoom ? t("roomNote") : directOn ? t("directSoloNote") : live && log.length === 0 ? t("tapFirst") : t("soloNote")}</p>
+
+      <div className="engine" role="radiogroup" aria-label={t("engineLabel")}>
+        <span>{t("engineLabel")}</span>
+        {[["standard", t("engineStandard")], ["direct", t("engineDirect")]].map(([value, label]) => (
+          <button key={value} role="radio" aria-checked={engine === value} className={engine === value ? "on" : ""} onClick={() => chooseEngine(value)} disabled={live || busy}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {!live && <p className="engine-note">{engine === "direct" ? t("engineDirectNote") : t("engineStandardNote")}</p>}
+      {notice && (
+        <p className="warn-note" role="status">
+          {notice}
+          <button className="x" onClick={() => setNotice("")} aria-label="Dismiss">×</button>
+        </p>
+      )}
 
       <section className={`sides ${inRoom ? "room" : "solo"}`} aria-label="Languages">
-        <div className={`side ${!inRoom && live && side === 0 ? "active" : ""}`} data-lang={source} style={colorOf(source)}>
+        <div className={`side ${!inRoom && !directOn && live && side === 0 ? "active" : ""}`} data-lang={source} style={colorOf(source)}>
           <LangSelect
             label={t("iSpeak")}
             value={source}
             onPick={pickSource}
-            allow={inRoom && live ? (l) => l.live === startedLive.current : null}
+            allow={inRoom && live && !directOn ? (l) => l.live === startedLive.current : null}
           />
-          {!inRoom && (
+          {!inRoom && !directOn && (
             <button className="talk" aria-pressed={live && side === 0} disabled={!live} onClick={() => chooseSide(0)} title={live ? undefined : t("pressStartFirst")}>
               {MIC}
               <span>{live && side === 0 ? turnLabel : t("tapToSpeak")}</span>
             </button>
           )}
+          {!inRoom && directOn && <p className="hears" data-on={live}>{MIC}<span>{live ? (phase === "speaking" ? t("directSpeaking") : t("directListening")) : t("directIdle")}</span></p>}
         </div>
         {inRoom ? (
           <div className="side" data-lang={peerLang || ""} style={colorOf(peerLang)}>
@@ -637,15 +704,28 @@ export default function App() {
             </div>
           </div>
         ) : (
-          <div className={`side ${live && side === 1 ? "active" : ""}`} data-lang={target} style={colorOf(target)}>
+          <div className={`side ${!directOn && live && side === 1 ? "active" : ""}`} data-lang={target} style={colorOf(target)}>
             <LangSelect label={t("theySpeak")} value={target} onPick={pickTarget} />
-            <button className="talk" aria-pressed={live && side === 1} disabled={!live} onClick={() => chooseSide(1)} title={live ? undefined : t("pressStartFirst")}>
-              {MIC}
-              <span>{live && side === 1 ? turnLabel : t("tapToSpeak")}</span>
-            </button>
+            {directOn ? (
+              <p className="hears" data-on={live}>{MIC}<span>{live ? (phase === "speaking" ? t("directSpeaking") : t("directListening")) : t("directIdle")}</span></p>
+            ) : (
+              <button className="talk" aria-pressed={live && side === 1} disabled={!live} onClick={() => chooseSide(1)} title={live ? undefined : t("pressStartFirst")}>
+                {MIC}
+                <span>{live && side === 1 ? turnLabel : t("tapToSpeak")}</span>
+              </button>
+            )}
           </div>
         )}
       </section>
+
+      <div className="patience" role="radiogroup" aria-label={t("patienceLabel")}>
+        <span>{t("patienceLabel")}</span>
+        {[0, 1, 2].map((level) => (
+          <button key={level} role="radio" aria-checked={patience === level} className={patience === level ? "on" : ""} onClick={() => choosePatience(level)}>
+            {t(`patience${level}`)}
+          </button>
+        ))}
+      </div>
 
       {inRoom && (
         <div className="options">
@@ -712,7 +792,7 @@ export default function App() {
           {log.length === 0 && !interim ? (
             <div className="empty">
               <p>
-                <strong>{inRoom ? t("emptyRoom") : t("emptySolo")}</strong>
+                <strong>{inRoom ? t("emptyRoom") : directOn ? t("directEmpty") : t("emptySolo")}</strong>
               </p>
               <ol>
                 {inRoom ? (
@@ -723,9 +803,9 @@ export default function App() {
                   </>
                 ) : (
                   <>
-                    <li>{t("soloStep1")}</li>
-                    <li>{t("soloStep2")}</li>
-                    <li>{t("soloStep3")}</li>
+                    <li>{t(directOn ? "directStep1" : "soloStep1")}</li>
+                    <li>{t(directOn ? "directStep2" : "soloStep2")}</li>
+                    <li>{t(directOn ? "directStep3" : "soloStep3")}</li>
                   </>
                 )}
               </ol>
@@ -742,7 +822,7 @@ export default function App() {
                 {inRoom && <p className="who">{x.who === "me" ? t("you") : t("other")}</p>}
                 <p className="orig" lang={x.from || undefined}><small lang="en">{name(x.from)}</small>{x.original}</p>
                 <p className="trans" lang={x.to || undefined}><small lang="en">{name(x.to) || "…"}</small>{x.translated || "…"}</p>
-                {x.delay != null && <p className="delay">Voice ready {x.delay.toFixed(1)} s after you stopped</p>}
+                {x.delay != null && <p className="delay">{t(x.basis === "start" ? "delayFromStart" : "delayFromStop", { s: x.delay.toFixed(1) })}</p>}
               </article>
             ))
           )}
@@ -827,7 +907,9 @@ export default function App() {
         </div>
         {med != null && (
           <p className="note">
-            Delay is measured on the server: from the end of a sentence to the moment the translated voice leaves it. Network time is not included.
+            {directOn
+              ? "Delay is measured on the server: from the moment you started speaking to the first translated sound. Direct voice translates while you talk, so there is no single end of the sentence. Network time is not included."
+              : "Delay is measured on the server: from the moment you stopped speaking (including the short wait to be sure you finished) to the moment the translated voice leaves it. Network time is not included."}
           </p>
         )}
       </footer>

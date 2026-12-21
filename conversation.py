@@ -35,6 +35,7 @@ from pipecat.frames.frames import (
     TTSUpdateSettingsFrame,
     UserStartedSpeakingFrame,
     UserStoppedSpeakingFrame,
+    VADUserStoppedSpeakingFrame,
 )
 from pipecat.processors.aggregators.llm_context import LLMContext
 from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
@@ -59,7 +60,7 @@ NOISY_AFTER = 4.0  # loud sound that the voice detector never calls speech for t
 NOISY_PAUSE = 15.0
 ECHO_MATCH = 0.6  # this share of the words matching the translation just played = the microphone heard its own speaker
 ECHO_WINDOW = 40.0  # seconds after a translation was played during which that check applies
-SAVE_MAX_SECS = 12.0  # most that is kept of what someone says while the other person has the floor
+SAVE_MAX_SECS = 30.0  # most that is kept of what someone says while the other person has the floor
 PREROLL_FRAMES = 10  # the moments just before they were heard speaking, so the first word is not lost  # ...and cannot claim the floor for this long
 
 
@@ -209,6 +210,7 @@ class Seat:
     auto: bool = False  # one device only: work out from each sentence who is speaking
     can_detect: bool = False  # the speech recogniser in use can tell which language was spoken
     provider: str = ""  # which speech recogniser this call uses
+    engine: str = "standard"  # "standard" (recogniser, translator, voice) or "direct" (one speech-to-speech model)
     headphones: bool = False  # True lets the person interrupt a translation; False keeps the microphone closed while it plays
     heard: str | None = None  # language detected in the latest sentence
     turn_target: str | None = None  # language the current sentence is being translated into
@@ -219,6 +221,7 @@ class Seat:
     tts_open: bool = False  # the voice is still producing the translation (its sentences may have gaps)
     llm_open: bool = False  # the translation text is still being written
     hold_until: float = 0.0  # safety: a stuck flag must never keep the microphone closed past this time
+    detect_until: float = 0.0  # one device: until then the language of each sentence is detected (kept speech is replayed)
     room: str | None = None
     talking: bool = False  # the person is speaking right now
     injector: Injector = field(default_factory=Injector)
@@ -351,6 +354,7 @@ class Hub:
             "heard": seat.heard,
             "auto": seat.auto,
             "auto_available": seat.can_detect,
+            "engine": seat.engine,
         }
 
     async def sync(self, seats) -> None:
@@ -477,6 +481,19 @@ class Dispatcher(FrameProcessor):
     The aggregator's own request is dropped, so a sentence is never translated twice."""
 
     ENDINGS = (".", "?", "!", "\u0964", "\u2026", "\"", ")")
+    # Words a sentence cannot end on: a pause after one of these is a pause in the middle of a sentence, even if the
+    # recogniser put a full stop there.
+    CONNECTORS = frozenset(
+        "and but or so because when while if that which who then with to of in on for at the a an my our i also like "
+        "\u0914\u0930 \u0932\u0947\u0915\u093f\u0928 \u092a\u0930 \u0915\u094d\u092f\u094b\u0902\u0915\u093f \u091c\u092c \u0924\u094b \u0915\u093f \u092e\u0947\u0902 \u0915\u094b \u0938\u0947 \u0915\u093e \u0915\u0940 \u0915\u0947 \u092d\u0940 \u092f\u093e "
+        "\u0c2e\u0c30\u0c3f\u0c2f\u0c41 \u0c15\u0c3e\u0c28\u0c3f \u0c0e\u0c02\u0c26\u0c41\u0c15\u0c02\u0c1f\u0c47".split()
+    )
+    MAX_INCOMPLETE_WAIT = 6.0  # never wait longer than this for a sentence to go on
+    MAX_LEARNED = 3.0
+    # Even a sentence that ends in a full stop may be only the first part of a longer thought: the recogniser puts a
+    # full stop at every pause. So a finished-looking sentence also waits a little (scaled by the person's setting)
+    # before it is sent, otherwise a speaker who pauses 1.5 s between two halves gets two translations.
+    FINISHED_WAIT = 0.9
 
     def __init__(
         self,
@@ -485,16 +502,24 @@ class Dispatcher(FrameProcessor):
         fallback: float = 1.1,
         patience: float = 1.2,
         extra: float = 0.0,
-        max_hold: float = 4.0,
+        max_hold: float = 8.0,
         hub: Hub | None = None,
+        settle: float | None = None,
         **kwargs,
     ):
         super().__init__(**kwargs)
+        if settle is not None:
+            self.FINISHED_WAIT = settle  # how long a finished-looking sentence waits (tests use 0)
         self.seat, self.after_stop, self.fallback, self.patience = seat, after_stop, fallback, patience
         self.hub = hub  # in a room: where the floor (who may speak) is kept
         self.extra = extra  # added to the wait after a pause when the speaker is not speaking English
         self.max_hold = max_hold  # longest to wait for words while the voice detector still says "speaking"
         self._timer = None
+        self.scale = 1.0  # the person's own setting: how long to wait after a pause (short 0.7, normal 1, long 1.8)
+        self.learned = 0.0  # extra wait learned in this call from a speaker who kept carrying on after a pause
+        self._flushed_at = -100.0
+        self._flushed_unfinished = False
+        self._flushed_open = False  # a sentence was just sent and the speaker has not started again yet
         self._speaking = False  # the voice detector says the person is talking right now
         self._last_words = 0.0
         seat.on_words = self._on_words
@@ -520,13 +545,32 @@ class Dispatcher(FrameProcessor):
         if not self._speaking and self._finished():
             # The voice detector already heard the end and the recogniser's words end a sentence (Hindi and Telugu
             # words often arrive after the stop): no reason to wait the long "more words may come" time.
-            self._arm(self.after_stop + (self.extra if self.seat.lang != "en" else 0.0))
+            self._arm(self.finished_wait())
         else:
             self._arm(self.fallback)  # restart the "no more words" wait for every new piece
+
+    def finished_wait(self) -> float:
+        """How long to wait after the voice stopped and the words look like a finished sentence."""
+        return (
+            self.after_stop
+            + self.FINISHED_WAIT * self.scale
+            + self.learned * 0.5
+            + (self.extra if self.seat.lang != "en" else 0.0)
+        )
 
     def _finished(self) -> bool:
         text = " ".join(self.seat.spoken).strip()
         return bool(text) and text.endswith(self.ENDINGS)
+
+    def _ends_on_connector(self) -> bool:
+        words = " ".join(self.seat.spoken).strip().lower().rstrip(".,;:!?\u0964\u2026").split()
+        return bool(words) and words[-1] in self.CONNECTORS
+
+    def mid_sentence_wait(self) -> float:
+        """How long to keep waiting when the words stop in the middle of a sentence: the base wait, scaled by what the
+        person chose, plus what this call has taught us about how long this speaker pauses."""
+        wait = self.patience * self.scale + self.learned + (1.0 * self.scale if self._ends_on_connector() else 0.0)
+        return min(wait, self.MAX_INCOMPLETE_WAIT)
 
     def _arm(self, delay: float):
         if self._timer:
@@ -536,8 +580,8 @@ class Dispatcher(FrameProcessor):
     async def _flush_after(self, delay: float):
         try:
             await asyncio.sleep(delay)
-            if not self._finished():
-                await asyncio.sleep(self.patience)  # a sentence that stops mid-way: give the speaker time to go on
+            if not self._finished() or self._ends_on_connector():
+                await asyncio.sleep(self.mid_sentence_wait())  # a sentence that stops mid-way: give the speaker time to go on
             loop = asyncio.get_running_loop()
             # Recognition for Hindi and Telugu can be seconds behind the voice. While the voice detector still says
             # the person is talking, silence from the recogniser is not the end of the sentence: keep waiting for
@@ -550,6 +594,9 @@ class Dispatcher(FrameProcessor):
 
     async def flush(self):
         text = " ".join(self.seat.spoken).strip()
+        self._flushed_unfinished = not self._finished() or self._ends_on_connector()
+        self._flushed_at = asyncio.get_running_loop().time()
+        self._flushed_open = bool(text)
         self.seat.spoken.clear()
         await self.flush_with(text)
 
@@ -570,6 +617,19 @@ class Dispatcher(FrameProcessor):
         floor = self._floor()
         if isinstance(frame, UserStartedSpeakingFrame):
             self._speaking = True
+            since = asyncio.get_running_loop().time() - self._flushed_at
+            if self._flushed_unfinished and since < 4.0:
+                # They carried on right after a translation of a sentence that was not finished: this speaker pauses
+                # longer than we waited. Wait longer from now on in this call.
+                self.learned = min(self.MAX_LEARNED, self.learned + 0.8)
+                self._flushed_unfinished = self._flushed_open = False
+                logger.info(f"The speaker carried on after a pause: waiting {self.learned:.1f} s longer from now on")
+            elif self._flushed_at > 0 and not self._flushed_unfinished and since < 2.0 and self._flushed_open:
+                # Same after a sentence that looked finished (a full stop at the pause), a smaller step: people also
+                # really do start a new sentence a moment after finishing one.
+                self.learned = min(self.MAX_LEARNED, self.learned + 0.5)
+                self._flushed_open = False
+                logger.info(f"The speaker carried on right after a finished sentence: waiting {self.learned * 0.5:.1f} s longer")
             if floor is not None:
                 floor.claim(self.seat, self._now(), FLOOR_SPEAKING)
             if self._timer:
@@ -578,7 +638,7 @@ class Dispatcher(FrameProcessor):
             self._speaking = False
             if floor is not None:
                 floor.settle(self.seat, self._now() + FLOOR_AFTER_STOP)
-            self._arm(self.after_stop + (self.extra if self.seat.lang != "en" else 0.0))
+            self._arm(self.finished_wait())
         elif isinstance(frame, (CancelFrame, EndFrame)) and self._timer:
             self._timer.cancel()
         await self.push_frame(frame, direction)
@@ -641,6 +701,11 @@ class HalfDuplex(FrameProcessor):
         self._saved_secs = 0.0
         self._saving = False
         self._told = False
+
+    @property
+    def saved_secs(self) -> float:
+        """Seconds of speech kept while the microphone was closed and not yet played back."""
+        return self._saved_secs if self._saved else 0.0
 
     @staticmethod
     def _silence(frame):
@@ -781,6 +846,15 @@ def translation_in_flight(seat: Seat, now: float) -> bool:
     return bool(seat.alternate and now < seat.hold_until and (seat.tts_open or seat.pass_pending))
 
 
+def next_speaker(seat: Seat) -> tuple[str, str]:
+    """One device: who has the turn after a translation. The person the last translation was meant for (the language it
+    was translated into). Works the same whoever spoke last, also when speech that was kept turns out to be the first
+    speaker carrying on. Returns (speaking, hearing)."""
+    pair = (seat.lang, seat.hears)
+    nxt = seat.turn_target if seat.turn_target in pair else seat.hears
+    return (nxt, pair[0] if nxt == pair[1] else pair[1])
+
+
 def pass_due(seat: Seat, now: float) -> bool:
     """One device: a translation has been spoken, is not still being made or played, and nobody tapped meanwhile."""
     return (
@@ -806,6 +880,7 @@ class Handoff(FrameProcessor):
         self.seat, self.hub = seat, hub
         self._on_latency, self._on_delivered, self._clock = on_latency, on_delivered, clock
         self._stopped_at = None
+        self._vad_stopped_at = None  # when the voice detector heard the speech end: the honest start of the delay
         self._muted = False  # the listener started talking: drop the rest of the sentence they interrupted
 
     async def process_frame(self, frame, direction):
@@ -815,6 +890,8 @@ class Handoff(FrameProcessor):
         elif isinstance(frame, UserStoppedSpeakingFrame):
             self.seat.talking = False
             self._stopped_at = self._clock()
+        elif isinstance(frame, VADUserStoppedSpeakingFrame):
+            self._vad_stopped_at = self._clock() - float(getattr(frame, "stop_secs", 0.0) or 0.0)
 
         if self.seat.alternate:
             if isinstance(frame, (LLMFullResponseStartFrame, TTSStartedFrame)):
@@ -858,7 +935,8 @@ class Handoff(FrameProcessor):
                 if self._on_delivered:
                     self._on_delivered()
                 if self._stopped_at is not None:
-                    secs, self._stopped_at = self._clock() - self._stopped_at, None
+                    began = min(t for t in (self._stopped_at, self._vad_stopped_at) if t is not None)
+                    secs, self._stopped_at, self._vad_stopped_at = self._clock() - began, None, None
                     if self._on_latency:
                         await self._on_latency(secs)
             if self.seat.room is not None:

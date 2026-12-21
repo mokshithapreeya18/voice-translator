@@ -1,0 +1,642 @@
+"""Offline tests for the direct voice engine (direct.py). A fake connection stands in for Google's live model."""
+import asyncio
+import contextlib
+import sys
+from pathlib import Path
+from types import SimpleNamespace as NS
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from pipecat.frames.frames import (  # noqa: E402
+    InputAudioRawFrame,
+    InterimTranscriptionFrame,
+    LLMFullResponseEndFrame,
+    LLMFullResponseStartFrame,
+    LLMTextFrame,
+    TranscriptionFrame,
+    TTSAudioRawFrame,
+    TTSStartedFrame,
+    TTSStoppedFrame,
+    VADUserStartedSpeakingFrame,
+    VADUserStoppedSpeakingFrame,
+)
+
+import conversation as c  # noqa: E402
+import direct as d  # noqa: E402
+
+
+# --- the pure part ------------------------------------------------------------------------------------------------
+def test_codes_and_failures():
+    assert d.base_code("hi-IN") == "hi" and d.base_code("te") == "te" and d.base_code("xx") is None and d.base_code(None) is None
+    assert d.gemini_code("zh") == "zh-Hans" and d.gemini_code("hi") == "hi"
+    assert d.failure_reason(PermissionError("API key not valid")) == "key"
+    assert d.failure_reason(RuntimeError("429 RESOURCE_EXHAUSTED quota")) == "limit"
+    assert d.failure_reason(RuntimeError("404 model not found")) == "model"
+    assert d.failure_reason(RuntimeError("403 FAILED_PRECONDITION: User location is not supported for the API use")) == "region"
+    assert d.failure_reason(ConnectionError("reset by peer")) == "network"
+
+
+def test_segmenter_closes_after_quiet_not_while_speaking():
+    s = d.Segmenter(quiet=1.0)
+    s.add_input("hi", "Where is the", 0.0, lang="en")
+    s.add_input("hi", " nearest pharmacy", 0.4, lang="en")
+    s.add_output("hi", "सबसे नज़दीकी", 0.8)
+    s.add_output("hi", " दवा की दुकान कहाँ है", 1.0)
+    assert s.due(1.5) is None  # not quiet long enough
+    assert s.due(3.0, speaking=True) is None  # the person is still talking: never close
+    b = s.due(2.1)
+    assert (b.text, b.heard, b.target) == ("Where is the nearest pharmacy", "en", "hi")
+    assert b.translation == "सबसे नज़दीकी दवा की दुकान कहाँ है"
+    assert not s.busy and s.due(99) is None  # reset
+
+
+def test_segmenter_one_device_two_connections_only_one_answers():
+    s = d.Segmenter(quiet=1.0)
+    # English is spoken. The Hindi-target connection translates; the English-target one only hears it (silent).
+    s.add_input("hi", "good morning", 0.0, lang="en")
+    s.add_input("en", "good morning", 0.0, lang="en")
+    assert s.add_audio("hi", 0.5) is True
+    assert s.add_audio("en", 0.5) is False  # a second voice for the same words is dropped
+    s.add_output("hi", "सुप्रभात", 0.6)
+    s.add_output("en", "good morning", 0.6)  # ignored: not the owner
+    b = s.due(2.0)
+    assert (b.text, b.translation, b.target, b.heard) == ("good morning", "सुप्रभात", "hi", "en")
+
+
+def test_segmenter_silent_connection_text_is_not_shown_when_language_is_known():
+    s = d.Segmenter(quiet=1.0)
+    s.add_input("en", "नमस्ते", 0.0, lang="hi")  # Hindi spoken: the English-target connection answers
+    s.add_input("hi", "नमस्ते", 0.0, lang="hi")  # the Hindi-target one just heard Hindi
+    s.add_audio("en", 0.3)
+    s.add_output("en", "Hello", 0.4)
+    b = s.due(2.0)
+    assert (b.text, b.target, b.translation, b.heard) == ("नमस्ते", "en", "Hello", "hi")
+
+
+def test_segmenter_turn_complete_only_counts_from_the_answering_connection():
+    s = d.Segmenter(quiet=2.0)
+    s.add_input("hi", "hello there", 0.0, lang="en")
+    s.add_audio("hi", 0.1)
+    s.add_output("hi", "नमस्ते", 0.2)
+    s.turn_complete("en", 0.3)  # the silent one finished its empty turn
+    assert s.due(1.0) is None
+    s.turn_complete("hi", 0.5)
+    assert s.due(1.2) is not None  # the owner finished: shorter wait
+
+
+def test_segmenter_patience_scales_the_wait_and_no_answer_gives_no_target():
+    s = d.Segmenter(quiet=1.0)
+    s.scale = 2.0
+    s.add_input("hi", "hmm", 0.0, lang="en")
+    assert s.due(1.5) is None and s.due(2.1) is not None
+    s.add_input("hi", "background talk", 0.0)
+    b = s.due(2.5)
+    assert b.target is None and b.translation == ""  # nothing came back: nothing is shown
+
+
+def test_segmenter_live_text_uses_interim_words():
+    s = d.Segmenter()
+    s.add_input("hi", "Where is", 0.0, lang="en", interim=True)
+    assert s.live_text() == "Where is"
+    s.add_input("hi", "Where is the pharmacy", 0.3, lang="en")
+    assert s.live_text() == "Where is the pharmacy"
+
+
+# --- a fake model ---------------------------------------------------------------------------------------------------
+class World:
+    """Fake Google: remembers every connection per target, what was sent, and lets a test push messages back."""
+
+    def __init__(self, fail=None):
+        self.sessions = {}
+        self.opened = []
+        self.fail = fail
+
+    def open_session(self, target):
+        world = self
+
+        @contextlib.asynccontextmanager
+        async def cm():
+            if world.fail:
+                raise world.fail
+            session = FakeSession()
+            world.sessions.setdefault(target, []).append(session)
+            world.opened.append(target)
+            try:
+                yield session
+            finally:
+                session.closed = True
+
+        return cm()
+
+    def current(self, target):
+        return self.sessions[target][-1]
+
+    def sent(self, target):
+        return sum(len(chunk) for s in self.sessions.get(target, []) for chunk in s.sent)
+
+
+class FakeSession:
+    def __init__(self):
+        self.q, self.sent, self.closed = asyncio.Queue(), [], False
+
+    async def send_realtime_input(self, audio=None):
+        self.sent.append(audio.data)
+
+    async def receive(self):
+        while True:
+            message = await self.q.get()
+            if message is None:
+                raise ConnectionError("closed by the server")
+            yield message
+            if getattr(getattr(message, "server_content", None), "turn_complete", None):
+                return  # the real SDK ends one pass of receive() at every turn
+
+    def say(self, **content):
+        self.q.put_nowait(NS(server_content=NS(**content)))
+
+
+def heard(text, lang=None):
+    return NS(text=text, language_code=lang)
+
+
+def voice(n=480):
+    return NS(parts=[NS(inline_data=NS(data=b"\x01\x00" * n))])
+
+
+def pcm(ms=100, loud=True):
+    n = 16 * ms
+    return InputAudioRawFrame(audio=(b"\x10\x00" * n) if loud else b"\x00\x00" * n, sample_rate=16000, num_channels=1)
+
+
+def build(world, seat=None, hub=None, **kwargs):
+    hub = hub or c.Hub()
+    seat = seat or c.Seat(lang="en", hears="hi", auto=True)
+    seat.engine = "direct"
+    pushed, latencies, failures = [], [], []
+    interp = d.DirectInterpreter(
+        seat,
+        hub,
+        world.open_session,
+        on_latency=lambda secs, basis="stop": _later(latencies.append((secs, basis))),
+        on_failed=lambda reason: _later(failures.append(reason)),
+        **kwargs,
+    )
+
+    async def keep(frame, direction=None):
+        pushed.append(frame)
+
+    interp.push_frame = keep
+    interp.segmenter.quiet = 0.15
+    return interp, seat, hub, pushed, latencies, failures
+
+
+async def _later(value=None):
+    return value
+
+
+async def settle(secs=0.45):
+    await asyncio.sleep(secs)
+
+
+def kinds(frames):
+    return [type(f).__name__ for f in frames]
+
+
+# --- the pipeline step ---------------------------------------------------------------------------------------------
+def test_one_device_both_languages_hear_the_speech_and_one_translation_comes_out():
+    world = World()
+
+    async def run():
+        interp, seat, hub, pushed, latencies, failures = build(world)
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        assert sorted(world.opened) == ["en", "hi"]  # one connection per language
+        await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)
+        for _ in range(5):
+            await interp.process_frame(pcm(100), None)
+        await interp.process_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2), None)
+        await settle(0.1)
+        assert world.sent("hi") == world.sent("en") == 5 * 3200  # the same sound went to both, in 100 ms chunks
+        hi, en = world.current("hi"), world.current("en")
+        hi.say(input_transcription=heard("Where is the pharmacy", "en"))
+        en.say(input_transcription=heard("Where is the pharmacy", "en"))
+        hi.say(model_turn=voice())
+        en.say(model_turn=voice())  # a second voice must not be played
+        hi.say(output_transcription=heard("फार्मेसी कहाँ है"))
+        await settle(0.6)
+        await interp.stop()
+        return pushed, seat, latencies
+
+    pushed, seat, latencies = asyncio.run(run())
+    names = kinds(pushed)
+    assert names.count("TTSAudioRawFrame") == 1  # exactly one voice
+    assert names.index("TTSStartedFrame") < names.index("TTSAudioRawFrame") < names.index("TranscriptionFrame")
+    spoken = next(f for f in pushed if isinstance(f, TranscriptionFrame))
+    assert spoken.text == "Where is the pharmacy" and spoken.language.value.startswith("en")
+    assert [f.text for f in pushed if isinstance(f, LLMTextFrame)] == ["फार्मेसी कहाँ है"]
+    assert names.index("LLMFullResponseStartFrame") < names.index("LLMTextFrame") < names.index("LLMFullResponseEndFrame") < names.index("TTSStoppedFrame")
+    assert "UserStartedSpeakingFrame" in names and "UserStoppedSpeakingFrame" in names  # drives the page's indicator
+    audio = next(f for f in pushed if isinstance(f, TTSAudioRawFrame))
+    assert (audio.sample_rate, audio.num_channels) == (24000, 1)
+    assert seat.turn_target == "hi"
+    assert len(latencies) == 1 and latencies[0][1] == "start" and 0 <= latencies[0][0] < 2
+
+
+def test_hindi_answers_with_english_without_tapping_anything():
+    world = World()
+
+    async def run():
+        interp, seat, hub, pushed, *_ = build(world)
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)
+        await interp.process_frame(pcm(100), None)
+        hi, en = world.current("hi"), world.current("en")
+        hi.say(input_transcription=heard("मुझे दवाई चाहिए", "hi"))  # the Hindi-target connection: nothing to do
+        en.say(input_transcription=heard("मुझे दवाई चाहिए", "hi"))
+        en.say(model_turn=voice(), output_transcription=heard("I need medicine"))
+        await interp.process_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2), None)
+        await settle(0.9)
+        await interp.stop()
+        return pushed, seat
+
+    pushed, seat = asyncio.run(run())
+    assert seat.turn_target == "en"
+    assert next(f for f in pushed if isinstance(f, TranscriptionFrame)).text == "मुझे दवाई चाहिए"
+    assert [f.text for f in pushed if isinstance(f, LLMTextFrame)] == ["I need medicine"]
+
+
+def test_live_words_are_shown_while_the_person_talks():
+    world = World()
+
+    async def run():
+        interp, seat, hub, pushed, *_ = build(world)
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)
+        await interp.process_frame(pcm(100), None)
+        world.current("hi").say(interim_input_transcription=heard("Where is", "en"))
+        await settle(0.1)
+        await interp.stop()
+        return pushed
+
+    interims = [f for f in asyncio.run(run()) if isinstance(f, InterimTranscriptionFrame)]
+    assert interims and interims[0].text == "Where is"
+
+
+def test_silence_from_the_closed_microphone_and_quiet_room_noise_are_not_sent():
+    world = World()
+
+    async def run():
+        interp, *_ = build(world)
+        await interp.refresh()
+        await settle(0.1)
+        for _ in range(10):
+            await interp.process_frame(pcm(100, loud=False), None)  # exact zeros: the microphone gate is closed
+        await interp.process_frame(pcm(100), None)  # sound but no speech detected yet: only kept as a pre-roll
+        await settle(0.1)
+        sent = world.sent("hi") + world.sent("en")
+        await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)  # now the pre-roll goes out
+        await settle(0.1)
+        await interp.stop()
+        return sent, world.sent("hi")
+
+    before, after = asyncio.run(run())
+    assert before == 0
+    assert after == 3200  # the 100 ms of pre-roll fills exactly one chunk; the zero frames were never sent
+
+
+def test_a_connection_closed_by_the_model_is_reopened_and_no_audio_is_lost():
+    world = World()
+
+    async def run():
+        interp, seat, hub, pushed, *_ = build(world)
+        await interp.refresh()
+        await settle(0.1)
+        assert world.opened.count("hi") == 1
+        world.current("hi").q.put_nowait(None)  # the server hangs up (for example after 120 s of silence)
+        world.current("en").q.put_nowait(None)
+        await settle(0.1)
+        await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)
+        for _ in range(3):
+            await interp.process_frame(pcm(100), None)
+        await settle(0.2)
+        await interp.stop()
+        return world
+
+    w = asyncio.run(run())
+    assert w.opened.count("hi") == 2 and w.opened.count("en") == 2
+    assert w.sent("hi") >= 3 * 3200 - 3200  # what was said while it reopened was kept and then sent
+
+
+def test_go_away_replaces_the_connection_before_the_next_audio():
+    world = World()
+
+    async def run():
+        interp, *_ = build(world)
+        await interp.refresh()
+        await settle(0.1)
+        world.current("hi").q.put_nowait(NS(go_away=NS(time_left="50s"), server_content=None))
+        await settle(0.1)
+        await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)
+        await interp.process_frame(pcm(100), None)
+        await settle(0.2)
+        await interp.stop()
+        return world
+
+    w = asyncio.run(run())
+    assert w.opened.count("hi") == 2
+
+
+def test_refused_key_is_reported_once_and_nothing_else_is_tried():
+    world = World(fail=PermissionError("API key not valid. Please pass a valid API key. 403"))
+
+    async def run():
+        interp, seat, hub, pushed, latencies, failures = build(world)
+        await interp.refresh()
+        await settle(0.2)
+        await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)
+        await settle(0.1)
+        await interp.stop()
+        return failures, world.opened
+
+    failures, opened = asyncio.run(run())
+    assert failures == ["key"] and opened == []
+
+
+def test_two_devices_one_connection_into_the_partners_language():
+    world = World()
+    hub = c.Hub()
+    mine, theirs = c.Seat(lang="en", hears=None), c.Seat(lang="hi", hears=None)
+    hub.join("ROOM1", mine)
+    interp, *_ = build(world, seat=mine, hub=hub)
+    assert interp.targets() == []  # alone: nobody to translate for
+
+    async def run():
+        hub.join("ROOM1", theirs)
+        assert interp.targets() == ["hi"]
+        await interp.refresh()
+        await settle(0.1)
+        theirs.lang = "te"
+        await interp.refresh()  # the other person changed language: the old connection is closed, a new one opened
+        await settle(0.1)
+        await interp.stop()
+
+    asyncio.run(run())
+    assert world.opened == ["hi", "te"]
+    assert world.sessions["hi"][0].closed
+
+
+def test_same_language_on_both_devices_translates_nothing():
+    hub = c.Hub()
+    mine, theirs = c.Seat(lang="en"), c.Seat(lang="en")
+    hub.join("ROOM1", mine)
+    hub.join("ROOM1", theirs)
+    interp, *_ = build(World(), seat=mine, hub=hub)
+    assert interp.targets() == []
+
+
+def test_a_sentence_that_is_the_translation_just_played_here_is_dropped():
+    world = World()
+
+    async def run():
+        interp, seat, hub, pushed, *_ = build(world)
+        seat.echo_text, seat.echo_until = "सबसे नज़दीकी दवा की दुकान कहाँ है", hub.clock() + 30
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)
+        await interp.process_frame(pcm(100), None)
+        hi = world.current("hi")
+        hi.say(input_transcription=heard("सबसे नज़दीकी दवा की दुकान कहाँ है", "hi"), model_turn=voice())
+        hi.say(output_transcription=heard("Where is the nearest pharmacy"))
+        await interp.process_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2), None)
+        await settle(0.9)
+        await interp.stop()
+        return pushed
+
+    pushed = asyncio.run(run())
+    assert not any(isinstance(f, (TranscriptionFrame, LLMTextFrame)) for f in pushed)  # no bubble for an echo
+
+
+def test_the_page_gets_the_original_and_the_translation_through_the_same_narrators():
+    """The frames this step makes are exactly what the existing narrators turn into page messages."""
+    world = World()
+    hub = c.Hub()
+    seat = c.Seat(lang="en", hears="hi", auto=True)
+    seen = []
+    seat.notify = lambda m: _later(seen.append(m))
+
+    async def run():
+        interp, _, _, pushed, *_ = build(world, seat=seat, hub=hub)
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)
+        await interp.process_frame(pcm(100), None)
+        hi = world.current("hi")
+        hi.say(input_transcription=heard("Thank you very much", "en"), model_turn=voice(), output_transcription=heard("बहुत धन्यवाद"))
+        await interp.process_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2), None)
+        await settle(0.9)
+        await interp.stop()
+        heard_by, said_by = c.Narrator(seat, hub, "original"), c.Narrator(seat, hub, "translation")
+        for proc in (heard_by, said_by):
+            async def keep(frame, direction=None):
+                return None
+
+            proc.push_frame = keep
+        for f in pushed:
+            await heard_by.process_frame(f, None)
+            await said_by.process_frame(f, None)
+
+    asyncio.run(run())
+    shown = [m for m in seen if m["type"] in ("original", "translation")]
+    assert shown[0] == {"type": "original", "lang": "en", "text": "Thank you very much", "who": "me"}
+    assert shown[1] == {"type": "translation", "lang": "hi", "text": "बहुत धन्यवाद", "who": "me"}
+
+
+def test_the_floor_is_claimed_while_talking_in_a_room():
+    world = World()
+    hub = c.Hub()
+    mine, theirs = c.Seat(lang="en"), c.Seat(lang="hi")
+    hub.join("ROOM1", mine)
+    hub.join("ROOM1", theirs)
+
+    async def run():
+        interp, *_ = build(world, seat=mine, hub=hub)
+        await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)
+        assert mine.talking and hub.floor(mine).holder is mine
+        await interp.process_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2), None)
+        assert not mine.talking
+        await interp.stop()
+
+    asyncio.run(run())
+
+
+# --- inside real Pipecat pipelines (start, end, hand-over between two people) -----------------------------------------
+from pipecat.frames.frames import EndFrame  # noqa: E402
+from pipecat.pipeline.pipeline import Pipeline  # noqa: E402
+from pipecat.pipeline.runner import PipelineRunner  # noqa: E402
+from pipecat.pipeline.task import PipelineTask  # noqa: E402
+from pipecat.processors.frame_processor import FrameProcessor  # noqa: E402
+
+
+class Speaker(FrameProcessor):
+    def __init__(self):
+        super().__init__()
+        self.audio = 0
+
+    async def process_frame(self, frame, direction):
+        await super().process_frame(frame, direction)
+        if isinstance(frame, TTSAudioRawFrame):
+            self.audio += 1
+        await self.push_frame(frame, direction)
+
+
+def test_two_people_in_a_room_through_real_pipelines():
+    """A (English) speaks; B (Hindi) hears the voice and sees both texts; A hears nothing back. Closing the call
+    closes the connection to the model."""
+    world = World()
+    hub = c.Hub()
+    a, b = c.Seat(lang="en"), c.Seat(lang="hi")
+    a.engine = b.engine = "direct"
+    hub.join("ROOM1", a)
+    hub.join("ROOM1", b)
+    pages = {a: [], b: []}
+    for s in (a, b):
+        s.notify = (lambda lst: (lambda m: _later(lst.append(m))))(pages[s])
+    speakers = {a: Speaker(), b: Speaker()}
+    interps, tasks = {}, {}
+    for s in (a, b):
+        interps[s] = d.DirectInterpreter(s, hub, world.open_session)
+        interps[s].segmenter.quiet = 0.15
+        tasks[s] = PipelineTask(
+            Pipeline(
+                [
+                    interps[s],
+                    c.Narrator(s, hub, "original"),
+                    c.Narrator(s, hub, "translation"),
+                    c.Handoff(s, hub),
+                    s.injector,
+                    speakers[s],
+                ]
+            )
+        )
+
+    async def run():
+        runs = [asyncio.create_task(PipelineRunner(handle_sigint=False).run(tasks[s])) for s in (a, b)]
+        await asyncio.sleep(0.4)
+        assert world.opened.count("hi") == 1 and world.opened.count("en") == 1  # A -> Hindi, B -> English
+        await tasks[a].queue_frames([VADUserStartedSpeakingFrame(start_secs=0.2)] + [pcm(100) for _ in range(3)])
+        await asyncio.sleep(0.2)
+        session = world.current("hi")  # A's words are translated into Hindi
+        session.say(input_transcription=heard("Good evening", "en"), model_turn=voice(), output_transcription=heard("शुभ संध्या"))
+        await tasks[a].queue_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2))
+        await asyncio.sleep(0.9)
+        for s in (a, b):
+            await tasks[s].queue_frame(EndFrame())
+        await asyncio.gather(*runs)
+
+    asyncio.run(run())
+    assert speakers[b].audio == 1 and speakers[a].audio == 0
+    for s, who in ((a, "me"), (b, "peer")):
+        texts = [(m["type"], m["text"], m["who"]) for m in pages[s] if m["type"] in ("original", "translation")]
+        assert texts == [("original", "Good evening", who), ("translation", "शुभ संध्या", who)]
+    assert all(sess.closed for sessions in world.sessions.values() for sess in sessions)  # nothing left open
+
+
+# --- corner cases found in the audit ---------------------------------------------------------------------------------
+def test_a_connection_that_never_opens_is_given_up_and_reported(monkeypatch):
+    monkeypatch.setattr(d, "CONNECT_TIMEOUT", 0.2)
+
+    class Hang:
+        def open_session(self, target):
+            @contextlib.asynccontextmanager
+            async def cm():
+                await asyncio.sleep(30)  # Google never answers
+                yield None
+
+            return cm()
+
+    async def run():
+        interp, seat, hub, pushed, latencies, failures = build(Hang())
+        await interp.refresh()
+        await settle(0.6)
+        await interp.stop()
+        return failures
+
+    assert asyncio.run(run()) == ["network"]  # the page can then offer the standard engine
+
+
+def test_after_a_final_failure_speech_does_not_try_to_reconnect():
+    world = World(fail=PermissionError("API key not valid 403"))
+
+    async def run():
+        interp, seat, hub, pushed, latencies, failures = build(world)
+        await interp.refresh()
+        await settle(0.2)
+        for _ in range(3):
+            await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)
+            await interp.process_frame(pcm(100), None)
+            await interp.process_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2), None)
+        await settle(0.2)
+        await interp.stop()
+        return failures, world.opened
+
+    failures, opened = asyncio.run(run())
+    assert failures == ["key"] and opened == []
+
+
+def test_a_translation_without_original_words_is_still_shown():
+    world = World()
+
+    async def run():
+        interp, seat, hub, pushed, latencies, failures = build(world)
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)
+        await interp.process_frame(pcm(100), None)
+        await interp.process_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2), None)
+        await settle(0.1)
+        hi = world.current("hi")
+        hi.say(model_turn=voice())
+        hi.say(output_transcription=heard("नमस्ते"))
+        await settle(0.6)
+        await interp.stop()
+        return pushed
+
+    pushed = asyncio.run(run())
+    texts = [f.text for f in pushed if isinstance(f, TranscriptionFrame)]
+    assert texts == ["\u2026"] and [f.text for f in pushed if isinstance(f, LLMTextFrame)] == ["नमस्ते"]
+
+
+def test_a_delay_is_measured_from_the_latest_speech_not_from_an_unanswered_one(monkeypatch):
+    monkeypatch.setattr(d, "UNANSWERED_SECS", 0.3)
+    world = World()
+
+    async def run():
+        interp, seat, hub, pushed, latencies, failures = build(world)
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        # first speech: nothing comes back (noise, or the model had nothing to translate)
+        await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)
+        await interp.process_frame(pcm(100), None)
+        await interp.process_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2), None)
+        await settle(0.5)
+        # second speech, answered: the delay must be small, not "since the first one"
+        await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)
+        await interp.process_frame(pcm(100), None)
+        await interp.process_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2), None)
+        await settle(0.1)
+        world.current("hi").say(model_turn=voice())
+        await settle(0.4)
+        await interp.stop()
+        return latencies
+
+    latencies = asyncio.run(run())
+    assert len(latencies) == 1 and latencies[0][0] < 0.45

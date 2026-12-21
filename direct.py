@@ -1,0 +1,612 @@
+"""Direct voice: speech goes straight to a speech-to-speech translation model (Google's Gemini Live Translate) and the
+translated voice comes straight back. No separate speech recognition, translation and voice steps.
+
+It plugs into the same pipeline as the standard engine: `DirectInterpreter` turns what the model returns into the same
+frames the standard engine produces (what was said, the translation, the voice), so turn-taking, rooms, the echo
+protection, the page's transcript and the hand-over of the voice to the other person all work unchanged.
+
+How it differs from the standard engine, and why it is built this way:
+
+- The model translates *continuously*, as the person talks, and has no notion of turns. A bubble in the transcript is
+  therefore closed by silence (`Segmenter`), not by the model.
+- A model call is fixed to ONE target language. One device (two languages, nobody taps anything): two connections,
+  one per language, and the microphone goes to both. Speech in a connection's own target language is not translated
+  (that is the model's rule: `echo_target_language` is off), so exactly one of them answers whichever language is
+  spoken, and the app needs no language detection and no tapping. Two devices: one connection, into the other
+  person's language.
+- Only speech is sent (a voice detector decides), plus a moment before and after. That saves the free quota and means
+  a connection can sit unused: the model closes it after 120 s without audio, and it is simply opened again when
+  someone speaks (the first moments of speech are kept in a short buffer meanwhile).
+"""
+import asyncio
+import contextlib
+import time
+from array import array
+from collections import deque
+from dataclasses import dataclass
+from datetime import datetime, timezone
+
+from loguru import logger
+
+from pipecat.frames.frames import (
+    CancelFrame,
+    EndFrame,
+    InputAudioRawFrame,
+    InterimTranscriptionFrame,
+    LLMFullResponseEndFrame,
+    LLMFullResponseStartFrame,
+    LLMTextFrame,
+    StartFrame,
+    TranscriptionFrame,
+    TTSAudioRawFrame,
+    TTSStartedFrame,
+    TTSStoppedFrame,
+    UserStartedSpeakingFrame,
+    UserStoppedSpeakingFrame,
+    VADUserStartedSpeakingFrame,
+    VADUserStoppedSpeakingFrame,
+)
+from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
+
+import conversation as conv
+from languages import LANGUAGES
+
+INPUT_RATE = 16000  # what the model wants: 16-bit mono PCM at 16 kHz, sent in chunks of about 100 ms
+OUTPUT_RATE = 24000  # what it returns
+CHUNK_BYTES = INPUT_RATE // 10 * 2
+PREROLL_SECS = 1.0  # kept before the voice detector says "speech": its first word is not lost
+HANGOVER_SECS = 1.5  # still sent after speech stops, so the model sees the pause and finishes the sentence
+IDLE_CLOSE_SECS = 90.0  # a connection nobody used for this long is closed (the model would do it at 120 s)
+CONNECT_TIMEOUT = 15.0  # a connection that is still not open after this long is given up (and reported)
+UNANSWERED_SECS = 5.0  # speech that got no answer for this long is forgotten when the delay is measured
+PENDING_MAX_SECS = 12.0  # most audio kept for a connection that is still being opened
+INTERIM_EVERY = 0.3  # the live words of the speaker are shown this often at most
+# Codes the model uses that differ from the app's own
+GEMINI_CODES = {"zh": "zh-Hans"}
+FAILURES = (  # (words in the error, reason shown to the person)
+    (("location is not supported", "not supported in your", "failed_precondition"), "region"),
+    (("api key", "api_key", "permission", "unauthenticated", "403", "401"), "key"),
+    (("429", "quota", "resource_exhausted", "rate"), "limit"),
+    (("404", "not found", "not_found", "unsupported", "invalid argument", "400"), "model"),
+)
+
+
+def gemini_code(code: str) -> str:
+    return GEMINI_CODES.get(code, code)
+
+
+def base_code(raw) -> str | None:
+    """"hi-IN" -> "hi", "zh-Hans" -> "zh". None when it is empty or not a language the app knows."""
+    if not raw:
+        return None
+    base = str(raw).replace("_", "-").split("-")[0].lower()
+    return base if base in LANGUAGES else None
+
+
+def failure_reason(error) -> str:
+    text = f"{type(error).__name__} {error}".lower()
+    for words, reason in FAILURES:
+        if any(w in text for w in words):
+            return reason
+    return "network"
+
+
+# --- Turning a continuous stream into bubbles ---------------------------------------------------------------------
+@dataclass
+class Bubble:
+    text: str  # what was said
+    translation: str  # what the model said back
+    heard: str | None  # language that was spoken (None: the model did not say)
+    target: str | None  # language it was translated into (None: the model answered nothing)
+    silent_input: bool = False  # the model returned no words at all for what was heard (not: words in the wrong language)
+
+
+class Segmenter:
+    """Collects the pieces of text the model sends while it listens and speaks, and decides when they form one
+    bubble: when everything has been quiet for `quiet` seconds (and the person is not talking).
+
+    One device has two connections that hear the same sound. Only one of them translates it (the one whose target is
+    NOT the language spoken); the other is silent. The first connection to produce output or voice is the *owner* of
+    the bubble; its text is the one shown, and the other connection's voice is dropped (if both answered, the person
+    would hear two translations)."""
+
+    QUIET = 1.6  # seconds of nothing, at normal patience
+    AFTER_TURN = 0.6  # when the model itself says it has finished
+
+    def __init__(self, quiet: float = QUIET):
+        self.quiet, self.scale = quiet, 1.0
+        self._reset()
+
+    def _reset(self):
+        self.finals: dict[str, list[str]] = {}
+        self.interim: dict[str, str] = {}
+        self.langs: dict[str, str | None] = {}
+        self.out: dict[str, list[str]] = {}
+        self.owner: str | None = None
+        self.last: float | None = None
+        self.turn_done = False
+
+    @property
+    def busy(self) -> bool:
+        return self.last is not None
+
+    def add_input(self, target: str, text: str, now: float, lang=None, interim: bool = False):
+        if not text:
+            return
+        if lang:
+            self.langs[target] = base_code(lang) or self.langs.get(target)
+        if interim:
+            self.interim[target] = text
+        else:
+            self.finals.setdefault(target, []).append(text)
+            self.interim.pop(target, None)
+        self.last, self.turn_done = now, False
+
+    def add_output(self, target: str, text: str, now: float):
+        if not text:
+            return
+        if self.owner is None:
+            self.owner = target
+        if target == self.owner:
+            self.out.setdefault(target, []).append(text)
+        self.last = now
+
+    def add_audio(self, target: str, now: float) -> bool:
+        """True when this connection's voice should be played (it owns the bubble)."""
+        if self.owner is None:
+            self.owner = target
+        if target != self.owner:
+            return False
+        self.last, self.turn_done = now, False
+        return True
+
+    def turn_complete(self, target: str, now: float):
+        """Only the connection that is answering counts: the silent one finishes its (empty) turn at once."""
+        if self.last is not None and target == self.owner:
+            self.turn_done = True
+
+    def _heard_text(self, target: str) -> str:
+        parts = list(self.finals.get(target, []))
+        if self.interim.get(target):
+            parts.append(self.interim[target])
+        return _join(parts)
+
+    def _candidates(self):
+        """(connection target, text, language) of what each connection heard, leaving out a connection that only heard
+        speech in its own target language (it has nothing to translate: that is the silent one)."""
+        for target in {*self.finals, *self.interim}:
+            lang = self.langs.get(target)
+            if lang is not None and lang == target:
+                continue
+            yield target, self._heard_text(target), lang
+
+    def live_text(self) -> str:
+        """What the speaker has said so far, for the live caption."""
+        found = {t: (text, lang) for t, text, lang in self._candidates()}
+        if self.owner in found:
+            return found[self.owner][0]
+        return max((text for text, _ in found.values()), key=len, default="")
+
+    def due(self, now: float, speaking: bool = False) -> Bubble | None:
+        if self.last is None or speaking:
+            return None
+        if now - self.last < (self.AFTER_TURN if self.turn_done else self.quiet * self.scale):
+            return None
+        found = {t: (text, lang) for t, text, lang in self._candidates()}
+        owner = self.owner
+        if owner in found:
+            text, lang = found[owner]
+        elif found:
+            _, (text, lang) = max(found.items(), key=lambda kv: len(kv[1][0]))
+        else:
+            text, lang = "", None
+        bubble = Bubble(
+            silent_input=not (self.finals or self.interim),
+            text=text,
+            translation=_join(self.out.get(owner, [])) if owner else "",
+            heard=lang,
+            target=owner,
+        )
+        self._reset()
+        return bubble
+
+
+def _join(parts) -> str:
+    """The model sends words in pieces; some start with a space, some not. Join the way it meant them."""
+    text = "".join(p for p in parts if p)
+    return " ".join(text.split())
+
+
+# --- One connection to the model ----------------------------------------------------------------------------------
+class GeminiLink:
+    """One live connection, fixed to one target language. It opens when audio is first sent to it, keeps what it was
+    given meanwhile, reports what the model returns through `on_event(target, kind, **data)`, and closes itself when
+    unused. `open_session(target)` must return an async context manager that yields a live session (the Google SDK
+    provides one; the tests provide a fake)."""
+
+    def __init__(self, target: str, open_session, on_event, clock=time.monotonic):
+        self.target, self._open, self._event, self._clock = target, open_session, on_event, clock
+        self.state = "idle"  # idle, connecting, open, closed
+        self.last_used = clock()
+        self.ever_opened = False
+        self._buffer = bytearray()
+        self._pending = deque()  # chunks waiting for the connection to open
+        self._stack: contextlib.AsyncExitStack | None = None
+        self._session = None
+        self._tasks: list[asyncio.Task] = []
+        self._sending = asyncio.Lock()
+        self._gen = 0  # every opening is a new generation: news from an old connection must not touch a new one
+        self._retire = False  # the model announced it will close this connection: replace it before the next audio
+
+    async def feed(self, pcm: bytes):
+        self.last_used = self._clock()
+        if self._retire and self.state == "open":
+            self._retire = False
+            await self.close()
+        if self.state in ("idle", "closed"):
+            self.start()
+        self._buffer.extend(pcm)
+        while len(self._buffer) >= CHUNK_BYTES:
+            chunk = bytes(self._buffer[:CHUNK_BYTES])
+            del self._buffer[:CHUNK_BYTES]
+            await self._send(chunk)
+
+    async def _send(self, chunk: bytes):
+        if self.state != "open":
+            self._pending.append(chunk)
+            while len(self._pending) * CHUNK_BYTES > PENDING_MAX_SECS * INPUT_RATE * 2:
+                self._pending.popleft()  # the oldest goes: the live audio matters more
+            return
+        async with self._sending:
+            try:
+                from google.genai import types
+
+                await self._session.send_realtime_input(
+                    audio=types.Blob(data=chunk, mime_type=f"audio/pcm;rate={INPUT_RATE}")
+                )
+            except Exception as e:  # the connection dropped
+                await self._lost(e, self._gen)
+
+    def start(self):
+        if self.state in ("connecting", "open"):
+            return
+        self.state, self._gen = "connecting", self._gen + 1
+        self._tasks = [asyncio.create_task(self._run(self._gen))]
+
+    async def _run(self, gen: int):
+        try:
+            self._stack = contextlib.AsyncExitStack()
+            self._session = await asyncio.wait_for(
+                self._stack.enter_async_context(self._open(self.target)), CONNECT_TIMEOUT
+            )
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            if gen != self._gen:
+                return
+            logger.warning(f"DIRECT [{self.target}]: could not connect: {type(e).__name__}: {e}")
+            self.state = "closed"
+            await self._event(self.target, "failed", error=e, first=not self.ever_opened)
+            await self._cleanup()
+            return
+        self.state, self.ever_opened = "open", True
+        logger.info(f"DIRECT [{self.target}]: connected")
+        while self._pending:
+            await self._send(self._pending.popleft())
+        try:
+            while True:  # the SDK ends one pass of receive() at every turn: go on listening
+                async for message in self._session.receive():
+                    if gen != self._gen:
+                        return
+                    await self._read(message)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            await self._lost(e, gen)
+
+    async def _lost(self, error, gen: int):
+        if gen != self._gen or self.state != "open":
+            return
+        self.state = "closed"
+        logger.info(f"DIRECT [{self.target}]: connection ended ({type(error).__name__}: {error})")
+        await self._event(self.target, "closed", error=error)
+        await self._cleanup()
+
+    async def _read(self, message):
+        if getattr(message, "go_away", None):
+            logger.info(f"DIRECT [{self.target}]: the model will close this connection soon; a new one opens on the next speech")
+            self._retire = True
+        content = getattr(message, "server_content", None)
+        if content is None:
+            return
+        t = self.target
+        got = getattr(content, "input_transcription", None)
+        if got is not None and getattr(got, "text", None):
+            await self._event(t, "input", text=got.text, lang=getattr(got, "language_code", None), interim=False)
+        got = getattr(content, "interim_input_transcription", None)
+        if got is not None and getattr(got, "text", None):
+            await self._event(t, "input", text=got.text, lang=getattr(got, "language_code", None), interim=True)
+        got = getattr(content, "output_transcription", None)
+        if got is not None and getattr(got, "text", None):
+            await self._event(t, "output", text=got.text)
+        turn = getattr(content, "model_turn", None)
+        for part in getattr(turn, "parts", None) or []:
+            blob = getattr(part, "inline_data", None)
+            if blob is not None and getattr(blob, "data", None):
+                await self._event(t, "audio", data=blob.data)
+        if getattr(content, "turn_complete", None):
+            await self._event(t, "turn_complete")
+
+    async def _cleanup(self):
+        stack, self._stack, self._session = self._stack, None, None
+        if stack is not None:
+            with contextlib.suppress(Exception):
+                await stack.aclose()
+
+    async def close(self):
+        self.state = "closed"
+        for task in self._tasks:
+            task.cancel()
+        for task in self._tasks:
+            with contextlib.suppress(BaseException):
+                await task
+        self._tasks = []
+        await self._cleanup()
+
+    def idle_for(self) -> float:
+        return self._clock() - self.last_used
+
+
+def google_sessions(api_key: str, model: str, voice: str | None = None):
+    """The real `open_session`: a Google Live connection that translates everything it hears into `target`."""
+    from google import genai
+    from google.genai import types
+
+    client = genai.Client(api_key=api_key, http_options=types.HttpOptions(api_version="v1beta"))
+
+    def open_session(target: str):
+        speech = None
+        if voice:  # without one, the model copies each speaker's own voice
+            speech = types.SpeechConfig(voice_config=types.VoiceConfig(prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=voice)))
+        config = types.LiveConnectConfig(
+            response_modalities=["AUDIO"],
+            input_audio_transcription=types.AudioTranscriptionConfig(),
+            output_audio_transcription=types.AudioTranscriptionConfig(),
+            translation_config=types.TranslationConfig(target_language_code=gemini_code(target), echo_target_language=False),
+            speech_config=speech,
+        )
+        return client.aio.live.connect(model=model, config=config)
+
+    return open_session
+
+
+# --- The pipeline step --------------------------------------------------------------------------------------------
+class DirectInterpreter(FrameProcessor):
+    """Takes the microphone (after the voice detector) and gives back the frames the standard engine gives: the
+    recognised words, the translated words, and the voice."""
+
+    def __init__(self, seat, hub, open_session, on_latency=None, on_failed=None, clock=time.monotonic, **kwargs):
+        super().__init__(**kwargs)
+        self.seat, self.hub, self._open, self._clock = seat, hub, open_session, clock
+        self.on_latency, self.on_failed = on_latency, on_failed
+        self.segmenter = Segmenter()
+        self.links: dict[str, GeminiLink] = {}
+        self._preroll: deque = deque(maxlen=int(PREROLL_SECS / 0.02) + 1)
+        self._sending_until = 0.0  # audio goes to the model while the person talks and for a moment after
+        self._speaking = False
+        self._tts_open = False
+        self._began = None  # when the person started talking: the delay to the first translated sound is measured from here
+        self._last_interim = 0.0
+        self._ticker: asyncio.Task | None = None
+        self._failed = False
+
+    @property
+    def scale(self) -> float:
+        return self.segmenter.scale
+
+    @scale.setter
+    def scale(self, value: float):
+        self.segmenter.scale = value
+
+    # -- which connections are needed ---------------------------------------------------------------------------
+    def targets(self) -> list[str]:
+        seat = self.seat
+        if seat.room is None:
+            return [c for c in (seat.lang, seat.hears) if c]  # both languages: whichever is spoken, the other one answers
+        target = self.hub.target(seat)
+        return [target] if target and not self.hub.blocked(seat) else []
+
+    def _link(self, target: str) -> GeminiLink:
+        link = self.links.get(target)
+        if link is None:
+            link = self.links[target] = GeminiLink(target, self._open, self._on_event, self._clock)
+        return link
+
+    async def refresh(self):
+        """Languages or the room changed: connections for languages no longer needed are closed, the needed ones opened."""
+        wanted = set() if self._failed else set(self.targets())
+        for target in list(self.links):
+            if target not in wanted:
+                await self.links.pop(target).close()
+        for target in wanted:
+            self._link(target).start()
+
+    # -- frames -------------------------------------------------------------------------------------------------
+    async def process_frame(self, frame, direction):
+        await super().process_frame(frame, direction)
+        if isinstance(frame, StartFrame):
+            self._ticker = asyncio.create_task(self._tick())
+            await self.push_frame(frame, direction)
+            await self.refresh()
+            return
+        if isinstance(frame, (EndFrame, CancelFrame)):
+            await self.stop()
+            await self.push_frame(frame, direction)
+            return
+        if isinstance(frame, InputAudioRawFrame):
+            await self._audio(frame)
+            return  # the audio goes to the model, not on through the pipeline
+        await self.push_frame(frame, direction)
+        # The page's "listening / processing" indicator follows these two.
+        if isinstance(frame, VADUserStartedSpeakingFrame):
+            await self._speech_started()
+            await self.push_frame(UserStartedSpeakingFrame())
+        elif isinstance(frame, VADUserStoppedSpeakingFrame):
+            self._speech_stopped()
+            await self.push_frame(UserStoppedSpeakingFrame())
+
+    async def stop(self):
+        if self._ticker:
+            self._ticker.cancel()
+            self._ticker = None
+        for link in list(self.links.values()):
+            await link.close()
+        self.links.clear()
+
+    # -- microphone -> model --------------------------------------------------------------------------------------
+    @staticmethod
+    def _silent(audio: bytes) -> bool:
+        return not any(audio)  # the microphone gate sends frames of exact zeros while it is closed
+
+    async def _audio(self, frame: InputAudioRawFrame):
+        if frame.sample_rate != INPUT_RATE or frame.num_channels != 1:
+            samples = array("h")
+            samples.frombytes(frame.audio[: len(frame.audio) // 2 * 2])
+            if frame.num_channels > 1:
+                samples = samples[:: frame.num_channels]
+            if frame.sample_rate != INPUT_RATE:  # nearest-sample conversion is enough for speech recognition
+                step = frame.sample_rate / INPUT_RATE
+                samples = array("h", (samples[int(i * step)] for i in range(int(len(samples) / step))))
+            audio = samples.tobytes()
+        else:
+            audio = frame.audio
+        if self._silent(audio):
+            return
+        now = self._clock()
+        if self._speaking or now < self._sending_until:
+            await self._send_all(audio)
+        else:
+            self._preroll.append(audio)
+
+    async def _send_all(self, audio: bytes):
+        targets = self.targets()
+        if not targets or self._failed:
+            return
+        for target in targets:
+            await self._link(target).feed(audio)
+
+    async def _speech_started(self):
+        now = self._clock()
+        seat = self.seat
+        self._speaking, seat.talking = True, True
+        if self._began is None or (
+            not self.segmenter.busy and not self._tts_open and now - self._began > UNANSWERED_SECS
+        ):
+            self._began = now
+        floor = self.hub.floor(seat)
+        if floor is not None:
+            floor.claim(seat, now, conv.FLOOR_SPEAKING)
+        if not self._failed:
+            for target in self.targets():
+                self._link(target).start()  # opens now if it was closed while nobody talked
+        while self._preroll:
+            await self._send_all(self._preroll.popleft())
+
+    def _speech_stopped(self):
+        now = self._clock()
+        seat = self.seat
+        self._speaking, seat.talking = False, False
+        self._sending_until = now + HANGOVER_SECS
+        floor = self.hub.floor(seat)
+        if floor is not None:
+            floor.settle(seat, now + conv.FLOOR_AFTER_STOP)
+
+    # -- model -> bubbles and voice ---------------------------------------------------------------------------------
+    async def _on_event(self, target: str, kind: str, **data):
+        now = self._clock()
+        seg = self.segmenter
+        if kind == "input":
+            seg.add_input(target, data["text"], now, data.get("lang"), data.get("interim", False))
+            if now - self._last_interim >= INTERIM_EVERY:
+                text = seg.live_text()
+                if text:
+                    self._last_interim = now
+                    await self.push_frame(InterimTranscriptionFrame(text=text, user_id="", timestamp=_stamp()))
+        elif kind == "output":
+            seg.add_output(target, data["text"], now)
+        elif kind == "audio":
+            if seg.add_audio(target, now):
+                await self._voice(data["data"], now)
+        elif kind == "turn_complete":
+            seg.turn_complete(target, now)
+        elif kind == "failed":
+            await self._failure(data["error"], data.get("first", False))
+        elif kind == "closed":
+            pass  # opened again when someone next speaks
+
+    async def _voice(self, audio: bytes, now: float):
+        if not self._tts_open:
+            self._tts_open = True
+            await self.push_frame(TTSStartedFrame())
+            if self._began is not None:
+                secs, self._began = now - self._began, None
+                if self.on_latency:
+                    await self.on_latency(secs, basis="start")
+        await self.push_frame(TTSAudioRawFrame(audio=audio, sample_rate=OUTPUT_RATE, num_channels=1))
+
+    async def _failure(self, error, first: bool):
+        reason = failure_reason(error)
+        # A first connection that is refused, or a refusal for the key, the limit, the model or the region, will not get better by
+        # trying again: tell the page so it can offer the standard engine. A dropped connection is just reopened.
+        if (first or reason in ("key", "limit", "model", "region")) and not self._failed:
+            self._failed = True
+            logger.warning(f"DIRECT: unavailable ({reason}): {error}")
+            if self.on_failed:
+                await self.on_failed(reason)
+
+    async def _tick(self):
+        while True:
+            await asyncio.sleep(0.2)
+            now = self._clock()
+            bubble = self.segmenter.due(now, self._speaking)
+            if bubble is not None:
+                await self._emit(bubble, now)
+            for target, link in list(self.links.items()):
+                if link.state == "open" and link.idle_for() > IDLE_CLOSE_SECS and not self._speaking:
+                    logger.info(f"DIRECT [{target}]: closing a connection nobody used for {IDLE_CLOSE_SECS:.0f}s")
+                    await link.close()
+                    link.state = "idle"
+
+    async def _emit(self, bubble: Bubble, now: float):
+        seat = self.seat
+        voiced, self._tts_open = self._tts_open, False
+        self._began = None  # the next delay is measured from the next time they start talking
+        if bubble.translation and not bubble.text and bubble.target is not None and bubble.silent_input:
+            bubble.text = "\u2026"  # the model spoke a translation but gave no words for the original: still show it
+        if not bubble.translation or not bubble.text or bubble.target is None:
+            logger.info("DIRECT: nothing to show for the last sound (no translation came back)")
+            if voiced:
+                await self.push_frame(TTSStoppedFrame())
+            return
+        if (
+            seat.room is not None and not self.hub.may_speak(seat, now)
+        ) or (
+            now < seat.echo_until and conv.echo_overlap(bubble.text, seat.echo_text) >= conv.ECHO_MATCH and not seat.headphones
+        ):
+            logger.info("DIRECT: ignored a sentence that is the translation played here, or came while the other person had the floor")
+            if voiced:
+                await self.push_frame(TTSStoppedFrame())
+            return
+        seat.turn_target = bubble.target
+        language = LANGUAGES[bubble.heard]["language"] if bubble.heard in LANGUAGES else None
+        await self.push_frame(TranscriptionFrame(text=bubble.text, user_id="", timestamp=_stamp(), language=language))
+        await self.push_frame(LLMFullResponseStartFrame())
+        await self.push_frame(LLMTextFrame(bubble.translation))
+        await self.push_frame(LLMFullResponseEndFrame())
+        if voiced:
+            await self.push_frame(TTSStoppedFrame())
+        seat.spoken.clear()
+
+
+def _stamp() -> str:
+    return datetime.now(timezone.utc).isoformat()

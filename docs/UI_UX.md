@@ -80,8 +80,11 @@ two languages chosen up front, then a conversation.
   language in its own script and in English. Only English, Hindi and Telugu are offered for now.
 - **Chat bubbles.** The left card's language on the left, the other on the right; translation large, original small.
   The colour of a language is the same on its card, its button and its bubbles.
+- **Wait after I pause (short / normal / long).** People speak at very different speeds. A slow speaker's pause in the middle of a sentence must not become a second translation, a fast speaker should not wait for nothing. Normal is the default, the choice is remembered on this device, and the app also learns during a call: if the person carries on right after a sentence was sent, it waits longer from then on. Works the same with one device and two.
 - **Copy the conversation.** Real translators let you save the transcript.
 - **No countdown.** A call ends only after 5 minutes of silence (or a 4-hour safety limit).
 - **Left out on purpose.** A headphones box, an interrupt box, a swap arrow, a timer.
 - **Not built yet.** Face-to-face split screen (half the screen upside down for the other person), tapping a bubble to
   hear it again, text size.
+
+- **Engine (Standard / Direct voice).** Chosen before Start and locked during a call. Standard is the default. Direct voice shows a one-sentence explanation including the free-tier privacy note, and with one device it removes the "Tap to speak" buttons (both languages are heard, nothing to tap) and says so. If Direct voice cannot run, a banner says why in the person's language and the call carries on with Standard. Each bubble says what its delay was measured from, so the two engines' numbers are never confused.

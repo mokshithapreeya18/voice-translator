@@ -159,7 +159,7 @@ def test_the_loser_loses_what_was_recognised_so_far_and_late_words():
     async def run():
         clock, hub, a, b = make_room()
         ga, gb = gate_for(a, hub, clock), gate_for(b, hub, clock)
-        dispatch_b = c.Dispatcher(b, hub=hub)
+        dispatch_b = c.Dispatcher(b, hub=hub, settle=0.0)
         b.spoken.append("half a sentence")  # recognised just before B lost the floor
         await speak(ga, clock, 10)
         await gb.process_frame(frame(), None)  # B is closed from now on
@@ -176,7 +176,7 @@ def test_the_floor_lasts_until_the_translation_has_finished_playing():
         ga, gb = gate_for(a, hub, clock), gate_for(b, hub, clock)
         await speak(ga, clock, 10)
         a.talking = False
-        d = c.Dispatcher(a, hub=hub)
+        d = c.Dispatcher(a, hub=hub, settle=0.0)
         d.push_frame = lambda *args, **kw: asyncio.sleep(0)
         await d.process_frame(UserStoppedSpeakingFrame(), None)
         await d.flush_with("hello")
@@ -359,7 +359,7 @@ def test_handoff_keeps_the_floor_until_the_voice_has_played():
 def test_the_dispatcher_keeps_the_floor_while_words_and_translation_are_pending():
     async def run():
         clock, hub, a, b = make_room()
-        d = c.Dispatcher(a, hub=hub, after_stop=0.01, fallback=0.02, patience=0.0)
+        d = c.Dispatcher(a, hub=hub, after_stop=0.01, fallback=0.02, patience=0.0, settle=0.0)
         out = []
 
         async def keep(f, direction=None):
@@ -446,7 +446,8 @@ def test_the_first_person_can_not_be_cut_off_by_a_replay():
     assert ga.after == 0  # so A has to wait: the replay is not cut into by A
 
 
-def test_only_so_much_is_kept_and_nothing_in_the_same_room():
+def test_only_so_much_is_kept_and_nothing_in_the_same_room(monkeypatch):
+    monkeypatch.setattr(c, "SAVE_MAX_SECS", 12.0)  # the mechanism, with a small cap so the test stays short
     async def run():
         clock, hub, a, b = make_room()
         told = []
@@ -527,7 +528,7 @@ def test_the_listener_sees_the_words_of_the_speaker_as_they_come():
 def test_a_finished_sentence_that_arrives_after_the_stop_is_translated_without_the_long_wait():
     async def run(text):
         clock, hub, a, b = make_room()
-        d = c.Dispatcher(a, hub=hub, after_stop=0.05, fallback=1.0, patience=0.0, extra=0.05)
+        d = c.Dispatcher(a, hub=hub, after_stop=0.05, fallback=1.0, patience=0.0, extra=0.05, settle=0.0)
         out = []
 
         async def keep(f, direction=None):

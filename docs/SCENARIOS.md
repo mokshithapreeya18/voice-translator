@@ -23,6 +23,22 @@ Not built, in order of value: automatic reconnect, spoken instructions, a screen
 ## Two devices (checked offline with simulated audio and words; not yet timed on two real devices)
 - One person speaks, the other tries to talk over them: the other microphone is closed, the speaker is never cut off.
 - Both start at the same moment: one gets the turn; the other may leak under 0.1 s before being closed.
-- The second person speaks while waiting: up to 12 s is kept and translated after the first translation has played.
+- The second person speaks while waiting: up to 30 s is kept and translated after the first translation has played.
 - Hindi speaker with a pause of 1 to 2 s in the middle of a sentence: one translation, not two.
 - Not covered: two devices in one room without headphones (each microphone hears the other's speaker).
+
+
+Different speakers and talking over the translation:
+
+- **Slow speaker who pauses in the middle of a sentence** (Built, not yet tried on real speech): Waits 2 s (normal) after text that is not a finished sentence, longer after "and"/"when"; "Wait after I pause: Long" and learning during the call extend it
+- **Fast speaker** (Built): A finished sentence is sent right after the pause; "Short" shortens the other waits
+- **Someone talks while the translation plays** (Built): The translation is never cut off; what is said meanwhile is kept and translated right after
+
+Direct voice (speech to speech):
+
+- **One device, either person speaks, nobody taps** (Built, tested with a fake model, not tried with the real one): both languages are heard; whichever is not the language spoken answers.
+- **Key refused, free allowance used up, region or model not available** (Built): the page says why and restarts the call on Standard, keeping the transcript.
+- **No `GEMINI_API_KEY` on the server** (Built): Standard is used and the page says so.
+- **Long pause between sentences (more than 2 minutes)** (Built): the model closes the idle connection; it is reopened on the next speech, with the first words kept in a buffer.
+- **Someone talks while the translation plays** (Built): the microphone is closed meanwhile; what is said is kept (up to 30 s) and sent afterwards.
+- **Speech in a third language** (Not handled specially): both connections may answer; only the first is played.

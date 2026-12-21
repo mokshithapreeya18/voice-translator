@@ -36,7 +36,7 @@ flowchart LR
 |---|---|
 | HalfDuplex | Replaces the microphone audio with silence while a translated voice plays on this person's speaker (and for 0.35 s after), unless they use headphones. Without it the microphone hears the translation and translates it again. In pair mode (below) what is said meanwhile is kept and replayed afterwards |
 | DropAudio | Stops the microphone audio after the turn detector, the last step that needs it. On a very small server this pass-through was a measurable share of the work |
-| Dispatcher | Decides when a sentence goes to translation, from the recognised text. The words are kept by `Narrator`; the Pipecat aggregator's own request is dropped, because the aggregator discards recognised words when the voice detector reports "speaking" after they arrived, which a slow server makes common. A sentence is sent shortly after the pause if it ends like a sentence (. ? ! or the Hindi stop), and a little later if it stops mid-way (`INCOMPLETE_WAIT`). Hindi and Telugu wait longer after a pause (`INDIC_EXTRA_WAIT`) because their recognition runs behind. While the voice detector still says the person is speaking, nothing is sent (for at most 4 s without new words). If the person carries on, the words are joined |
+| Dispatcher | Decides when a sentence goes to translation, from the recognised text. The words are kept by `Narrator`; the Pipecat aggregator's own request is dropped, because the aggregator discards recognised words when the voice detector reports "speaking" after they arrived, which a slow server makes common. A sentence is sent shortly after the pause if it ends like a sentence (. ? ! or the Hindi stop), and later if it stops mid-way (`INCOMPLETE_WAIT`, 2 s by default). That wait adapts to the speaker: the page's "Wait after I pause" choice (short 0.7x, normal, long 1.8x) scales it; a sentence that ends on a word it cannot end on ("and", "when", "और"...) waits one more second even if the recogniser put a full stop; and if the person carries on within 4 s after an unfinished sentence was sent, the wait grows by 0.8 s for the rest of the call (at most 3 s, `learned`). The total is capped at 6 s. Hindi and Telugu wait longer after a pause (`INDIC_EXTRA_WAIT`) because their recognition runs behind. While the voice detector still says the person is speaking, nothing is sent (for at most 8 s without new words). If the person carries on, the words are joined |
 | Narrator | Tells both pages what was said and what it was translated into. The pages show only what the server sends, so both people see the same transcript |
 | Gate | Decides which language each sentence is translated into (one device with detection: the other one than was spoken; two devices: the other person's), sets the voice to that language, and skips a translation nobody could hear to save the free quota |
 | LatestOnly | A translation needs no chat history. Each request starts with "Translate into <language>:" and carries only the newest words, plus earlier words whose translation never started playing. Because the language is stated in every request, nothing has to be reconfigured when the direction changes |
@@ -59,8 +59,8 @@ the first person's language.
 
 ## Interruptions
 
-- One device: nothing interrupts a translation (interruptions are switched off). Two devices: nobody interrupts a translation either, the microphone is closed while a translation plays on that person's speaker, and what is said meanwhile is kept and translated next. (The older `?classic=1` mode still has the headphones option that lets a person cut a translation off.)
-- Two devices only: a speaker who pauses and carries on cuts off their own translation if it is still playing. Its words were not heard, so `LatestOnly` translates them again together with the new words.
+- One device and two devices: nothing interrupts a translation (interruptions are switched off in the turn strategies, and `LatestOnly(merge=False)` translates every sentence once). Two devices: nobody interrupts a translation either, the microphone is closed while a translation plays on that person's speaker, and what is said meanwhile is kept and translated next. (The older `?classic=1` mode still has the headphones option that lets a person cut a translation off.)
+- A speaker who pauses and carries on is not cut off: what they add becomes the next sentence, translated after the first.
 
 ## Voice fallback
 
@@ -125,10 +125,16 @@ The listener also gets the speaker's words as live captions (at most two updates
 speaker, only the translation afterwards.
 
 ### When the translation request is sent
-A request is sent after the voice detector reports the end of speech plus a short wait (0.25 s, 0.2 s more for
-non-English). If the recognised words arrive after the stop and already end a sentence, the same short wait is used
-instead of the long "more words may come" wait (1.1 s). If the words stop in the middle of a sentence the longer waits
-still apply, so a speaker who pauses is not cut in two. A pause longer than about 2.3 s is still translated as two parts.
+A request is sent after the voice detector reports the end of speech plus a wait that depends on the text. The
+recogniser puts a full stop at nearly every pause, so a sentence that *looks* finished still waits 0.9 s x the person's
+"Wait after I pause" setting (short 0.7, normal 1, long 1.8), plus 0.25 s, plus 0.65 s more for Hindi and Telugu, plus half
+of what the call has learned about this speaker (`learned`). If the words stop in the middle of a sentence, the longer
+waits above apply. Measured with the real `Dispatcher` on simulated timelines (`tests/` has the unit versions; the
+simulation script is not part of the repo), when the recogniser puts a full stop at the pause: normal setting keeps
+one translation for pauses up to about 2 s in English and 2.5 s in Hindi, short up to 1 s and 1.5 s, long up to 2.5 s and
+3 s. Without a full stop at the pause, normal bridges pauses up to about 4 s. A longer pause is translated as two parts, and
+the call then learns to wait longer. The cost: every translation starts about a second later than with no wait, which is
+why the setting exists. These are simulations with assumed recogniser delays, not measurements of the live service.
 
 ### Room codes
 A code is 6 random characters (browser secure random, 32 symbols, about a billion combinations). Only the person who
@@ -177,11 +183,14 @@ shows two equal cards, one per language, each with a **Tap to speak** button. Th
   `InterruptionFrame`. Because nothing is cut off, `LatestOnly(merge=False)` translates every sentence once, alone.
 - **Mic and voice.** From the first sound of the translated voice until the turn has passed, the microphone is closed
   (`HalfDuplex`, `translation_in_flight`), so the app cannot translate its own voice, and what is said meanwhile is
-  **kept** (up to 12 s) and played into the pipeline right after the turn passes, in the new direction (it is most
-  likely the answer). If the same person carried on instead, the original text shown under the bubble makes the
-  wrong language visible and they say it again; this has not been tried on real speech. Before the voice starts, while
-  the translation is still being written, the microphone stays open, because the speaker is probably carrying on and
-  that is translated as the next sentence. A stuck flag cannot keep the microphone closed for more than 25 s (`HOLD_MAX_SECS`).
+  **kept** (up to 30 s). Before the voice starts, while the translation is still being written, the microphone stays
+  open: the speaker is probably carrying on, and that is translated as the next sentence. A stuck flag cannot keep the
+  microphone closed for more than 25 s (`HOLD_MAX_SECS`).
+- **Kept speech: whose is it?** It may be the other person answering, or the first person carrying on. The turn first
+  passes to whoever the last translation was meant for (`next_speaker`). If speech was kept, the language of each sentence
+  is then detected (Whisper, only between the two chosen languages) until it has been played back and translated, so
+  both cases are translated the right way. Detection is a short exception; the page never relies on it for live speech.
+  Not tried on real speech.
 - **Language detection (not used).** The server can still detect the spoken language (`mode: "pair"`, `force-language`);
   the page does not offer it. It was removed because a wrong guess garbles the translation and the person cannot see why.
   It stays in the code, with its tests, in case it is wanted again.
@@ -209,3 +218,43 @@ and one flag, `live`. The page has the same list (`frontend/src/languages.js`); 
 - **Voice.** Cartesia Sonic (its list covers all 25) with the Edge voice of the language as a backup. The Edge voice
   names are from memory of Microsoft's list, not tested; a wrong name only affects the backup voice of that language.
 - **Not measured.** Accuracy and delay per language. Whisper is expected to be weaker on the smaller languages.
+
+
+## Direct voice: a second engine (speech to speech)
+
+The Standard engine is a cascade: recognise, translate, speak. **Direct voice** replaces the three steps with one
+speech-to-speech model, Google's `gemini-4-live-translate`, reached from `direct.py`. The page offers both as "Engine";
+the choice is made at the start of a call (a call never switches engine halfway, except the automatic fall back below).
+
+```
+Standard:  mic -> HalfDuplex -> recogniser -> aggregator -> Dispatcher -> Gate -> LLM -> TTS -> Handoff -> speaker
+Direct:    mic -> HalfDuplex -> VADProcessor -> DirectInterpreter -> Narrator x2 -> Handoff -> speaker
+```
+
+Everything after the engine is shared: the narrators that tell the page what was said and translated, the hand-over of
+the voice to the other seat, the floor (two devices), the echo protections, idle ending. `DirectInterpreter` makes the same
+frames the standard engine makes (recognised words, translated words, the voice), so none of that was rewritten.
+
+**Why a custom connector.** Pipecat has a Gemini Live service, but it is built for conversation agents and has no setting
+for the translation model (`translation_config`). `GeminiLink` uses Google's SDK directly and speaks the same protocol.
+
+**What is different, and why**
+
+| Topic | What the code does | Why |
+|---|---|---|
+| Turns | The model translates continuously and has no turns. A bubble in the transcript is closed by `Segmenter` after 1.6 s of quiet (scaled by "Wait after I pause"), or 0.6 s after the answering connection says its turn is over, and never while the person is talking | Bubbles are only a display grouping here; the voice is not cut at those points |
+| One device, two languages | Two connections, one per language, and the microphone goes to both. A connection does not translate speech that is already in its own target language (`echo_target_language` is off), so exactly one answers. The first to answer owns the bubble and a second voice is dropped | No language detection, no tapping, either person can speak at any time |
+| Two devices | One connection per seat, into the other person's language | The other person's language is known |
+| What is sent | Only speech (Silero VAD), with 1 s before and 1.5 s after, in 100 ms chunks. The closed microphone's silent frames are dropped | Saves the free allowance; lets a connection sit unused (the model closes it after 120 s) |
+| Connections | Opened when the call starts (so a refused key shows at once), closed after 90 s unused, reopened on the next speech with the speech so far held in a buffer; replaced when the model announces it will hang up (60 min limit) | Real calls have long pauses |
+| Echo | The microphone is closed while the voice plays (as in Standard) and what is said meanwhile is kept and sent afterwards. A sentence that repeats the translation just played is dropped | Two connections hearing each other's voice would otherwise translate in a loop |
+| Delay | Measured from the start of speech to the first translated sound, and shown that way. Never mixed with the Standard numbers (`latency_log.csv` has `engine` and `measured_from` columns) | A model that translates while you talk has no single "end of sentence" to measure from |
+| Failure | Key refused, free allowance used up, model or region not available, or no first connection: the server tells the page (`engine_failed`), which restarts the call on Standard and says why, keeping the transcript. Without `GEMINI_API_KEY` the server uses Standard from the start and the page says so | A person in a conversation must never be left with a dead screen |
+
+**Privacy.** On Google's free tier the audio may be used to improve its products. The page says this under the engine
+choice. Without a preset voice (`GEMINI_VOICE`), the model copies each speaker's own voice for the translation.
+
+**Not verified against the real service from the build environment** (it cannot reach Google): that the free key has
+access to this model from the server's region, the real size of the free allowance, whether Hindi and Telugu input
+transcripts carry a language code (the code copes if they do not, by using the answering connection), and the delay.
+Tests use a fake connection that follows the documented message shapes.

@@ -5,14 +5,14 @@
 
 ## How latency is measured
 
-Latency is the time from the moment the app decides the speaker has stopped to the moment the first translated sound leaves the server.
+Latency is the time from the moment the voice detector heard the speaker stop to the moment the first translated sound leaves the server. It includes the short wait the app needs to be sure the sentence is finished.
 The app decides after a pause (0.7 s by default, `PAUSE_SECS`; Hindi and Telugu wait a little longer, `INDIC_EXTRA_WAIT`), so the
 delay a listener actually feels is longer than the number shown. Say this whenever the numbers are quoted.
 
 - **On the server:** every sentence is logged as `LATENCY` and appended to `latency_log.csv`; the end of a call logs `SESSION LATENCY`
   (count, median, min, max). `python scripts/analyze_latency.py latency_log.csv` prints the count, median, p90, min and max per direction.
 - **On the page:** the same numbers arrive on the page, which shows the median and a *Copy results* button.
-- **Not included:** the pause the app waits before it decides the speaker has stopped, and network time between the server and the listener. State this when quoting the numbers.
+- **Not included:** network time between the server and the listener. State this when quoting the numbers. (Versions before 21 December 2026 did not include the wait to be sure the sentence was finished, so older measurements are lower.)
 
 **Procedure:** quiet room, headphones, one run per direction, at least 5 utterances of 5 to 15 words each, normal pace.
 
@@ -21,6 +21,18 @@ delay a listener actually feels is longer than the number shown. Say this whenev
 | | Hindi to English | | | | | |
 | | English to Hindi | | | | | |
 | | English to Telugu | | | | | |
+
+### Direct voice (speech to speech)
+
+Measured from the start of the speech to the first translated sound (the model translates while the person talks, so
+there is no end of sentence to measure from). Record these in their own rows and never compare them directly with the
+Standard numbers. `python scripts/analyze_latency.py latency_log.csv` prints the two engines separately.
+
+| Date | Direction | Sentences | Median (s) | Fastest (s) | Slowest (s) | Notes |
+|---|---|---|---|---|---|---|
+| | English to Hindi (Direct) | | | | | |
+| | Hindi to English (Direct) | | | | | |
+| | English to Telugu (Direct) | | | | | |
 
 ## Speech recognition accuracy (qualitative)
 

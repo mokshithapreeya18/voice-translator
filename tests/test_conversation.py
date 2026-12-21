@@ -367,7 +367,7 @@ def test_detection_works_when_the_speech_service_does_not_name_the_language():
 
 def _dispatcher(after_stop=0.02, fallback=0.05, patience=0.0):
     seat = c.Seat(lang="en", hears="hi")
-    d = c.Dispatcher(seat, after_stop=after_stop, fallback=fallback, patience=patience)
+    d = c.Dispatcher(seat, after_stop=after_stop, fallback=fallback, patience=patience, settle=0.0)
     out = []
 
     async def capture(frame, direction=None):
@@ -486,7 +486,7 @@ def test_dispatcher_waits_longer_when_the_sentence_stops_in_the_middle():
     seat, d, out = _dispatcher(patience=0.3)
 
     async def run():
-        seat.spoken.append("I would like to book a table for")  # no full stop: the speaker is thinking
+        seat.spoken.append("I would like to book a table")  # no full stop: the speaker is thinking
         await d.process_frame(UserStoppedSpeakingFrame(), None)
         await asyncio.sleep(0.15)
         early = len(_requests(out))
@@ -494,7 +494,55 @@ def test_dispatcher_waits_longer_when_the_sentence_stops_in_the_middle():
         return early
 
     early = asyncio.run(run())
-    assert early == 0 and _requests(out) == ["I would like to book a table for"]
+    assert early == 0 and _requests(out) == ["I would like to book a table"]
+
+
+def test_dispatcher_waits_even_longer_after_a_word_a_sentence_cannot_end_on():
+    from pipecat.frames.frames import UserStoppedSpeakingFrame
+
+    seat, d, out = _dispatcher(patience=0.3)
+    seat.spoken.append("I am really passionate about cybersecurity. And when")  # a full stop earlier, but ends on "when"
+    assert d._ends_on_connector() and not d._finished()
+
+    async def run():
+        await d.process_frame(UserStoppedSpeakingFrame(), None)
+        await asyncio.sleep(0.9)  # past patience (0.3) but not past patience + the extra second
+        early = len(_requests(out))
+        await asyncio.sleep(0.9)
+        return early
+
+    assert asyncio.run(run()) == 0
+    assert _requests(out) == ["I am really passionate about cybersecurity. And when"]
+
+
+def test_the_wait_follows_the_speakers_own_setting_and_what_the_call_has_taught():
+    seat, d, _ = _dispatcher(patience=1.0)
+    seat.spoken.append("and I want to go to the station")
+    d.scale = 0.7
+    short = d.mid_sentence_wait()
+    d.scale = 1.8
+    long_ = d.mid_sentence_wait()
+    assert short == pytest.approx(0.7) and long_ == pytest.approx(1.8)
+    d.scale, d.learned = 1.0, 1.6
+    assert d.mid_sentence_wait() == pytest.approx(2.6)
+    d.learned = 99
+    d.scale = 5
+    assert d.mid_sentence_wait() == d.MAX_INCOMPLETE_WAIT  # never forever
+
+
+def test_a_speaker_who_carries_on_right_after_a_translation_makes_the_app_wait_longer():
+    from pipecat.frames.frames import UserStartedSpeakingFrame, UserStoppedSpeakingFrame
+
+    seat, d, out = _dispatcher(patience=0.2)
+
+    async def run():
+        seat.spoken.append("I graduated in 2024 and I am passionate about")
+        await d.process_frame(UserStoppedSpeakingFrame(), None)
+        await asyncio.sleep(0.7)  # the translation of the unfinished sentence has been sent
+        await d.process_frame(UserStartedSpeakingFrame(), None)  # ...and they carry on
+
+    asyncio.run(run())
+    assert d.learned == pytest.approx(0.8)
 
 
 def test_dispatcher_is_quick_when_the_sentence_is_finished():
@@ -536,7 +584,7 @@ def test_dispatcher_waits_longer_after_a_pause_for_hindi_than_for_english():
 
     async def waited(lang):
         seat = c.Seat(lang=lang, hears="en")
-        d = c.Dispatcher(seat, after_stop=0.05, fallback=5.0, patience=0.0, extra=0.3)
+        d = c.Dispatcher(seat, after_stop=0.05, fallback=5.0, patience=0.0, extra=0.3, settle=0.0)
         out = []
 
         async def capture(frame, direction=None):
@@ -559,7 +607,7 @@ def test_dispatcher_does_not_send_while_the_voice_detector_says_the_person_is_st
     from pipecat.frames.frames import UserStartedSpeakingFrame, UserStoppedSpeakingFrame
 
     seat = c.Seat(lang="hi", hears="en")
-    d = c.Dispatcher(seat, after_stop=0.02, fallback=0.05, patience=0.0, max_hold=1.0)
+    d = c.Dispatcher(seat, after_stop=0.02, fallback=0.05, patience=0.0, max_hold=1.0, settle=0.0)
     out = []
 
     async def capture(frame, direction=None):
@@ -588,7 +636,7 @@ def test_dispatcher_stops_waiting_if_the_stop_never_arrives():
     from pipecat.frames.frames import UserStartedSpeakingFrame
 
     seat = c.Seat(lang="hi", hears="en")
-    d = c.Dispatcher(seat, after_stop=0.02, fallback=0.05, patience=0.0, max_hold=0.3)
+    d = c.Dispatcher(seat, after_stop=0.02, fallback=0.05, patience=0.0, max_hold=0.3, settle=0.0)
     out = []
 
     async def capture(frame, direction=None):
@@ -653,3 +701,148 @@ def test_the_turn_is_never_passed_with_two_devices_or_when_not_asked_for():
     for seat in (c.Seat(lang="en", hears="hi"), c.Seat(lang="en", hears="hi", alternate=True, room="ROOM1")):
         seat.pass_pending = True
         assert not c.pass_due(seat, 1e9)
+
+
+def test_the_turn_goes_to_whoever_the_last_translation_was_meant_for():
+    seat = c.Seat(lang="en", hears="hi")
+    seat.turn_target = "hi"  # English was spoken, translated into Hindi: the Hindi speaker is next
+    assert c.next_speaker(seat) == ("hi", "en")
+    seat = c.Seat(lang="hi", hears="en")
+    seat.turn_target = "hi"  # kept speech turned out to be the English speaker carrying on: Hindi is still next
+    assert c.next_speaker(seat) == ("hi", "en")
+    seat = c.Seat(lang="hi", hears="en")
+    seat.turn_target = "en"  # the Hindi speaker answered: English is next
+    assert c.next_speaker(seat) == ("en", "hi")
+    assert c.next_speaker(c.Seat(lang="en", hears="hi")) == ("hi", "en")  # nothing known: simply the other one
+
+
+def test_the_delay_starts_when_the_voice_detector_heard_the_speech_end():
+    from pipecat.frames.frames import VADUserStoppedSpeakingFrame
+
+    hub = c.Hub()
+    a, b = c.Seat(lang="en"), c.Seat(lang="hi")
+    hub.join("ROOM1", a)
+    hub.join("ROOM1", b)
+    got = []
+
+    async def run():
+        times = iter([10.0, 10.5] + [14.0] * 20)  # voice detector at 10.0, the turn ended at 10.5, sound at 14.0
+        handoff = c.Handoff(a, hub, on_latency=lambda s: _append(got, s), clock=lambda: next(times))
+        task = PipelineTask(Pipeline([handoff, a.injector]))
+        task_b = PipelineTask(Pipeline([b.injector, Sink()]))
+        runs = [asyncio.create_task(PipelineRunner(handle_sigint=False).run(t)) for t in (task, task_b)]
+        await asyncio.sleep(0.3)
+        await task.queue_frames([VADUserStoppedSpeakingFrame(stop_secs=0.2), UserStoppedSpeakingFrame(), TTSStartedFrame(), sound()])
+        await asyncio.sleep(0.3)
+        for t in (task, task_b):
+            await t.queue_frame(EndFrame())
+        await asyncio.gather(*runs)
+
+    asyncio.run(run())
+    assert got == [pytest.approx(4.2)]  # 14.0 - (10.0 - 0.2): includes the wait to be sure the person had finished
+
+
+# --- a full stop from the recogniser is not always the end of what the person wants to say ---------------------------
+def test_a_finished_looking_sentence_waits_in_proportion_to_the_persons_setting():
+    seat = c.Seat(lang="en", hears="hi")
+    d = c.Dispatcher(seat, extra=0.65)  # the real defaults
+    waits = {}
+    for name, scale in (("short", 0.7), ("normal", 1.0), ("long", 1.8)):
+        d.scale = scale
+        waits[name] = d.finished_wait()
+    assert waits["short"] < waits["normal"] < waits["long"]
+    assert 0.8 <= waits["normal"] <= 1.6  # long enough to bridge a breath, short enough to feel live
+    seat.lang = "hi"
+    d.scale = 1.0
+    assert d.finished_wait() > waits["normal"]  # Hindi and Telugu get a little more
+    d.learned = 2.0  # a speaker who has been seen carrying on after pauses
+    assert d.finished_wait() > waits["normal"] + 0.9
+
+
+def test_two_halves_split_by_a_full_stop_and_a_breath_are_translated_together():
+    from pipecat.frames.frames import UserStartedSpeakingFrame, UserStoppedSpeakingFrame
+
+    seat = c.Seat(lang="en", hears="hi")
+    d = c.Dispatcher(seat, after_stop=0.02, fallback=0.5, patience=0.5, settle=0.3)
+    out = []
+
+    async def capture(frame, direction=None):
+        out.append(frame)
+
+    d.push_frame = capture
+
+    async def run():
+        await d.process_frame(UserStartedSpeakingFrame(), None)
+        await d.process_frame(UserStoppedSpeakingFrame(), None)
+        seat.spoken.append("My name is Anna and I am a graduate.")  # the recogniser ended it with a full stop
+        seat.on_words()
+        await asyncio.sleep(0.15)  # a breath: shorter than the wait
+        assert _requests(out) == []
+        await d.process_frame(UserStartedSpeakingFrame(), None)
+        seat.spoken.append("I want to work in security.")
+        seat.on_words()
+        await d.process_frame(UserStoppedSpeakingFrame(), None)
+        await asyncio.sleep(0.6)
+
+    asyncio.run(run())
+    assert _requests(out) == ["My name is Anna and I am a graduate. I want to work in security."]
+
+
+def test_a_real_gap_after_a_finished_sentence_is_still_translated_on_its_own():
+    from pipecat.frames.frames import UserStartedSpeakingFrame, UserStoppedSpeakingFrame
+
+    seat = c.Seat(lang="en", hears="hi")
+    d = c.Dispatcher(seat, after_stop=0.02, fallback=0.5, patience=0.5, settle=0.2)
+    out = []
+
+    async def capture(frame, direction=None):
+        out.append(frame)
+
+    d.push_frame = capture
+
+    async def run():
+        await d.process_frame(UserStartedSpeakingFrame(), None)
+        await d.process_frame(UserStoppedSpeakingFrame(), None)
+        seat.spoken.append("Where is the pharmacy?")
+        seat.on_words()
+        await asyncio.sleep(0.5)  # the person waits for the answer: it must have been sent by now
+        first = _requests(out)
+        await d.process_frame(UserStartedSpeakingFrame(), None)
+        seat.spoken.append("Thank you.")
+        seat.on_words()
+        await d.process_frame(UserStoppedSpeakingFrame(), None)
+        await asyncio.sleep(0.5)
+        return first
+
+    first = asyncio.run(run())
+    assert first == ["Where is the pharmacy?"] and _requests(out) == ["Where is the pharmacy?", "Thank you."]
+
+
+def test_the_call_learns_from_a_speaker_who_carries_on_right_after_a_finished_looking_sentence():
+    from pipecat.frames.frames import UserStartedSpeakingFrame, UserStoppedSpeakingFrame
+
+    seat = c.Seat(lang="en", hears="hi")
+    d = c.Dispatcher(seat, after_stop=0.02, fallback=0.5, patience=0.5, settle=0.0)
+
+    async def capture(frame, direction=None):
+        pass
+
+    d.push_frame = capture
+
+    async def run():
+        await d.process_frame(UserStoppedSpeakingFrame(), None)
+        seat.spoken.append("I am a graduate.")
+        seat.on_words()
+        await asyncio.sleep(0.15)  # sent
+        await d.process_frame(UserStartedSpeakingFrame(), None)  # carries on at once
+        first = d.learned
+        await d.process_frame(UserStoppedSpeakingFrame(), None)
+        seat.spoken.append("I like security.")
+        seat.on_words()
+        await asyncio.sleep(0.15)
+        d._flushed_at -= 3.0  # the next start comes much later: a new sentence, nothing to learn
+        await d.process_frame(UserStartedSpeakingFrame(), None)
+        return first, d.learned
+
+    first, later = asyncio.run(run())
+    assert first == 0.5 and later == 0.5
