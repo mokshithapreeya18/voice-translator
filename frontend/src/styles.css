@@ -174,3 +174,5 @@ h1 { margin: 0; font-family: var(--display); font-size: 1.15rem; font-weight: 70
 
 .dropped { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0; padding: 8px 12px; border-left: 4px solid #b26a00; background: #fff6e5; font-size: 0.9rem; }
 .dropped button { margin-left: auto; border: 0; background: transparent; font-size: 1.1rem; cursor: pointer; line-height: 1; }
+
+.build-stamp { text-align: center; font-size: 0.75rem; opacity: 0.6; margin: 8px 0; }

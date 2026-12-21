@@ -138,6 +138,13 @@ export default function App() {
   const [mode, setMode] = useState(() => (urlRoom() || urlWantsRoom() ? "room" : "solo"));
   const [source, setSource] = useState("en");
   const [target, setTarget] = useState("hi"); // one device: the right-hand card. Two devices: not used (the other person's language comes from the server)
+  const [onSpeak, setOnSpeak] = useState(() => {
+    try { return localStorage.getItem("onSpeak") === "pause" ? "pause" : "finish"; } catch { return "finish"; }
+  });
+  const onSpeakRef = useRef(onSpeak);
+  onSpeakRef.current = onSpeak;
+  const pausedByUs = useRef(false);
+  const resumeTimer = useRef(null);
   const [patience, setPatience] = useState(() => {
     try { const v = localStorage.getItem("patience"); return v === "0" ? 0 : v === "2" ? 2 : 1; } catch { return 1; }
   }); // how long to wait when the speaker pauses: 0 short, 1 normal, 2 long. People speak at very different speeds.
@@ -289,7 +296,35 @@ export default function App() {
     });
   }, []);
 
+  // "Pause while I speak" is only done when the person chose it. By default the translation always plays to the end,
+  // and if the browser or the system pauses the voice by itself (some headsets and call settings do), it is resumed.
+  const resumeVoice = useCallback(() => {
+    clearTimeout(resumeTimer.current);
+    if (pausedByUs.current) { pausedByUs.current = false; playVoice(); }
+  }, [playVoice]);
+  const onVoicePaused = () => {
+    const el = audioRef.current;
+    if (!pausedByUs.current && el && el.srcObject && !el.ended) setTimeout(() => playVoice(), 0);
+  };
+  const talkingOver = useCallback((on) => {
+    const el = audioRef.current;
+    if (on && onSpeakRef.current === "pause" && el && el.srcObject && !el.paused) {
+      pausedByUs.current = true;
+      el.pause();
+      clearTimeout(resumeTimer.current);
+      resumeTimer.current = setTimeout(resumeVoice, 1800); // never stay paused if the "stopped" message is lost
+    } else if (!on) resumeVoice();
+  }, [resumeVoice]);
+  const chooseOnSpeak = (value) => {
+    setOnSpeak(value);
+    onSpeakRef.current = value;
+    if (value !== "pause") resumeVoice();
+    try { localStorage.setItem("onSpeak", value); } catch { /* private mode */ }
+  };
+
   const cleanup = useCallback(() => {
+    pausedByUs.current = false;
+    clearTimeout(resumeTimer.current);
     clientRef.current = null;
     clearTimeout(waitTimer.current);
     setPhase("listening");
@@ -388,6 +423,7 @@ export default function App() {
             const next = m.lang === l.source ? 0 : m.lang === l.target ? 1 : null;
             if (next !== null && next !== l.side) { langsRef.current = { ...l, side: next }; setSide(next); }
           } else if (m.type === "call_end") endReason.current = m.reason === "idle" ? "idle" : "max";
+          else if (m.type === "speaking") talkingOver(m.on === true);
           else if (m.type === "dropped") { if (typeof m.text === "string" && m.text) setDropped((d) => [...d.slice(-2), { id: ++idRef.current, text: m.text.slice(0, 300) }]); }
           else if (m.type === "saved") { setSaved(m.state === "saving" || m.state === "full" ? m.state : ""); if (Number(m.max) > 0) setSavedMax(Number(m.max)); }
           else if (m.type === "caption") {
@@ -730,6 +766,15 @@ export default function App() {
         )}
       </section>
 
+      <div className="patience" role="radiogroup" aria-label={t("onSpeakLabel")}>
+        <span>{t("onSpeakLabel")}</span>
+        {["finish", "pause"].map((v) => (
+          <button key={v} role="radio" aria-checked={onSpeak === v} className={onSpeak === v ? "on" : ""} onClick={() => chooseOnSpeak(v)}>
+            {t(v === "finish" ? "onSpeakFinish" : "onSpeakPause")}
+          </button>
+        ))}
+      </div>
+
       <div className="patience" role="radiogroup" aria-label={t("patienceLabel")}>
         <span>{t("patienceLabel")}</span>
         {[0, 1, 2].map((level) => (
@@ -861,6 +906,7 @@ export default function App() {
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
+      <p className="build-stamp">Page version: 21 Dec 2026, update C (speak-over option)</p>
       <footer className="controls">
         {!live ? (
           inRoom ? (
@@ -938,7 +984,7 @@ export default function App() {
         )}
       </footer>
 
-      <audio ref={audioRef} autoPlay />
+      <audio ref={audioRef} autoPlay onPause={onVoicePaused} />
     </main>
   );
 }

@@ -101,3 +101,6 @@ Each person always knows what is happening and what they may do. States, with th
 | Them, waiting | striped | Their translation is coming or playing for you. Wait until it ends. If you speak now, it is kept and translated right after. | A sentence of theirs is being translated or played to you. |
 
 If someone speaks out of turn, a note says their microphone is paused and that what they say is kept (the same note appears with one device while a translation plays). Hindi and Telugu wording of these lines was written by the developer's assistant and needs checking by a native speaker.
+
+## When I speak during a translation (Built)
+Two choices on the call page. **Let it finish** (default): the translation always plays to the end and what is said meanwhile is kept and translated after. If the browser or system pauses the voice by itself, the page restarts it. **Pause it**: the voice pauses while the person talks (the server sends a "speaking" message about once a second) and resumes when they stop, or after 1.8 s if the message is lost. The choice is remembered in the browser.
