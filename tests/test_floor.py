@@ -919,3 +919,122 @@ def test_the_way_back_closes_after_the_grace_period():
             assert False, "too late"
         except c.RoomGone:
             pass
+
+
+# --- the network drops in the middle of a two-person conversation ---------------------------------------------------------
+def _say(hub, seat, kind, text):
+    asyncio.run(hub.publish(seat, {"type": kind, "text": text, "lang": seat.lang}))
+
+
+def _room_with_pages():
+    clock, hub, a, b = make_room()
+    a.client_id, b.client_id = "tab-a", "tab-b"
+    got = {a: [], b: []}
+    for s in (a, b):
+        async def notify(m, s=s):
+            got[s].append(m)
+        s.notify = notify
+    return clock, hub, a, b, got
+
+
+def test_the_listener_drops_during_a_translation_and_is_shown_what_was_said_when_back():
+    clock, hub, a, b, got = _room_with_pages()
+    _say(hub, a, "original", "where is the station")
+    seen_by_b = got[b][-1]["n"]  # B's page saw this much, then lost the connection
+    _say(hub, a, "translation", "स्टेशन कहाँ है")  # said while B was away (lost on B's dead connection)
+    hub.leave(b)
+    b2 = c.Seat(lang="hi")
+    b2.client_id = "tab-b"
+    hub.join("ROOM1", b2, create=False)
+    missed = hub.catch_up(b2, seen_by_b)
+    assert [m["type"] for m in missed] == ["translation"] and missed[0]["who"] == "peer" and missed[0]["text"] == "स्टेशन कहाँ है"
+
+
+def test_the_speaker_drops_and_gets_back_what_the_other_person_said_meanwhile():
+    clock, hub, a, b, got = _room_with_pages()
+    _say(hub, a, "original", "hello")
+    n = got[a][-1]["n"]
+    hub.leave(a)
+    _say(hub, b, "original", "हाँ बोलिए")
+    _say(hub, b, "translation", "yes, go ahead")
+    a2 = c.Seat(lang="en")
+    a2.client_id = "tab-a"
+    hub.join("ROOM1", a2, create=False)
+    missed = hub.catch_up(a2, n)
+    assert [(m["type"], m["who"]) for m in missed] == [("original", "peer"), ("translation", "peer")]
+    assert hub.catch_up(a2, missed[-1]["n"]) == []  # nothing is sent twice
+
+
+def test_a_stranger_who_joins_a_room_is_never_sent_its_history():
+    clock, hub, a, b, got = _room_with_pages()
+    _say(hub, a, "original", "private words")
+    hub.leave(b)
+    stranger = c.Seat(lang="hi")
+    stranger.client_id = "someone-else"
+    hub.join("ROOM1", stranger, create=False)
+    assert hub.catch_up(stranger, 0) == []
+
+
+def test_both_drop_and_the_conversation_is_remembered_for_a_while_then_forgotten():
+    clock, hub, a, b, got = _room_with_pages()
+    _say(hub, a, "original", "one")
+    hub.leave(a)
+    hub.leave(b)
+    a2 = c.Seat(lang="en")
+    a2.client_id = "tab-a"
+    hub.join("ROOM1", a2, create=False)
+    assert [m["text"] for m in hub.catch_up(a2, 0)] == ["one"]
+    hub.leave(a2)
+    clock.t += c.REJOIN_SECS + 5
+    late = c.Seat(lang="en")
+    late.client_id = "tab-a"
+    try:
+        hub.join("ROOM1", late, create=False)
+        assert False, "too late to walk back in"
+    except c.RoomGone:
+        pass
+    assert "ROOM1" not in hub.journal
+
+
+def test_the_journal_stays_small():
+    clock, hub, a, b, got = _room_with_pages()
+    for i in range(c.JOURNAL_KEEP + 25):
+        _say(hub, a, "original", f"line {i}")
+    assert len(hub.journal["ROOM1"]["items"]) == c.JOURNAL_KEEP
+
+
+def test_a_sentence_spoken_while_the_other_person_is_gone_is_translated_when_they_are_back():
+    clock, hub, a, b, got = _room_with_pages()
+    sent = []
+
+    async def resend(text):
+        sent.append(text)
+
+    a.resend = resend
+    a.unsent = ["I will be late"]
+    hub.leave(b)
+    asyncio.run(hub.deliver_unsent([a]))
+    assert sent == [] and a.unsent == ["I will be late"]  # nobody there yet: it waits
+    b2 = c.Seat(lang="hi")
+    b2.client_id = "tab-b"
+    hub.join("ROOM1", b2, create=False)
+    asyncio.run(hub.deliver_unsent([a]))
+    assert sent == ["I will be late"] and a.unsent == []
+
+
+def test_a_sentence_that_cannot_be_translated_because_nobody_is_there_is_kept_and_the_speaker_told():
+    from pipecat.processors.aggregators.llm_context import LLMContext
+    from pipecat.processors.aggregators.llm_response_universal import LLMContextFrame
+
+    clock, hub, a, b, got = _room_with_pages()
+    hub.leave(b)  # the partner is gone, the speaker does not know yet
+    a.said = ["I will be late"]
+    gate = c.Gate(a, hub)
+
+    async def keep(f, direction=None):
+        pass
+
+    gate.push_frame = keep
+    asyncio.run(gate.process_frame(LLMContextFrame(LLMContext()), None))
+    assert a.unsent == ["I will be late"] and a.said == []
+    assert any(m.get("type") == "dropped" and m.get("reason") == "alone" and "late" in m["text"] for m in got[a])

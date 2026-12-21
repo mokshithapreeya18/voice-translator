@@ -204,8 +204,8 @@ def test_pages_get_original_and_translation_with_the_right_owner():
         await said.process_frame(LLMFullResponseEndFrame(), None)
 
     asyncio.run(run())
-    assert got[a][0] == {"type": "original", "lang": "en", "text": "hello", "who": "me"}
-    assert got[b][0]["who"] == "peer" and got[b][1] == {"type": "translation", "lang": "hi", "text": "नमस्ते", "who": "peer"}
+    assert got[a][0] == {"type": "original", "lang": "en", "text": "hello", "who": "me", "n": 1}  # numbered in a room
+    assert got[b][0]["who"] == "peer" and got[b][1] == {"type": "translation", "lang": "hi", "text": "नमस्ते", "who": "peer", "n": 2}
     assert got[a][1]["who"] == "me"
 
 

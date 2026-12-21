@@ -449,7 +449,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         auto=(body_mode == "solo") if direct else (provider in AUTO_PROVIDERS and body_mode == "pair"),
     )
     seat.provider = provider
-    logger.info("BACKEND VERSION: 21 Dec 2026, update F (rooms reconnect)")
+    logger.info("BACKEND VERSION: 21 Dec 2026, update H (two-way drops)")
     seat.engine = "direct" if direct else "standard"
     seat.replay_rate = 1.25 if direct else 2.0  # the speech-to-speech model expects audio at about live speed
     seat.alternate = body_mode == "solo" and not direct  # one device, tap-to-speak: the turn passes to the other card after each translation
@@ -605,6 +605,15 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
 
     seat.apply, seat.notify = apply, notify
 
+    resumed_at = [0.0]
+
+    async def resend(text):
+        await task.queue_frame(
+            TranscriptionFrame(text=str(text).strip()[:2000], user_id="resume", timestamp=time.strftime("%Y-%m-%dT%H:%M:%S"))
+        )
+
+    seat.resend = resend
+
     @task.rtvi.event_handler("on_client_message")
     async def on_client_message(rtvi, msg):
         if msg.type == "force-language":
@@ -613,6 +622,27 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             if isinstance(stt, AutoLanguageGroqSTT) and seat.room is None and wanted in (seat.lang, seat.hears):
                 stt.force = wanted
                 logger.info(f"The next sentence is taken as {wanted}")
+            return
+        if msg.type == "retranslate":
+            # The connection dropped in the middle of a sentence and came back. The page remembers what was being
+            # translated and sends it again, so the call carries on with what it was doing instead of starting over.
+            data = msg.data if isinstance(msg.data, dict) else {}
+            text = data.get("text")
+            now = time.monotonic()
+            if direct:
+                await rtvi.send_error_response(msg, "not_resumable")  # the speech-to-speech model takes audio only
+            elif seat.room is not None and HUB.partner(seat) is None:
+                seat.unsent = (seat.unsent + [str(text).strip()[:2000]])[-3:] if isinstance(text, str) and text.strip() else seat.unsent
+                await rtvi.send_server_response(msg, {"ok": True, "waiting": True})  # sent when the other person is back
+            elif not isinstance(text, str) or not text.strip() or now - resumed_at[0] < 2.0:
+                await rtvi.send_error_response(msg, "nothing_to_resume")
+            else:
+                resumed_at[0] = now
+                logger.info(f"RESUMED after a reconnect: translating {len(text.split())} words again")
+                await task.queue_frame(
+                    TranscriptionFrame(text=text.strip()[:2000], user_id="resume", timestamp=time.strftime("%Y-%m-%dT%H:%M:%S"))
+                )
+                await rtvi.send_server_response(msg, {"ok": True})
             return
         if msg.type != "set-languages":
             return
@@ -663,6 +693,11 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         logger.info(
             f"LANGUAGES: speaks {seat.lang}, other {seat.hears} (auto={seat.auto}, headphones={seat.headphones}, room {seat.room})"
         )
+        if seat.room and seat.rejoined:
+            # Like a meeting app: whoever comes back is shown what was said while they were away.
+            for missed in HUB.catch_up(seat, data.get("since")):
+                await notify(missed)
+            seat.rejoined = False
         await HUB.sync(HUB.rooms.get(seat.room, [seat]) if seat.room else [seat])
         await rtvi.send_server_response(msg, HUB.state(seat))
 

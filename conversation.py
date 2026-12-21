@@ -56,6 +56,7 @@ FLOOR_SPEAKING = 2.0  # the voice detector confirms speech: keep the floor this 
 FLOOR_AFTER_STOP = 3.0  # after the person stops: time for late words to arrive and the translation to start
 FLOOR_WAIT_VOICE = 6.0  # the sentence went to translation: how long to wait for its voice before giving up
 KEEPALIVE_SECS = 0.3  # a closed microphone still sends one silent frame this often, so speech recognition stays connected
+JOURNAL_KEEP = 40  # how many spoken/translated lines a room remembers for someone who comes back
 REJOIN_SECS = 180.0  # after a drop, the person may come back to their room for this long, even if it emptied meanwhile
 DISCARD_SECS = 2.5  # words recognised this soon after losing the floor belong to speech that lost, and are dropped
 NOISY_AFTER = 4.0  # loud sound that the voice detector never calls speech for this long is treated as noise...
@@ -283,6 +284,10 @@ class Seat:
     stt_lang: str | None = None  # language the speech recognition is listening for (None: not known)
     echo_text: str = ""  # the translation just played on this seat's speaker (to recognise it if the microphone hears it back)
     echo_until: float = 0.0
+    unsent: list = field(default_factory=list)  # sentences heard while nobody was there to hear the translation: sent when they come back
+    said: list = field(default_factory=list)  # what was heard since the last translation (to keep it if the translation cannot happen)
+    resend: object = None  # async callable(text): puts a sentence back in at the start of this person's pipeline
+    rejoined: bool = False  # this seat replaced someone who had just dropped (it may be sent what it missed)
     client_id: str = ""  # random per browser tab: lets a person who reconnects replace their own stale seat
     same_room: bool = False  # two devices in one room: each microphone also hears the other person, so nothing is kept out of turn
     spoken: list = field(default_factory=list)  # recognised sentences of the current turn, not yet sent to translation
@@ -295,6 +300,7 @@ class Hub:
         self.rooms: dict[str, list[Seat]] = {}
         self.floors: dict[str, Floor] = {}
         self.clock = clock
+        self.journal: dict[str, dict] = {}  # room -> {"n": last number, "items": [...], "until": None or the time it may be forgotten}
         self.recent: dict[tuple[str, str], float] = {}  # (room, tab id) -> until when that person may walk back into their room
         self.auto_available = False  # set by the app: can it tell from speech which language was spoken?
 
@@ -302,6 +308,9 @@ class Hub:
         now = self.clock()
         self.recent = {k: t for k, t in self.recent.items() if t > now}
         came_back = bool(seat.client_id) and self.recent.get((code, seat.client_id), 0.0) > now
+        self.journal = {c: j for c, j in self.journal.items() if c in self.rooms or j["until"] is None or j["until"] > now}
+        if code in self.journal:
+            self.journal[code]["until"] = None
         if not create and not self.rooms.get(code) and not came_back:
             raise RoomGone(code)  # a visitor cannot open a room with an old or guessed code. Someone who was in it a moment ago can.
         # A person whose connection dropped comes back before the server has noticed (that can take half a minute): the old
@@ -309,6 +318,7 @@ class Hub:
         for stale in list(self.rooms.get(code, [])):
             if stale is not seat and seat.client_id and stale.client_id == seat.client_id:
                 self.leave(stale)
+                came_back = True
         existing = self.rooms.get(code, [])
         if len(existing) >= 2 and seat not in existing:
             raise RoomFull(code)  # checked before anything changes: a refused join leaves the person where they were
@@ -319,6 +329,7 @@ class Hub:
             seats.append(seat)
         seat.room = code
         seat.floor_sent = None
+        seat.rejoined = came_back
 
     def leave(self, seat: Seat) -> list[Seat]:
         """Removes the seat. Returns the seats that are left in its room (to be told)."""
@@ -334,6 +345,8 @@ class Hub:
         if not seats:
             self.rooms.pop(code, None)
             self.floors.pop(code, None)
+            if code in self.journal:
+                self.journal[code]["until"] = self.clock() + REJOIN_SECS  # kept for a while: someone may come back
         seat.floor_sent = None
         return list(seats)
 
@@ -435,13 +448,42 @@ class Hub:
                 await s.apply()
             if s.notify:
                 await s.notify(self.state(s))
+        await self.deliver_unsent(seats)
 
     async def publish(self, speaker: Seat, message: dict) -> None:
         """Send a message to the speaker's page and, in a room, to the other person's page."""
         seats = self.rooms.get(speaker.room) if speaker.room else [speaker]
+        if speaker.room and message.get("type") in ("original", "translation"):
+            # Numbered and kept (the last JOURNAL_KEEP), so a page that dropped out can ask for what it missed.
+            j = self.journal.setdefault(speaker.room, {"n": 0, "items": [], "until": None})
+            j["n"] += 1
+            j["items"].append({"n": j["n"], "by": speaker.client_id or f"seat{id(speaker)}", "msg": dict(message)})
+            del j["items"][:-JOURNAL_KEEP]
+            message = {**message, "n": j["n"]}
         for s in seats or [speaker]:
             if s.notify:
                 await s.notify({**message, "who": "me" if s is speaker else "peer"})
+
+    def catch_up(self, seat: Seat, since) -> list[dict]:
+        """What a person who just came back missed: the spoken and translated text since the last thing their page saw."""
+        j = self.journal.get(seat.room or "")
+        if not j or not seat.rejoined:
+            return []
+        start = since if isinstance(since, int) and not isinstance(since, bool) and since >= 0 else j["n"]
+        out = []
+        for item in j["items"]:
+            if item["n"] > start:
+                who = "me" if seat.client_id and item["by"] == seat.client_id else "peer"
+                out.append({**item["msg"], "n": item["n"], "who": who, "replayed": True})
+        return out
+
+    async def deliver_unsent(self, seats) -> None:
+        """Sentences that were heard while nobody was there to hear the translation: now that someone is, send them."""
+        for s in seats:
+            if s.unsent and s.resend and self.partner(s) is not None:
+                texts, s.unsent = s.unsent, []
+                for text in texts:
+                    await s.resend(text)
 
 
 class Narrator(FrameProcessor):
@@ -491,6 +533,8 @@ class Narrator(FrameProcessor):
                         logger.info(f"Learned the other language: {spoken}")
                 logger.info(f"HEARD ({spoken}): {text if self.show_text else str(len(text.split())) + ' words'}")
                 self.seat.spoken.append(text)
+                self.seat.said.append(text)
+                del self.seat.said[:-10]
                 if self.seat.on_words:
                     self.seat.on_words()
                 await self.hub.publish(self.seat, {"type": "original", "lang": spoken, "text": text})
@@ -517,6 +561,7 @@ class Narrator(FrameProcessor):
                         other.echo_text, other.echo_until = text, self.hub.clock() + ECHO_WINDOW
                     elif self.seat.room is None and (self.seat.auto or self.seat.alternate):
                         self.seat.echo_text, self.seat.echo_until = text, self.hub.clock() + ECHO_WINDOW  # this speaker plays it
+                    self.seat.said.clear()  # it was translated: nothing is waiting
                     logger.info(f"TRANSLATED: {text if self.show_text else str(len(text.split())) + ' words'}")
                     await self.hub.publish(
                         self.seat,
@@ -748,6 +793,13 @@ class Gate(FrameProcessor):
             reason = self.hub.blocked(self.seat)
             if reason:
                 logger.info(f"Skipped a translation ({reason})")
+                if reason == "alone" and self.seat.said:
+                    # Not lost: it is translated as soon as the other person is back, and the speaker is told.
+                    text = " ".join(self.seat.said)[-1500:]
+                    self.seat.said.clear()
+                    self.seat.unsent = (self.seat.unsent + [text])[-3:]
+                    if self.seat.notify:
+                        await self.seat.notify({"type": "dropped", "reason": "alone", "text": text})
                 set_stage(self.seat, "")
                 self.hub.release_floor(self.seat)
                 if self.seat.notify:

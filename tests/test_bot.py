@@ -480,3 +480,50 @@ def test_speaking_does_not_interrupt_on_one_device_but_does_with_two():
 
     assert asyncio.run(interrupted(default_user_turn_start_strategies())) is True
     assert asyncio.run(interrupted(solo_strategies)) is False
+
+
+def test_a_sentence_sent_again_after_a_reconnect_is_translated_like_spoken_words():
+    """After a dropped connection the page sends the unfinished sentence as text. It enters the pipeline as a transcription
+    and must start a normal translation turn, with no voice detector events."""
+    import asyncio
+    from pipecat.frames.frames import EndFrame, TranscriptionFrame
+    from pipecat.pipeline.pipeline import Pipeline
+    from pipecat.pipeline.task import PipelineTask
+    from pipecat.pipeline.runner import PipelineRunner
+    from pipecat.processors.frame_processor import FrameProcessor
+    from pipecat.processors.aggregators.llm_context import LLMContext
+    from pipecat.processors.aggregators.llm_response_universal import LLMContextAggregatorPair, LLMUserAggregatorParams
+    from pipecat.turns.user_start import TranscriptionUserTurnStartStrategy, VADUserTurnStartStrategy
+    from pipecat.turns.user_stop import SpeechTimeoutUserTurnStopStrategy
+    from pipecat.turns.user_turn_strategies import UserTurnStrategies
+    from pipecat.audio.vad.silero import SileroVADAnalyzer
+
+    async def run():
+        seen = []
+
+        class Spy(FrameProcessor):
+            async def process_frame(self, frame, direction):
+                await super().process_frame(frame, direction)
+                seen.append(type(frame).__name__)
+                await self.push_frame(frame, direction)
+
+        user, _ = LLMContextAggregatorPair(
+            LLMContext(),
+            user_params=LLMUserAggregatorParams(
+                vad_analyzer=SileroVADAnalyzer(),
+                user_turn_strategies=UserTurnStrategies(
+                    start=[VADUserTurnStartStrategy(enable_interruptions=False), TranscriptionUserTurnStartStrategy(enable_interruptions=False)],
+                    stop=[SpeechTimeoutUserTurnStopStrategy(user_speech_timeout=0.7)],
+                ),
+            ),
+        )
+        task = PipelineTask(Pipeline([user, Spy()]))
+        runner = asyncio.create_task(PipelineRunner(handle_sigint=False).run(task))
+        await asyncio.sleep(0.3)
+        await task.queue_frame(TranscriptionFrame(text="where is the station", user_id="resume", timestamp="t"))
+        await asyncio.sleep(2.5)
+        await task.queue_frame(EndFrame())
+        await runner
+        return seen
+
+    assert "LLMContextFrame" in asyncio.run(run())

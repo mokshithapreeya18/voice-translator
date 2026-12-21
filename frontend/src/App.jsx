@@ -129,6 +129,8 @@ function turns(state, action) {
       }
       return state;
     }
+    case "remove":
+      return state.filter((t) => t.id !== action.id);
     case "clear":
       return [];
     default:
@@ -161,14 +163,20 @@ export default function App() {
   const [sameRoom, setSameRoom] = useState(false); // two devices in one room
   const [conn, setConn] = useState("idle");
   const [phase, setPhase] = useState("listening");
+  const phaseRef = useRef("listening");
+  phaseRef.current = phase;
   const [micOn, setMicOn] = useState(true);
   const [interim, setInterim] = useState("");
+  const interimRef = useRef("");
+  interimRef.current = interim;
   const [error, setError] = useState(null);
   const [copied, setCopied] = useState(null);
   const [room, setRoom] = useState("");
   const [roomState, setRoomState] = useState(null);
   const [codeInput, setCodeInput] = useState(""); // only what the person types; a code from a link is kept apart (linkCode)
   const [log, dispatch] = useReducer(turns, []);
+  const logRef = useRef(log);
+  logRef.current = log;
   const [soundBlocked, setSoundBlocked] = useState(false);
   const [floor, setFloor] = useState("free"); // two devices: free | you | them
   const [invite, setInvite] = useState(null); // what the server says about the code in the link: {state, partner_lang}
@@ -196,6 +204,9 @@ export default function App() {
   const retries = useRef(0);       // automatic reconnect attempts since the last good start
   const connectRef = useRef(null);
   const retryTimer = useRef(null);
+  const lastN = useRef(0);          // the newest numbered line of a two-person conversation this page has seen
+  const connRef = useRef("disconnected");
+  const resumeRef = useRef(null);  // the sentence that was in the middle of being translated when the connection dropped
   const wasLive = useRef(false);   // a call is (or was a moment ago) running: used to reconnect as soon as the network is back
   const forcing = useRef(false);   // we are closing a dead connection on purpose, so its disconnect must not start another retry
   const [retrying, setRetrying] = useState(0); // 0 = not reconnecting, otherwise the attempt number
@@ -214,10 +225,10 @@ export default function App() {
       setOffline(false);
       // The network is back. Do not wait for the browser to notice the dead connection (that can take half a minute):
       // if a call was running or a retry was waiting for the network, start a fresh connection right now.
-      setServer("ready");
-      if (wasLive.current && !endedByUser.current) {
+      if (wasLive.current && !endedByUser.current && connRef.current !== "connecting") {
         clearTimeout(retryTimer.current);
         const old = clientRef.current;
+        rememberUnfinished();
         (async () => {
           if (old) {
             forcing.current = true;
@@ -227,7 +238,13 @@ export default function App() {
           }
           retries.current = 0;
           setRetrying(1);
-          connectRef.current?.(true);
+          // The free server may have gone to sleep meanwhile: wait until it answers (up to 90 s) instead of failing fast.
+          const began = Date.now();
+          while (Date.now() - began < 90000 && !endedByUser.current) {
+            try { const r = await fetch(`${BOT_URL}/health`, { cache: "no-store" }); if (r.ok) break; } catch { /* still waking or offline */ }
+            await new Promise((ok) => setTimeout(ok, 2000));
+          }
+          if (!endedByUser.current && navigator.onLine !== false) connectRef.current?.(true);
         })();
       }
     };
@@ -276,6 +293,7 @@ export default function App() {
   modeRef.current = mode;
   engineRef.current = engine;
 
+  connRef.current = conn;
   const busy = conn === "connecting";
   const live = conn === "connected";
   // What the server really runs (it falls back to Standard when Direct voice is not set up there).
@@ -301,7 +319,7 @@ export default function App() {
   const settings = (withRoom) => {
     const l = langsRef.current;
     if (modeRef.current === "room") {
-      return { source: l.source, patience: l.patience, headphones: false, same_room: l.sameRoom, client_id: TAB_ID, ...(withRoom ? { room: roomRef.current, create: createRef.current } : {}) };
+      return { source: l.source, patience: l.patience, headphones: false, same_room: l.sameRoom, client_id: TAB_ID, since: lastN.current, ...(withRoom ? { room: roomRef.current, create: createRef.current } : {}) };
     }
     const [from, to] = speakingPair(l);
     return { source: from, target: to, patience: l.patience, auto: false, headphones: false };
@@ -319,6 +337,29 @@ export default function App() {
       setSoundBlocked(true);
     });
   }, []);
+
+  // Remembers what was being translated when the connection dropped, so it can be carried on afterwards: a sentence
+  // whose translation had not arrived, one whose voice was still playing, and words still being recognised.
+  const rememberUnfinished = () => {
+    if (resumeRef.current) return;
+    const entries = logRef.current.filter((e) => modeRef.current !== "room" || e.who === "me");
+    const last = entries[entries.length - 1];
+    let text = "";
+    let id = null;
+    if (last && (!last.translated || (phaseRef.current === "speaking" && modeRef.current !== "room"))) { text = last.original; id = last.id; }
+    const spoken = (interimRef.current || "").trim();
+    if (spoken && !text.includes(spoken)) text = `${text} ${spoken}`.trim();
+    if (text) resumeRef.current = { text, id };
+  };
+  const continueUnfinished = (client) => {
+    const r = resumeRef.current;
+    resumeRef.current = null;
+    if (!r) return;
+    if (r.id != null) dispatch({ type: "remove", id: r.id }); // it is shown again, translated, in a moment
+    client.sendClientRequest("retranslate", { text: r.text }, 10000).catch(() => {
+      setDropped((d) => [...d.slice(-2), { id: ++idRef.current, text: r.text.slice(0, 300), kind: "lost" }]);
+    });
+  };
 
   // The translation always plays to the end. If the browser or the system pauses the voice by itself (some headsets and
   // call settings do), it is started again at once.
@@ -341,7 +382,7 @@ export default function App() {
   }, []);
 
   const connect = useCallback(async (isRetry = false) => {
-    if (isRetry !== true) { retries.current = 0; setRetrying(0); }
+    if (isRetry !== true) { retries.current = 0; setRetrying(0); resumeRef.current = null; lastN.current = 0; }
     setError(null);
     setConn("connecting");
     endedByUser.current = false;
@@ -366,6 +407,7 @@ export default function App() {
         onConnected: () => { wasLive.current = true; setConn("connected"); },
         onDisconnected: () => {
           if (forcing.current) return; // closed on purpose just before a fresh connection
+          if (!endedByUser.current && !endReason.current) rememberUnfinished();
           setConn("disconnected");
           cleanup();
           if (endedByUser.current) { wasLive.current = false; return; }
@@ -395,6 +437,7 @@ export default function App() {
           client.sendClientRequest("set-languages", settings(true), 10000).then(() => {
             retries.current = 0;
             setRetrying(0);
+            continueUnfinished(client);
           }).catch((e) => {
             setError(explain(e));
             endedByUser.current = true;
@@ -431,7 +474,7 @@ export default function App() {
             const next = m.lang === l.source ? 0 : m.lang === l.target ? 1 : null;
             if (next !== null && next !== l.side) { langsRef.current = { ...l, side: next }; setSide(next); }
           } else if (m.type === "call_end") endReason.current = m.reason === "idle" ? "idle" : "max";
-          else if (m.type === "dropped") { if (typeof m.text === "string" && m.text) setDropped((d) => [...d.slice(-2), { id: ++idRef.current, text: m.text.slice(0, 300) }]); }
+          else if (m.type === "dropped") { if (typeof m.text === "string" && m.text) setDropped((d) => [...d.slice(-2), { id: ++idRef.current, text: m.text.slice(0, 300), kind: m.reason === "alone" ? "alone" : "echo" }]); }
           else if (m.type === "saved") { setSaved(m.state === "saving" || m.state === "full" ? m.state : ""); if (Number(m.max) > 0) setSavedMax(Number(m.max)); }
           else if (m.type === "caption") {
             setCaption(m.text);
@@ -439,11 +482,15 @@ export default function App() {
             captionTimer.current = setTimeout(() => setCaption(""), 4000);
           } else if (m.type === "floor") setFloor(["you", "them", "you_wait", "them_wait"].includes(m.state) ? m.state : "free");
           else if (m.type === "interim") setInterim(m.text);
-          else if (m.type === "original") {
+          else if ((m.type === "original" || m.type === "translation") && Number.isInteger(m.n) && m.n <= lastN.current) {
+            /* already shown: a catch-up after a reconnect repeats some lines */
+          } else if (m.type === "original") {
+            if (Number.isInteger(m.n)) lastN.current = m.n;
             if (m.who === "me") setInterim("");
             else setCaption("");
             dispatch({ type: "original", who: m.who, id: ++idRef.current, text: m.text, lang: m.lang, engine: engineRef.current });
           } else if (m.type === "translation") {
+            if (Number.isInteger(m.n)) lastN.current = m.n;
             dispatch({ type: "translation", who: m.who, text: m.text, lang: m.lang });
             // With two devices my own translation is played to the other person, so nothing is heard here.
             if (m.who === "me" && modeRef.current === "room") setPhase((p) => (p === "processing" ? "listening" : p));
@@ -500,6 +547,7 @@ export default function App() {
 
   const disconnect = useCallback(async () => {
     endedByUser.current = true;
+    resumeRef.current = null;
     clearTimeout(retryTimer.current);
     retries.current = 0;
     setRetrying(0);
@@ -889,7 +937,7 @@ export default function App() {
           )}
           {dropped.map((d) => (
             <p key={d.id} className="dropped" role="status">
-              {t("droppedEcho", { text: d.text })}
+              {t(d.kind === "lost" ? "resumeLost" : d.kind === "alone" ? "droppedAlone" : "droppedEcho", { text: d.text })}
               <button type="button" onClick={() => setDropped((list) => list.filter((x) => x.id !== d.id))} aria-label={t("dismiss")}>×</button>
             </p>
           ))}
@@ -904,7 +952,7 @@ export default function App() {
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      <p className="build-stamp">Page version: 21 Dec 2026, update F (rooms reconnect)</p>
+      <p className="build-stamp">Page version: 21 Dec 2026, update H (two-way drops)</p>
       <footer className="controls">
         {!live ? (
           inRoom ? (

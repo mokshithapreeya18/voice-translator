@@ -79,3 +79,17 @@ Not covered: real Google, Groq, Deepgram or Cartesia behaviour (no access from t
 - Rooms: each tab has a random ID. A returning person replaces their own stale seat immediately, and may walk back into their room for 3 minutes (`REJOIN_SECS`) even if it emptied while both were offline. A stranger still cannot open or enter a room.
 - The other person sees "disconnected, may be reconnecting" and the call continues by itself when they return.
 - Not tested with real networks.
+- **A sentence in the middle of translation when the network drops** (Built): the page remembers the last sentence whose translation had not arrived (or whose voice was still playing), plus words still being recognised. After it reconnects it sends that text again (`retranslate`), and it is translated and spoken like a normal sentence. With speech-to-speech (audio only) this is not possible: the page says which sentence to say again. Speech that was only stored on the server, and what the other person said in a room during the drop, is lost.
+
+## Two people, and the network drops (Built; simulated, not tried on real networks)
+| What happens | What the app does |
+|---|---|
+| Speaker drops while their sentence is still being translated | Their page sends the unfinished text again after it reconnects; it is translated and spoken to the listener. |
+| Listener drops while a translation is playing to them | The voice for that sentence is lost for them. On return they are sent the text of everything they missed (original and translation) from the room's journal. |
+| Speaker drops, the listener talks meanwhile | The speaker is shown the listener's lines (text) when they return. |
+| Both drop | The room and its last 40 lines are kept for 3 minutes. Either can walk back in; a stranger cannot. After 3 minutes the room is forgotten. |
+| Someone speaks while the other person is gone (not yet noticed, or noticed) | The sentence is not lost: it is held (up to 3) and translated as soon as the other person is back. The speaker is told it is waiting. |
+| Network flaps on and off | A reconnect is not started while one is already running. |
+| Free server asleep when the network returns | The page waits (up to 90 s) until the server answers, then reconnects. |
+| Stranger or a late joiner | Never sent the room's history; only a returning seat with the same tab ID is. |
+| Not covered | Stored (kept) speech on a dropped server; the voice of a sentence the listener missed (they get the text); speech-to-speech (audio only, so the page says what to say again). |
