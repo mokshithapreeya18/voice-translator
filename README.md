@@ -13,7 +13,7 @@ in any direction. The code already knows 22 more languages (`languages.py`); the
 ## Try it in two minutes
 
 1. Open the live demo and wait for the page (the free server can need up to a minute to wake up). Allow the microphone.
-2. **One device:** choose the two languages (for example English and Hindi), press **Start interpreting** and put the phone between you. Tap the card of the person who speaks, speak, then pause: the translation is spoken and written. After each translation the turn passes to the other card by itself; if the same person speaks again they tap their card. The app does not guess which language was spoken, and the screen stays awake during the call.
+2. **One device:** choose the two languages (for example English and Hindi), press **Start interpreting** and put the phone between you. Tap the card of the person who speaks, speak, then pause: the translation is spoken and written. A translation is never cut off: what is said while the voice plays is kept and translated right after. After each translation the turn passes to the other card by itself; if the same person speaks again they tap their card. The app does not guess which language was spoken, and the screen stays awake during the call.
 3. **Two devices:** choose **Two devices**, press **Start a conversation**, send the invite link to the other device and press **Join conversation** there. The first to speak has the turn; the other microphone is paused until the translation has played, and what they say meanwhile is kept and translated next.
 4. The page text follows the language you say you speak when it is English, Hindi or Telugu (other languages see English text).
 

@@ -395,3 +395,88 @@ def test_one_device_uses_whisper_so_tapping_the_other_language_never_reconnects(
     for code in ("en", "hi", "te"):
         assert bot.provider_for_language(code, "solo") == bot.PAIR_PROVIDER == "groq"
     assert bot.provider_for_language("en", "room") == bot.STT_PROVIDER  # two devices keep the streaming recogniser
+
+
+def test_one_device_translations_are_never_cut_off_and_each_sentence_is_translated_once():
+    # Two devices: speaking over a translation interrupts it (and the unheard words are translated again with the next).
+    # One device: no interruption at all, so every sentence is translated alone, never twice.
+    from pipecat.frames.frames import LLMContextFrame
+    from pipecat.processors.aggregators.llm_context import LLMContext
+
+    out = []
+
+    async def run():
+        latest = bot.LatestOnly(bot.Seat(lang="en", hears="hi"), merge=False)
+
+        async def capture(frame, direction=None):
+            if isinstance(frame, LLMContextFrame):
+                out.append(frame.context.messages[-1]["content"])
+
+        latest.push_frame = capture
+        for text in ("first sentence.", "second sentence."):
+            ctx = LLMContext()
+            ctx.add_message({"role": "user", "content": text})
+            await latest.process_frame(LLMContextFrame(ctx), None)
+
+    asyncio.run(run())
+    assert out == [bot.directive("hi") + "\n<speech>first sentence.</speech>", bot.directive("hi") + "\n<speech>second sentence.</speech>"]
+
+
+def test_speaking_does_not_interrupt_on_one_device_but_does_with_two():
+    from pipecat.processors.aggregators.llm_context import LLMContext
+    from pipecat.audio.vad.silero import SileroVADAnalyzer
+    from pipecat.frames.frames import (
+        BotStartedSpeakingFrame,
+        EndFrame,
+        InterimTranscriptionFrame,
+        VADUserStartedSpeakingFrame,
+    )
+    from pipecat.pipeline.pipeline import Pipeline
+    from pipecat.pipeline.runner import PipelineRunner
+    from pipecat.pipeline.task import PipelineTask
+    from pipecat.processors.aggregators.llm_response_universal import LLMContextAggregatorPair, LLMUserAggregatorParams
+    from pipecat.processors.frame_processor import FrameProcessor
+    from pipecat.turns.user_start import TranscriptionUserTurnStartStrategy, VADUserTurnStartStrategy
+    from pipecat.turns.user_stop import SpeechTimeoutUserTurnStopStrategy
+    from pipecat.turns.user_turn_strategies import UserTurnStrategies, default_user_turn_start_strategies
+
+    solo_strategies = [
+        VADUserTurnStartStrategy(enable_interruptions=False),
+        TranscriptionUserTurnStartStrategy(enable_interruptions=False),
+    ]
+    # The page code builds exactly these for one device
+    import inspect
+
+    source = inspect.getsource(bot.run_bot)
+    assert "VADUserTurnStartStrategy(enable_interruptions=False)" in source
+    assert "TranscriptionUserTurnStartStrategy(enable_interruptions=False)" in source
+
+    async def interrupted(start):
+        seen = []
+
+        class Spy(FrameProcessor):
+            async def process_frame(self, frame, direction):
+                await super().process_frame(frame, direction)
+                seen.append(type(frame).__name__)
+                await self.push_frame(frame, direction)
+
+        user, _ = LLMContextAggregatorPair(
+            LLMContext(),
+            user_params=LLMUserAggregatorParams(
+                vad_analyzer=SileroVADAnalyzer(),
+                user_turn_strategies=UserTurnStrategies(start=start, stop=[SpeechTimeoutUserTurnStopStrategy(user_speech_timeout=0.7)]),
+            ),
+        )
+        task = PipelineTask(Pipeline([user, Spy()]))
+        runner = asyncio.create_task(PipelineRunner(handle_sigint=False).run(task))
+        await asyncio.sleep(0.3)
+        await task.queue_frames(
+            [BotStartedSpeakingFrame(), VADUserStartedSpeakingFrame(start_secs=0.2), InterimTranscriptionFrame(text="hello", user_id="u", timestamp="t")]
+        )
+        await asyncio.sleep(0.5)
+        await task.queue_frame(EndFrame())
+        await runner
+        return "InterruptionFrame" in seen
+
+    assert asyncio.run(interrupted(default_user_turn_start_strategies())) is True
+    assert asyncio.run(interrupted(solo_strategies)) is False

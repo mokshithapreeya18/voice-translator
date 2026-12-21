@@ -59,8 +59,8 @@ the first person's language.
 
 ## Interruptions
 
-- Nobody interrupts a translation. The microphone is closed while a translation plays on that person's speaker, and what is said meanwhile is kept and translated next. (The older `?classic=1` mode still has the headphones option that lets a person cut a translation off.)
-- A speaker who pauses and carries on cuts off their own translation if it is still playing. Its words were not heard, so `LatestOnly` translates them again together with the new words.
+- One device: nothing interrupts a translation (interruptions are switched off). Two devices: nobody interrupts a translation either, the microphone is closed while a translation plays on that person's speaker, and what is said meanwhile is kept and translated next. (The older `?classic=1` mode still has the headphones option that lets a person cut a translation off.)
+- Two devices only: a speaker who pauses and carries on cuts off their own translation if it is still playing. Its words were not heard, so `LatestOnly` translates them again together with the new words.
 
 ## Voice fallback
 
@@ -172,8 +172,16 @@ shows two equal cards, one per language, each with a **Tap to speak** button. Th
   tracks the text (`LLMFullResponse*`) and voice (`TTSStarted/Stopped`) so the turn never passes in the middle of a
   translation, and `pass_due()` checks it. A tap on a card always wins: `set-languages` cancels a pending pass. If the
   same person speaks twice in a row, they tap their card.
-- **Mic and voice.** The microphone is closed while a translation plays (`HalfDuplex`), so the app cannot translate its own
-  voice. Speech during that time is not kept in this mode, because the direction would be unknown.
+- **A translation is never cut off.** In this mode the turn-start strategies are built with
+  `enable_interruptions=False` (checked by a test that feeds a real aggregator), so speaking never produces an
+  `InterruptionFrame`. Because nothing is cut off, `LatestOnly(merge=False)` translates every sentence once, alone.
+- **Mic and voice.** From the first sound of the translated voice until the turn has passed, the microphone is closed
+  (`HalfDuplex`, `translation_in_flight`), so the app cannot translate its own voice, and what is said meanwhile is
+  **kept** (up to 12 s) and played into the pipeline right after the turn passes, in the new direction (it is most
+  likely the answer). If the same person carried on instead, the original text shown under the bubble makes the
+  wrong language visible and they say it again; this has not been tried on real speech. Before the voice starts, while
+  the translation is still being written, the microphone stays open, because the speaker is probably carrying on and
+  that is translated as the next sentence. A stuck flag cannot keep the microphone closed for more than 25 s (`HOLD_MAX_SECS`).
 - **Language detection (not used).** The server can still detect the spoken language (`mode: "pair"`, `force-language`);
   the page does not offer it. It was removed because a wrong guess garbles the translation and the person cannot see why.
   It stays in the code, with its tests, in case it is wanted again.

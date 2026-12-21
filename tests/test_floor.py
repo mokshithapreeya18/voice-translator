@@ -657,3 +657,52 @@ def test_one_device_pair_does_not_translate_its_own_voice_again():
     echoed, after = asyncio.run(run())
     assert echoed == []
     assert after == ["हाँ ठीक है मैं ले आता हूँ"]
+
+
+# --- one device, tap to speak: a translation is never cut off, and what is said meanwhile is kept -------------------
+def test_tap_mode_keeps_what_is_said_while_a_translation_is_being_made_and_translates_it_after_the_turn_passes():
+    async def run():
+        clock = Clock()
+        seat = c.Seat(lang="en", hears="hi", alternate=True)
+        seat.tts_open = True  # the translated voice is being made and played
+        seat.hold_until = clock() + 10
+        gate = gate_for(seat, c.Hub(clock=clock), clock)
+        gate._clock = clock
+        await speak(gate, clock, frames=40)  # the other person answers straight away (0.8 s)
+        during = passed(gate)
+        seat.tts_open, seat.pass_pending = False, False  # translated, played, and the turn has passed
+        await speak(gate, clock, frames=60, loud=False)
+        return during, passed(gate)
+
+    during, after = asyncio.run(run())
+    assert during == 0  # the microphone is closed: nothing reaches the pipeline, so nothing can interrupt or be mistranslated
+    assert after >= 40  # the 0.8 s said meanwhile is played in afterwards
+
+
+def test_tap_mode_microphone_never_stays_closed_by_a_stuck_flag():
+    async def run():
+        clock = Clock()
+        seat = c.Seat(lang="en", hears="hi", alternate=True)
+        seat.tts_open = True  # the voice never reported that it finished
+        seat.hold_until = clock() + c.HOLD_MAX_SECS
+        gate = gate_for(seat, c.Hub(clock=clock), clock)
+        gate._clock = clock
+        clock.t += c.HOLD_MAX_SECS + 1
+        await speak(gate, clock, frames=20)
+        return passed(gate)
+
+    assert asyncio.run(run()) == 20
+
+
+def test_tap_mode_keeps_the_microphone_open_while_the_translation_is_still_being_written():
+    async def run():
+        clock = Clock()
+        seat = c.Seat(lang="en", hears="hi", alternate=True)
+        seat.llm_open = True  # no sound yet: the speaker may just be carrying on with the sentence
+        seat.hold_until = clock() + 10
+        gate = gate_for(seat, c.Hub(clock=clock), clock)
+        gate._clock = clock
+        await speak(gate, clock, frames=20)
+        return passed(gate)
+
+    assert asyncio.run(run()) == 20

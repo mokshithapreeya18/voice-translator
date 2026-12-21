@@ -7,7 +7,7 @@ Two people open the page and join the same room code. Each speaks their own lang
 On one device ("one device" mode) the translation comes back to the same speaker. See conversation.py.
 
 The page sends a client message "set-languages" with {source, target} (one device) or {source, room} (two devices),
-and can send it again at any time to change languages. Speaking while a translation plays interrupts it (barge-in).
+and can send it again at any time to change languages. Two devices: speaking over a translation interrupts it. One device: a translation is never cut off.
 Use headphones when testing, otherwise the microphone hears the translated voice.
 """
 import asyncio
@@ -50,6 +50,7 @@ from pipecat.services.soniox.stt import SonioxSTTService
 from pipecat.transcriptions.language import Language
 from pipecat.transports.base_transport import BaseTransport, TransportParams
 from pipecat.turns.user_stop.speech_timeout_user_turn_stop_strategy import SpeechTimeoutUserTurnStopStrategy
+from pipecat.turns.user_start import TranscriptionUserTurnStartStrategy, VADUserTurnStartStrategy
 from pipecat.turns.user_turn_strategies import UserTurnStrategies, default_user_turn_start_strategies
 from pipecat.workers.runner import WorkerRunner
 
@@ -321,9 +322,10 @@ class LatestOnly(FrameProcessor):
 
     LIMIT = re.compile(r"429|rate.?limit|quota|tokens per day|requests per day|limit reached", re.I)
 
-    def __init__(self, seat: Seat, backup: str | None = None, clock=time.monotonic):
+    def __init__(self, seat: Seat, backup: str | None = None, clock=time.monotonic, merge: bool = True):
         super().__init__()
         self.seat = seat
+        self.merge = merge  # False (one device): a translation is never cut off, so every sentence is translated once, alone
         self.pending: list[str] = []
         self.backup, self.clock = (None if backup in (None, "", "off") else backup), clock
         self.on_backup = False
@@ -361,6 +363,8 @@ class LatestOnly(FrameProcessor):
             if newest:
                 self.pending.append(newest)
             text = " ".join(self.pending)[-3000:]
+            if not self.merge:
+                self.pending.clear()
             if text:
                 target = self.seat.turn_target or self.seat.hears or self.seat.lang
                 frame.context.set_messages([{"role": "user", "content": f"{directive(target)}\n<speech>{text}</speech>"}])
@@ -453,7 +457,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     first_model, backup_model = current_model()
     llm = GroqLLMService(api_key=os.environ["GROQ_API_KEY"], settings=llm_settings(first_model))
     tts = build_tts(first_target)
-    latest = LatestOnly(seat, backup=backup_model)
+    latest = LatestOnly(seat, backup=backup_model, merge=not seat.alternate)
     latest.on_backup = first_model != GROQ_MODEL
 
     user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
@@ -465,7 +469,12 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             empty_user_turn=None,
             vad_analyzer=SileroVADAnalyzer(),
             user_turn_strategies=UserTurnStrategies(
-                start=default_user_turn_start_strategies(),  # speaking over the translation interrupts it
+                # Two devices: speaking over a translation interrupts it. One device: never, a translation always plays to
+                # the end (the microphone is closed meanwhile and what is said is kept and translated afterwards).
+                start=default_user_turn_start_strategies() if not seat.alternate else [
+                    VADUserTurnStartStrategy(enable_interruptions=False),
+                    TranscriptionUserTurnStartStrategy(enable_interruptions=False),
+                ],
                 stop=[SpeechTimeoutUserTurnStopStrategy(user_speech_timeout=PAUSE_SECS)],
             ),
         ),

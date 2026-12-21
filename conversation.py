@@ -43,6 +43,7 @@ from pipecat.transcriptions.language import Language
 
 CODE_LENGTH = (4, 8)
 from languages import CODES as SUPPORTED, candidates, script_of  # noqa: E402  (languages the app can speak)
+HOLD_MAX_SECS = 25.0  # one device: the microphone stays closed for a translation at most this long past its last sound
 PASS_DELAY_SECS = 0.5  # one device: pass the turn this long after the translated voice has ended
 ECHO_TAIL_SECS = 0.35  # keep the microphone closed a moment after the translated voice ends
 
@@ -217,6 +218,7 @@ class Seat:
     pass_pending: bool = False  # a translation was spoken and the turn has not been passed yet
     tts_open: bool = False  # the voice is still producing the translation (its sentences may have gaps)
     llm_open: bool = False  # the translation text is still being written
+    hold_until: float = 0.0  # safety: a stuck flag must never keep the microphone closed past this time
     room: str | None = None
     talking: bool = False  # the person is speaking right now
     injector: Injector = field(default_factory=Injector)
@@ -389,7 +391,7 @@ class Narrator(FrameProcessor):
                 return
             if (
                 isinstance(frame, TranscriptionFrame)
-                and (self.seat.room is not None or self.seat.auto)  # one device with two languages hears itself too
+                and (self.seat.room is not None or self.seat.auto or self.seat.alternate)  # one device hears itself too
                 and not self.seat.headphones  # with headphones nothing can be heard back
                 and self.hub.clock() < self.seat.echo_until
                 and echo_overlap(frame.text, self.seat.echo_text) >= ECHO_MATCH
@@ -434,7 +436,7 @@ class Narrator(FrameProcessor):
                     other = self.hub.partner(self.seat) if self.seat.room is not None else None
                     if other is not None:
                         other.echo_text, other.echo_until = text, self.hub.clock() + ECHO_WINDOW
-                    elif self.seat.room is None and self.seat.auto:
+                    elif self.seat.room is None and (self.seat.auto or self.seat.alternate):
                         self.seat.echo_text, self.seat.echo_until = text, self.hub.clock() + ECHO_WINDOW  # this speaker plays it
                     logger.info(f"TRANSLATED: {text if self.show_text else str(len(text.split())) + ' words'}")
                     await self.hub.publish(
@@ -754,8 +756,12 @@ class HalfDuplex(FrameProcessor):
                 if not self._closed and self._saved:
                     await self._replay(frame)
                     return
-            keeps = self.seat.room is None and self.seat.auto  # one device, two languages: nothing said is lost
-            if (self.seat.room is None or self.seat.same_room) and not self.seat.headphones and now < self.seat.playing_until + ECHO_TAIL_SECS:
+            keeps = self.seat.room is None and (self.seat.auto or self.seat.alternate)  # one device: nothing said is lost
+            if (
+                (self.seat.room is None or self.seat.same_room)
+                and not self.seat.headphones
+                and (now < self.seat.playing_until + ECHO_TAIL_SECS or translation_in_flight(self.seat, now))
+            ):
                 # One device (or one room): the microphone would hear the voice that is playing. It is closed; when the
                 # other person talks meanwhile, that speech is kept and translated as soon as the voice has finished.
                 if keeps:
@@ -765,6 +771,14 @@ class HalfDuplex(FrameProcessor):
                 await self._replay(frame)
                 return
         await self.push_frame(frame, direction)
+
+
+def translation_in_flight(seat: Seat, now: float) -> bool:
+    """One device, tap-to-speak: the voice is playing, or has played and the turn has not passed yet. The microphone is
+    closed meanwhile and what is said is kept, so the translation is never cut off. Before the voice starts (the
+    translation is still being written) the microphone stays open: the speaker may simply be carrying on, and that
+    is translated as the next sentence, in the same direction."""
+    return bool(seat.alternate and now < seat.hold_until and (seat.tts_open or seat.pass_pending))
 
 
 def pass_due(seat: Seat, now: float) -> bool:
@@ -803,6 +817,8 @@ class Handoff(FrameProcessor):
             self._stopped_at = self._clock()
 
         if self.seat.alternate:
+            if isinstance(frame, (LLMFullResponseStartFrame, TTSStartedFrame)):
+                self.seat.hold_until = self._clock() + HOLD_MAX_SECS
             if isinstance(frame, LLMFullResponseStartFrame):
                 self.seat.llm_open, self.seat.pass_pending = True, False
             elif isinstance(frame, LLMFullResponseEndFrame):
@@ -833,6 +849,7 @@ class Handoff(FrameProcessor):
                 if hearer is not None:
                     seconds = len(frame.audio) / (2 * max(1, frame.sample_rate) * max(1, frame.num_channels))
                     hearer.playing_until = max(self._clock(), hearer.playing_until) + seconds
+                    hearer.hold_until = max(hearer.hold_until, hearer.playing_until + HOLD_MAX_SECS)
                     if self.seat.room is not None:
                         # The floor stays with the speaker until their translation has finished playing to the listener.
                         floor = self.hub.floor(self.seat)
