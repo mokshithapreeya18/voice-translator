@@ -88,3 +88,16 @@ two languages chosen up front, then a conversation.
   hear it again, text size.
 
 - **Engine (Cascading / Speech-to-speech).** Chosen before Start and locked during a call. Cascading is the default. Speech-to-speech shows a one-sentence explanation including the free-tier privacy note, and with one device it removes the "Tap to speak" buttons (both languages are heard, nothing to tap) and says so. If Speech-to-speech cannot run, a banner says why in the person's language and the call carries on with Cascading. Each bubble says what its delay was measured from, so the two engines' numbers are never confused.
+
+## Turn-taking states in a two-device room
+Each person always knows what is happening and what they may do. States, with the bar colour and the sentence under the room code:
+
+| State | Bar | Sentence | Meaning |
+|---|---|---|---|
+| Free | grey | Anyone can speak. | Nobody holds the turn. |
+| You | your language colour | You're speaking. Keep going. | You hold the turn and are talking. |
+| You, waiting | striped | Your sentence is being translated for them. Please wait until it has finished playing. | Your sentence is being translated and played on their speaker. |
+| Them | their colour | Wait. The other person is speaking. (their live words appear) | They hold the turn and are talking. |
+| Them, waiting | striped | Their translation is coming or playing for you. Wait until it ends. If you speak now, it is kept and translated right after. | A sentence of theirs is being translated or played to you. |
+
+If someone speaks out of turn, a note says their microphone is paused and that what they say is kept (the same note appears with one device while a translation plays). Hindi and Telugu wording of these lines was written by the developer's assistant and needs checking by a native speaker.

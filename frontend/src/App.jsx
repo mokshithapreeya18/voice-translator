@@ -164,6 +164,7 @@ export default function App() {
   const [floor, setFloor] = useState("free"); // two devices: free | you | them
   const [invite, setInvite] = useState(null); // what the server says about the code in the link: {state, partner_lang}
   const [leftNote, setLeftNote] = useState(false);
+  const [savedMax, setSavedMax] = useState(30); // how many seconds the server keeps of what is said out of turn
   const [saved, setSaved] = useState(""); // two devices: "saving" | "full" while what I say out of turn is being kept
   const [caption, setCaption] = useState(""); // two devices: the words the other person is saying right now
   const startedLive = useRef(true); // was the language at the start one the streaming recogniser handles?
@@ -386,12 +387,12 @@ export default function App() {
             const next = m.lang === l.source ? 0 : m.lang === l.target ? 1 : null;
             if (next !== null && next !== l.side) { langsRef.current = { ...l, side: next }; setSide(next); }
           } else if (m.type === "call_end") endReason.current = m.reason === "idle" ? "idle" : "max";
-          else if (m.type === "saved") setSaved(m.state === "saving" || m.state === "full" ? m.state : "");
+          else if (m.type === "saved") { setSaved(m.state === "saving" || m.state === "full" ? m.state : ""); if (Number(m.max) > 0) setSavedMax(Number(m.max)); }
           else if (m.type === "caption") {
             setCaption(m.text);
             clearTimeout(captionTimer.current);
             captionTimer.current = setTimeout(() => setCaption(""), 4000);
-          } else if (m.type === "floor") setFloor(m.state === "you" || m.state === "them" ? m.state : "free");
+          } else if (m.type === "floor") setFloor(["you", "them", "you_wait", "them_wait"].includes(m.state) ? m.state : "free");
           else if (m.type === "interim") setInterim(m.text);
           else if (m.type === "original") {
             if (m.who === "me") setInterim("");
@@ -624,11 +625,12 @@ export default function App() {
 
   // The bar across the top of the page: whose turn it is (two devices) or what the app is doing (one device).
   const [speaking, hearing] = speakingPair({ side, source, target }); // one device: who talks now, and the language it becomes
-  const barState = !live ? "off" : inRoom ? floor : phase;
+  const waiting = floor === "you_wait" || floor === "them_wait"; // a sentence is being translated or played: the bar shows work in progress
+  const barState = !live ? "off" : inRoom ? (waiting ? "processing" : floor) : phase;
   const barLang = !live
     ? ""
     : inRoom
-      ? floor === "them" ? peerLang : floor === "you" ? source : ""
+      ? floor === "them" || floor === "them_wait" ? peerLang : floor === "you" || floor === "you_wait" ? source : ""
       : phase === "speaking" ? hearing : speaking;
 
   return (
@@ -668,6 +670,7 @@ export default function App() {
         ))}
       </div>
       {!live && <p className="engine-note">{engine === "direct" ? t("engineDirectNote") : t("engineStandardNote")}</p>}
+      {live && saved && <p className="note kept" role="status" aria-live="polite">{saved === "full" ? t("keptFull", { s: savedMax }) : t(inRoom ? "keptSavingRoom" : "keptSavingSolo", { s: savedMax })}</p>}
       {live && (
         <p className="engine-live" data-engine={directOn ? "direct" : "standard"}>
           <strong>{t("engineRunning")}: {directOn ? t("engineDirect") : t("engineStandard")}</strong>
@@ -755,12 +758,10 @@ export default function App() {
           <p aria-live="polite">{partnerLine}</p>
           {roomState?.partner && (
             <p className={`floor ${floor}`} aria-live="polite">
-              {floor === "you" ? t("floorYou") : floor === "them" ? t("floorThem") : t("floorFree")}
+              {t({ you: "floorYou", you_wait: "floorYouWait", them: "floorThem", them_wait: "floorThemWait" }[floor] || "floorFree")}
             </p>
           )}
           {roomState?.partner && floor === "them" && caption && <p className="caption">{t("theySaying", { text: caption })}</p>}
-          {saved === "saving" && <p className="note">It's their turn, so your microphone is paused. What you said is kept and will be translated right after.</p>}
-          {saved === "full" && <p className="note">You spoke for a long time. Only the first 12 seconds are kept.</p>}
           {leftNote && !roomState?.partner && <p className="warn">The other person left. Share the link to invite them again.</p>}
           {roomState?.problem === "same" && (
             <p className="warn">You both speak {name(source)}. One of you needs to choose another language.</p>

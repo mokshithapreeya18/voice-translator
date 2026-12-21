@@ -61,7 +61,7 @@ NOISY_PAUSE = 15.0
 ECHO_MATCH = 0.6  # this share of the words matching the translation just played = the microphone heard its own speaker
 ECHO_WINDOW = 40.0  # seconds after a translation was played during which that check applies
 SAVE_MAX_SECS = 30.0  # most that is kept of what someone says while the other person has the floor
-PREROLL_FRAMES = 10  # the moments just before they were heard speaking, so the first word is not lost  # ...and cannot claim the floor for this long
+PREROLL_FRAMES = 25  # the moments just before they were heard speaking, so the first word is not lost  # ...and cannot claim the floor for this long
 
 
 def script_language(text: str) -> str | None:
@@ -121,6 +121,8 @@ class SpeechDetector:
     MIN_PEAK = 1500
     RUN = 5  # loud chunks in a row (about 0.1 s)
     HANG = 0.5  # still "speaking" this long after the last loud run
+    FACTOR = 4.0  # how far above the background noise a chunk must be
+    NOISE_CAP = 2000.0
 
     def __init__(self):
         self.noise = 300.0
@@ -128,7 +130,7 @@ class SpeechDetector:
         self.last_loud = None
 
     def update(self, peak: int, now: float) -> bool:
-        if peak >= max(self.MIN_PEAK, 4 * self.noise):
+        if peak >= max(self.MIN_PEAK, self.FACTOR * min(self.noise, self.NOISE_CAP)):
             self.run += 1
             if self.run >= self.RUN:
                 self.last_loud = now
@@ -136,6 +138,19 @@ class SpeechDetector:
             self.run = 0
             self.noise = min(2000.0, 0.98 * self.noise + 0.02 * peak)
         return self.last_loud is not None and now - self.last_loud <= self.HANG
+
+
+class KeepDetector(SpeechDetector):
+    """The same idea, tuned the other way round, for deciding what to KEEP while the microphone is closed. Missing a few
+    quiet words is much worse than keeping a little noise (the speech recogniser simply finds no words in noise), so it
+    reacts to softer and shorter speech and holds on longer, to keep the gaps between words. It is separate from the
+    detector that decides who has the floor, which must not be set off by background noise."""
+
+    MIN_PEAK = 500
+    RUN = 3
+    HANG = 1.0
+    FACTOR = 2.5
+    NOISE_CAP = 1200.0
 
 
 class Floor:
@@ -194,6 +209,17 @@ class Injector(FrameProcessor):
         return True
 
 
+STAGE_MAX_SECS = 25.0  # a stuck stage must never show "translating" for longer than this
+
+
+def set_stage(seat, stage: str, now: float | None = None) -> None:
+    seat.stage, seat.stage_at = stage, time.monotonic() if now is None else now
+
+
+def sentence_in_flight(seat, now: float) -> bool:
+    return bool(seat.stage) and now - seat.stage_at < STAGE_MAX_SECS
+
+
 def echo_overlap(heard: str, played: str) -> float:
     """How much of `heard` is made of words from `played` (0 to 1). Short phrases count as 0: "okay" can be real."""
     words = re.findall(r"\w+", heard.lower())
@@ -231,6 +257,9 @@ class Seat:
     on_words: object = None  # called when new recognised words are added to `spoken`
     on_gate: object = None  # called when the other person takes the floor: drop what this seat had heard so far
     detector: SpeechDetector = field(default_factory=SpeechDetector)
+    keeper: SpeechDetector = field(default_factory=KeepDetector)  # decides what is kept while the microphone is closed
+    stage: str = ""  # the sentence in flight: "" (none), "translating" or "speaking"; used to tell the page
+    stage_at: float = 0.0
     discard_until: float = 0.0  # words recognised before this time came from speech that lost the floor
     noisy_until: float = 0.0  # loud sound without speech: cannot claim the floor until then
     floor_sent: str | None = None  # the floor state the page was last told: "free", "you" or "them"
@@ -307,10 +336,21 @@ class Hub:
         if floor:
             floor.release(seat)
 
+    def _busy(self, seat, now: float) -> bool:
+        """This person's sentence is being translated, or its translation is still playing to the other person."""
+        other = self.partner(seat)
+        return sentence_in_flight(seat, now) or bool(other is not None and now < other.playing_until)
+
     def floor_view(self, seat, now: float) -> str:
+        """"free", "you" (speaking), "you_wait" (my sentence is being translated or played for them), "them" (they are
+        speaking), "them_wait" (their translation is being made or played for me)."""
         floor = self.floor(seat)
         holder = floor.current(now) if floor else None
-        return "free" if holder is None else "you" if holder is seat else "them"
+        if holder is None:
+            return "free"
+        if holder is seat:
+            return "you_wait" if not seat.talking and self._busy(seat, now) else "you"
+        return "them_wait" if not holder.talking and self._busy(holder, now) else "them"
 
     async def announce_floor(self, seat, now: float) -> None:
         """Tell each page whether it is free to speak, when that has changed."""
@@ -543,6 +583,7 @@ class Dispatcher(FrameProcessor):
         self.seat.spoken.clear()
 
     def _on_words(self):
+        set_stage(self.seat, "translating")
         self.seat.marks["words"] = time.monotonic()
         self._last_words = asyncio.get_running_loop().time()
         floor = self._floor()
@@ -677,6 +718,7 @@ class Gate(FrameProcessor):
             reason = self.hub.blocked(self.seat)
             if reason:
                 logger.info(f"Skipped a translation ({reason})")
+                set_stage(self.seat, "")
                 self.hub.release_floor(self.seat)
                 if self.seat.notify:
                     await self.seat.notify(self.hub.state(self.seat))
@@ -744,7 +786,7 @@ class HalfDuplex(FrameProcessor):
         cancellation keeps the translated voice out of the microphone. Two devices in one room cannot do this (each
         microphone also hears the other person talking), so there nothing is kept."""
         seat = self.seat
-        speech = seat.detector.update(frame_peak(frame.audio), now)
+        speech = seat.keeper.update(frame_peak(frame.audio), now)
         if seat.same_room:
             self._recent.clear()
             return
@@ -763,10 +805,10 @@ class HalfDuplex(FrameProcessor):
             self._saved_secs += self._secs(frame)
             if not self._told:
                 self._told = True
-                await self._tell({"type": "saved", "state": "saving"})
+                await self._tell({"type": "saved", "state": "saving", "max": int(SAVE_MAX_SECS)})
         elif self._told != "full":
             self._told = "full"
-            await self._tell({"type": "saved", "state": "full"})
+            await self._tell({"type": "saved", "state": "full", "max": int(SAVE_MAX_SECS)})
 
     async def _replay(self, frame):
         """The floor is free for this person and something was saved: play the saved audio first, a little faster than
@@ -940,6 +982,10 @@ class Handoff(FrameProcessor):
             elif isinstance(frame, TTSStoppedFrame):
                 self.seat.tts_open, self.seat.pass_pending = False, True
 
+        if isinstance(frame, TTSStartedFrame):
+            set_stage(self.seat, "speaking")
+        elif isinstance(frame, TTSStoppedFrame):
+            set_stage(self.seat, "")  # what is left is playing on the listener's speaker (`playing_until`)
         if isinstance(frame, self.SOUND):
             listener = self.hub.partner(self.seat) if self.seat.room else None
             if self.seat.room is not None:

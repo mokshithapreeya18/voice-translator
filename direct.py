@@ -536,8 +536,10 @@ class DirectInterpreter(FrameProcessor):
                     await self.push_frame(InterimTranscriptionFrame(text=text, user_id="", timestamp=_stamp()))
         elif kind == "output":
             seg.add_output(target, data["text"], now)
+            conv.set_stage(self.seat, "translating")
         elif kind == "audio":
             if seg.add_audio(target, now):
+                conv.set_stage(self.seat, "speaking")
                 await self._voice(data["data"], now)
         elif kind == "turn_complete":
             seg.turn_complete(target, now)
@@ -588,6 +590,7 @@ class DirectInterpreter(FrameProcessor):
     async def _emit(self, bubble: Bubble, now: float):
         seat = self.seat
         voiced, self._tts_open = self._tts_open, False
+        conv.set_stage(seat, "")
         self._began = None  # the next delay is measured from the next time they start talking
         if bubble.translation and not bubble.text and bubble.target is not None and bubble.silent_input:
             bubble.text = "\u2026"  # the model spoke a translation but gave no words for the original: still show it

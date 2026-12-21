@@ -183,7 +183,7 @@ shows two equal cards, one per language, each with a **Tap to speak** button. Th
   `InterruptionFrame`. Because nothing is cut off, `LatestOnly(merge=False)` translates every sentence once, alone.
 - **Mic and voice.** From the first sound of the translated voice until the turn has passed, the microphone is closed
   (`HalfDuplex`, `translation_in_flight`), so the app cannot translate its own voice, and what is said meanwhile is
-  **kept** (up to 30 s). Before the voice starts, while the translation is still being written, the microphone stays
+  **kept** (up to 30 s, chosen by a detector tuned to keep soft speech). Before the voice starts, while the translation is still being written, the microphone stays
   open: the speaker is probably carrying on, and that is translated as the next sentence. A stuck flag cannot keep the
   microphone closed for more than 25 s (`HOLD_MAX_SECS`).
 - **Kept speech: whose is it?** It may be the other person answering, or the first person carrying on. The turn first

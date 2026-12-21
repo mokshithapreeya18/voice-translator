@@ -352,7 +352,8 @@ def test_handoff_keeps_the_floor_until_the_voice_has_played():
         return hub, clock, a, b
 
     hub, clock, a, b = asyncio.run(run())
-    assert hub.floor_view(b, clock() + 1.0) == "them"  # still playing
+    assert hub.floor_view(b, clock() + 1.0) == "them_wait"  # their translation is still playing for me
+    assert hub.floor_view(a, clock() + 1.0) == "you_wait"  # and the speaker is told it is being played for them
     assert hub.floor_view(b, clock() + 1.0 + c.ECHO_TAIL_SECS + 0.1) == "free"  # done, with the echo tail
 
 
@@ -375,7 +376,7 @@ def test_the_dispatcher_keeps_the_floor_while_words_and_translation_are_pending(
         return started, hub.floor_view(b, clock()), [f for f in out if isinstance(f, LLMContextFrame)]
 
     started, later, requests = asyncio.run(run())
-    assert started == "them" and later == "them" and len(requests) == 1
+    assert started == "them" and later == "them_wait" and len(requests) == 1  # the listener is told a translation is coming
 
 
 # --- the small helpers -----------------------------------------------------------------------------------------
@@ -757,3 +758,104 @@ def test_a_seat_is_never_in_two_rooms_and_a_refused_join_changes_nothing():
     hub.join("CCCC", y)
     hub.join("DDDD", y)
     assert y.room == "DDDD" and "CCCC" not in hub.rooms
+
+
+# --- keeping what is said out of turn, and telling both people what is going on ---------------------------------------------
+def _tone(amp, n=320):
+    import math
+
+    return array.array("h", [int(amp * math.sin(2 * math.pi * 200 * i / 16000)) for i in range(n)]).tobytes()
+
+
+async def _kept_share(amps, mode):
+    """Speak the given 20 ms amplitudes while a translation is playing; return the share of speech frames played back."""
+    clock = [0.0]
+    seat = c.Seat(lang="en", hears="hi")
+    seat.alternate, seat.auto = (mode == "cascade"), (mode == "direct")
+    h = c.HalfDuplex(seat, clock=lambda: clock[0])
+    out = []
+
+    async def cap(f, direction=None):
+        out.append(f)
+
+    async def tell(m):
+        pass
+
+    h.push_frame, h._tell = cap, tell
+    seat.playing_until, seat.pass_pending, seat.hold_until = 6.0, True, 60.0
+    plan = [150] * 25 + list(amps) + [150] * 400
+    for amp in plan:
+        await h.process_frame(InputAudioRawFrame(audio=_tone(amp), sample_rate=16000, num_channels=1), None)
+        clock[0] += 0.02
+        if clock[0] > 6.0:
+            seat.pass_pending = False
+    played = sum(1 for f in out if max(array.array("h", f.audio)) > 300)
+    return played / len(amps)
+
+
+def test_speech_said_while_a_translation_plays_is_kept_for_loud_and_for_soft_talkers():
+    import random
+
+    r = random.Random(3)
+    loud = [6000 if r.random() > 0.15 else 800 for _ in range(200)]
+    dippy = [5000 if (i // 8) % 3 else 400 for i in range(200)]  # words with gaps between them
+    soft = [r.choice([1300, 1800, 1200, 2200]) for _ in range(200)]  # a quiet talker or a weak laptop microphone
+    very_soft = [r.choice([700, 900, 1100, 800]) for _ in range(200)]
+    for mode in ("cascade", "direct"):
+        for name, amps, need in (("loud", loud, 0.95), ("dippy", dippy, 0.9), ("soft", soft, 0.9), ("very soft", very_soft, 0.6)):
+            share = asyncio.run(_kept_share(amps, mode))
+            assert share >= need, (mode, name, share)
+
+
+def test_background_noise_while_a_translation_plays_is_mostly_not_kept():
+    import random
+
+    r = random.Random(5)
+    noise = [r.choice([200, 250, 300, 280]) for _ in range(300)]
+    assert asyncio.run(_kept_share(noise, "cascade")) < 0.2  # a quiet room is not replayed as speech
+
+
+def test_both_people_are_told_whether_a_sentence_is_being_translated_or_they_may_speak():
+    clock, hub, a, b = make_room()
+    now = clock()
+    assert (hub.floor_view(a, now), hub.floor_view(b, now)) == ("free", "free")
+    hub.floor(a).claim(a, now, 5.0)
+    a.talking = True
+    assert (hub.floor_view(a, now), hub.floor_view(b, now)) == ("you", "them")  # a is speaking, b must wait
+    a.talking = False
+    c.set_stage(a, "translating", now)
+    assert (hub.floor_view(a, now), hub.floor_view(b, now)) == ("you_wait", "them_wait")  # a: being translated; b: coming
+    c.set_stage(a, "speaking", now)
+    b.playing_until = now + 3
+    assert (hub.floor_view(a, now + 1), hub.floor_view(b, now + 1)) == ("you_wait", "them_wait")  # playing on b's speaker
+    c.set_stage(a, "", now)
+    assert (hub.floor_view(a, now + 4), hub.floor_view(b, now + 4)) == ("you", "them")  # finished, floor still held a moment
+    c.set_stage(a, "translating", now)
+    assert hub.floor_view(a, now + c.STAGE_MAX_SECS + 1) in ("free", "you")  # a stuck stage never shows "translating" for ever
+
+
+def test_the_pages_receive_the_wait_states_when_a_sentence_is_translated():
+    async def run():
+        clock, hub, a, b = make_room()
+        told = {a: [], b: []}
+
+        def listener(seat):
+            async def notify(m):
+                if m.get("type") == "floor":
+                    told[seat].append(m["state"])
+
+            return notify
+
+        a.notify, b.notify = listener(a), listener(b)
+        hub.floor(a).claim(a, clock(), 20.0)
+        a.talking = True
+        await hub.announce_floor(a, clock())
+        a.talking = False
+        c.set_stage(a, "translating", clock())
+        await hub.announce_floor(a, clock())
+        c.set_stage(a, "")
+        await hub.announce_floor(a, clock())
+        return told, a, b
+
+    told, a, b = asyncio.run(run())
+    assert told[a] == ["you", "you_wait", "you"] and told[b] == ["them", "them_wait", "them"]
