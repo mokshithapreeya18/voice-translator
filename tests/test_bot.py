@@ -294,3 +294,46 @@ def test_calls_start_on_the_backup_model_for_a_while_after_the_main_one_ran_out(
     assert bot.current_model()[0] == bot.GROQ_BACKUP_MODEL
     bot.LLM_SWITCH["at"] = bot.time.monotonic() - 7 * 3600
     assert bot.current_model()[0] == bot.GROQ_MODEL
+
+
+def test_pair_mode_uses_a_recogniser_that_detects_the_language_and_two_devices_do_not(monkeypatch):
+    class Args:
+        body = {"mode": "pair"}
+
+    class Room:
+        body = {"mode": "room"}
+
+    monkeypatch.setattr(bot, "STT_PROVIDER", "deepgram")
+    monkeypatch.setattr(bot, "PAIR_PROVIDER", "groq")
+    assert bot.provider_for(Args()) == "groq"
+    assert bot.provider_for(Room()) == "deepgram"
+    assert bot.provider_for(object()) == "deepgram"
+    # only Deepgram needs to be re-pointed at the speaker's language
+    assert not any(type(f).__name__ == "STTUpdateSettingsFrame" for f in bot.language_frames("hi", "en", provider="groq"))
+    assert any(type(f).__name__ == "STTUpdateSettingsFrame" for f in bot.language_frames("hi", "en", provider="deepgram"))
+
+
+def test_whisper_answers_that_are_probably_not_speech_are_dropped_and_urdu_is_asked_again_as_hindi():
+    import asyncio
+    from types import SimpleNamespace as NS
+
+    Stt = bot.AutoLanguageGroqSTT
+    assert Stt.judge(NS(text="Thank you.", segments=[])) == ""
+    assert Stt.judge(NS(text="hello there", segments=[NS(no_speech_prob=0.9)])) == ""
+    assert Stt.judge(NS(text="hello there", segments=[NS(no_speech_prob=0.1)])) == "hello there"
+
+    asked = []
+
+    class Fake(Stt):
+        def __init__(self):
+            pass
+
+        async def _call(self, audio, language):
+            asked.append(language)
+            if language is None:
+                return NS(text="مجھے پانی چاہیے", language="urdu", segments=[])
+            return NS(text="मुझे पानी चाहिए", language="hindi", segments=[])
+
+    answer = asyncio.run(Fake()._transcribe(b"x"))
+    assert asked == [None, "hi"]
+    assert answer.text == "मुझे पानी चाहिए"

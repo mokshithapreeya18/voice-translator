@@ -611,3 +611,49 @@ def test_headphones_and_separate_places_do_not_close_the_microphone():
     assert asyncio.run(run(False, False)) == 20  # separate places: the other speaker cannot be heard here
     assert asyncio.run(run(True, True)) == 20  # same room, but the other person wears headphones
     assert asyncio.run(run(True, False)) == 0  # same room, speaker audible: closed
+
+
+# --- one device, two languages: nothing said is lost ----------------------------------------------------------
+def test_one_device_pair_keeps_what_is_said_while_the_voice_plays_and_translates_it_after():
+    async def run(pair):
+        clock = Clock()
+        seat = c.Seat(lang="en", hears="hi", auto=pair)
+        seat.playing_until = clock() + 3.0  # a translation is playing on this device
+        gate = gate_for(seat, c.Hub(clock=clock), clock)
+        gate._clock = clock
+        await speak(gate, clock, frames=40)  # the other person talks over it (0.8 s)
+        during = passed(gate)
+        clock.t = seat.playing_until + c.ECHO_TAIL_SECS + 0.1  # the voice has finished
+        await speak(gate, clock, frames=60, loud=False)
+        return during, passed(gate)
+
+    during, after = asyncio.run(run(pair=True))
+    assert during == 0  # the microphone stays closed while the voice plays
+    during_old, after_old = asyncio.run(run(pair=False))
+    assert during_old == 0
+    assert after - after_old >= 40  # what was said meanwhile (0.8 s) is played into the pipeline afterwards; the old mode keeps nothing
+
+
+def test_one_device_pair_does_not_translate_its_own_voice_again():
+    async def run():
+        hub = c.Hub()
+        seat = c.Seat(lang="en", hears="hi", auto=True)
+        hub.rooms  # a one-device seat has no room
+
+        async def keep(f, direction=None):
+            pass
+
+        say = c.Narrator(seat, hub, "translation")
+        say.push_frame = keep
+        await say.process_frame(LLMTextFrame("मुझे थोड़ा पानी चाहिए"), None)
+        await say.process_frame(LLMFullResponseEndFrame(), None)
+        hear = c.Narrator(seat, hub, "original")
+        hear.push_frame = keep
+        await hear.process_frame(TranscriptionFrame("मुझे थोड़ा पानी चाहिए", "u", "t"), None)  # the speaker was heard back
+        echoed = list(seat.spoken)
+        await hear.process_frame(TranscriptionFrame("हाँ ठीक है मैं ले आता हूँ", "u", "t"), None)  # a real reply
+        return echoed, list(seat.spoken)
+
+    echoed, after = asyncio.run(run())
+    assert echoed == []
+    assert after == ["हाँ ठीक है मैं ले आता हूँ"]

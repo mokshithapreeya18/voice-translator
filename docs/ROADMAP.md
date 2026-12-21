@@ -12,6 +12,7 @@ These are choices I made on purpose to ship a working version on free services, 
   voice on the first clause would save a few hundred milliseconds.
 
 ## Reliability
+- **Measure pair mode.** Pair mode (one device, language detected by Whisper) is built and tested with simulated audio and text only. It has not been run on the live server: delay, Hindi and Telugu accuracy, and how often Whisper picks the wrong language are all unknown. If it is too slow, switch `STT_PAIR_PROVIDER` to a streaming recogniser (Soniox is already wired in; Gladia and Sarvam are options).
 - **Check the two newest safety nets on a real run.** The backup translation model, the automatic reconnect and the per-address limit are tested with fake frames and requests only. Nobody has yet watched them work against a real rate limit or a real dropped network.
 - **Alerts** when the speech or translation service reaches its free limit, instead of finding out from a user.
 

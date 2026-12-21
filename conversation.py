@@ -200,6 +200,8 @@ class Seat:
     lang: str = "en"  # the language this person speaks (one device: "language 1")
     hears: str | None = "hi"  # one device only: "language 2". None = learn it from the first other-language speech
     auto: bool = False  # one device only: work out from each sentence who is speaking
+    can_detect: bool = False  # the speech recogniser in use can tell which language was spoken
+    provider: str = ""  # which speech recogniser this call uses
     headphones: bool = False  # True lets the person interrupt a translation; False keeps the microphone closed while it plays
     heard: str | None = None  # language detected in the latest sentence
     turn_target: str | None = None  # language the current sentence is being translated into
@@ -336,7 +338,7 @@ class Hub:
             "hears": seat.hears,
             "heard": seat.heard,
             "auto": seat.auto,
-            "auto_available": self.auto_available,
+            "auto_available": seat.can_detect,
         }
 
     async def sync(self, seats) -> None:
@@ -377,7 +379,7 @@ class Narrator(FrameProcessor):
                 return
             if (
                 isinstance(frame, TranscriptionFrame)
-                and self.seat.room is not None
+                and (self.seat.room is not None or self.seat.auto)  # one device with two languages hears itself too
                 and not self.seat.headphones  # with headphones nothing can be heard back
                 and self.hub.clock() < self.seat.echo_until
                 and echo_overlap(frame.text, self.seat.echo_text) >= ECHO_MATCH
@@ -418,6 +420,8 @@ class Narrator(FrameProcessor):
                     other = self.hub.partner(self.seat) if self.seat.room is not None else None
                     if other is not None:
                         other.echo_text, other.echo_until = text, self.hub.clock() + ECHO_WINDOW
+                    elif self.seat.room is None and self.seat.auto:
+                        self.seat.echo_text, self.seat.echo_until = text, self.hub.clock() + ECHO_WINDOW  # this speaker plays it
                     logger.info(f"TRANSLATED: {text if self.show_text else str(len(text.split())) + ' words'}")
                     await self.hub.publish(
                         self.seat,
@@ -736,8 +740,16 @@ class HalfDuplex(FrameProcessor):
                 if not self._closed and self._saved:
                     await self._replay(frame)
                     return
+            keeps = self.seat.room is None and self.seat.auto  # one device, two languages: nothing said is lost
             if (self.seat.room is None or self.seat.same_room) and not self.seat.headphones and now < self.seat.playing_until + ECHO_TAIL_SECS:
-                frame = self._silence(frame)  # one device (or one room): the microphone would hear the voice that is playing
+                # One device (or one room): the microphone would hear the voice that is playing. It is closed; when the
+                # other person talks meanwhile, that speech is kept and translated as soon as the voice has finished.
+                if keeps:
+                    await self._save(frame, now)
+                frame = self._silence(frame)
+            elif keeps and self._saved:
+                await self._replay(frame)
+                return
         await self.push_frame(frame, direction)
 
 

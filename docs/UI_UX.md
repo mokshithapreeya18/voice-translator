@@ -12,12 +12,12 @@ One screen, one column, designed phone first.
    and then "Connected. The other person speaks …". A third person is told the conversation is full.
 4. **Status always visible.** A pill shows the connection (not connected, connecting, connected, disconnected). Three indicators
    show what is happening: Listening, Processing, Speaking.
-5. **Headphones option.** One tick box. Off (default): the microphone is closed while a translation plays, so no echo loops. On: the person can interrupt.
+5. **No headphones box.** The microphone is always closed while a translation plays (no echo loops), and anything said meanwhile is kept and translated afterwards. The older direction mode (`?classic=1`) still has the box.
 6. **One main action.** A large *Start interpreting* (or *Start a conversation*) button. While connected it becomes *Mute
    microphone* and *End*.
 7. **Transcript.** Each entry shows (with two devices) who spoke, "You" or "Other person", then what was said, with the language that was heard (grey, with its language) and the translation (larger), plus the delay for that sentence.
    Words still being recognised appear in italics.
-8. **The empty state teaches.** Before the first sentence the transcript area lists the steps, including how turns work (two devices) or the optional headphones box (one device).
+8. **The empty state teaches.** Before the first sentence the transcript area lists the steps, including how turns work (two devices) (two devices) or that both people just talk (one device).
 9. **Errors say what to do.** Microphone blocked, no microphone, server busy, free limit reached, server unreachable (with a note that
    the free server can take a minute to wake up), full or invalid room, connection lost.
 10. **Measured delay.** The page shows the median delay and a Copy button for the performance report.
@@ -34,7 +34,7 @@ The invite link carries the code and the host's language (`?room=CODE&from=en`).
 page asks the server about the code and shows "Someone is waiting for you. They speak English. You will speak Hindi." with
 a "Join conversation" button; a full or invalid code shows a message. The host can copy or share the link. A status line
 shows "Anyone can speak", "You're speaking" or "Wait. The other person is speaking." and a notice appears when the other
-person leaves. The headphones option is hidden in two-device mode.
+person leaves. There is no headphones option in two-device mode; "We are sitting together" sits under "More options".
 In two-device mode the listener sees "They are saying: …" with the other person's words as they arrive, and a person
 who speaks out of turn sees that their words are kept and will be translated right after.
 

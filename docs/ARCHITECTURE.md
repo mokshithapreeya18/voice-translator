@@ -34,7 +34,7 @@ flowchart LR
 
 | Piece | Job |
 |---|---|
-| HalfDuplex | Replaces the microphone audio with silence while a translated voice plays on this person's speaker (and for 0.35 s after), unless they use headphones. Without it the microphone hears the translation and translates it again |
+| HalfDuplex | Replaces the microphone audio with silence while a translated voice plays on this person's speaker (and for 0.35 s after), unless they use headphones. Without it the microphone hears the translation and translates it again. In pair mode (below) what is said meanwhile is kept and replayed afterwards |
 | DropAudio | Stops the microphone audio after the turn detector, the last step that needs it. On a very small server this pass-through was a measurable share of the work |
 | Dispatcher | Decides when a sentence goes to translation, from the recognised text. The words are kept by `Narrator`; the Pipecat aggregator's own request is dropped, because the aggregator discards recognised words when the voice detector reports "speaking" after they arrived, which a slow server makes common. A sentence is sent shortly after the pause if it ends like a sentence (. ? ! or the Hindi stop), and a little later if it stops mid-way (`INCOMPLETE_WAIT`). Hindi and Telugu wait longer after a pause (`INDIC_EXTRA_WAIT`) because their recognition runs behind. While the voice detector still says the person is speaking, nothing is sent (for at most 4 s without new words). If the person carries on, the words are joined |
 | Narrator | Tells both pages what was said and what it was translated into. The pages show only what the server sends, so both people see the same transcript |
@@ -59,7 +59,7 @@ the first person's language.
 
 ## Interruptions
 
-- With the headphones option, a person who starts speaking interrupts the translation they are *hearing*: the rest of that sentence is dropped, and the next sentence plays normally. Without it the microphone is closed while a translation plays on that person's speaker.
+- Nobody interrupts a translation. The microphone is closed while a translation plays on that person's speaker, and what is said meanwhile is kept and translated next. (The older `?classic=1` mode still has the headphones option that lets a person cut a translation off.)
 - A speaker who pauses and carries on cuts off their own translation if it is still playing. Its words were not heard, so `LatestOnly` translates them again together with the new words.
 
 ## Voice fallback
@@ -140,8 +140,8 @@ live link can join if they arrive before the invited person.
 ### Echo guard (two devices)
 Words recognised on a device that repeat (60 % or more of three or more words) the translation just played on that same
 device within 40 s are ignored and logged, so a microphone that hears its own speaker cannot send the translation back to
-the person who said it. On one device the microphone is closed while the voice plays unless the person chooses to be
-interrupted, because the recogniser there listens in the other language and the same text check does not work.
+the person who said it. The same check runs on one device in pair mode, where the recogniser detects the language
+and so the echo is transcribed in the same language as the translation that was just played.
 
 ### Real-life matrix (two devices)
 | Situation | What the app does |
@@ -155,3 +155,25 @@ interrupted, because the recogniser there listens in the other language and the 
 - **Backup model.** `LatestOnly` remembers the request being translated. If Groq answers with a rate-limit or quota error, it sends an `LLMUpdateSettingsFrame` that changes the model to `GROQ_BACKUP_MODEL`, then sends the same request again. New calls start on the backup for 6 hours afterwards. Tested with simulated errors; a real limit has not been hit.
 - **Reconnect.** The page retries up to 3 times (after 2, 4 and 6 seconds) when a call drops. It does not retry after the 10-minute limit, so a forgotten tab cannot keep using the free allowances. A guest whose host has gone gets "conversation ended" instead of a retry loop.
 - **Per-address limit.** `SessionGate` counts new calls per address (the one the host's proxy added) and answers 429 `too_many_sessions` above `MAX_STARTS_PER_HOUR` (20).
+
+## One device, two languages ("pair" mode)
+
+Real interpreting has no direction switch: two people share a phone and each just talks. The page asks for two
+languages once. The call is started with `mode: "pair"`, and `provider_for()` then builds the call with a recogniser
+that detects the spoken language itself: Whisper on Groq by default (free, same key as the translation), or Soniox when
+`STT_PROVIDER=soniox`. Two-device calls keep Deepgram, which streams faster and needs no detection because each device
+knows its own language.
+
+- **Who spoke.** The language of each sentence is read from the letters of the transcript (Devanagari, Telugu script or
+  Latin). Whisper sometimes writes Hindi in Urdu letters; that audio is asked for again with Hindi forced. Answers
+  Whisper marks as probably not speech, and the phrases it invents on silence ("Thank you."), are dropped.
+- **Translation target.** Language 1 spoken means translate into language 2, anything else into language 1
+  (`Hub.target`).
+- **Nothing is lost.** While the voice plays, the microphone is closed (the earlier "no headphones" safeguard) but
+  speech is saved, up to 12 seconds, and replayed into the pipeline right after the voice finishes, using the same
+  `HalfDuplex` code as two-device mode.
+- **Hearing itself.** If the microphone picks up the translation anyway, the transcript is compared with the text that was
+  just played; 60 % or more overlap within 40 seconds is ignored.
+- **Cost of the choice.** Whisper sends a sentence after the pause instead of while the person talks, so it is slower
+  than Deepgram. The delay was not measured for this mode; measure it before quoting a number. Whisper is expected to be
+  weaker on Telugu; that has not been tested.

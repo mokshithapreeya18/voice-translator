@@ -80,9 +80,12 @@ ACTIVE_SESSIONS = 0
 STT_PROVIDER = os.getenv("STT_PROVIDER") or (
     "deepgram" if os.getenv("DEEPGRAM_API_KEY") else "soniox" if os.getenv("SONIOX_API_KEY") else "groq"
 )
-AUTO_DETECT = STT_PROVIDER in ("soniox", "groq")
+AUTO_PROVIDERS = ("soniox", "groq")  # these hear every language at once and can tell which one was spoken
+AUTO_DETECT = STT_PROVIDER in AUTO_PROVIDERS
+# One device with two languages ("pair" mode) needs to know who is speaking without being told, so it uses a
+# recogniser that detects the language: Whisper on Groq (free, same key as the translation) unless Soniox is chosen.
+PAIR_PROVIDER = os.getenv("STT_PAIR_PROVIDER") or ("soniox" if STT_PROVIDER == "soniox" else "groq")
 HUB = Hub()  # who sits in which room (see conversation.py)
-HUB.auto_available = AUTO_DETECT
 # -------------------------------------------------------------------------------------------------------------
 
 LANGUAGES = {
@@ -117,7 +120,17 @@ def validate_language(code) -> str:
     return code
 
 
-def language_frames(source: str, target: str, listening: str | None = None, speaking: str | None = None):
+def provider_for(runner_args) -> str:
+    """Which speech recogniser a call uses. One device with two languages ("pair") must detect the language itself;
+    two devices know each person's language, so the faster streaming recogniser is used there."""
+    body = getattr(runner_args, "body", None)
+    body = body if isinstance(body, dict) else {}
+    return PAIR_PROVIDER if body.get("mode") == "pair" else STT_PROVIDER
+
+
+def language_frames(
+    source: str, target: str, listening: str | None = None, speaking: str | None = None, provider: str | None = None
+):
     """Settings updates that follow a language change: the voice speaks the target language, and (Deepgram only,
     which listens in one language at a time) the speech recognition listens to the source language.
     Soniox and Whisper listen to all languages at once, so they need no update.
@@ -133,7 +146,7 @@ def language_frames(source: str, target: str, listening: str | None = None, spea
                 reach_inactive_services=True,  # the backup voice must already speak the right language
             )
         )
-    if STT_PROVIDER == "deepgram" and listening != source:
+    if (provider or STT_PROVIDER) == "deepgram" and listening != source:
         frames.insert(0, STTUpdateSettingsFrame(delta=DeepgramSTTService.Settings(language=LANGUAGES[source]["language"])))
     return frames
 
@@ -164,19 +177,51 @@ class AutoLanguageGroqSTT(GroqSTTService):
 
     Pipecat's own Groq service refuses to run without a fixed language (it asserts one is set), so it can never
     detect anything. This version leaves the language out of the request and Whisper picks it; which language was
-    spoken is then read from the letters of the text (see conversation.script_language)."""
+    spoken is then read from the letters of the text (see conversation.script_language).
 
-    async def _transcribe(self, audio: bytes):
+    Two known Whisper habits are handled here. It sometimes writes Hindi speech in Urdu letters: that sentence is
+    asked for again with Hindi forced. And on quiet or noisy audio it can invent text ("Thank you."): a segment it
+    marks as probably not speech is dropped."""
+
+    NO_SPEECH = 0.6  # Whisper's own "this is not speech" score above which a sentence is ignored
+    INVENTED = {"thank you", "thank you.", "thanks for watching", "thanks for watching.", "you", "you.", "bye", "bye."}
+    RETRY_AS = {"urdu": "hi", "ur": "hi"}  # Whisper calls it one thing, the speaker meant another
+
+    async def _call(self, audio: bytes, language: str | None):
         kwargs = {
             "file": ("audio.wav", audio, "audio/wav"),
             "model": self._settings.model,
-            "response_format": "json",
+            "response_format": "verbose_json",
         }
+        if language:
+            kwargs["language"] = language
         if self._settings.prompt is not None:
             kwargs["prompt"] = self._settings.prompt
         if self._settings.temperature is not None:
             kwargs["temperature"] = self._settings.temperature
         return await self._client.audio.transcriptions.create(**kwargs)
+
+    @classmethod
+    def judge(cls, response) -> str:
+        """The text worth keeping from a Whisper answer: empty when it is probably not speech."""
+        text = (getattr(response, "text", "") or "").strip()
+        segments = getattr(response, "segments", None) or []
+        quiet = [getattr(s, "no_speech_prob", None) if not isinstance(s, dict) else s.get("no_speech_prob") for s in segments]
+        quiet = [q for q in quiet if q is not None]
+        if quiet and min(quiet) > cls.NO_SPEECH:
+            return ""
+        if text.lower() in cls.INVENTED:
+            return ""
+        return text
+
+    async def _transcribe(self, audio: bytes):
+        response = await self._call(audio, None)
+        forced = self.RETRY_AS.get(str(getattr(response, "language", "") or "").lower())
+        if forced:
+            logger.info(f"Whisper heard '{response.language}': asking again as '{forced}'")
+            response = await self._call(audio, forced)
+        response.text = self.judge(response)
+        return response
 
 
 class Trace(FrameProcessor):
@@ -324,16 +369,19 @@ def build_tts(language: str = DEFAULT_TARGET):
 
 async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     needed = {"soniox": "SONIOX_API_KEY", "deepgram": "DEEPGRAM_API_KEY", "groq": "GROQ_API_KEY"}
-    for name in (needed.get(STT_PROVIDER, "GROQ_API_KEY"), "GROQ_API_KEY"):
+    provider = provider_for(runner_args)
+    for name in (needed.get(provider, "GROQ_API_KEY"), "GROQ_API_KEY"):
         if not os.getenv(name):
             raise RuntimeError(f"{name} is missing. Check your .env file or the Render environment.")
 
     first_source, first_target = requested_languages(runner_args)
-    seat = Seat(lang=first_source, hears=first_target, auto=AUTO_DETECT)
+    seat = Seat(lang=first_source, hears=first_target, auto=provider in AUTO_PROVIDERS)
+    seat.provider = provider
+    seat.can_detect = provider in AUTO_PROVIDERS
     seat.voice = first_target  # what the voice is built to speak
-    seat.stt_lang = first_source if STT_PROVIDER == "deepgram" else None  # what Deepgram is built to listen for
+    seat.stt_lang = first_source if provider == "deepgram" else None  # what Deepgram is built to listen for
 
-    if STT_PROVIDER == "soniox":
+    if provider == "soniox":
         stt = SonioxSTTService(
             api_key=os.environ["SONIOX_API_KEY"],
             settings=SonioxSTTService.Settings(
@@ -341,7 +389,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                 enable_language_identification=True,  # every sentence is tagged with the language that was spoken
             ),
         )
-    elif STT_PROVIDER == "deepgram":
+    elif provider == "deepgram":
         stt = DeepgramSTTService(
             api_key=os.environ["DEEPGRAM_API_KEY"],
             settings=DeepgramSTTService.Settings(
@@ -421,7 +469,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     async def apply():
         """Point this seat's pipeline at its current language pair."""
         source, target = seat.lang, HUB.target(seat) or seat.hears or seat.lang
-        frames = language_frames(source, target, listening=seat.stt_lang, speaking=seat.voice)
+        frames = language_frames(source, target, listening=seat.stt_lang, speaking=seat.voice, provider=seat.provider)
         seat.stt_lang, seat.voice = source, target
         if frames:  # nothing to change when the other person only joined or left
             await task.queue_frames(frames)
@@ -447,7 +495,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             if seat.room is None:
                 # One device. The other language is a code, or "auto" (learn it from the first other-language speech).
                 other = data.get("target")
-                seat.auto = AUTO_DETECT and bool(data.get("auto", True))
+                seat.auto = seat.can_detect and bool(data.get("auto", True))
                 if other == "auto" and seat.auto:
                     seat.hears = None
                 else:

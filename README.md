@@ -13,11 +13,11 @@ Hindi and Telugu** in any direction. Two ways to use it:
 ## Try it in two minutes
 
 1. Open the live demo and wait for the page (the free server can need up to a minute to wake up). Allow the microphone.
-2. **One device:** choose "I speak" English and "They hear" Hindi, press **Start interpreting**, say a sentence, then pause. The translation is spoken and written. Press **⇄** and answer in Hindi.
+2. **One device:** choose the two languages (for example English and Hindi), press **Start interpreting** and put the phone between you. Either person just talks, then pauses: the app works out which language it heard and translates into the other one. Nobody presses anything. If the other person talks while the voice is playing, it is kept and translated right after.
 3. **Two devices:** choose **Two devices**, press **Start a conversation**, send the invite link to the other device and press **Join conversation** there. The first to speak has the turn; the other microphone is paused until the translation has played, and what they say meanwhile is kept and translated next.
 4. The page follows the language you say you speak (English, Hindi or Telugu).
 
-Headphones are recommended (without them the microphone can hear the translated voice).
+Headphones are not needed. While a translation plays on a speaker, the microphone is closed so the app never translates its own voice.
 
 ## How the assignment is covered
 
@@ -29,8 +29,8 @@ Headphones are recommended (without them the microphone can hear the translated 
 | Streaming speech recognition, 3+ languages | Deepgram Nova-3, streamed while the person speaks (English, Hindi, Telugu; one language at a time, switched with the direction). Optional: `STT_PROVIDER=groq` (Whisper, free, detects the language, but not streaming) or `soniox` |
 | Natural translation | Groq `gpt-oss-120b` with an interpreter prompt (keeps meaning, tone, names, numbers) |
 | Voice output, streamed | Cartesia Sonic (streaming). Edge TTS takes over automatically if Cartesia fails or its free credits run out |
-| Source and target language selectors, both directions, switch without restart | One device: "I speak" and "They hear" selectors with a swap button. Two devices: you choose yours, the other person's is shown. Changes apply from the next sentence |
-| Barge-in | With the headphones option on, speaking while a translation plays stops it. Without headphones the microphone is closed while the voice plays, so the app does not translate its own voice |
+| Source and target language selectors, both directions, switch without restart | One device: two language tiles, no direction to choose (the language of each sentence is detected; `?classic=1` brings back the older direction mode with a swap button). Two devices: you choose yours, the other person's is shown. Changes apply from the next sentence |
+| Interruptions | Nobody is cut off. The microphone is closed while a translation plays, and anything said meanwhile is kept (up to 12 seconds) and translated right after. If the same speaker's own voice is heard back, a text check drops it |
 | UI | Selectors, microphone mute, connection status, live transcript (original and translated), listening / processing / speaking indicators |
 | Failure handling | Microphone blocked or missing, browser offline, server busy or unreachable, full, expired or invalid room, speech service limit, dropped connection: each shows a plain message |
 | Secrets | API keys only in environment variables |
@@ -38,7 +38,7 @@ Headphones are recommended (without them the microphone can hear the translated 
 
 ## Run it on your computer
 
-You need Python 3.12 or 3.13, Node.js 20+ and **headphones** (otherwise the microphone hears the translation).
+You need Python 3.12 or 3.13 and Node.js 20+.
 
 1. Copy `.env.example` to `.env` and fill in the keys (see the file; they have free plans).
 2. Backend:

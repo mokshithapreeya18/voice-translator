@@ -137,11 +137,15 @@ function median(values) {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }
 
+// The older one-direction mode (choose a direction, press a swap button) stays reachable at ?classic=1, as a fallback
+// when the server cannot tell from speech which language was spoken.
+const CLASSIC = typeof location !== "undefined" && new URLSearchParams(location.search).has("classic");
+
 export default function App() {
   const [mode, setMode] = useState(() => (urlRoom() || urlWantsRoom() ? "room" : "solo"));
   const [source, setSource] = useState("en");
   const [target, setTarget] = useState("hi"); // one device: the other person's language ("auto" = detect it); with two devices too
-  const [auto, setAuto] = useState(false); // one device only: work out from each sentence who is speaking (optional; the fixed direction with a swap button is the default)
+  const [auto, setAuto] = useState(!CLASSIC); // one device: two languages, the server works out from each sentence who is speaking
   const [headphones, setHeadphones] = useState(false);
   const [sameRoom, setSameRoom] = useState(false); // two devices in one room
   const [conn, setConn] = useState("idle");
@@ -378,6 +382,7 @@ export default function App() {
           enableDefaultIceServers: true,
           transport: "webrtc",
           source: langsRef.current.source,
+          mode: modeRef.current === "room" ? "room" : langsRef.current.auto ? "pair" : "solo",
           target: modeRef.current === "room" ? roomTarget(langsRef.current.source) : langsRef.current.target,
         },
       });
@@ -426,7 +431,8 @@ export default function App() {
     setTarget(t);
     send();
   };
-  const pickSource = (code) => apply(code, code === target ? (source === "hi" ? "en" : "hi") : target); // never the same on both sides
+  // Never the same language on both sides: choosing the other side's language trades places with it.
+  const pickSource = (code) => apply(code, code === target ? (auto && !inRoom ? source : source === "hi" ? "en" : "hi") : target);
   const pickTarget = (code) => apply(code === source && code !== "auto" ? target : source, code);
   const swap = () => apply(target, source);
   const toggleAuto = (on) => {
@@ -584,16 +590,12 @@ export default function App() {
         ))}
       </div>
       <p className="mode-note">
-        {inRoom
-          ? "Each person uses their own phone or computer. Share the code to connect."
-          : auto
-            ? "Put the phone between you. It hears who is speaking and translates into the other language."
-            : "Speak and hear the translation on this device. Press ⇄ to reply the other way."}
+        {inRoom ? t("roomNote") : auto ? t("pairNote") : t("soloNote")}
       </p>
 
       <section className="langs" aria-label="Languages">
-        <LangPicker label={t("iSpeak")} value={source} onPick={pickSource} />
-        {inRoom ? null : (
+        <LangPicker label={auto && !inRoom ? t("pairA") : t("iSpeak")} value={source} onPick={pickSource} />
+        {inRoom || auto ? null : (
           <button className="swap" onClick={swap} aria-label={t("swap")} title={t("swap")}>⇅</button>
         )}
         {inRoom ? (
@@ -602,23 +604,20 @@ export default function App() {
             <b lang={peerLang || undefined}>{peerLang ? name(peerLang) : t("waiting")}</b>
           </div>
         ) : (
-          <LangPicker label={t("theyHear")} value={target} onPick={pickTarget} />
+          <LangPicker label={auto ? t("pairB") : t("theyHear")} value={target} onPick={pickTarget} />
         )}
       </section>
 
       <div className="options">
         {inRoom ? (
-          <>
-            <label>
-              <input type="checkbox" checked={headphones} onChange={(e) => toggleHeadphones(e.target.checked)} />
-              {t("headphonesRoom")}
-            </label>
+          <details className="more">
+            <summary>{t("moreOptions")}</summary>
             <label>
               <input type="checkbox" checked={sameRoom} onChange={(e) => toggleSameRoom(e.target.checked)} />
               {t("sameRoom")}
             </label>
-          </>
-        ) : (
+          </details>
+        ) : auto ? null : (
           <label>
             <input type="checkbox" checked={headphones} onChange={(e) => toggleHeadphones(e.target.checked)} />
             {t("interrupt")}
@@ -686,7 +685,7 @@ export default function App() {
                   {inRoom
                     ? t("emptyRoom")
                     : auto
-                      ? "Put the phone between you and the other person."
+                      ? t("emptyPair")
                       : t("emptySolo", { a: name(source), b: name(target) })}
                 </strong>
               </p>
@@ -698,9 +697,9 @@ export default function App() {
                   </>
                 ) : auto ? (
                   <>
-                    <li>Choose your language, and theirs (or leave it on Detect). Press Start and allow the microphone.</li>
-                    <li>Either of you speaks, then pauses. The translation is spoken and written here, in the other language.</li>
-                    <li>Wait for the voice to finish before replying. The microphone is closed while it plays.</li>
+                    <li>{t("pairStep1")}</li>
+                    <li>{t("pairStep2")}</li>
+                    <li>{t("pairStep3")}</li>
                   </>
                 ) : (
                   <>
@@ -710,7 +709,7 @@ export default function App() {
                 )}
                 {inRoom ? (
                   <li>{t("roomStep3")}</li>
-                ) : (
+                ) : auto ? null : (
                   <li>{t("soloStep3")}</li>
                 )}
               </ol>

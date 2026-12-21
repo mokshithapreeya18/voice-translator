@@ -145,3 +145,7 @@ h1 { margin: 0; font-family: var(--display); font-size: 1.15rem; font-weight: 70
 .timer.low { color: var(--warn); font-weight: 600; }
 
 .privacy { margin: 0.75rem 0 0; max-width: 60ch; font-size: 0.82rem; line-height: 1.45; color: color-mix(in srgb, var(--ink) 62%, var(--paper)); }
+
+.options details.more { margin-top: 0.25rem; }
+.options details.more summary { cursor: pointer; font-size: 0.88rem; color: color-mix(in srgb, var(--ink) 62%, var(--paper)); }
+.options details.more label { display: block; margin-top: 0.5rem; }
