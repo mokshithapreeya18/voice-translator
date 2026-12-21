@@ -885,3 +885,88 @@ def test_the_delay_is_split_into_recognition_wait_translation_and_voice():
     assert abs(parts["translate"] - 0.15) < 0.08 and abs(parts["voice"] - 0.1) < 0.08
     assert abs(sum(parts.values()) - secs) < 0.1  # the four parts add up to the whole delay
     assert seat.marks == {}  # ready for the next sentence
+
+
+# --- answers must never be thrown away as "echo" --------------------------------------------------------------------------
+def test_ordinary_answers_that_reuse_words_of_the_question_are_never_dropped_as_echo():
+    pairs = [
+        ("What is your name?", "Name is Moksha"),
+        ("Is it three o'clock?", "Yes it is three o'clock"),
+        ("Where is the pharmacy?", "The pharmacy is near the station"),
+        ("आपका नाम क्या है", "मेरा नाम मोक्षिता है"),
+        ("आपका नाम क्या है", "नाम मोक्षिता है"),
+        ("I need a doctor", "I need a doctor now"),
+        ("Take the second left turn", "Second left turn thank you"),
+        ("Do you have a room for two nights", "Yes we have a room for two people"),
+        ("It costs two hundred rupees", "Two hundred rupees is too much"),
+    ]
+    for played, said in pairs:
+        assert c.echo_overlap(said, played) < c.ECHO_MATCH, (played, said)
+
+
+def test_a_real_echo_of_the_translation_is_still_recognised():
+    for played, heard in [
+        ("Where is the nearest pharmacy?", "where is the nearest pharmacy"),
+        ("Where is the nearest pharmacy?", "Where is the nearest"),
+        ("सबसे नज़दीकी दवा की दुकान कहाँ है", "सबसे नज़दीकी दवा की दुकान कहाँ है"),
+        ("I would like a glass of water please", "I would like a glass of water"),
+        ("Go straight and then turn right at the corner", "straight and then turn right at the corner"),
+    ]:
+        assert c.echo_overlap(heard, played) >= c.ECHO_MATCH, (played, heard)
+
+
+def test_words_set_aside_as_echo_are_shown_to_the_person_not_lost_silently():
+    seat = c.Seat(lang="en", hears="hi", auto=True)
+    hub = c.Hub()
+    told = []
+
+    async def notify(m):
+        told.append(m)
+
+    seat.notify = notify
+    seat.echo_text, seat.echo_until = "Where is the nearest pharmacy", hub.clock() + 30
+    n = c.Narrator(seat, hub, "original")
+
+    async def push(*a, **k):
+        pass
+
+    n.push_frame = push
+
+    async def run():
+        await n.process_frame(TranscriptionFrame(text="where is the nearest pharmacy", user_id="u", timestamp="t"), None)
+        await n.process_frame(TranscriptionFrame(text="Name is Moksha", user_id="u", timestamp="t"), None)
+
+    asyncio.run(run())
+    assert [m for m in told if m.get("type") == "dropped"] == [{"type": "dropped", "reason": "echo", "text": "where is the nearest pharmacy"}]
+    assert seat.spoken == ["Name is Moksha"]  # the real answer went through
+
+
+def test_kept_speech_catches_up_even_when_played_back_at_a_gentle_speed():
+    from pipecat.frames.frames import InputAudioRawFrame
+
+    async def run(rate):
+        seat = c.Seat(lang="en", hears="hi", auto=True)
+        seat.replay_rate = rate
+        h = c.HalfDuplex(seat)
+        out = []
+
+        async def cap(f, d=None):
+            out.append(f)
+
+        async def tell(m):
+            pass
+
+        h.push_frame, h._tell = cap, tell
+        for _ in range(100):  # 2 s kept
+            h._saved.append(InputAudioRawFrame(audio=b"\x10\x00" * 320, sample_rate=16000, num_channels=1))
+            h._saved_secs += 0.02
+        h._kept_total = 2.0
+        live = 0
+        while h._saved and live < 1000:
+            await h._replay(InputAudioRawFrame(audio=b"\x00\x00" * 320, sample_rate=16000, num_channels=1))
+            live += 1
+        return live, len(out)
+
+    for rate in (1.25, 2.0):
+        frames_needed, played = asyncio.run(run(rate))
+        assert frames_needed < 1000 and played >= 100, (rate, frames_needed, played)  # all kept speech came out, and it caught up

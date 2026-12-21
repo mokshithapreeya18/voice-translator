@@ -23,7 +23,7 @@ Not built, in order of value: automatic reconnect, spoken instructions, a screen
 ## Two devices (checked offline with simulated audio and words; not yet timed on two real devices)
 - One person speaks, the other tries to talk over them: the other microphone is closed, the speaker is never cut off.
 - Both start at the same moment: one gets the turn; the other may leak under 0.1 s before being closed.
-- The second person speaks while waiting: up to 30 s is kept and translated after the first translation has played.
+- The second person speaks while waiting: up to 60 s is kept and translated after the first translation has played.
 - Hindi speaker with a pause of 1 to 2 s in the middle of a sentence: one translation, not two.
 - Not covered: two devices in one room without headphones (each microphone hears the other's speaker).
 
@@ -40,7 +40,7 @@ Speech-to-speech (speech to speech):
 - **Key refused, free allowance used up, region or model not available** (Built): the page says why and restarts the call on Cascading, keeping the transcript.
 - **No `GEMINI_API_KEY` on the server** (Built): Cascading is used and the page says so.
 - **Long pause between sentences (more than 2 minutes)** (Built): the model closes the idle connection; it is reopened on the next speech, with the first words kept in a buffer.
-- **Someone talks while the translation plays** (Built): the microphone is closed meanwhile; what is said is kept (up to 30 s) and sent afterwards.
+- **Someone talks while the translation plays** (Built): the microphone is closed meanwhile; what is said is kept (up to 60 s) and sent afterwards.
 - **Speech in a third language** (Not handled specially): both connections may answer; only the first is played.
 
 ## Attack testing (adversarial checks, all offline)
@@ -61,7 +61,14 @@ What was thrown at the app on purpose, and what it does. Each line with a test n
 Not covered: real Google, Groq, Deepgram or Cartesia behaviour (no access from the test environment), real microphones and echo, and slow real networks.
 
 ## Speaking while a translation plays, and knowing whose turn it is
-- **Said while a translation plays, one device or two devices in separate rooms** (Built): the microphone is paused so it cannot hear the translation, but what is said is kept (up to 30 s) and translated right after. Kept speech is chosen by a detector that is more sensitive than the one that decides who has the floor: a soft talker or weak laptop microphone is kept (tested down to peaks of about 700 on a 32,767 scale), and quiet room noise is mostly not replayed (under 20 % in a test). Before this, a soft talker had only about 16 % of their speech kept.
+- **Said while a translation plays, one device or two devices in separate rooms** (Built): the microphone is paused so it cannot hear the translation, but what is said is kept (up to 60 s) and translated right after. Kept speech is chosen by a detector that is more sensitive than the one that decides who has the floor: a soft talker or weak laptop microphone is kept (tested down to peaks of about 700 on a 32,767 scale), and quiet room noise is mostly not replayed (under 20 % in a test). Before this, a soft talker had only about 16 % of their speech kept.
 - **Two devices in the same room** (By design, not kept): each microphone also hears the other person's speaker, so nothing said out of turn can be kept. The page says so when this option is chosen.
 - **What each person's page says in a room** (Built): "You're speaking" while talking; "Your sentence is being translated for them, please wait until it has finished playing" from the end of the sentence until it has played on their speaker; "Wait, the other person is speaking" with their live words while they talk; "Their translation is coming or playing for you, wait until it ends, if you speak now it is kept" while it is made and played. The bar at the top is striped while a sentence is being translated or played. A note says when the microphone is paused and that what is said is kept (one device as well as two).
 - **A sentence that gets stuck** (Built): the waiting state expires after 25 s, so a page can never say "translating" for ever. The floor itself always expires.
+
+## Nothing lost while a translation plays (Built)
+- **Keep limit:** 60 s of speech said while the microphone is paused. Beyond that the page says so, and the server logs `KEPT:` with kept and over-limit seconds.
+- **Catch-up:** kept speech is replayed faster than real time (2.0x cascading, 1.25x speech-to-speech, fractional credit) so the queue always drains even while new live audio arrives.
+- **Echo check, found by testing:** the earlier check dropped any answer that shared words with the question (7 of 10 sample answers). It now needs at least 4 heard words, matched in order in blocks of 3 or more, at 85 % overlap. In the test, 10 of 10 ordinary answers were kept and 6 of 6 real echoes were still dropped. Hindi and Telugu words are split on spaces, not cut at vowel signs.
+- **Never silent:** if words are still set aside as echo, the page shows "Set aside, not translated: ..." with a dismiss button, so the speaker can repeat them.
+- **Not measured:** how a real recogniser reacts to sped-up replay, and real microphone echo. Simulated rigs lost 0 words; the live result needs checking with the Render log lines `KEPT:` and `Ignored words that repeat the translation`.

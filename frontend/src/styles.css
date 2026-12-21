@@ -171,3 +171,6 @@ h1 { margin: 0; font-family: var(--display); font-size: 1.15rem; font-weight: 70
 .floor.you_wait { border-left-color: var(--en); background: repeating-linear-gradient(90deg, #e9ebfd 0 18px, #f3f4fd 18px 36px); }
 .floor.them_wait { border-left-color: var(--hi); background: repeating-linear-gradient(90deg, #fdeee8 0 18px, #fef6f2 18px 36px); }
 .note.kept { margin: 0; padding: 8px 12px; border-left: 4px solid var(--ink); background: var(--sheet); font-size: 0.9rem; }
+
+.dropped { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0; padding: 8px 12px; border-left: 4px solid #b26a00; background: #fff6e5; font-size: 0.9rem; }
+.dropped button { margin-left: auto; border: 0; background: transparent; font-size: 1.1rem; cursor: pointer; line-height: 1; }

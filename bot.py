@@ -450,6 +450,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     )
     seat.provider = provider
     seat.engine = "direct" if direct else "standard"
+    seat.replay_rate = 1.25 if direct else 2.0  # the speech-to-speech model expects audio at about live speed
     seat.alternate = body_mode == "solo" and not direct  # one device, tap-to-speak: the turn passes to the other card after each translation
     seat.can_detect = direct or provider in AUTO_PROVIDERS
     seat.voice = first_target  # what the voice is built to speak

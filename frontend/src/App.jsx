@@ -165,6 +165,7 @@ export default function App() {
   const [invite, setInvite] = useState(null); // what the server says about the code in the link: {state, partner_lang}
   const [leftNote, setLeftNote] = useState(false);
   const [savedMax, setSavedMax] = useState(30); // how many seconds the server keeps of what is said out of turn
+  const [dropped, setDropped] = useState([]); // words the server set aside as an echo: shown so nothing is lost silently
   const [saved, setSaved] = useState(""); // two devices: "saving" | "full" while what I say out of turn is being kept
   const [caption, setCaption] = useState(""); // two devices: the words the other person is saying right now
   const startedLive = useRef(true); // was the language at the start one the streaming recogniser handles?
@@ -387,6 +388,7 @@ export default function App() {
             const next = m.lang === l.source ? 0 : m.lang === l.target ? 1 : null;
             if (next !== null && next !== l.side) { langsRef.current = { ...l, side: next }; setSide(next); }
           } else if (m.type === "call_end") endReason.current = m.reason === "idle" ? "idle" : "max";
+          else if (m.type === "dropped") { if (typeof m.text === "string" && m.text) setDropped((d) => [...d.slice(-2), { id: ++idRef.current, text: m.text.slice(0, 300) }]); }
           else if (m.type === "saved") { setSaved(m.state === "saving" || m.state === "full" ? m.state : ""); if (Number(m.max) > 0) setSavedMax(Number(m.max)); }
           else if (m.type === "caption") {
             setCaption(m.text);
@@ -524,6 +526,7 @@ export default function App() {
     setMode(m);
     setError(null);
     dispatch({ type: "clear" });
+    setDropped([]);
   };
   const startRoom = (code) => {
     const c = code || newCode();
@@ -841,6 +844,12 @@ export default function App() {
               </article>
             ))
           )}
+          {dropped.map((d) => (
+            <p key={d.id} className="dropped" role="status">
+              {t("droppedEcho", { text: d.text })}
+              <button type="button" onClick={() => setDropped((list) => list.filter((x) => x.id !== d.id))} aria-label={t("dismiss")}>×</button>
+            </p>
+          ))}
           {interim && <p className="interim">{interim}</p>}
         </div>
       </section>

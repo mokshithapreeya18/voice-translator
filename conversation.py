@@ -10,6 +10,7 @@ Frames never leave the server: audio goes from one pipeline to the other inside 
 """
 import asyncio
 import re
+import difflib
 import time
 from array import array
 from collections import deque
@@ -58,9 +59,9 @@ KEEPALIVE_SECS = 0.3  # a closed microphone still sends one silent frame this of
 DISCARD_SECS = 2.5  # words recognised this soon after losing the floor belong to speech that lost, and are dropped
 NOISY_AFTER = 4.0  # loud sound that the voice detector never calls speech for this long is treated as noise...
 NOISY_PAUSE = 15.0
-ECHO_MATCH = 0.6  # this share of the words matching the translation just played = the microphone heard its own speaker
+ECHO_MATCH = 0.85  # this share of the words being an in-order copy of the translation just played = the microphone heard its own speaker
 ECHO_WINDOW = 40.0  # seconds after a translation was played during which that check applies
-SAVE_MAX_SECS = 30.0  # most that is kept of what someone says while the other person has the floor
+SAVE_MAX_SECS = 60.0  # most that is kept of what someone says while the other person has the floor
 PREROLL_FRAMES = 25  # the moments just before they were heard speaking, so the first word is not lost  # ...and cannot claim the floor for this long
 
 
@@ -220,13 +221,27 @@ def sentence_in_flight(seat, now: float) -> bool:
     return bool(seat.stage) and now - seat.stage_at < STAGE_MAX_SECS
 
 
+_PUNCT = ".,;:!?\"'()[]{}\u0964\u2026-\u2013\u2014"
+
+
+def _tokens(text: str) -> list[str]:
+    """Words as they are written: split on spaces and strip punctuation. (A regex word match would cut Hindi and Telugu
+    words at their vowel signs, and make unrelated sentences look alike.)"""
+    return [w for w in (t.strip(_PUNCT).lower() for t in text.split()) if w]
+
+
 def echo_overlap(heard: str, played: str) -> float:
-    """How much of `heard` is made of words from `played` (0 to 1). Short phrases count as 0: "okay" can be real."""
-    words = re.findall(r"\w+", heard.lower())
-    if len(words) < 3:
+    """How much of `heard` is a copy, in the same order, of the translation that was just played (0 to 1).
+
+    A real echo (the microphone hearing the speaker) comes back as a near-copy of the played sentence, or of a long
+    stretch of it. A person answering uses some of the same words ("Is it three o'clock?" - "Yes, three o'clock"), but not
+    a long stretch in the same order, so only runs of 3 or more words in a row count, and short phrases never count: it
+    is far worse to throw away something a person really said than to translate an echo again."""
+    words, known = _tokens(heard), _tokens(played)
+    if len(words) < 4 or not known:
         return 0.0
-    known = set(re.findall(r"\w+", played.lower()))
-    return sum(1 for w in words if w in known) / len(words)
+    blocks = difflib.SequenceMatcher(None, words, known, autojunk=False).get_matching_blocks()
+    return sum(b.size for b in blocks if b.size >= 3) / len(words)
 
 
 @dataclass(eq=False)
@@ -258,6 +273,7 @@ class Seat:
     on_gate: object = None  # called when the other person takes the floor: drop what this seat had heard so far
     detector: SpeechDetector = field(default_factory=SpeechDetector)
     keeper: SpeechDetector = field(default_factory=KeepDetector)  # decides what is kept while the microphone is closed
+    replay_rate: float = 2.0  # kept speech is played back this many times faster than it was said (it has to be above 1 to catch up)
     stage: str = ""  # the sentence in flight: "" (none), "translating" or "speaking"; used to tell the page
     stage_at: float = 0.0
     discard_until: float = 0.0  # words recognised before this time came from speech that lost the floor
@@ -445,6 +461,9 @@ class Narrator(FrameProcessor):
                 and echo_overlap(frame.text, self.seat.echo_text) >= ECHO_MATCH
             ):
                 logger.info("Ignored words that repeat the translation that was just played here (echo)")
+                if self.seat.notify and frame.text.strip():
+                    # Never lose words silently: the person sees what was set aside, and can say it again if it mattered.
+                    await self.seat.notify({"type": "dropped", "reason": "echo", "text": frame.text.strip()})
                 return
             if isinstance(frame, TranscriptionFrame) and frame.text.strip():
                 text = frame.text.strip()
@@ -761,6 +780,9 @@ class HalfDuplex(FrameProcessor):
         self._saved_secs = 0.0
         self._saving = False
         self._told = False
+        self._credit = 0.0  # fractions of a frame owed to the replay speed
+        self._kept_total = 0.0  # seconds kept during this stretch of closed microphone (for the log)
+        self._over_limit = 0.0  # seconds that did not fit in the limit
 
     @property
     def saved_secs(self) -> float:
@@ -803,10 +825,13 @@ class HalfDuplex(FrameProcessor):
         if self._saved_secs + self._secs(frame) <= SAVE_MAX_SECS:
             self._saved.append(frame)
             self._saved_secs += self._secs(frame)
+            self._kept_total += self._secs(frame)
             if not self._told:
                 self._told = True
                 await self._tell({"type": "saved", "state": "saving", "max": int(SAVE_MAX_SECS)})
-        elif self._told != "full":
+        else:
+            self._over_limit += self._secs(frame)
+        if self._over_limit and self._told != "full":
             self._told = "full"
             await self._tell({"type": "saved", "state": "full", "max": int(SAVE_MAX_SECS)})
 
@@ -815,13 +840,21 @@ class HalfDuplex(FrameProcessor):
         real time so the delay shrinks, then carry on with the live audio."""
         self._saved.append(frame)
         self._saved_secs += self._secs(frame)
-        for _ in range(2):
+        self._credit += self.seat.replay_rate
+        for _ in range(int(self._credit)):
             if self._saved:
                 old = self._saved.popleft()
                 self._saved_secs -= self._secs(old)
                 await self.push_frame(old)
+        self._credit -= int(self._credit)
         if not self._saved:
             self._saved_secs, self._saving = 0.0, False
+            if self._kept_total > 0.3:
+                logger.info(
+                    f"KEPT: {self._kept_total:.1f}s of speech said while the microphone was paused, all played back"
+                    + (f"; {self._over_limit:.1f}s did not fit in the {SAVE_MAX_SECS:.0f}s limit" if self._over_limit else "")
+                )
+            self._kept_total = self._over_limit = 0.0
             if self._told:
                 self._told = False
                 await self._tell({"type": "saved", "state": "done"})
