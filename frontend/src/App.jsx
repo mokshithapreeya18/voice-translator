@@ -234,6 +234,12 @@ export default function App() {
   const endReason = useRef(""); // set when the server ends the call on purpose: "idle" (nobody spoke) or "max"
   const t = (key, vars) => tr(source, key, vars);
   const [offline, setOffline] = useState(() => typeof navigator !== "undefined" && navigator.onLine === false);
+  // A note about the engine is a heads-up, not a blocker: it goes away by itself. Errors stay until they are closed.
+  useEffect(() => {
+    if (!notice) return undefined;
+    const id = setTimeout(() => setNotice(""), 15000);
+    return () => clearTimeout(id);
+  }, [notice]);
   useEffect(() => {
     const down = () => setOffline(true);
     const up = () => {
@@ -560,10 +566,13 @@ export default function App() {
           createDailyRoom: false,
           enableDefaultIceServers: true,
           transport: "webrtc",
-          source: modeRef.current === "room" ? langsRef.current.source : speakingPair(langsRef.current)[0],
-          mode: modeRef.current === "room" ? "room" : "solo",
-          engine: engineRef.current === "direct" ? "direct" : "standard",
-          target: modeRef.current === "room" ? roomTarget(langsRef.current.source) : speakingPair(langsRef.current)[1],
+          // Pipecat hands the bot only what is inside `body`. Fields placed next to it never reach the bot.
+          body: {
+            source: modeRef.current === "room" ? langsRef.current.source : speakingPair(langsRef.current)[0],
+            mode: modeRef.current === "room" ? "room" : "solo",
+            engine: engineRef.current === "direct" ? "direct" : "standard",
+            target: modeRef.current === "room" ? roomTarget(langsRef.current.source) : speakingPair(langsRef.current)[1],
+          },
         },
       });
       setMicOn(true);
@@ -785,6 +794,36 @@ export default function App() {
         </span>
       </header>
 
+      <div className="popups" aria-live="assertive">
+        {roomState?.partner && peerLink === "bad" && <p className="warn pop" role="status">{t("peerLinkBad")}</p>}
+        {leftNote && !roomState?.partner && <p className="warn pop">The other person disconnected. They may be reconnecting; the call continues by itself when they are back. Otherwise share the link again.</p>}
+        {roomState?.problem === "same" && (
+          <p className="warn pop">You both speak {name(source)}. One of you needs to choose another language.</p>
+        )}
+      {notice && (
+        <p className="warn-note" role="status">
+          {notice}
+          <button className="x" onClick={() => setNotice("")} aria-label="Dismiss">×</button>
+        </p>
+      )}
+      {soundBlocked && live && (
+        <p className="error" role="alert">
+          {t("soundBlocked")}
+          <button className="sound" onClick={playVoice}>{t("soundOn")}</button>
+        </p>
+      )}
+      {offline && <p className="error" role="alert">{t("offline")}</p>}
+      {!live && !offline && server === "waking" && <p className="warn-note" role="status">{t("waking")}</p>}
+      {!live && !offline && server === "down" && <p className="error" role="alert">{t("serverDown")}</p>}
+      {retrying > 0 && conn !== "connected" && <p className="warn-note" role="status">{t("reconnecting", { n: retrying, max: MAX_RETRIES })}</p>}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+          <button onClick={() => setError(null)} aria-label="Dismiss">×</button>
+        </p>
+      )}
+      </div>
+
       {!live && (
         <p className="hero" aria-hidden="true">
           <span lang="hi" data-lang="hi">नमस्ते</span>
@@ -831,12 +870,6 @@ export default function App() {
           <span>{directOn ? t("pipeDirect") : t("pipeStandard")}</span>
         </p>
       )}
-      {notice && (
-        <p className="warn-note" role="status">
-          {notice}
-          <button className="x" onClick={() => setNotice("")} aria-label="Dismiss">×</button>
-        </p>
-      )}
 
       {inRoom && live && roomState?.partner && (
         <div className={`speakbar ${floor}`} role="status" aria-live="assertive" data-state={floor}>
@@ -860,11 +893,6 @@ export default function App() {
             <p className="engine-pair">
               {t("engineRunning")}: <b>{roomState.engine === "direct" ? t("engineDirect") : t("engineStandard")}</b> ({t("enginesYou")}) · <b>{roomState.partner_engine === "direct" ? t("engineDirect") : t("engineStandard")}</b> ({t("enginesThem")})
             </p>
-          )}
-          {roomState?.partner && peerLink === "bad" && <p className="warn" role="status">{t("peerLinkBad")}</p>}
-          {leftNote && !roomState?.partner && <p className="warn">The other person disconnected. They may be reconnecting; the call continues by itself when they are back. Otherwise share the link again.</p>}
-          {roomState?.problem === "same" && (
-            <p className="warn">You both speak {name(source)}. One of you needs to choose another language.</p>
           )}
         </section>
       )}
@@ -964,22 +992,6 @@ export default function App() {
 
 
 
-      {soundBlocked && live && (
-        <p className="error" role="alert">
-          {t("soundBlocked")}
-          <button className="sound" onClick={playVoice}>{t("soundOn")}</button>
-        </p>
-      )}
-      {offline && <p className="error" role="alert">{t("offline")}</p>}
-      {!live && !offline && server === "waking" && <p className="warn-note" role="status">{t("waking")}</p>}
-      {!live && !offline && server === "down" && <p className="error" role="alert">{t("serverDown")}</p>}
-      {retrying > 0 && conn !== "connected" && <p className="warn-note" role="status">{t("reconnecting", { n: retrying, max: MAX_RETRIES })}</p>}
-      {error && (
-        <p className="error" role="alert">
-          {error}
-          <button onClick={() => setError(null)} aria-label="Dismiss">×</button>
-        </p>
-      )}
 
       <section className="stage" aria-label="Conversation">
         <ol className="phases" aria-live="polite">
@@ -1053,7 +1065,7 @@ export default function App() {
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      <p className="build-stamp">Page version: 21 Dec 2026, update U (waiting in a room is not cut off, stricter server checks)</p>
+      <p className="build-stamp">Page version: 21 Dec 2026, update W (the page now really sends the engine and languages to the server)</p>
       {!live && inRoom && (
         <div className="join">
                 <input

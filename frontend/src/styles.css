@@ -239,3 +239,13 @@ details.engine-note summary { cursor: pointer; color: var(--muted); }
 .app.is-live .engine-live span { display: none; }
 .app.is-live .phases { padding-bottom: 4px; }
 .app.is-live .roombox { padding: 6px 0; }
+
+/* Alerts are pop-ups: fixed over the page, so they are seen wherever the page is scrolled */
+.popups { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 100; display: flex; flex-direction: column; gap: 10px; width: min(94vw, 560px); pointer-events: none; }
+.popups > * { pointer-events: auto; margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border: 0; border-left: 8px solid var(--en); border-radius: 14px; background: #fff; color: var(--ink); font-size: 1rem; font-weight: 600; line-height: 1.35; box-shadow: 0 10px 30px rgba(13, 19, 48, 0.28), 0 0 0 1px rgba(13, 19, 48, 0.08); }
+.popups > .error { border-left-color: var(--warn); background: #fff4f0; color: var(--warn); }
+.popups > .warn-note { border-left-color: var(--en); }
+.popups > .warn { border-left-color: #b26a00; background: #fff8ec; color: #5c3a00; }
+.popups > * button { flex: none; min-width: 44px; min-height: 44px; border: 0; background: transparent; font-size: 1.5rem; line-height: 1; cursor: pointer; color: inherit; }
+.popups > * button.sound { min-width: 0; font-size: 1rem; font-weight: 700; padding: 8px 16px; border: 2px solid currentColor; border-radius: 999px; }
+@media (prefers-reduced-motion: no-preference) { .popups > * { animation: popin 0.22s ease-out; } @keyframes popin { from { opacity: 0; transform: translateY(-12px); } } }

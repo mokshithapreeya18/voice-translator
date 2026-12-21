@@ -152,3 +152,8 @@ Why: each person's microphone runs through its own pipeline, built when the call
 What the invite check reveals: besides the state and the other person's language, it now also says which engine the room uses, and only for a code that is in use.
 
 Not tested: a real room with a real Gemini key. Both engines are covered by simulated tests; Cascading has been run live on two devices (update O).
+
+## The start request really carries the engine and languages (update W)
+Found 22 Dec 2026 by starting a local server and watching what the bot received. Pipecat gives the bot only what is inside the `body` field of the start request. The page had put `engine`, `mode`, `source` and `target` next to it, so the bot always saw an empty body: Speech-to-speech could never start, and every call began with the default languages and was then corrected by the first language message. The page now sends them inside `body`.
+Tested: a local server with a probe bot printed `{}` for the old shape and the full values for the new shape (real HTTP and a real WebRTC offer). Not tested: the page in a browser end to end (the sandbox cannot load the call library), a real Gemini key, real speakers.
+What changes for people: Speech-to-speech can now run. One device with Cascading now uses the recogniser the design intended for it (Whisper on Groq, which tells the two languages apart), not the one the call used by accident (Deepgram, which reconnects when the language changes). Delays measured before update W on one device came from the accidental path and must be measured again.
