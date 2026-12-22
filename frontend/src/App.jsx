@@ -59,6 +59,9 @@ const ICONS = {
   leave: icon("M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"),
   wifiOff: icon("M23.64 7c-.45-.34-4.93-4-11.64-4-1.5 0-2.89.19-4.15.48L18.18 13.8 23.64 7zm-6.6 8.22L3.27 1.44 2 2.72l2.05 2.06C1.91 5.76.59 6.82.36 7l11.63 14.49.01.01.01-.01 3.9-4.86 3.32 3.32 1.27-1.27-3.46-3.46z"),
   warn: icon("M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"),
+  invite: icon("M15 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"),
+  gear: icon("M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"),
+  hangup: icon("M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08a.956.956 0 0 1-.29-.7c0-.28.11-.53.29-.71C3.34 8.78 7.46 7 12 7s8.66 1.78 11.71 4.67c.18.18.29.43.29.71 0 .28-.11.53-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28a11.27 11.27 0 0 0-2.67-1.85.996.996 0 0 1-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z"),
   globe: icon("M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zm6.93 6h-2.95a15.65 15.65 0 0 0-1.38-3.56A8.03 8.03 0 0 1 18.92 8zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.26 14C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2s.06 1.34.14 2H4.26zm.82 2h2.95c.32 1.25.78 2.45 1.38 3.56A7.987 7.987 0 0 1 5.08 16zm2.95-8H5.08a7.987 7.987 0 0 1 4.33-3.56A15.65 15.65 0 0 0 8.03 8zM12 19.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43-1.08 2.76-1.91 3.96zM14.34 14H9.66c-.09-.66-.16-1.32-.16-2s.07-1.35.16-2h4.68c.09.65.16 1.32.16 2s-.07 1.34-.16 2zm.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95a8.03 8.03 0 0 1-4.33 3.56zM16.36 14c.08-.66.14-1.32.14-2s-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2h-3.38z"),
 };
 const STATE_ICON = { free: ICONS.mic, you: ICONS.mic, you_wait: ICONS.wait, them: ICONS.ear, them_wait: ICONS.speaker };
@@ -216,6 +219,8 @@ export default function App() {
   const [micOn, setMicOn] = useState(true);
   const [mutedSpeech, setMutedSpeech] = useState(false); // like Zoom: "you are speaking, but your mic is muted"
   const [hintSeen, setHintSeen] = useState(() => { try { return localStorage.getItem("hintSeen") === "1"; } catch { return false; } });
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const lastSound = useRef("voice");
   const [holding, setHolding] = useState(false); // muted, and the person is holding the button or Space to talk
 
   const [interim, setInterim] = useState("");
@@ -806,7 +811,7 @@ export default function App() {
   useEffect(() => {
     // Space is push-to-talk everywhere except where it already means something else (typing, other buttons). On the mic button itself it is
     // push-to-talk too, so it does not depend on where the focus happens to be.
-    const typing = (el) => el && (/^(INPUT|SELECT|TEXTAREA|SUMMARY)$/.test(el.tagName) || (el.tagName === "BUTTON" && !el.classList.contains("mic")));
+    const typing = (el) => el && (/^(INPUT|SELECT|TEXTAREA|SUMMARY)$/.test(el.tagName) || (el.tagName === "BUTTON" && !el.classList.contains("cb-mic")));
     const down = (e) => { if (e.code === "Space" && !e.repeat && !typing(e.target)) { e.preventDefault(); pttStart(0); } };
     const up = (e) => { if (e.code === "Space" && !typing(e.target)) { e.preventDefault(); pttEnd(); } };
     window.addEventListener("keydown", down);
@@ -871,6 +876,25 @@ export default function App() {
     const id = setTimeout(dismissHint, 20000);
     return () => clearTimeout(id);
   }, [live, hintSeen]);
+  // The speaker button in the call bar: sound cues off, or back to what they were.
+  const toggleSound = () => {
+    unlockSound();
+    if (soundLevel === "off") setSoundLevel(lastSound.current || "voice");
+    else { lastSound.current = soundLevel; setSoundLevel("off"); }
+  };
+  const openSettings = () => {
+    const el = document.getElementById("settings-panel");
+    if (!el) return;
+    el.open = !el.open;
+    if (el.open) el.scrollIntoView({ block: "center", behavior: "smooth" });
+  };
+  useEffect(() => {
+    if (!live) setConfirmLeave(false);
+    if (!confirmLeave) return undefined;
+    const onKey = (e) => { if (e.key === "Escape") setConfirmLeave(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [confirmLeave, live]);
   const micClick = () => { if (ptt.current.swallow) return; toggleMic(); };
 
   // Language changes during a conversation apply from the next sentence.
@@ -1147,7 +1171,7 @@ export default function App() {
     </div>
   );
   const settingsBlock = live ? (
-    <details className="more all-settings">
+    <details className="more all-settings" id="settings-panel">
       <summary>{t("settings")}</summary>
       {inRoom && createRef.current && room && (
         <>
@@ -1525,25 +1549,57 @@ export default function App() {
           )
         ) : (
           <>
-            <button
-              className={`mic ${micOn ? "" : "off"} ${holding ? "holding" : ""}`}
-              onClick={micClick}
-              onPointerDown={() => pttStart(350)}
-              onPointerUp={pttEnd}
-              onPointerCancel={pttEnd}
-              onPointerLeave={pttEnd}
-              onContextMenu={(e) => e.preventDefault()}
-              aria-pressed={!micOn}
-            >
-              {micOn ? MIC : MIC_OFF}
-              <span>{holding ? t("micHolding") : micOn ? t("micOn") : t("micOff")}</span>
-            </button>
-            <button className="end" onClick={disconnect}>{t("end")}</button>
+            <nav className="callbar" aria-label={t("callControls")}>
+              <button
+                className={`cb cb-mic ${micOn ? "" : "off"} ${holding ? "holding" : ""}`}
+                onClick={micClick}
+                onPointerDown={() => pttStart(350)}
+                onPointerUp={pttEnd}
+                onPointerCancel={pttEnd}
+                onPointerLeave={pttEnd}
+                onContextMenu={(e) => e.preventDefault()}
+                aria-pressed={!micOn}
+                aria-label={micOn ? t("micOn") : t("micOff")}
+              >
+                <span className="disc">{micOn ? ICONS.mic : ICONS.micOff}</span>
+                <span className="cb-label">{holding ? t("cbTalking") : micOn ? t("cbMute") : t("cbUnmute")}</span>
+              </button>
+              {inRoom && createRef.current && room && (
+                <button className="cb" onClick={shareInvite}>
+                  <span className="disc">{ICONS.invite}</span>
+                  <span className="cb-label">{copied === "invite" ? t("copied") : t("cbInvite")}</span>
+                </button>
+              )}
+              <button className={`cb ${soundLevel === "off" ? "off-sound" : ""}`} onClick={toggleSound} aria-pressed={soundLevel === "off"} aria-label={t("soundCues")}>
+                <span className="disc">{ICONS.speaker}</span>
+                <span className="cb-label">{soundLevel === "off" ? t("cbSoundOff") : t("cbSound")}</span>
+              </button>
+              <button className="cb" onClick={openSettings}>
+                <span className="disc">{ICONS.gear}</span>
+                <span className="cb-label">{t("settings")}</span>
+              </button>
+              <button className="cb cb-leave" onClick={() => setConfirmLeave(true)}>
+                <span className="disc">{ICONS.hangup}</span>
+                <span className="cb-label">{t("cbLeave")}</span>
+              </button>
+            </nav>
           </>
         )}
         </div>
       </footer>
 
+      {confirmLeave && (
+        <div className="leave-backdrop" onClick={() => setConfirmLeave(false)}>
+          <div className="leave-dialog" role="alertdialog" aria-modal="true" aria-labelledby="leave-title" onClick={(e) => e.stopPropagation()}>
+            <strong id="leave-title">{t("leaveTitle")}</strong>
+            <p>{inRoom && roomState?.partner ? t("leaveRoom") : t("leaveSolo")}</p>
+            <div className="leave-actions">
+              <button type="button" className="stay" autoFocus onClick={() => setConfirmLeave(false)}>{t("leaveStay")}</button>
+              <button type="button" className="go" onClick={() => { setConfirmLeave(false); disconnect(); }}>{t("cbLeave")}</button>
+            </div>
+          </div>
+        </div>
+      )}
       <audio ref={audioRef} autoPlay onPause={onVoicePaused} />
     </main>
   );

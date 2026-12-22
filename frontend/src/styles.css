@@ -359,3 +359,33 @@ details.engine-note summary { cursor: pointer; color: var(--muted); }
 .muted-speech .ico svg { width: 24px; height: 24px; }
 .muted-speech strong { flex: 1; }
 .muted-speech button { flex: none; background: #b3261e; color: #fff; border: 0; border-radius: 999px; padding: 8px 16px; font-weight: 600; }
+
+/* The call bar, like a meeting app: small round buttons with a short label under each, and a red Leave at the end. */
+.callbar { display: flex; align-items: flex-start; justify-content: center; gap: 6px; }
+.cb { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 58px; padding: 2px 4px; background: none; border: 0; color: var(--ink); font-family: var(--body, inherit); font-size: 0.72rem; font-weight: 600; cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.cb .disc { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--sheet); border: 2px solid var(--rule); }
+.cb .disc svg { width: 24px; height: 24px; }
+.cb-mic .disc { background: var(--en); border-color: var(--en); color: #fff; }
+.cb-mic.off .disc { background: var(--sheet); border-color: var(--warn); color: var(--warn); }
+.cb-mic.holding .disc { background: #b3261e; border-color: #b3261e; color: #fff; box-shadow: 0 0 0 4px rgba(179, 38, 30, 0.25); }
+.cb.off-sound .disc { color: var(--muted); position: relative; }
+.cb.off-sound .disc::after { content: ""; position: absolute; width: 30px; height: 3px; background: var(--warn); border-radius: 2px; transform: rotate(-45deg); }
+.cb-leave { margin-left: auto; }
+.cb-leave .disc { width: 64px; border-radius: 24px; background: #d32f2f; border-color: #d32f2f; color: #fff; }
+.cb-leave .cb-label { color: #b3261e; }
+.cb:focus-visible .disc { outline: 3px solid var(--ink); outline-offset: 2px; }
+.leave-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 18px; background: rgba(0, 0, 0, 0.45); }
+.leave-dialog { width: min(360px, 100%); padding: 20px; border-radius: 18px; background: var(--paper); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3); }
+.leave-dialog strong { display: block; font-size: 1.1rem; margin-bottom: 6px; }
+.leave-dialog p { margin: 0 0 16px; color: var(--muted); }
+.leave-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.leave-actions button { padding: 13px; border-radius: 999px; font-weight: 700; font-size: 1rem; cursor: pointer; border: 2px solid var(--rule); background: var(--sheet); color: var(--ink); }
+.leave-actions .go { background: #d32f2f; border-color: #d32f2f; color: #fff; }
+.cb-label { text-align: center; line-height: 1.15; overflow-wrap: anywhere; }
+@media (max-width: 360px) {
+  .callbar { gap: 2px; }
+  .cb { min-width: 0; flex: 1 1 0; padding: 2px 0; font-size: 0.68rem; }
+  .cb .disc { width: 42px; height: 42px; }
+  .cb-leave .disc { width: 54px; }
+  .cb-leave { flex: 1.2 1 0; }
+}

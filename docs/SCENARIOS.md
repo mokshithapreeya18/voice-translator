@@ -220,3 +220,15 @@ Not tested with real fingers, keyboards or microphones: only that the page build
 | iPhone and iPad | Not checked: a second microphone stream can interrupt the call there. The status line still says the mic is muted. |
 | First call on a device | A short note once: "It is automatic: just speak, there is nothing to press. Tap the mic to mute." with a Got it button. It disappears after 20 seconds and is not shown again on that device. |
 Not tested with real microphones and real speech; see the note in the build report.
+
+## The call bar (update Y)
+A row of small round buttons with a short label under each, in the order a meeting app uses, with a red Leave at the end. Only what is useful in a two-person interpreted call is there; screen sharing, video, chat and reactions are left out on purpose.
+| Button | What it does | Who sees it |
+|---|---|---|
+| Mute / Unmute | Tap to mute or unmute. Hold while muted to talk (see the microphone section). Blue when open, outlined red when muted. | Everyone |
+| Invite | Shares the invitation (link and code together) again. | The person who created the room |
+| Sound / Sound off | Turns the tones and spoken cues off, and back on to what they were. | Everyone |
+| Settings | Opens or closes the Settings section. | Everyone |
+| Leave (red) | Asks "Leave this conversation?" with Stay and Leave, so a stray tap cannot end a call. The other person is told "left". | Everyone |
+The question before leaving says what will happen: in a room, that the other person will be told; on one device, that the conversation on screen will be cleared. Escape or tapping outside means Stay. On a 320 px wide phone the labels shrink and wrap, and nothing runs off the screen (checked in English, Hindi and Telugu).
+Not tested on real phones.
