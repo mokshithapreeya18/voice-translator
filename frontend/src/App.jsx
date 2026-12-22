@@ -221,11 +221,11 @@ export default function App() {
   const myNameRef = useRef(myName);
   const nameInput = useRef(null);
   const [langChosen, setLangChosen] = useState(() => {
-    try { return localStorage.getItem("langChosen") === "1" || (import.meta.env.DEV && !!new URLSearchParams(window.location.search).get("demo")); } catch { return true; }
+    try { return sessionStorage.getItem("langChosen") === "1" || (import.meta.env.DEV && !!new URLSearchParams(window.location.search).get("demo")); } catch { return true; }
   }); // the very first screen: choose a language, shown in every language so anyone can read it
   const chooseFirstLanguage = (code) => {
     setUiLanguage(code);
-    try { localStorage.setItem("langChosen", "1"); } catch { /* private mode */ }
+    try { sessionStorage.setItem("langChosen", "1"); } catch { /* private mode */ }
     setLangChosen(true);
     if (code !== langsRef.current.source) pickSource(code); // the language they read is the language they speak, until they say otherwise
   };
@@ -241,10 +241,10 @@ export default function App() {
   const callStart = useRef(0);
   useEffect(() => { // Two devices: ask name and language in a small window, like Zoom and Meet. Hosts once; people who open an invite link every time.
     if (mode !== "room") { welcomed.current = false; return undefined; } // asked again each time Two devices is opened
-    if (live || welcomed.current) return undefined;
+    if (live || welcomed.current || !langChosen) return undefined; // the language window comes first
     const id = setTimeout(() => { if (connRef.current === "connected") return; welcomed.current = true; setNameDraft(myNameRef.current); langChangedInDialog.current = false; setLangDraft(langsRef.current.source); setSpeedDraft(langsRef.current.patience ?? 1); setNameDialog(true); }, 120);
     return () => clearTimeout(id);
-  }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [mode, langChosen]); // eslint-disable-line react-hooks/exhaustive-deps
   const closeNameDialog = () => setNameDialog(false);
   const backToOneDevice = () => { setNameDialog(false); pickMode("solo"); }; // changed their mind: nobody is stuck in this window
   const saveNameDialog = () => { if (!nameDraft.trim() || (invite?.state === "waiting" && invite.partner_lang === langDraft)) return; changeName(nameDraft.trim()); if (langChangedInDialog.current && langDraft !== langsRef.current.source) pickSource(langDraft); if (speedDraft !== langsRef.current.patience) choosePatience(speedDraft); closeNameDialog(); };
@@ -719,7 +719,7 @@ export default function App() {
           else if (m.type === "dropped") { if (m.reason === "cut") dispatch({ type: "dropHalf", who: "me" }); if (typeof m.text === "string" && m.text) setDropped((d) => [...d.slice(-2), { id: ++idRef.current, text: m.text.slice(0, 300), kind: m.reason === "cut" ? "repeat" : "echo" }]); }
           else if (m.type === "missed") {
             // Spoke while it was not my turn: the server does not keep it. Say so (the microphone is closed, so a phrase is safe).
-            setWaitAlert(floorRef.current === "you_wait" || floorRef.current === "you" ? "you" : floorRef.current === "them_wait" ? "play" : "them");
+            setWaitAlert(modeRef.current !== "room" ? "play" : floorRef.current === "you_wait" || floorRef.current === "you" ? "you" : floorRef.current === "them_wait" ? "play" : "them");
             clearTimeout(waitAlertTimer.current);
             waitAlertTimer.current = setTimeout(() => setWaitAlert(null), 6000);
             alertBeep();
@@ -992,17 +992,17 @@ export default function App() {
           let sum = 0;
           for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
           const rms = Math.sqrt(sum / buf.length);
-          if (ticks < 6) { ticks++; sumNoise += rms; if (ticks === 6) noise = Math.min(0.02, Math.max(0.003, sumNoise / 6)); return; } // the room's own quiet level, first 0.6 s
+          if (ticks < 4) { ticks++; sumNoise += rms; if (ticks === 4) noise = Math.min(0.02, Math.max(0.003, sumNoise / 4)); return; } // the room's own quiet level, first 0.2 s
           const limit = Math.max(0.012, noise * 3.5); // phones are quieter than laptops, so no fixed high limit
           if (rms < limit) noise = noise * 0.95 + rms * 0.05; // learns the room's quiet level
-          loud = rms > limit ? loud + 100 : Math.max(0, loud - 40);
-          if (loud >= 400) { // speech (words with small gaps), not a cough or a door
-            mutedHintAt.current = Date.now() + 20000; // not again for 20 seconds
+          loud = rms > limit ? loud + 100 : Math.max(0, loud - 30);
+          if (loud >= 300) { // speech (words with small gaps), not a cough or a door
+            mutedHintAt.current = Date.now() + 12000; // not again for 12 seconds
             setMutedSpeech(true);
-            setTimeout(() => setRearm((n) => n + 1), 20500);
+            setTimeout(() => setRearm((n) => n + 1), 12500);
             clearInterval(timer);
           }
-        }, 100);
+        }, 50);
       } catch { /* no second microphone stream: the muted status still tells the person */ }
     })();
     return () => {
@@ -1298,7 +1298,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 23 Dec 2026, update AZ (desktop start page with a live example)</p>
+          <p className="build-stamp">Page version: 23 Dec 2026, update BC (language asked every time the link is opened)</p>
     </div>
   );
   const settingsBlock = live ? (
@@ -1724,7 +1724,7 @@ export default function App() {
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      {!live && <p className="build-stamp">Page version: 23 Dec 2026, update AZ (desktop start page with a live example)</p>}
+      {!live && <p className="build-stamp">Page version: 23 Dec 2026, update BC (language asked every time the link is opened)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (

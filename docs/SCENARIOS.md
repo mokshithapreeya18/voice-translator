@@ -622,3 +622,14 @@ A full visual redo, same features:
 - Problem: on wide screens the start page was a form on the right and empty space on the left.
 - Fix: from 1000 px wide, the left side shows the headline "Speak your language. Be heard in theirs." plus a sample conversation (English and Hindi). It is decoration only (`aria-hidden`), shows no real data, and is hidden on phones and tablets.
 - Checked: no scroll on the desktop start page at 1912x900, 1280x720, 1280x680 and 1100x760; phone layout unchanged.
+
+## Update BA (23 Dec 2026): speaking during a translation, one device
+- Out-of-turn speech is not kept (server default). On one device the "Not heard" notice now says the translation is playing, instead of the two-device "X is speaking" text.
+
+## Update BB (23 Dec 2026): faster alerts
+- Muted-mic alert now reacts about 0.5 s after speech starts (measured with a test file whose speech starts at 3.0 s: alert at 3.5 s). It calibrates for 0.2 s instead of 0.6 s, checks every 50 ms, and may repeat after 12 s instead of 20 s.
+- The "Not heard" alert for speaking out of turn comes from the server as soon as it hears speech (about 0.1 s of sound). If it feels slow on the live site, the server was busy or is still the old version.
+
+## Update BC (23 Dec 2026): language asked every time the link is opened
+- The "Choose your language" window now shows each time the link is opened in a new tab or window (kept for the tab, so a reload does not ask again). The page then switches to that language.
+- With an invite link, the language window comes first and the name window follows it.
