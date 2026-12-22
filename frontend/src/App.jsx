@@ -325,6 +325,8 @@ export default function App() {
   const noticed = useRef(false);
   const roomRef = useRef("");
   const endedByUser = useRef(false);
+  const endedInfoRef = useRef(null); // what the "Call ended" card needs when the call ends by itself (updated on every render)
+  const endedBy = (why) => { const i = endedInfoRef.current || {}; const secs = callStart.current ? Math.round((Date.now() - callStart.current) / 1000) : 0; callStart.current = 0; setEnded({ ...i, secs, why }); };
   const retries = useRef(0);       // automatic reconnect attempts since the last good start
   const connectRef = useRef(null);
   const retryTimer = useRef(null);
@@ -450,6 +452,7 @@ export default function App() {
   const [rememberedPeer, setRememberedPeer] = useState({ room: null, name: "" }); // keeps the name for "Ravi left the call", when the server no longer lists them
   useEffect(() => { if (liveName) setRememberedPeer({ room, name: liveName }); }, [liveName, room]);
   const peerName = liveName || (rememberedPeer.room === room ? rememberedPeer.name : "");
+  endedInfoRef.current = { code: modeRef.current === "room" ? roomRef.current : "", mode: modeRef.current, who: modeRef.current === "room" ? peerName : "", partner: !!roomState?.partner };
   const peerWho = peerName || t("otherPerson");
   const myWho = myName.trim() ? t("youNamed", { name: myName.trim() }) : t("you");
   langsRef.current = { source, target, side, sameRoom, patience };
@@ -633,7 +636,7 @@ export default function App() {
           // The server ended the call on purpose (nobody spoke for a while). That is not a drop: do not start another one.
           if (endReason.current) {
             wasLive.current = false;
-            setError(tr(uiLang, endReason.current === "idle" ? "idleEnded" : "sessionEnded"));
+            endedBy(endReason.current === "idle" ? "endedIdle" : "endedLimit");
             endReason.current = "";
             return;
           }
@@ -648,7 +651,7 @@ export default function App() {
             return;
           }
           setRetrying(0);
-          setError(tr(uiLang, "connectionLost"));
+          endedBy("endedLost");
         },
         onBotReady: () => {
           setPhase("listening");
@@ -1298,7 +1301,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 23 Dec 2026, update BC (language asked every time the link is opened)</p>
+          <p className="build-stamp">Page version: 23 Dec 2026, update BD (call-ended page always has a main button)</p>
     </div>
   );
   const settingsBlock = live ? (
@@ -1386,9 +1389,10 @@ export default function App() {
         <section className="ended-card" role="status" aria-live="polite">
           <span className="ended-ico" aria-hidden="true">{ICONS.hangup}</span>
           <strong>{t("endedTitle")}</strong>
+          {ended.why && <p className="ended-why">{t(ended.why)}</p>}
           <p>{ended.who ? t("endedWith", { name: ended.who }) + " · " : ""}{t("endedFor", { time: `${Math.floor(ended.secs / 60)}:${String(ended.secs % 60).padStart(2, "0")}` })}</p>
           <div className="ended-actions">
-            {ended.code && ended.partner && <button type="button" className="go" onClick={() => startRoom(ended.code)}>{t("endedRejoin")}</button>}
+            {ended.code ? <button type="button" className="go" onClick={() => startRoom(ended.code)}>{t("endedRejoin")}</button> : <button type="button" className="go" onClick={() => { setEnded(null); connect(); }}>{t("endedAgain")}</button>}
             <button type="button" className="stay" onClick={() => setEnded(null)}>{t("endedDone")}</button>
           </div>
         </section>,
@@ -1724,7 +1728,7 @@ export default function App() {
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      {!live && <p className="build-stamp">Page version: 23 Dec 2026, update BC (language asked every time the link is opened)</p>}
+      {!live && <p className="build-stamp">Page version: 23 Dec 2026, update BD (call-ended page always has a main button)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (

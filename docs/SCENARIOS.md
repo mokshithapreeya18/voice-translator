@@ -633,3 +633,8 @@ A full visual redo, same features:
 ## Update BC (23 Dec 2026): language asked every time the link is opened
 - The "Choose your language" window now shows each time the link is opened in a new tab or window (kept for the tab, so a reload does not ask again). The page then switches to that language.
 - With an invite link, the language window comes first and the name window follows it.
+
+## Update BD (23 Dec 2026): a call that ends by itself shows the "Call ended" card
+- Before: when the call ended without the person pressing Leave (5 minutes of silence, safety limit, or a connection that could not be restored after 6 automatic tries), the page only showed a red error line.
+- Now: the same "Call ended" card appears, with the reason, **Rejoin** (two devices) or **Start again** (one device), and **Back to main page**.
+- A dropped connection is first retried automatically (up to 6 times, waiting a little longer each time, and at once when the network comes back). The sentence being said is kept and sent again. The other person sees "X lost connection" and can carry on waiting.

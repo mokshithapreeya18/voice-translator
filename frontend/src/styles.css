@@ -1562,3 +1562,4 @@ html.big-text { font-size: 118%; }
   .app:not(.is-live) .engine-line, .app:not(.is-live) .mode-note, .app:not(.is-live) .engine-lock { display: none; }
   .app:not(.is-live) { row-gap: 6px; }
 }
+.ended-why { margin: 0 0 4px; max-width: 320px; color: #ffb4a0; font-weight: 600; }
