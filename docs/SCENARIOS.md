@@ -608,3 +608,8 @@ A full visual redo, same features:
 ## 23 Dec 2026, update AV: no joining in the host's language
 - A person opening an invite link now sees, before joining, who is waiting and in which language. The name window always shows an "I speak" picker for joiners, pre-set to a different language.
 - Picking the same language as the host shows "{name} speaks {language} too. Pick a different language." and disables Continue and Join until it is changed. The in-call same-language warning stays as a second safety net.
+
+## 23 Dec 2026, update AW: readable notices, centred alerts, desktop call design
+- Fixed: the "X is waiting for you" note and the same-language warning on the start page were white on white (phone). They are now solid dark and amber boxes.
+- Tablets and desktops: alerts (toasts, "you are speaking but your mic is muted", weak connection) appear in the middle of the screen, larger, with a dim backdrop for the mic alert.
+- Desktop call: narrower, centred conversation (940 px), bigger name tiles with larger avatars, speech bubbles no longer pinned to the far edges.

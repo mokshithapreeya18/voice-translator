@@ -1298,7 +1298,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 23 Dec 2026, update AV (can't join in the host's language)</p>
+          <p className="build-stamp">Page version: 23 Dec 2026, update AW (alerts in the middle, desktop call design, readable notices)</p>
     </div>
   );
   const settingsBlock = live ? (
@@ -1712,7 +1712,7 @@ export default function App() {
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      {!live && <p className="build-stamp">Page version: 23 Dec 2026, update AV (can't join in the host's language)</p>}
+      {!live && <p className="build-stamp">Page version: 23 Dec 2026, update AW (alerts in the middle, desktop call design, readable notices)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (

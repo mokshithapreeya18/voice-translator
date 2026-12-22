@@ -1495,3 +1495,33 @@ html.big-text { font-size: 118%; }
 .name-dialog .dlg-x { position: absolute; top: 10px; right: 12px; width: 40px; height: 40px; border: 0; border-radius: 50%; background: #eef0fb; color: #15182e; font-size: 1.5rem; line-height: 1; cursor: pointer; }
 .name-dialog .leave-actions { display: grid; grid-template-columns: 1fr; }
 .name-dialog .leave-actions .go { width: 100%; }
+/* v17: readable notices on the start page (they were white on white) */
+.app:not(.is-live) .invite { background: rgba(255,255,255,.08); color: #eef0ff; border: 1px solid rgba(255,255,255,.18); border-left: 4px solid #8f9bff; border-radius: 12px; padding: 12px 14px; font-weight: 600; }
+.app:not(.is-live) > .warn, .app:not(.is-live) .warn:not(.pop) { background: rgba(245,166,35,.16); color: #ffe6b8; border: 1px solid rgba(245,166,35,.55); border-left: 4px solid #f5a623; border-radius: 12px; padding: 12px 14px; font-weight: 600; }
+.need-note { color: #b45309; font-weight: 600; }
+
+/* v17: desktop call, designed for a big screen */
+@media (min-width: 1000px) {
+  .app.is-live:not(.solo-live) > .stage { width: min(940px, 100%); }
+  .app.is-live:not(.solo-live) .duo { padding: 16px 28px; border-radius: 22px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.16); }
+  .app.is-live:not(.solo-live) .duo .avatar { width: 64px; height: 64px; font-size: 1.6rem; }
+  .app.is-live:not(.solo-live) .duo-card strong { font-size: 1.25rem; }
+  .app.is-live:not(.solo-live) .duo-card small { font-size: .95rem; }
+  .app.is-live:not(.solo-live) .duo-mid .pill { padding: 8px 18px 8px 8px; font-size: 1rem; }
+  .app.is-live:not(.solo-live) .duo-mid .word { font-size: .95rem; }
+  .app.is-live:not(.solo-live) .transcript { padding-top: 18px; }
+  .app.is-live .turn { max-width: 66%; }
+  .app.is-live .turn .orig { font-size: 1rem; } 
+  .app.is-live:not(.solo-live) .callbar { bottom: 22px; }
+}
+/* v17: alerts in the middle of the screen on tablets and desktops, where they are seen at once */
+@media (min-width: 700px) {
+  .app.is-live > .popups { top: 24%; bottom: auto; transform: translate(-50%, -50%); width: min(520px, 92vw); }
+  .app.is-live > .popups > * { font-size: 1.08rem; padding: 16px 18px; box-shadow: 0 22px 60px rgba(0,0,0,.55); }
+  .app.is-live > .muted-speech, .app.is-live > .weak-warn ~ .muted-speech { top: 50% !important; bottom: auto !important; height: auto; transform: translate(-50%, -50%); width: min(580px, 92vw); font-size: 1.15rem; padding: 20px 22px; box-shadow: 0 24px 70px rgba(0,0,0,.6), 0 0 0 100vmax rgba(5,7,25,.45); z-index: 120; }
+  .app.is-live > .weak-warn { top: calc(50% + 100px); bottom: auto !important; transform: translate(-50%, 0); width: min(580px, 92vw); font-size: 1.05rem; box-shadow: 0 20px 50px rgba(0,0,0,.5); z-index: 121; }
+  .app.is-live > .note.kept, .app.is-live > .weak-warn ~ .note.kept { top: calc(50% + 100px) !important; bottom: auto !important; transform: translate(-50%, 0); }
+}
+.app:not(.is-live) .controls .invite { background: #1b1f52; }
+.app:not(.is-live) .controls .warn { background: #3b2a10; }
+.app:not(.is-live) .controls { background: linear-gradient(180deg, rgba(13,16,48,0), #0d1030 22%); }
