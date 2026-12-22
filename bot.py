@@ -640,6 +640,10 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             return
         if msg.type == "bye":
             seat.bye = True  # End or a closed page: the other person is told "left", not "connection lost"
+            # Tell them now. Waiting for the connection to close can take many seconds (or never be noticed).
+            others = HUB.leave(seat)
+            logger.info(f"LEFT ROOM (said goodbye): telling {len(others)} other person(s)")
+            await HUB.sync(others)
             return
         if msg.type == "end-turn":
             # The person tapped Done: translate what they said so far, right now.
@@ -722,7 +726,9 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                 f"SESSION LATENCY: {len(samples)} utterances, median {statistics.median(samples):.2f}s, "
                 f"min {min(samples):.2f}s, max {max(samples):.2f}s"
             )
-        await HUB.sync(HUB.leave(seat))  # the other person, if any, is told
+        others = HUB.leave(seat)
+        logger.info(f"LEFT ROOM: telling {len(others)} other person(s); reason: {'left on purpose' if seat.bye else 'connection lost'}")
+        await HUB.sync(others)  # the other person, if any, is told
         await task.cancel()
 
     async def session_timer():

@@ -58,3 +58,67 @@ def test_a_person_alone_before_anyone_came_has_no_gone_note():
     a = c.Seat(lang="en")
     hub.join("ROOM12", a, create=True)
     assert hub.state(a)["gone"] is None
+
+
+def test_the_other_page_is_told_even_if_re_pointing_the_pipeline_fails():
+    import asyncio
+    hub, a, b = two_in_a_room()
+    told = []
+
+    async def broken_apply():
+        raise RuntimeError("pipeline already closing")
+
+    async def notify(message):
+        told.append(message)
+
+    a.apply, a.notify = broken_apply, notify
+    b.bye = True
+    asyncio.run(hub.sync(hub.leave(b)))
+    assert told and told[-1]["partner"] is False and told[-1]["gone"] == "left"
+
+
+def test_a_page_that_cannot_be_reached_does_not_stop_the_other_from_being_told():
+    import asyncio
+    hub, a, b = two_in_a_room()
+    told = []
+
+    async def dead_notify(message):
+        raise RuntimeError("page gone")
+
+    async def notify(message):
+        told.append(message)
+
+    a.notify, b.notify = dead_notify, notify
+    asyncio.run(hub.sync([a, b]))
+    assert len(told) == 1
+
+
+def test_the_page_is_told_even_when_the_pipeline_hangs():
+    import asyncio
+
+    hub, a, b = two_in_a_room()
+    told = []
+
+    async def stuck():
+        await asyncio.sleep(60)
+
+    async def notify(msg):
+        told.append(msg)
+
+    a.apply, a.notify = stuck, notify
+    b.bye = True
+    remaining = hub.leave(b)
+
+    async def go():
+        await asyncio.wait_for(hub.sync(remaining), timeout=20)
+
+    asyncio.run(go())
+    assert told and told[0]["gone"] == "left" and told[0]["partner"] is False
+
+
+def test_leaving_twice_is_harmless():
+    hub, a, b = two_in_a_room()
+    b.bye = True
+    assert hub.leave(b) == [a]  # the goodbye message
+    assert hub.leave(b) == []   # the connection closing afterwards
+    assert hub.state(a)["gone"] == "left"

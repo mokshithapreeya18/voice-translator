@@ -537,3 +537,131 @@ details.how > summary { cursor: pointer; color: var(--muted); min-height: 44px; 
 .invite-sheet .go { background: var(--ink); color: #fff; border-color: var(--ink); }
 .name-dialog .go { background: var(--ink); color: #fff; border-color: var(--ink); }
 .name-dialog .go[disabled] { opacity: 0.5; }
+
+.invite-card.gone { border-color: #b42318; background: #fff4f2; }
+.invite-card.gone strong { color: #7a1a12; }
+
+/* First screen: choose a language. Each language is written in its own script, so it can be read without English. */
+.welcome { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; padding: 16px; background: var(--paper); overflow-y: auto; }
+.welcome-card { width: 100%; max-width: 440px; text-align: center; }
+.welcome-card svg { color: var(--ink); }
+.welcome-card h1 { display: flex; flex-direction: column; gap: 2px; margin: 8px 0 20px; font-size: 1.3rem; line-height: 1.35; }
+.welcome-list { display: flex; flex-direction: column; gap: 12px; }
+.welcome-btn { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 72px; padding: 12px 20px; font: inherit; color: var(--ink); background: var(--sheet); border: 2px solid var(--rule); border-radius: 16px; cursor: pointer; text-align: left; }
+.welcome-btn strong { font-size: 1.5rem; }
+.welcome-btn span { color: var(--muted); font-size: 1.1rem; }
+.welcome-btn.suggested { border-color: var(--ink); }
+.welcome-btn:hover { border-color: var(--ink); }
+.welcome-btn:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+/* A frame around the app on tablets and computers; phones use the whole screen. */
+@media (min-width: 700px) {
+  body { background: #e3e6f2; }
+  .app { background: var(--paper); border: 2px solid #c4c9e0; border-radius: 22px; box-shadow: 0 10px 34px rgba(30, 35, 80, 0.14); margin: 20px auto; min-height: calc(100dvh - 40px); overflow: clip; }
+  .app.is-live { height: calc(100dvh - 40px); }
+  .app.is-live .controls { margin-bottom: -28px; }
+}
+@media (min-width: 1100px) { .app { max-width: 860px; } }
+
+/* Two devices, during a call: a vertical rail on the left shows what the app is doing, the conversation fills the rest. */
+.stage.with-rail { grid-template-columns: 72px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); column-gap: 10px; }
+.rail { grid-column: 1; grid-row: 1; display: flex; flex-direction: column; justify-content: center; gap: 0; margin: 0; padding: 8px 0; list-style: none; border: 2px solid var(--rule); border-radius: 18px; background: var(--sheet); align-self: start; }
+.rail li { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 2px; color: var(--muted); }
+.rail li + li { border-top: 1px solid var(--rule); }
+.rail .disc { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--rule); background: var(--paper); }
+.rail .disc svg { width: 24px; height: 24px; }
+.rail-label { font-size: 0.66rem; line-height: 1.15; text-align: center; overflow-wrap: normal; word-break: keep-all; }
+.rail li.on { color: var(--ink); font-weight: 700; }
+.rail li.on .disc { background: var(--ink); border-color: var(--ink); color: #fff; box-shadow: 0 0 0 4px color-mix(in srgb, var(--ink) 14%, transparent); }
+@media (prefers-reduced-motion: no-preference) { .rail li.on .disc svg { animation: beat 1.4s ease-in-out infinite; } }
+.stage.with-rail > .transcript { grid-column: 2; grid-row: 1; }
+@media (max-width: 340px) { .stage.with-rail { grid-template-columns: 66px minmax(0, 1fr); column-gap: 6px; } .rail .disc { width: 38px; height: 38px; } }
+@media (min-width: 700px) { .stage.with-rail { grid-template-columns: 76px minmax(0, 1fr); column-gap: 14px; } .rail-label { font-size: 0.78rem; } }
+
+/* Spoke out of turn: a clear amber alert with a pause icon, so nobody wonders where their words went. */
+.pop.wait { background: #fff3cd; color: #5c3b00; border: 2px solid #e0a800; }
+.pop.wait .ico { color: #8a5a00; }
+.pop.wait .x { color: #5c3b00; }
+
+/* During a call the alerts take their own space above the status line instead of covering it. */
+.app.is-live .popups { position: static; transform: none; width: 100%; }
+.app.is-live .popups:empty { display: none; }
+
+/* "Not heard" is an error: bigger, bolder, with a short shake so it is noticed. */
+.pop.wait { font-size: 1.05rem; font-weight: 700; padding: 14px 16px; border-width: 3px; }
+.pop.wait .ico svg { width: 26px; height: 26px; }
+@media (prefers-reduced-motion: no-preference) { .pop.wait { animation: nudge .4s ease-in-out 1; } }
+@keyframes nudge { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+
+/* Sideways strip = the three modes. The top line is only one plain sentence, no second set of icons. */
+.app.is-live .turn-status { background: transparent; border: 0; padding: 2px 4px; margin: 0 0 6px; border-radius: 0; }
+.app.is-live .turn-status .ico { display: none; }
+.app.is-live .turn-status strong { font-size: 1.1rem; }
+.turn-status.free strong { color: #0d6b4b; } .turn-status.you strong, .turn-status.you_wait strong { color: var(--en); }
+.turn-status.them strong, .turn-status.them_wait strong { color: #b8470f; } .turn-status.muted strong { color: #4b5068; }
+.rail li.on { color: var(--ink); font-weight: 800; }
+.rail li.you.on .disc { background: var(--en); border-color: var(--en); color: #fff; }
+.rail li.trans.on .disc { background: #12805c; border-color: #12805c; color: #fff; }
+.rail li.them.on .disc { background: #b8470f; border-color: #b8470f; color: #fff; }
+.rail-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.rail li.you.ready .disc { background: #12805c; border-color: #12805c; color: #fff; }
+.rail li.you.on:not(.ready) .disc { background: var(--en); border-color: var(--en); }
+.rail li.trans.on .disc { background: #7a3fb0; border-color: #7a3fb0; }
+
+.rail li.them .disc { font-weight: 800; font-size: 1.35rem; line-height: 1; }
+
+/* ===== Prettier look (22 Dec): soft colour, gentle shadows, rounder shapes. Layout is unchanged. ===== */
+:root { --brand: #4a4fe8; --brand2: #7a5af8; --shadow: 0 6px 18px rgba(40, 44, 120, .10); --shadow-sm: 0 2px 8px rgba(40, 44, 120, .08); }
+body { background: linear-gradient(180deg, #eaeaff 0%, #f6f4ff 45%, #fff6f1 100%) fixed; }
+.app { background: transparent; }
+@media (min-width: 700px) { .app { background: rgba(255,255,255,.72); backdrop-filter: blur(6px); border-color: #d6d9f5; box-shadow: 0 18px 50px rgba(40,44,120,.16); } body { background: linear-gradient(135deg, #dfe2ff, #f5e9ff 60%, #ffe9e0) fixed; } }
+.top h1 { font-size: 1.25rem; letter-spacing: -.01em; background: linear-gradient(90deg, var(--brand), var(--brand2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+/* big buttons */
+.start, .go { background: linear-gradient(135deg, var(--brand), var(--brand2)); color: #fff; border: 0; border-radius: 16px; box-shadow: 0 8px 20px rgba(74,79,232,.30); }
+.start:hover:not(:disabled) { background: linear-gradient(135deg, #3f44da, #6b49ee); }
+.dock .talk { box-shadow: var(--shadow-sm); }
+/* cards */
+.side { border: 0; box-shadow: var(--shadow); border-radius: 22px; }
+.side.active { box-shadow: 0 0 0 3px var(--c), var(--shadow); }
+.select { background: #f3f4fd; }
+.turn { border: 0; border-radius: 20px; box-shadow: var(--shadow-sm); background: color-mix(in srgb, var(--c, var(--brand)) 9%, #fff); }
+.turn .who { color: var(--c, var(--ink)); }
+/* status line and alerts */
+.turn-status { border-radius: 18px; }
+.pop { border-radius: 18px; box-shadow: var(--shadow); }
+.pop.wait { background: #fff1d6; border: 0; box-shadow: 0 0 0 3px #f2b233, var(--shadow); }
+/* side strip */
+.rail { border: 0; border-radius: 24px; background: #fff; box-shadow: var(--shadow); }
+.rail li + li { border-top: 0; }
+.rail .disc { border: 0; background: #eef0fb; width: 46px; height: 46px; transition: transform .15s; }
+.rail li.on .disc { transform: scale(1.08); box-shadow: 0 6px 14px rgba(40,44,120,.25); }
+/* language line becomes two tidy chips */
+.langline { gap: 8px; align-items: center; }
+.langline > span, .chg-lang { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: #fff; box-shadow: var(--shadow-sm); font: inherit; font-size: .86rem; color: var(--muted); max-width: 100%; }
+.chg-lang { border: 0; cursor: pointer; text-align: left; }
+.chg-lang .ico svg { width: 15px; height: 15px; color: var(--brand); }
+.chg-lang em { font-style: normal; font-weight: 700; color: var(--brand); }
+/* bottom bar */
+.callbar { background: rgba(255,255,255,.9); border-radius: 22px; padding: 8px 6px; box-shadow: var(--shadow); }
+.cb .disc, .cb > span:first-child { box-shadow: var(--shadow-sm); }
+/* first screen */
+.welcome { background: linear-gradient(180deg, #e8e9ff, #fff3ec); }
+.welcome-ico { display: inline-grid; place-items: center; width: 76px; height: 76px; border-radius: 50%; color: #fff; background: linear-gradient(135deg, var(--brand), var(--brand2)); box-shadow: 0 10px 24px rgba(74,79,232,.35); }
+.welcome-ico svg { width: 38px; height: 38px; }
+.welcome-card h1 { margin: 16px 0 6px; }
+.welcome-sub { margin: 0 0 18px; color: var(--muted); font-size: 1rem; }
+.welcome-btn { border: 0; border-radius: 20px; box-shadow: var(--shadow); justify-content: flex-start; }
+.welcome-btn .say { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #eef0ff; color: var(--brand); flex: none; }
+.welcome-btn .say svg { width: 20px; height: 20px; }
+.welcome-btn .hello { margin-left: auto; }
+.welcome-btn.suggested { box-shadow: 0 0 0 3px var(--brand), var(--shadow); }
+/* windows */
+.name-dialog, .invite-sheet { border-radius: 26px; box-shadow: 0 20px 60px rgba(30,34,110,.30); }
+
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.them-caption { margin: 0 0 6px; padding: 8px 12px; border-radius: 14px; background: #fdeee8; color: #8a3508; font-style: italic; font-size: .95rem; }
+/* A very long name must wrap inside its pill, never push the page sideways. */
+.langline > span, .chg-lang { display: block; min-width: 0; max-width: 100%; overflow-wrap: anywhere; word-break: break-word; }
+.chg-lang .ico { display: inline-block; vertical-align: middle; margin: 0 2px 0 6px; }
+.chg-lang em { margin-left: 4px; }

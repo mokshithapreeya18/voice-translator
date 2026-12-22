@@ -526,10 +526,17 @@ class Hub:
     async def sync(self, seats) -> None:
         """Re-point the pipelines and tell the pages, after anyone joined, left or changed language."""
         for s in seats:
-            if s.apply:
-                await s.apply()
-            if s.notify:
-                await s.notify(self.state(s))
+            # The page is told FIRST: what the person sees must never wait for a pipeline that is slow or stuck.
+            try:
+                if s.notify:
+                    await asyncio.wait_for(s.notify(self.state(s)), timeout=5)
+            except Exception as e:  # one page that is already gone must not stop the others from being told
+                logger.warning(f"Could not tell a page ({e!r})")
+            try:
+                if s.apply:
+                    await asyncio.wait_for(s.apply(), timeout=8)
+            except Exception as e:  # a pipeline that cannot be re-pointed must never stop the page from being told
+                logger.warning(f"Could not re-point a pipeline ({e!r}); the page is still told")
 
     async def publish(self, speaker: Seat, message: dict) -> None:
         """Send a message to the speaker's page and, in a room, to the other person's page."""

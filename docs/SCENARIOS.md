@@ -406,3 +406,56 @@ The small window before Two devices is now "Before you start": Your name (option
 - **Share:** the Share button opens a small window with the code, the link, **Copy link** and **Share invite**. After each tap it says what happened in green: "Link copied." or, for Share invite on a laptop (no share window), "Invite copied. It has your name, the link and the code." On a phone Share invite opens the phone's own share window with "Mokshitha invites you to a voice interpreter call. Link: … Code: …". If the browser refuses to copy it says so and the link can be selected by hand.
 - **Setup window every time:** it now opens each time Two devices is opened, with the saved name filled in, so the language is confirmed too (before, a saved name meant it never opened again). It does not open if a call is already running.
 - Not tried: the real phone share window; copying inside in-app browsers (WhatsApp, Instagram) that block the clipboard.
+
+## 22 Dec 2026, evening: second real test with a family member
+Problems reported and what was done:
+- **"I left and he was not told."** The server and page logic is covered by tests and by a page-level check (the page shows "Ravi left the call." and now also a red, lasting card "Ravi left the call. You can wait for them to come back, share the invite again, or leave."). Not proven as the cause of the real miss, so the server now (1) tells the other page even if re-pointing the pipeline fails or one page cannot be reached (two new tests) and (2) writes a log line `LEFT ROOM: telling N other person(s); reason: ...` so the next real test can be checked in the server log.
+- **Talking speed in the setup window** (Fast, Normal, Slow, with a one-line hint). On One device there is no window: Engine and Talking speed are visible on the start screen.
+- **Frame:** tablets and computers show the app inside a bordered, rounded card on a tinted background; phones use the full screen. Checked at 320, 360, 390, 768, 820, 1180 and 1280 px.
+- **First screen = language:** shown once, before anything else, with three big buttons each written in its own script (English, हिन्दी, తెలుగు) plus a greeting, and the heading in all three scripts so it can be read without English. The language that matches the phone is outlined. The choice sets both the screen language and "I speak", and can be changed later (globe at the top, or the setup window).
+- **Same language on both sides:** nothing is translated (the server skips it and logs "Skipped a translation (same)"), the page shows "You both speak English. One of you needs to choose another language." (now in all three screen languages), and the joiner's setup window warns before they join ("Ravi speaks English too. Pick a different language.").
+- **Messages were English only** (errors, expired link, same language...): now in English, Hindi and Telugu. "Could not start audio source" (microphone busy) now has its own plain message.
+Not tried: real phones, a real second person, a native reading of the Hindi and Telugu text.
+
+## Two devices: side rail (22 Dec 2026)
+During a call, a vertical rail on the left shows what the app is doing, with one icon per step: ear = Listening, hourglass = Translating, speaker = Speaking. The active step is a dark filled circle; when the microphone is muted none is lit. The conversation fills the space to its right. The wide text status above it ("They are speaking. Please wait.") stays, because words are clearer than icons alone. One device keeps its own layout. Checked in English, Hindi and Telugu at 320, 390 and 820 px (labels do not wrap, no sideways scroll). Not tried on a real phone.
+
+## Plain status words and the "wait" alert (22 Dec 2026)
+Middle ground between icons and text, for people who are not used to computers: the side rail shows the step with an icon, and one short line says it in words, with the other person's name: "Mic is open. You can speak." / "Ravi is speaking. Please wait." / "Translating… please wait." / "Listen. The translation is playing." / "Your mic is off. Tap the mic button to turn it on."
+- **Speaking out of turn** (while the other person has the floor, or while your last sentence is still being translated): the server notices at once and the page shows an amber alert with a pause icon, with a beep: "Not heard. Ravi is speaking. Wait, then say it again." or "Not heard. Your last sentence is still being translated. Wait, then say it again." It goes away by itself after 6 seconds. It is shown once per stretch of speech, not for every word.
+- **Alerts no longer cover the status line** during a call: they take their own space above it and push the page down, then go away.
+- Not tried on a real phone or with two real people. The Hindi and Telugu wording is mine.
+
+## Side rail removed (22 Dec 2026)
+The side rail (ear / hourglass / speaker) and the top status line said the same thing twice, which was too much. Now there is one thing: the coloured status line with its icon and short words. The icons-only steps remain on One device.
+
+## Clearer symbols and a louder "Not heard" error (22 Dec 2026)
+The ear, hourglass and speaker did not say who is doing what. Now: a microphone means YOU are speaking (and the other person sees "Ravi is speaking" with a person-with-sound-waves icon); two swapping arrows mean translating; a loudspeaker means the translation is playing. One device uses the same three. Speaking out of turn shows a bolder amber error at the top with a short shake (no shake if the phone is set to reduce motion).
+
+## Side strip is back, with the three modes (22 Dec 2026)
+Sideways strip, three modes: mic = You, swapping arrows (or loudspeaker while it plays) = Translation, person with sound waves = the other person (their name). The lit one is the one happening now; it turns green when your mic is open, blue when you speak, orange when they speak. The top shows just one plain sentence (no second set of icons) plus the error alert when someone speaks out of turn.
+
+## Strip does the work; top line only for "mic open" and interruptions (22 Dec 2026)
+The top line now appears only when the mic is open ("Mic is open. You can speak.") and the amber error when someone speaks out of turn. Everything else is shown by the side strip lighting up: green = your mic is open, blue = you are speaking, purple = translation (loudspeaker while it plays), orange = the other person is speaking. Under the icon only the first word of a name shows, cut at 8 letters with "…" (for example "Mokshith…"); the full name is on the cards and the language line.
+
+## Other person shown by their first letter (22 Dec 2026)
+Names do not fit under an icon, so the circle for the other person shows the first letter of their name ("R", "V", or a whole Telugu syllable like "శ్రీ"), the label under it is the fixed word "Them", and the full name stays on the cards, the language line and the toasts. It works for any name length and any script.
+
+## Clearer first screen, one-tap language change, prettier look (22 Dec 2026)
+- First screen now asks a question people understand, "Which language do you speak?" (also in Hindi and Telugu), with a speech-bubble icon on every button and "Tap one." underneath.
+- During a call the line "Mokshitha (you): English  ✎ Change" is a button; it opens Settings with "I speak" at the top. The new language applies from the next sentence (the server is told at once). If both people end up on the same language, the page shows a warning and the server skips the translation until one changes.
+- Look: soft colour background, rounder cards with gentle shadows, gradient Start button, language chips, white call bar. Layout unchanged; layout sweep 320 to 1280 wide in English, Hindi and Telugu shows no sideways scroll.
+
+## Why the other person might not see "left the call" (review, 22 Dec 2026)
+Reading the leave path again, two real weak spots (not yet proven to be what happened on the real call):
+1. The server re-pointed the other person's translation pipeline BEFORE telling their page. If that step was slow or stuck, the page was never told. Now the page is told first, and the pipeline step has a time limit.
+2. The server waited for the network connection to close before telling the other person. Closing a WebRTC connection from the browser is not always noticed quickly. Now the "goodbye" message the page sends when you press End/Leave (or close the page) makes the server tell the other person immediately; the later connection close is harmless (tested).
+Still possible: the server on Oracle was running old code. It needs `git pull` and `oracle_update.sh`.
+
+## Bug sweep after the new look (22 Dec 2026)
+Found and fixed:
+1. The live words the other person is saying ("They are saying: ...") had disappeared when the top status line was reduced to "mic is open" only. Restored as its own line.
+2. Screen readers were no longer told whose turn it is once the big top line was hidden. Added a hidden status line that says it ("Ravi is speaking. Please wait.").
+3. A very long unbroken name (24 letters) pushed the page sideways on a 320 px phone through the new language pills. They now wrap inside the pill. Re-swept 320 to 1280 wide in English, Hindi and Telugu: no sideways scroll, no page errors.
+Checked and fine: all 130 text keys exist in English, Hindi and Telugu; 227 automated tests pass; lint clean.
+Not tested: real phones, other browsers, real voices, two real people.

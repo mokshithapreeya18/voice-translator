@@ -46,6 +46,11 @@ const icon = (d) => (<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden
 const ICONS = {
   mic: icon("M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"),
   micOff: icon("M19 11h-1.7c0 .74-.16 1.43-.43 2.05l1.23 1.23c.56-.98.9-2.09.9-3.28zm-4.02.17c0-.06.02-.11.02-.17V5a3 3 0 0 0-5.94-.6l5.92 5.92zM4.27 3L3 4.27l6.01 6.01V11a3 3 0 0 0 3 3c.22 0 .44-.03.65-.08l1.66 1.66c-.71.33-1.5.52-2.31.52a5 5 0 0 1-5-5H5a7 7 0 0 0 6 6.92V21h2v-3.08c.91-.13 1.77-.45 2.54-.9L19.73 21 21 19.73 4.27 3z"),
+  swap: icon("M6.99 11L3 15l3.99 4v-3H14v-2H6.99v-3zM21 9l-3.99-4v3H10v2h7.01v3L21 9z"),
+  voice: icon("M9 13c2.67 0 8 1.34 8 4v2H1v-2c0-2.66 5.33-4 8-4zm0-2c-2.21 0-4-1.79-4-4s1.79-4 4-4 4 1.79 4 4-1.79 4-4 4zm7.76-9.64l-1.68 1.69c.84 1.18.84 2.71 0 3.89l1.68 1.69c2.02-2.02 2.02-5.07 0-7.27zM20.07 2l-1.63 1.63c2.77 3.02 2.77 7.56 0 10.74L20.07 16c3.9-3.89 3.91-9.95 0-14z"),
+  bubble: icon("M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"),
+  edit: icon("M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"),
+  pause: icon("M6 19h4V5H6v14zm8-14v14h4V5h-4z"),
   wait: icon("M6 2v6l4 4-4 4v6h12v-6l-4-4 4-4V2H6zm10 14.5V20H8v-3.5l4-4 4 4zM12 11.5l-4-4V4h8v3.5l-4 4z"),
   ear: icon("M17 20c-.29 0-.56-.06-.76-.15-.71-.37-1.21-.88-1.71-2.38-.51-1.56-1.47-2.29-2.39-3-.79-.61-1.61-1.24-2.32-2.53C9.29 10.98 9 9.93 9 9c0-2.8 2.2-5 5-5s5 2.2 5 5h2c0-3.93-3.07-7-7-7S7 5.07 7 9c0 1.26.38 2.65 1.07 3.9.91 1.65 1.98 2.48 2.85 3.15.81.62 1.39 1.07 1.71 2.05.6 1.82 1.37 2.84 2.73 3.55.51.23 1.07.35 1.64.35 2.21 0 4-1.79 4-4h-2c0 1.1-.9 2-2 2zM7.64 2.64L6.22 1.22C4.23 3.21 3 5.96 3 9s1.23 5.79 3.22 7.78l1.41-1.41C6.01 13.74 5 11.49 5 9s1.01-4.74 2.64-6.36zM11.5 9a2.5 2.5 0 0 0 5 0 2.5 2.5 0 0 0-5 0z"),
   speaker: icon("M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.23v2.06a7 7 0 0 1 0 13.42v2.06A9 9 0 0 0 14 3.23z"),
@@ -58,7 +63,7 @@ const ICONS = {
   hangup: icon("M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08a.956.956 0 0 1-.29-.7c0-.28.11-.53.29-.71C3.34 8.78 7.46 7 12 7s8.66 1.78 11.71 4.67c.18.18.29.43.29.71 0 .28-.11.53-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28a11.27 11.27 0 0 0-2.67-1.85.996.996 0 0 1-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z"),
   globe: icon("M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zm6.93 6h-2.95a15.65 15.65 0 0 0-1.38-3.56A8.03 8.03 0 0 1 18.92 8zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.26 14C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2s.06 1.34.14 2H4.26zm.82 2h2.95c.32 1.25.78 2.45 1.38 3.56A7.987 7.987 0 0 1 5.08 16zm2.95-8H5.08a7.987 7.987 0 0 1 4.33-3.56A15.65 15.65 0 0 0 8.03 8zM12 19.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43-1.08 2.76-1.91 3.96zM14.34 14H9.66c-.09-.66-.16-1.32-.16-2s.07-1.35.16-2h4.68c.09.65.16 1.32.16 2s-.07 1.34-.16 2zm.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95a8.03 8.03 0 0 1-4.33 3.56zM16.36 14c.08-.66.14-1.32.14-2s-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2h-3.38z"),
 };
-const STATE_ICON = { free: ICONS.mic, you: ICONS.mic, you_wait: ICONS.wait, them: ICONS.ear, them_wait: ICONS.speaker };
+const STATE_ICON = { free: ICONS.mic, you: ICONS.mic, you_wait: ICONS.swap, them: ICONS.voice, them_wait: ICONS.speaker };
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O or 1/I: easy to read out loud
 const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (n) => CODE_ALPHABET[n % CODE_ALPHABET.length]).join("");
@@ -104,8 +109,10 @@ const TAB_ID = (() => {
     return v;
   } catch { return Math.random().toString(36).slice(2); }
 })();
+// The other person is shown by the first letter of their name in the circle (like Meet and Zoom): any length, any script.
+const initialOf = (n) => { const s = String(n || "").trim(); if (!s) return ""; try { return [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(s)][0].segment.toUpperCase(); } catch { return Array.from(s)[0].toUpperCase(); } };
 const PHASES = ["listening", "processing", "speaking"];
-const PHASE_ICON = { listening: ICONS.ear, processing: ICONS.wait, speaking: ICONS.speaker };
+const PHASE_ICON = { listening: ICONS.mic, processing: ICONS.swap, speaking: ICONS.speaker };
 
 // The language of the page (what the person says they speak). Read by explain(), which lives outside the component.
 let uiLang = "en";
@@ -121,23 +128,25 @@ function explain(e) {
     return tr(uiLang, "micBlocked");
   if (name === "NotFoundError" || /no (audio|microphone)|requested device not found/i.test(msg))
     return tr(uiLang, "noMic");
-  if (/room_gone/i.test(msg)) return "This conversation has ended or the link is old. Ask for a new link, or start your own conversation.";
-  if (/room_full/i.test(msg)) return "This conversation already has two people. Ask for a new code.";
-  if (/engine_mismatch/i.test(msg)) return "This conversation uses the other engine, chosen by the person who started it. Press Join again.";
-  if (/room code is not valid/i.test(msg)) return "That code is not valid. Use 4 to 8 letters or numbers.";
+  if (name === "NotReadableError" || /could not start (audio|video) source|not readable|track start/i.test(msg))
+    return tr(uiLang, "errMicBusy");
+  if (/room_gone/i.test(msg)) return tr(uiLang, "errRoomGone");
+  if (/room_full/i.test(msg)) return tr(uiLang, "errRoomFull");
+  if (/engine_mismatch/i.test(msg)) return tr(uiLang, "errEngine");
+  if (/room code is not valid/i.test(msg)) return tr(uiLang, "errBadCode");
   if (/restart_needed/i.test(msg))
-    return "That language needs a new call. Press Stop, choose the language and press Start again.";
+    return tr(uiLang, "errRestart");
   if (/too_many_sessions/i.test(msg))
-    return "You have started many conversations in the last hour. Please wait a little before starting another one.";
+    return tr(uiLang, "errTooMany");
   if (/server_busy|\b503\b|service unavailable/i.test(msg))
-    return "The free server is busy with other conversations. Try again in a minute.";
+    return tr(uiLang, "errBusy");
   if (/429|rate.?limit|quota|too many requests/i.test(msg))
-    return "A free service limit was reached. Wait a moment and try again.";
+    return tr(uiLang, "errLimit");
   if (/deepgram|speech recognition/i.test(msg))
-    return "Speech recognition could not connect. Press Start to try again. If it keeps happening, the free service may be at its limit.";
+    return tr(uiLang, "errSpeech");
   if (/failed to fetch|networkerror|load failed|timeout|timed out/i.test(msg))
-    return "Could not reach the server. Check your connection, wait a few seconds and press Start again.";
-  return `Something went wrong: ${msg || "unknown error"}. Press Start to try again.`;
+    return tr(uiLang, "errNetwork");
+  return tr(uiLang, "errGeneric", { msg: msg || "unknown error" });
 }
 
 // One entry per thing a person said: what they said and its translation. Everything comes from the server,
@@ -208,9 +217,19 @@ export default function App() {
   const [myName, setMyName] = useState(() => { try { return (localStorage.getItem("myName") || "").slice(0, 24); } catch { return ""; } }); // two devices: shown to the other person
   const myNameRef = useRef(myName);
   const nameInput = useRef(null);
+  const [langChosen, setLangChosen] = useState(() => {
+    try { return localStorage.getItem("langChosen") === "1" || (import.meta.env.DEV && !!new URLSearchParams(window.location.search).get("demo")); } catch { return true; }
+  }); // the very first screen: choose a language, shown in every language so anyone can read it
+  const chooseFirstLanguage = (code) => {
+    setUiLanguage(code);
+    try { localStorage.setItem("langChosen", "1"); } catch { /* private mode */ }
+    setLangChosen(true);
+    if (code !== langsRef.current.source) pickSource(code); // the language they read is the language they speak, until they say otherwise
+  };
   const [nameDialog, setNameDialog] = useState(false); // the small "What's your name?" window
   const [nameDraft, setNameDraft] = useState("");
   const [langDraft, setLangDraft] = useState("en");
+  const [speedDraft, setSpeedDraft] = useState(1);
   const welcomed = useRef(false); // the window opens once per page load
   const [inviteSheet, setInviteSheet] = useState(false); // the Share window: Copy link and Share invite
   const [sheetNote, setSheetNote] = useState("");
@@ -219,12 +238,12 @@ export default function App() {
   useEffect(() => { // Two devices: ask name and language in a small window, like Zoom and Meet. Hosts once; people who open an invite link every time.
     if (mode !== "room") { welcomed.current = false; return undefined; } // asked again each time Two devices is opened
     if (live || welcomed.current) return undefined;
-    const id = setTimeout(() => { if (connRef.current === "connected") return; welcomed.current = true; setNameDraft(myNameRef.current); setLangDraft(langsRef.current.source); setNameDialog(true); }, 120);
+    const id = setTimeout(() => { if (connRef.current === "connected") return; welcomed.current = true; setNameDraft(myNameRef.current); setLangDraft(langsRef.current.source); setSpeedDraft(langsRef.current.patience ?? 1); setNameDialog(true); }, 120);
     return () => clearTimeout(id);
   }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
   const closeNameDialog = () => setNameDialog(false);
   const backToOneDevice = () => { setNameDialog(false); pickMode("solo"); }; // changed their mind: nobody is stuck in this window
-  const saveNameDialog = () => { if (!nameDraft.trim()) return; changeName(nameDraft.trim()); if (langDraft !== langsRef.current.source) pickSource(langDraft); closeNameDialog(); };
+  const saveNameDialog = () => { if (!nameDraft.trim()) return; changeName(nameDraft.trim()); if (langDraft !== langsRef.current.source) pickSource(langDraft); if (speedDraft !== langsRef.current.patience) choosePatience(speedDraft); closeNameDialog(); };
   const changeName = (v) => { const n = v.slice(0, 24); setMyName(n); myNameRef.current = n; try { localStorage.setItem("myName", n); } catch { /* private mode */ } };
   const [sameRoom, setSameRoom] = useState(false); // two devices in one room
   const [conn, setConn] = useState("idle");
@@ -254,6 +273,10 @@ export default function App() {
   logRef.current = log;
   const [soundBlocked, setSoundBlocked] = useState(false);
   const [floor, setFloor] = useState("free"); // two devices: free | you | them
+  const floorRef = useRef("free");
+  floorRef.current = floor;
+  const [waitAlert, setWaitAlert] = useState(null); // spoke out of turn: "them" (they have the floor) or "you" (my last sentence is still being translated)
+  const waitAlertTimer = useRef(null);
   const [invite, setInvite] = useState(null); // what the server says about the code in the link: {state, partner_lang}
   const [peerEvent, setPeerEvent] = useState(null); // a popup about the other person: {kind: "joined" | "back" | "left" | "lost"}
   const [uiLanguage, setUiLanguage] = useState(() => {
@@ -402,6 +425,8 @@ export default function App() {
     if (q.get("host")) createRef.current = true;
     if (q.get("pending")) dispatch({ type: "original", who: "peer", id: ++idRef.current, text: "हां, गलतियां नहीं हैं, है. मगर यह user interface जो भी है ना", lang: "hi", engine: "standard" });
     if (q.get("peer")) setPeerEvent({ kind: q.get("peer") });
+    if (q.get("waitalert")) setWaitAlert(q.get("waitalert"));
+    if (q.get("caption")) setCaption(q.get("caption"));
     if (q.get("muted")) setMicOn(false);
   }, []);
   useEffect(() => { document.documentElement.lang = uiLanguage; document.title = tr(uiLanguage, "title"); }, [uiLanguage]);
@@ -419,6 +444,7 @@ export default function App() {
   connRef.current = conn;
   const busy = conn === "connecting";
   const live = conn === "connected";
+  useEffect(() => { if (import.meta.env.DEV) window.__setRoom = setRoomState; }, []); // development only: lets a test change what the server reports
   useEffect(() => { if (live) setNameDialog(false); }, [live]); // a call that resumes by itself must not sit behind the setup window
 
   // A phone that goes to sleep stops the microphone, and a conversation has long silences: keep the screen on during a call.
@@ -656,7 +682,9 @@ export default function App() {
           else if (m.type === "dropped") { if (m.reason === "cut") dispatch({ type: "dropHalf", who: "me" }); if (typeof m.text === "string" && m.text) setDropped((d) => [...d.slice(-2), { id: ++idRef.current, text: m.text.slice(0, 300), kind: m.reason === "cut" ? "repeat" : "echo" }]); }
           else if (m.type === "missed") {
             // Spoke while it was not my turn: the server does not keep it. Say so (the microphone is closed, so a phrase is safe).
-            setNotice(tr(uiLang, "missedNote"));
+            setWaitAlert(floorRef.current === "you_wait" || floorRef.current === "you" ? "you" : "them");
+            clearTimeout(waitAlertTimer.current);
+            waitAlertTimer.current = setTimeout(() => setWaitAlert(null), 6000);
             alertBeep();
           }
           else if (m.type === "saved") { setSaved(m.state === "saving" || m.state === "full" ? m.state : ""); if (Number(m.max) > 0) setSavedMax(Number(m.max)); }
@@ -1023,7 +1051,7 @@ export default function App() {
   const joinWithCode = () => {
     const c = cleanCode(codeInput);
     if (!myNameRef.current.trim()) { setNameDraft(""); setLangDraft(langsRef.current.source); setNameDialog(true); return; }
-    if (!validCode(c)) return setError("That code is not valid. Use 4 to 8 letters or numbers.");
+    if (!validCode(c)) return setError(t("errBadCode"));
     startRoom(c);
   };
   const copy = async (what, text) => {
@@ -1032,7 +1060,7 @@ export default function App() {
       setCopied(what);
       setTimeout(() => setCopied(null), 2000);
     } catch {
-      setError("Could not copy. Select the text and copy it by hand.");
+      setError(t("copyFailed"));
     }
   };
 
@@ -1249,6 +1277,28 @@ export default function App() {
   return (
     <main className={`app ${live ? "is-live" : ""}`}>
       <div className="turnbar" data-state={barState} data-lang={barLang || ""} aria-hidden="true" />
+      {!langChosen && (
+        <section className="welcome" role="dialog" aria-modal="true" aria-label="Choose your language">
+          <div className="welcome-card">
+            <span className="welcome-ico" aria-hidden="true">{ICONS.bubble}</span>
+            <h1>
+              <span lang="en">Which language do you speak?</span>
+              <span lang="hi">आप कौन सी भाषा बोलते हैं?</span>
+              <span lang="te">మీరు ఏ భాష మాట్లాడతారు?</span>
+            </h1>
+            <p className="welcome-sub"><span lang="en">Tap one.</span> <span lang="hi">एक पर टैप करें।</span> <span lang="te">ఒకటి తాకండి.</span></p>
+            <div className="welcome-list">
+              {[["en", "English", "Hello"], ["hi", "हिन्दी", "नमस्ते"], ["te", "తెలుగు", "నమస్కారం"]].map(([code, native, hello]) => (
+                <button key={code} type="button" className={`welcome-btn ${code === browserLang() ? "suggested" : ""}`} lang={code} onClick={() => chooseFirstLanguage(code)}>
+                  <span className="say" aria-hidden="true">{ICONS.bubble}</span>
+                  <strong>{native}</strong>
+                  <span className="hello">{hello}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
       <header className="top">
         <h1>{t("title")}</h1>
         <label className="uilang">
@@ -1289,8 +1339,15 @@ export default function App() {
             <button className="x" onClick={() => setPeerEvent(null)} aria-label={t("dismiss")} title={t("dismiss")}>×</button>
           </p>
         )}
+        {waitAlert && (
+          <p className="pop wait" role="alert">
+            <span className="ico" aria-hidden="true">{ICONS.pause}</span>
+            <span>{t(waitAlert === "you" ? "waitYou" : "waitThem", { name: peerWho })}</span>
+            <button className="x" onClick={() => setWaitAlert(null)} aria-label={t("dismiss")} title={t("dismiss")}>×</button>
+          </p>
+        )}
         {roomState?.problem === "same" && (
-          <p className="warn pop">You both speak {name(source)}. One of you needs to choose another language.</p>
+          <p className="warn pop">{t("warnSame", { lang: name(source) })}</p>
         )}
       {notice && (
         <p className="warn-note" role="status">
@@ -1414,31 +1471,45 @@ export default function App() {
       )}
       {live && saved && <p className="note kept" role="status" aria-live="polite">{saved === "full" ? t("keptFull", { s: savedMax }) : t(inRoom ? "keptSavingRoom" : "keptSavingSolo", { s: savedMax })}</p>}
       {inRoom && live && roomState?.partner && (() => {
+        // The icons and colours say it for people who see; this says it for screen readers, and the live words the other person is saying.
+        const muted = !micOn && (floor === "free" || floor === "you");
+        const key = muted ? "stMuted" : { you: "stYou", you_wait: "stYouWait", them: "stThem", them_wait: "stThemWait" }[floor] || "stFree";
+        return (
+          <>
+            <p className="sr-only" role="status" aria-live="assertive">{t(key, { name: peerWho })}</p>
+            {floor === "them" && caption && <p className="them-caption">{t("theySaying", { text: caption })}</p>}
+          </>
+        );
+      })()}
+      {inRoom && live && roomState?.partner && floor === "free" && micOn && (() => {
         const muted = !micOn && (floor === "free" || floor === "you");
         const key = muted ? "stMuted" : { you: "stYou", you_wait: "stYouWait", them: "stThem", them_wait: "stThemWait" }[floor] || "stFree";
         return (
           <div className={`turn-status ${muted ? "muted" : floor}`} role="status" aria-live="assertive" data-state={muted ? "muted" : floor}>
             <span className="ico" aria-hidden="true">{muted ? ICONS.micOff : STATE_ICON[floor] || ICONS.mic}</span>
             <div>
-              <strong>{t(key)}</strong>
+              <strong>{t(key, { name: peerWho })}</strong>
               {muted && <em className="caption-line">{t("mutedTip")}</em>}
               {floor === "them" && caption && <em className="caption-line">{t("theySaying", { text: caption })}</em>}
             </div>
           </div>
         );
       })()}
-      {inRoom && live && !roomState?.partner && (
-        <section className="invite-card" aria-label={t("inviteTitle")}>
-          <span className="ico" aria-hidden="true">{ICONS.person}</span>
+      {inRoom && live && !roomState?.partner && (() => {
+        const gone = everHad.current ? (roomState?.gone === "left" ? "left" : "lost") : null; // the other person was here and is not now
+        return (
+        <section className={`invite-card ${gone ? "gone" : ""}`} aria-label={t("inviteTitle")} role={gone ? "alert" : undefined}>
+          <span className="ico" aria-hidden="true">{gone ? (gone === "left" ? ICONS.leave : ICONS.wifiOff) : ICONS.person}</span>
           <div>
-            <strong>{createRef.current && room ? t("inviteTitle") : t("inviteWaiting")}</strong>
-            <p className="soft" aria-live="polite">{createRef.current && room ? t("inviteWaiting") : t("waitingPartner")}</p>
+            <strong>{gone ? t(gone === "left" ? "peerLeft" : "peerLostShort", { name: peerWho }) : createRef.current && room ? t("inviteTitle") : t("inviteWaiting")}</strong>
+            <p className="soft" aria-live="polite">{gone ? t("goneWait") : createRef.current && room ? t("inviteWaiting") : t("waitingPartner")}</p>
           </div>
         </section>
-      )}
+        );
+      })()}
       {inRoom && live && (
         <div className="langline" aria-label="Languages">
-          <span>{myName.trim() ? myWho : t("iSpeak")}: <b lang={source}>{nativeOf(source)}</b></span>
+          <button type="button" className="chg-lang" onClick={() => { const el = document.getElementById("settings-panel"); if (el) { el.open = true; el.scrollIntoView({ block: "nearest" }); } }} aria-label={t("changeLang")}>{myName.trim() ? myWho : t("iSpeak")}: <b lang={source}>{nativeOf(source)}</b><span className="ico" aria-hidden="true">{ICONS.edit}</span><em>{t("changeLang")}</em></button>
           <span>{peerName ? t("nameSpeaks", { name: peerName }) : t("theySpeak")}: <b lang={peerLang || undefined}>{peerLang ? nativeOf(peerLang) : t("waiting")}</b></span>
         </div>
       )}
@@ -1478,7 +1549,26 @@ export default function App() {
 
       {settingsBlock}
 
-      <section className="stage" aria-label="Conversation">
+      <section className={`stage ${inRoom && live ? "with-rail" : ""}`} aria-label="Conversation">
+        {inRoom && live && (() => {
+          const mutedNow = !micOn && (floor === "free" || floor === "you");
+          const active = mutedNow ? null : floor === "them" ? "them" : floor === "you_wait" || floor === "them_wait" ? "trans" : "you";
+          const items = [
+            ["you", mutedNow ? ICONS.micOff : ICONS.mic, t("railYou")],
+            ["trans", floor === "them_wait" ? ICONS.speaker : ICONS.swap, t("railTrans")],
+            ["them", initialOf(peerName) || ICONS.voice, t("railThem")],
+          ];
+          return (
+            <ol className="rail" aria-label={t("railLabel")}>
+              {items.map(([k, ic, label]) => (
+                <li key={k} className={`${k} ${active === k ? "on" : ""} ${k === "you" && floor === "free" ? "ready" : ""}`} aria-current={active === k ? "step" : undefined}>
+                  <span className="disc" aria-hidden="true">{ic}</span>
+                  <span className="rail-label">{label}</span>
+                </li>
+              ))}
+            </ol>
+          );
+        })()}
         {!inRoom && (
           <>
           {live && <ol className="phases" aria-live="polite">
@@ -1578,13 +1668,13 @@ export default function App() {
                 </p>
               )}
               {invite?.state === "open" && urlRoom() && (
-                <p className="warn" role="alert">This link has expired: that conversation has ended. Ask for a new link, or start your own below.</p>
+                <p className="warn" role="alert">{t("linkExpired")}</p>
               )}
               {invite?.state === "full" && (
-                <p className="warn" role="alert">This conversation already has two people. Start a new one below.</p>
+                <p className="warn" role="alert">{t("linkFull")}</p>
               )}
               {invite?.state === "invalid" && urlRoom() && (
-                <p className="warn" role="alert">This link is not valid. Check it or start a new conversation.</p>
+                <p className="warn" role="alert">{t("linkInvalid")}</p>
               )}
               <button
                 className="start"
@@ -1733,6 +1823,13 @@ export default function App() {
                 ))}
               </select>
             </label>
+            <label className="dlg-field">
+              <span className="picker-label">{t("patienceLabel")}</span>
+              <select value={speedDraft} onChange={(e) => setSpeedDraft(Number(e.target.value))} aria-label={t("patienceLabel")}>
+                {[0, 1, 2].map((level) => <option key={level} value={level}>{t(`patience${level}`)}</option>)}
+              </select>
+            </label>
+            <small className="soft">{t("speedHint")}</small>
             {invite?.state === "waiting" && invite.partner_lang === langDraft && <small className="need-note" role="status">{t("sameLangHint", { who: invite.partner_name || t("otherPerson"), lang: name(langDraft) })}</small>}
             <div className="leave-actions">
               <button type="button" className="stay" onClick={backToOneDevice}>{t("nameBack")}</button>
