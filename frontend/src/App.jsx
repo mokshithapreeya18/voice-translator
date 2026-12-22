@@ -77,6 +77,9 @@ const showCode = (c) => (c.length > 4 ? `${c.slice(0, 3)}-${c.slice(3)}` : c);
 const inviteLink = (code, from) =>
   `${window.location.origin}${window.location.pathname}?room=${code}${from ? `&from=${from}` : ""}`;
 // The language of the person's phone or computer, when it is one the app speaks: a Telugu phone starts on Telugu.
+// How long an alert stays: time to notice it (1.5 s) plus time to read it at a slow 2.5 words a second (about 150 words a minute,
+// slower than the average adult), a little longer for Hindi and Telugu. Never shorter than 4 s or longer than 9 s; the x closes it sooner.
+const readMs = (text, lang) => Math.round(Math.min(9000, Math.max(4000, (1500 + (String(text).trim().split(/\s+/).length / 2.5) * 1000) * (lang === "hi" || lang === "te" ? 1.3 : 1))));
 const browserLang = () => {
   try {
     for (const l of navigator.languages?.length ? navigator.languages : [navigator.language]) {
@@ -264,7 +267,7 @@ export default function App() {
     document.documentElement.classList.toggle("big-text", bigText);
     try { localStorage.setItem("bigText", bigText ? "1" : "0"); } catch { /* private mode */ }
   }, [bigText]);
-  useEffect(() => { if (!signalTip) return undefined; const id = setTimeout(() => setSignalTip(false), 3500); return () => clearTimeout(id); }, [signalTip]);
+  useEffect(() => { if (!signalTip) return undefined; const id = setTimeout(() => setSignalTip(false), 6000); return () => clearTimeout(id); }, [signalTip]);
   const [micLost, setMicLost] = useState(false); // the microphone itself stopped: headphones unplugged, another app took it
   const [mutedSpeech, setMutedSpeech] = useState(false); // like Zoom: "you are speaking, but your mic is muted"
   const [hintSeen, setHintSeen] = useState(() => { try { return localStorage.getItem("hintSeen") === "1"; } catch { return false; } });
@@ -724,7 +727,8 @@ export default function App() {
             // Spoke while it was not my turn: the server does not keep it. Say so (the microphone is closed, so a phrase is safe).
             setWaitAlert(modeRef.current !== "room" ? "play" : floorRef.current === "you_wait" || floorRef.current === "you" ? "you" : floorRef.current === "them_wait" ? "play" : "them");
             clearTimeout(waitAlertTimer.current);
-            waitAlertTimer.current = setTimeout(() => setWaitAlert(null), 6000);
+            const kind = modeRef.current !== "room" ? "waitPlay" : floorRef.current === "you_wait" || floorRef.current === "you" ? "waitYou" : floorRef.current === "them_wait" ? "waitPlay" : "waitThem";
+            waitAlertTimer.current = setTimeout(() => setWaitAlert(null), readMs(tr(uiLang, kind, { name: "" }), uiLang));
             alertBeep();
           }
           else if (m.type === "saved") { setSaved(m.state === "saving" || m.state === "full" ? m.state : ""); if (Number(m.max) > 0) setSavedMax(Number(m.max)); }
@@ -846,7 +850,10 @@ export default function App() {
   };
 
   const chatText = () =>
-    log.map((x) => `${nameOf(x.from)}: ${x.original}\n${nameOf(x.to)}: ${x.translated}`).join("\n\n");
+    log.map((x) => {
+      const who = inRoom ? (x.who === "me" ? (myName.trim() || "Me") : (peerName || "Other")) + " (" + nameOf(x.from) + ")" : nameOf(x.from);
+      return `${who}: ${x.original}\n${nameOf(x.to)}: ${x.translated}`;
+    }).join("\n\n");
 
   const micOnRef = useRef(true);
   micOnRef.current = micOn;
@@ -1018,9 +1025,9 @@ export default function App() {
   useEffect(() => { if (!live || holding || (floor !== "free" && floor !== "you")) setMutedSpeech(false); }, [live, holding, floor]);
   useEffect(() => {
     if (!mutedSpeech) return undefined;
-    const id = setTimeout(() => setMutedSpeech(false), 9000);
+    const id = setTimeout(() => setMutedSpeech(false), readMs(t("mutedSpeak"), uiLang));
     return () => clearTimeout(id);
-  }, [mutedSpeech]);
+  }, [mutedSpeech]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (micOn) setMutedSpeech(false); }, [micOn]);
   // One beep with each alert that appears on screen.
   useEffect(() => { if (error) alertBeep(); }, [error]); // call ended, connection lost, microphone refused, bad code...
@@ -1193,9 +1200,9 @@ export default function App() {
   }, [roomState?.partner, roomState?.gone, live, inRoom]);
   useEffect(() => {
     if (!peerEvent || (peerEvent.kind !== "joined" && peerEvent.kind !== "back")) return undefined;
-    const id = setTimeout(() => setPeerEvent(null), 6000);
+    const id = setTimeout(() => setPeerEvent(null), readMs(t(peerEvent.kind === "joined" ? "peerJoined" : "peerBack", { name: peerWho }), uiLang));
     return () => clearTimeout(id);
-  }, [peerEvent]);
+  }, [peerEvent]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The message that goes to the other person: the link and the code together. The code is shown on screen only to
   // whoever invited (and only behind "Show code"), like a meeting app that gives you "invitation" text to paste.
@@ -1301,13 +1308,13 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 23 Dec 2026, update BD (call-ended page always has a main button)</p>
+          <p className="build-stamp">Page version: 23 Dec 2026, update BE (copy conversation, alerts timed to reading speed)</p>
     </div>
   );
   const settingsBlock = live ? (
     <details className="more all-settings" id="settings-panel">
       <summary>{t("settings")}</summary>
-      {!inRoom && log.length > 0 && (
+      {log.length > 0 && (
         <button type="button" className="savechat" onClick={() => copy("chat", chatText())}>
           {copied === "chat" ? t("copied") : t("copyChat")}
         </button>
@@ -1393,6 +1400,7 @@ export default function App() {
           <p>{ended.who ? t("endedWith", { name: ended.who }) + " · " : ""}{t("endedFor", { time: `${Math.floor(ended.secs / 60)}:${String(ended.secs % 60).padStart(2, "0")}` })}</p>
           <div className="ended-actions">
             {ended.code ? <button type="button" className="go" onClick={() => startRoom(ended.code)}>{t("endedRejoin")}</button> : <button type="button" className="go" onClick={() => { setEnded(null); connect(); }}>{t("endedAgain")}</button>}
+            {log.length > 0 && <button type="button" className="stay" onClick={() => copy("chat", chatText())}>{copied === "chat" ? t("copied") : t("copyChat")}</button>}
             <button type="button" className="stay" onClick={() => setEnded(null)}>{t("endedDone")}</button>
           </div>
         </section>,
@@ -1654,6 +1662,11 @@ export default function App() {
           </>
         )}
 
+        {live && log.length > 0 && (
+          <button type="button" className="copy-chat" onClick={() => copy("chat", chatText())}>
+            {copied === "chat" ? t("copied") : t("copyChat")}
+          </button>
+        )}
         <div className="transcript" ref={listRef} role="log" aria-live="polite" aria-label="Transcript">
           {log.length === 0 && !interim ? (
             <div className="empty">
@@ -1728,7 +1741,7 @@ export default function App() {
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      {!live && <p className="build-stamp">Page version: 23 Dec 2026, update BD (call-ended page always has a main button)</p>}
+      {!live && <p className="build-stamp">Page version: 23 Dec 2026, update BE (copy conversation, alerts timed to reading speed)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (

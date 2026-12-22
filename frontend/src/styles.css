@@ -1563,3 +1563,8 @@ html.big-text { font-size: 118%; }
   .app:not(.is-live) { row-gap: 6px; }
 }
 .ended-why { margin: 0 0 4px; max-width: 320px; color: #ffb4a0; font-weight: 600; }
+/* v20: copy-conversation button above the transcript */
+.copy-chat { align-self: flex-end; margin: 0 0 6px; min-height: 36px; padding: 0 14px; font: inherit; font-size: .85rem; font-weight: 700; border-radius: 999px; cursor: pointer; background: rgba(255,255,255,.1); color: #fff; border: 1px solid rgba(255,255,255,.25); }
+.copy-chat:hover { background: rgba(255,255,255,.18); }
+.ended-actions .stay { order: 2; }
+.copy-chat { width: fit-content !important; max-width: max-content; margin: 0 14px 8px auto !important; justify-self: end; align-self: flex-end; min-height: 32px; flex: 0 0 auto; }

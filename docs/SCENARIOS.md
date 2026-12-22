@@ -638,3 +638,7 @@ A full visual redo, same features:
 - Before: when the call ended without the person pressing Leave (5 minutes of silence, safety limit, or a connection that could not be restored after 6 automatic tries), the page only showed a red error line.
 - Now: the same "Call ended" card appears, with the reason, **Rejoin** (two devices) or **Start again** (one device), and **Back to main page**.
 - A dropped connection is first retried automatically (up to 6 times, waiting a little longer each time, and at once when the network comes back). The sentence being said is kept and sent again. The other person sees "X lost connection" and can carry on waiting.
+
+## Update BE (23 Dec 2026): copy the conversation, alerts stay longer
+- A small "Copy the conversation" button sits above the call bar whenever there is something said (one device and two devices). In two devices each line starts with the speaker's name and language. The same button is on the "Call ended" card and in More.
+- Alerts stay on screen as long as it takes to notice and read them: 1.5 s plus 2.5 words per second (a slow reading speed, about 150 words a minute), 30% longer in Hindi and Telugu, never under 4 s or over 9 s. Examples: "Ravi joined." 4 s; "You are speaking, but your mic is muted." 4.7 s; "Not heard. Your last sentence is still being translated. Wait, then say it again." 7.1 s. The x closes any alert sooner. These are reasoned values, not user-tested ones.
