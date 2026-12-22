@@ -1525,3 +1525,40 @@ html.big-text { font-size: 118%; }
 .app:not(.is-live) .controls .invite { background: #1b1f52; }
 .app:not(.is-live) .controls .warn { background: #3b2a10; }
 .app:not(.is-live) .controls { background: linear-gradient(180deg, rgba(13,16,48,0), #0d1030 22%); }
+/* v18: the start page on a big screen fits without scrolling */
+@media (min-width: 1000px) {
+  .app:not(.is-live) .transcript { min-height: 0 !important; height: auto !important; max-height: none; flex: none; }
+  .app:not(.is-live) > .stage { min-height: 0; }
+  .app:not(.is-live) > .controls { position: static; margin-top: 8px; padding-bottom: 0; background: none; border: 0; }
+  .app:not(.is-live) .privacy { margin-top: 6px; padding-top: 0; }
+}
+@media (min-width: 1000px) {
+  .app:not(.is-live) > .stage { display: none; }
+  .app:not(.is-live) { row-gap: 10px; }
+}
+/* v19: desktop start page: a live example instead of big greeting words */
+.showcase { display: none; }
+@media (min-width: 1000px) {
+  .app:not(.is-live) > .hero { display: none; }
+  .app:not(.is-live) > .showcase { display: block; position: absolute; left: clamp(24px, 5vw, 72px); top: 50%; transform: translateY(-50%); width: min(560px, 42vw); }
+  .showcase h2 { margin: 0 0 10px; font-size: clamp(2rem, 3.2vw, 3rem); line-height: 1.12; letter-spacing: -.02em; color: #fff; max-width: 14em; }
+  .showcase .show-sub { margin: 0 0 28px; font-size: 1.1rem; color: #b9bee6; max-width: 30em; }
+  .show-chat { display: grid; gap: 12px; padding: 22px; border-radius: 26px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); }
+  .sbub { display: grid; gap: 2px; max-width: 82%; padding: 10px 14px 12px; border-radius: 18px; }
+  .sbub small { font-size: .72rem; font-weight: 700; opacity: .8; }
+  .sbub span { font-size: .95rem; opacity: .9; margin-bottom: 4px; }
+  .sbub strong { font-size: 1.15rem; }
+  .sbub.me { margin-left: auto; background: linear-gradient(135deg, #6a6bff, #8f6bff); color: #fff; border-bottom-right-radius: 6px; }
+  .sbub.peer { margin-right: auto; background: #fff; color: #15182e; border-bottom-left-radius: 6px; }
+  .sbub.peer small { color: #e8501f; }
+}
+@media (min-width: 1000px) {
+  .app:not(.is-live) > .showcase { grid-column: 1 / -1 !important; grid-row: 1 / -1; left: 0; width: min(560px, 40vw); }
+}
+@media (min-width: 1000px) {
+  .app:not(.is-live) > .showcase { grid-column: auto !important; grid-row: auto; left: clamp(24px, 4vw, 64px); }
+}
+@media (min-width: 1000px) and (max-height: 780px) {
+  .app:not(.is-live) .engine-line, .app:not(.is-live) .mode-note, .app:not(.is-live) .engine-lock { display: none; }
+  .app:not(.is-live) { row-gap: 6px; }
+}

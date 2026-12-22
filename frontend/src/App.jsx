@@ -1298,7 +1298,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 23 Dec 2026, update AW (alerts in the middle, desktop call design, readable notices)</p>
+          <p className="build-stamp">Page version: 23 Dec 2026, update AZ (desktop start page with a live example)</p>
     </div>
   );
   const settingsBlock = live ? (
@@ -1324,7 +1324,7 @@ export default function App() {
   return (
     <main className={`app ${live ? "is-live" : ""} ${live && !inRoom ? "solo-live" : ""}`}>
       <div className="turnbar" data-state={barState} data-lang={barLang || ""} aria-hidden="true" />
-      {!langChosen && (
+      {!langChosen && createPortal(
         <section className="welcome" role="dialog" aria-modal="true" aria-label="Choose your language">
           <div className="welcome-card">
             <span className="welcome-ico" aria-hidden="true">{ICONS.bubble}</span>
@@ -1344,7 +1344,8 @@ export default function App() {
               ))}
             </div>
           </div>
-        </section>
+        </section>,
+        document.body
       )}
       <header className="top">
         <h1>{t("title")}</h1>
@@ -1455,6 +1456,17 @@ export default function App() {
           <span lang="en" data-lang="en">Hello</span>
           <span lang="te" data-lang="te">నమస్కారం</span>
         </p>
+      )}
+      {!live && (
+        <aside className="showcase" aria-hidden="true">
+          <h2>{t("showTitle")}</h2>
+          <p className="show-sub">{t("showSub")}</p>
+          <div className="show-chat">
+            <div className="sbub me"><small>English</small><span>Where is the nearest pharmacy?</span><small>हिन्दी</small><strong>सबसे नज़दीकी दवा की दुकान कहाँ है?</strong></div>
+            <div className="sbub peer"><small>हिन्दी</small><span>सीधे जाइए, फिर दाएँ मुड़िए।</span><small>English</small><strong>Go straight, then turn right.</strong></div>
+            <div className="sbub me"><small>English</small><span>How far is it from here?</span><small>हिन्दी</small><strong>यहाँ से यह कितनी दूर है?</strong></div>
+          </div>
+        </aside>
       )}
 
       {!live && (
@@ -1712,7 +1724,7 @@ export default function App() {
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      {!live && <p className="build-stamp">Page version: 23 Dec 2026, update AW (alerts in the middle, desktop call design, readable notices)</p>}
+      {!live && <p className="build-stamp">Page version: 23 Dec 2026, update AZ (desktop start page with a live example)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (
@@ -1883,7 +1895,7 @@ export default function App() {
         </div>
       </footer>
 
-      {confirmLeave && (
+      {confirmLeave && createPortal(
         <div className="leave-backdrop" onClick={() => setConfirmLeave(false)}>
           <div className="leave-dialog" role="alertdialog" aria-modal="true" aria-labelledby="leave-title" onClick={(e) => e.stopPropagation()}>
             <strong id="leave-title">{t("leaveTitle")}</strong>
@@ -1893,9 +1905,10 @@ export default function App() {
               <button type="button" className="go" onClick={() => { setConfirmLeave(false); endCall(); }}>{t("cbLeave")}</button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
-      {inRoom && live && !roomState?.partner && everHad.current && !goneSeen && !confirmLeave && (
+      {inRoom && live && !roomState?.partner && everHad.current && !goneSeen && !confirmLeave && createPortal(
         <div className="leave-backdrop">
           <div className="leave-dialog gone-dialog" role="alertdialog" aria-modal="true" aria-labelledby="gone-title">
             <span className="gone-ico" aria-hidden="true">{roomState?.gone === "left" ? ICONS.leave : ICONS.wifiOff}</span>
@@ -1906,9 +1919,10 @@ export default function App() {
               <button type="button" className="go" onClick={endCall}>{t("goneEnd")}</button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
-      {inviteSheet && (
+      {inviteSheet && createPortal(
         <div className="leave-backdrop" onClick={() => setInviteSheet(false)}>
           <div className="leave-dialog invite-sheet" role="dialog" aria-modal="true" aria-labelledby="invite-sheet-title" onClick={(e) => e.stopPropagation()}
             onKeyDown={(e) => { if (e.key === "Escape") setInviteSheet(false); }}>
@@ -1922,9 +1936,10 @@ export default function App() {
             <p className="sheet-note" role="status" aria-live="polite">{sheetNote}</p>
             <button type="button" className="sheet-close" onClick={() => setInviteSheet(false)}>{t("closeSheet")}</button>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
-      {nameDialog && (
+      {nameDialog && createPortal(
         <div className="leave-backdrop">
           <form className="leave-dialog name-dialog" role="dialog" aria-modal="true" aria-labelledby="name-title" onClick={(e) => e.stopPropagation()}
             onSubmit={(e) => { e.preventDefault(); saveNameDialog(); }}
@@ -1965,7 +1980,8 @@ export default function App() {
               <button type="submit" className="go" disabled={!nameDraft.trim() || (invite?.state === "waiting" && invite.partner_lang === langDraft)}>{t("nameContinue")}</button>
             </div>
           </form>
-        </div>
+        </div>,
+        document.body
       )}
       <audio ref={audioRef} autoPlay onPause={onVoicePaused} />
     </main>

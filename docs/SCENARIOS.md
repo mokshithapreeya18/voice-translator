@@ -613,3 +613,12 @@ A full visual redo, same features:
 - Fixed: the "X is waiting for you" note and the same-language warning on the start page were white on white (phone). They are now solid dark and amber boxes.
 - Tablets and desktops: alerts (toasts, "you are speaking but your mic is muted", weak connection) appear in the middle of the screen, larger, with a dim backdrop for the mic alert.
 - Desktop call: narrower, centred conversation (940 px), bigger name tiles with larger avatars, speech bubbles no longer pinned to the far edges.
+
+## 23 Dec 2026, update AY: pop-ups centred, no scroll on the desktop start page
+- All pop-up windows (language, name, share, leave, call ended) are drawn directly on the page body, so they are centred on the whole window and dim the whole page. Before, on wide screens, they were squeezed into the right-hand column.
+- Desktop start page: the empty "How it works" box is hidden on big screens, so the page fits without scrolling at normal window heights.
+
+## Update AZ (23 Dec 2026): desktop start page with a live example
+- Problem: on wide screens the start page was a form on the right and empty space on the left.
+- Fix: from 1000 px wide, the left side shows the headline "Speak your language. Be heard in theirs." plus a sample conversation (English and Hindi). It is decoration only (`aria-hidden`), shows no real data, and is hidden on phones and tablets.
+- Checked: no scroll on the desktop start page at 1912x900, 1280x720, 1280x680 and 1100x760; phone layout unchanged.
