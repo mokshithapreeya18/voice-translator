@@ -589,3 +589,11 @@ A full visual redo, same features:
 - Escape now closes the Settings window during a call and the name window (same as "Use one device").
 - Speech-to-speech on one device: the two language boxes no longer leave a gap where the swap arrow used to be.
 - Phone start page: the privacy line and version stamp are no longer hidden behind the Start button.
+
+## 23 Dec 2026, update AR: name box, call ended page, muted listener
+- Fixed: text typed in the name window was white on a white box (invisible). Light pop-up windows now force dark text in their boxes.
+- "Call ended" page redesigned: icon, large title, who and how long, Rejoin (when possible) and Back to main page.
+- Muted-speech listener: if the copy of the call microphone turns out to be silent for 2 seconds, it switches to a separate microphone stream.
+
+## 23 Dec 2026, update AS: muted-mic alert back to the method that worked
+- The alert worked in earlier versions (it opened its own microphone stream). A later change made it listen through a copy of the call's microphone track, which can be silent on some devices, so the alert never fired. Restored the earlier method, unchanged.

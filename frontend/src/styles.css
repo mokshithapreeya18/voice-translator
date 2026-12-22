@@ -1475,3 +1475,19 @@ html.big-text { font-size: 118%; }
 .sides.solo, .solo-live > .sides.solo { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
 .app:not(.is-live) > .build-stamp { margin-bottom: 92px; }
 @media (min-width: 700px) { .app:not(.is-live) > .build-stamp { margin-bottom: 8px; } }
+/* v16: light windows keep dark, visible text in their boxes (the night theme made it white on white) */
+.name-dialog input, .invite-sheet input, .leave-dialog input, .all-settings[open] input,
+.name-dialog select, .invite-sheet select, .leave-dialog select, .all-settings[open] select {
+  color: #15182e !important; -webkit-text-fill-color: #15182e; caret-color: #4a4fe8; background-color: #fff !important; border: 1px solid #cfd3ea;
+}
+.name-dialog input::placeholder, .invite-sheet input::placeholder { color: #7a7f9c; -webkit-text-fill-color: #7a7f9c; opacity: 1; }
+.name-dialog input:focus { border-color: #5b5cff; outline: 3px solid rgba(91,92,255,.25); }
+/* v16: call ended page */
+.ended-card { gap: 4px; }
+.ended-ico { display: grid; place-items: center; width: 72px; height: 72px; margin-bottom: 14px; border-radius: 50%; background: rgba(255,90,90,.16); color: #ff8a8a; border: 1px solid rgba(255,138,138,.35); }
+.ended-ico svg { width: 32px; height: 32px; }
+.ended-card strong { font-size: 2rem; letter-spacing: -.01em; }
+.ended-card p { max-width: 420px; text-align: center; color: #b9bee6; }
+.ended-actions { width: min(360px, 100%); gap: 12px; }
+.ended-actions button { min-height: 56px; border-radius: 16px; font-size: 1.05rem; }
+.ended-actions .go { box-shadow: 0 10px 26px rgba(106,107,255,.35); }

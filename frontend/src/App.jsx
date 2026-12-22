@@ -968,49 +968,35 @@ export default function App() {
   const [rearm, setRearm] = useState(0); // the detector stops after it fires; this starts it again once the pause is over
   useEffect(() => {
     const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-    // Best way: listen through a COPY of the call's own microphone track. A copy has its own on/off switch, so it hears while the
-    // call's track is muted, and it needs no second microphone (which some laptops refuse, and iPhones dislike).
-    let base;
-    try { base = clientRef.current?.tracks?.()?.local?.audio || null; } catch { base = null; }
-    const canCopy = !!base && base.readyState === "live" && typeof base.clone === "function";
-    if (!live || micOn || holding || (ios && !canCopy) || (floor !== "free" && floor !== "you") || Date.now() < mutedHintAt.current) return undefined;
+    if (!live || micOn || holding || ios || (floor !== "free" && floor !== "you") || Date.now() < mutedHintAt.current) return undefined;
     let stopped = false, stream = null, ctx = null, timer = null;
     (async () => {
       try {
-        if (canCopy) {
-          const copy = base.clone();
-          copy.enabled = true; // the copy listens even though the call's own track is switched off
-          stream = new MediaStream([copy]);
-        } else {
-          stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-        }
+        stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false } });
         if (stopped) { stream.getTracks().forEach((tk) => tk.stop()); return; }
         ctx = new (window.AudioContext || window.webkitAudioContext)();
-        try { await ctx.resume(); } catch { /* a browser that starts it paused: it will start on the next tap */ }
+        try { await ctx.resume(); } catch { /* starts on the next tap */ }
         const an = ctx.createAnalyser();
         an.fftSize = 1024;
         ctx.createMediaStreamSource(stream).connect(an);
         const buf = new Float32Array(an.fftSize);
-        // Quiet laptop microphones give small numbers, so the limit is not fixed: it is a few times the room's own quiet level,
-        // measured in the first second (people are usually silent when they mute).
-        let noise = 0.004, loud = 0, ticks = 0, base = 0; // `loud` builds up while there is sound and drains slowly in the gaps
+        let noise = 0.01, loud = 0; // `loud` builds up while there is sound and drains slowly in the gaps between words
         timer = setInterval(() => {
           an.getFloatTimeDomainData(buf);
           let sum = 0;
           for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
           const rms = Math.sqrt(sum / buf.length);
-          if (ticks < 8) { ticks++; base += rms / 8; if (ticks === 8) noise = Math.min(0.012, Math.max(0.002, base)); return; }
-          const limit = Math.max(0.01, noise * 3.5);
-          if (rms < limit) noise = noise * 0.95 + rms * 0.05; // keeps learning the room's quiet level
+          const limit = Math.max(0.03, noise * 4);
+          if (rms < limit) noise = noise * 0.95 + rms * 0.05; // learns the room's quiet level
           loud = rms > limit ? loud + 100 : Math.max(0, loud - 40);
-          if (loud >= 300) { // speech (words with small gaps), not a cough or a door
-            mutedHintAt.current = Date.now() + 8000; // again after 8 seconds if they keep talking
+          if (loud >= 700) { // speech (words with small gaps), not a cough or a door
+            mutedHintAt.current = Date.now() + 20000; // not again for 20 seconds
             setMutedSpeech(true);
-            setTimeout(() => setRearm((n) => n + 1), 8500);
+            setTimeout(() => setRearm((n) => n + 1), 20500);
             clearInterval(timer);
           }
         }, 100);
-      } catch (e) { console.warn("Could not listen for speech while muted:", e?.name || e); }
+      } catch { /* no second microphone stream: the muted status still tells the person */ }
     })();
     return () => {
       stopped = true;
@@ -1022,7 +1008,7 @@ export default function App() {
   useEffect(() => { if (!live || holding || (floor !== "free" && floor !== "you")) setMutedSpeech(false); }, [live, holding, floor]);
   useEffect(() => {
     if (!mutedSpeech) return undefined;
-    const id = setTimeout(() => setMutedSpeech(false), 7000);
+    const id = setTimeout(() => setMutedSpeech(false), 9000);
     return () => clearTimeout(id);
   }, [mutedSpeech]);
   useEffect(() => { if (micOn) setMutedSpeech(false); }, [micOn]);
@@ -1305,7 +1291,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 23 Dec 2026, update AQ (Escape key, start page footer, pickers grid)</p>
+          <p className="build-stamp">Page version: 23 Dec 2026, update AS (muted-mic alert back to the earlier working method)</p>
     </div>
   );
   const settingsBlock = live ? (
@@ -1390,6 +1376,7 @@ export default function App() {
 
       {ended && !live && !busy && (
         <section className="ended-card" role="status" aria-live="polite">
+          <span className="ended-ico" aria-hidden="true">{ICONS.hangup}</span>
           <strong>{t("endedTitle")}</strong>
           <p>{ended.who ? t("endedWith", { name: ended.who }) + " · " : ""}{t("endedFor", { time: `${Math.floor(ended.secs / 60)}:${String(ended.secs % 60).padStart(2, "0")}` })}</p>
           <div className="ended-actions">
@@ -1717,7 +1704,7 @@ export default function App() {
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      {!live && <p className="build-stamp">Page version: 23 Dec 2026, update AQ (Escape key, start page footer, pickers grid)</p>}
+      {!live && <p className="build-stamp">Page version: 23 Dec 2026, update AS (muted-mic alert back to the earlier working method)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (
