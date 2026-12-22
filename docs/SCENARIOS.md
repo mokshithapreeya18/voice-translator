@@ -597,3 +597,10 @@ A full visual redo, same features:
 
 ## 23 Dec 2026, update AS: muted-mic alert back to the method that worked
 - The alert worked in earlier versions (it opened its own microphone stream). A later change made it listen through a copy of the call's microphone track, which can be silent on some devices, so the alert never fired. Restored the earlier method, unchanged.
+
+## 23 Dec 2026, update AT: ended page on top, muted alert on phones
+- "Call ended" page is now drawn directly on the page body, so nothing in the layout (the two-column start page) can squeeze it into half the screen.
+- Muted-speech alert: adaptive sensitivity (phone microphones are quieter than laptops), automatic gain on the listening stream. iPhone: listens through a copy of the call microphone, because a second microphone stream can cut the call there.
+
+## 23 Dec 2026, update AU: name window
+- Removed the "Use one device" button (it was misleading). The window has one Continue button and a small close (x), which still returns to the One device tab.

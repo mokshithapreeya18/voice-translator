@@ -1491,3 +1491,7 @@ html.big-text { font-size: 118%; }
 .ended-actions { width: min(360px, 100%); gap: 12px; }
 .ended-actions button { min-height: 56px; border-radius: 16px; font-size: 1.05rem; }
 .ended-actions .go { box-shadow: 0 10px 26px rgba(106,107,255,.35); }
+.name-dialog { position: relative; }
+.name-dialog .dlg-x { position: absolute; top: 10px; right: 12px; width: 40px; height: 40px; border: 0; border-radius: 50%; background: #eef0fb; color: #15182e; font-size: 1.5rem; line-height: 1; cursor: pointer; }
+.name-dialog .leave-actions { display: grid; grid-template-columns: 1fr; }
+.name-dialog .leave-actions .go { width: 100%; }

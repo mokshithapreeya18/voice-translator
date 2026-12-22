@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { alertBeep, unlockAlert } from "./alert.js";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { PipecatClient } from "@pipecat-ai/client-js";
@@ -968,11 +969,15 @@ export default function App() {
   const [rearm, setRearm] = useState(0); // the detector stops after it fires; this starts it again once the pause is over
   useEffect(() => {
     const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-    if (!live || micOn || holding || ios || (floor !== "free" && floor !== "you") || Date.now() < mutedHintAt.current) return undefined;
+    let callTrack = null;
+    try { callTrack = clientRef.current?.tracks?.()?.local?.audio || null; } catch { callTrack = null; }
+    const copyOk = ios && !!callTrack && callTrack.readyState === "live" && typeof callTrack.clone === "function"; // iPhone: a 2nd microphone stream can cut the call, so listen through a copy
+    if (!live || micOn || holding || (ios && !copyOk) || (floor !== "free" && floor !== "you") || Date.now() < mutedHintAt.current) return undefined;
     let stopped = false, stream = null, ctx = null, timer = null;
     (async () => {
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false } });
+        if (copyOk) { const cp = callTrack.clone(); cp.enabled = true; stream = new MediaStream([cp]); }
+        else stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); // auto-gain: phone microphones are quiet
         if (stopped) { stream.getTracks().forEach((tk) => tk.stop()); return; }
         ctx = new (window.AudioContext || window.webkitAudioContext)();
         try { await ctx.resume(); } catch { /* starts on the next tap */ }
@@ -980,16 +985,17 @@ export default function App() {
         an.fftSize = 1024;
         ctx.createMediaStreamSource(stream).connect(an);
         const buf = new Float32Array(an.fftSize);
-        let noise = 0.01, loud = 0; // `loud` builds up while there is sound and drains slowly in the gaps between words
+        let noise = 0.01, loud = 0, ticks = 0, sumNoise = 0; // `loud` builds up while there is sound and drains slowly in the gaps between words
         timer = setInterval(() => {
           an.getFloatTimeDomainData(buf);
           let sum = 0;
           for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
           const rms = Math.sqrt(sum / buf.length);
-          const limit = Math.max(0.03, noise * 4);
+          if (ticks < 6) { ticks++; sumNoise += rms; if (ticks === 6) noise = Math.min(0.02, Math.max(0.003, sumNoise / 6)); return; } // the room's own quiet level, first 0.6 s
+          const limit = Math.max(0.012, noise * 3.5); // phones are quieter than laptops, so no fixed high limit
           if (rms < limit) noise = noise * 0.95 + rms * 0.05; // learns the room's quiet level
           loud = rms > limit ? loud + 100 : Math.max(0, loud - 40);
-          if (loud >= 700) { // speech (words with small gaps), not a cough or a door
+          if (loud >= 400) { // speech (words with small gaps), not a cough or a door
             mutedHintAt.current = Date.now() + 20000; // not again for 20 seconds
             setMutedSpeech(true);
             setTimeout(() => setRearm((n) => n + 1), 20500);
@@ -1291,7 +1297,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 23 Dec 2026, update AS (muted-mic alert back to the earlier working method)</p>
+          <p className="build-stamp">Page version: 23 Dec 2026, update AU (name window: no one-device button)</p>
     </div>
   );
   const settingsBlock = live ? (
@@ -1374,7 +1380,7 @@ export default function App() {
         })()}
       </header>
 
-      {ended && !live && !busy && (
+      {ended && !live && !busy && createPortal(
         <section className="ended-card" role="status" aria-live="polite">
           <span className="ended-ico" aria-hidden="true">{ICONS.hangup}</span>
           <strong>{t("endedTitle")}</strong>
@@ -1383,7 +1389,8 @@ export default function App() {
             {ended.code && ended.partner && <button type="button" className="go" onClick={() => startRoom(ended.code)}>{t("endedRejoin")}</button>}
             <button type="button" className="stay" onClick={() => setEnded(null)}>{t("endedDone")}</button>
           </div>
-        </section>
+        </section>,
+        document.body
       )}
       <div className="popups" aria-live="assertive">
         {inApp && (
@@ -1704,7 +1711,7 @@ export default function App() {
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      {!live && <p className="build-stamp">Page version: 23 Dec 2026, update AS (muted-mic alert back to the earlier working method)</p>}
+      {!live && <p className="build-stamp">Page version: 23 Dec 2026, update AU (name window: no one-device button)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (
@@ -1921,6 +1928,7 @@ export default function App() {
             onSubmit={(e) => { e.preventDefault(); saveNameDialog(); }}
             onKeyDown={(e) => { if (e.key === "Escape") backToOneDevice(); }}
             >
+            <button type="button" className="dlg-x" onClick={backToOneDevice} aria-label={t("closeSheet")} title={t("closeSheet")}>×</button>
             <strong id="name-title">{t("nameTitle")}</strong>
             <p>{t("nameAskBody")}</p>
             <span className="picker-label">{t("yourName")}</span>
@@ -1952,7 +1960,6 @@ export default function App() {
             {speedDraft === 2 && <small className="soft">{t("speedHint")}</small>}
             {invite?.state === "waiting" && invite.partner_lang === langDraft && <small className="need-note" role="status">{t("sameLangHint", { who: invite.partner_name || t("otherPerson"), lang: name(langDraft) })}</small>}
             <div className="leave-actions">
-              <button type="button" className="stay" onClick={backToOneDevice}>{t("nameBack")}</button>
               <button type="submit" className="go" disabled={!nameDraft.trim()}>{t("nameContinue")}</button>
             </div>
           </form>
