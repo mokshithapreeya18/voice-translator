@@ -212,12 +212,14 @@ export default function App() {
   const [nameDraft, setNameDraft] = useState("");
   const [langDraft, setLangDraft] = useState("en");
   const welcomed = useRef(false); // the window opens once per page load
+  const [inviteSheet, setInviteSheet] = useState(false); // the Share window: Copy link and Share invite
+  const [sheetNote, setSheetNote] = useState("");
   const [ended, setEnded] = useState(null); // after I leave: {secs, code, mode, who} for the "Call ended" card
   const callStart = useRef(0);
   useEffect(() => { // Two devices: ask name and language in a small window, like Zoom and Meet. Hosts once; people who open an invite link every time.
-    if (mode !== "room" || live || welcomed.current) return undefined;
-    if (!linkCode.current && myNameRef.current.trim()) return undefined; // a host is asked until a name exists; people with an invite link every time
-    const id = setTimeout(() => { welcomed.current = true; setNameDraft(myNameRef.current); setLangDraft(langsRef.current.source); setNameDialog(true); }, 120);
+    if (mode !== "room") { welcomed.current = false; return undefined; } // asked again each time Two devices is opened
+    if (live || welcomed.current) return undefined;
+    const id = setTimeout(() => { if (connRef.current === "connected") return; welcomed.current = true; setNameDraft(myNameRef.current); setLangDraft(langsRef.current.source); setNameDialog(true); }, 120);
     return () => clearTimeout(id);
   }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
   const closeNameDialog = () => setNameDialog(false);
@@ -417,6 +419,7 @@ export default function App() {
   connRef.current = conn;
   const busy = conn === "connecting";
   const live = conn === "connected";
+  useEffect(() => { if (live) setNameDialog(false); }, [live]); // a call that resumes by itself must not sit behind the setup window
 
   // A phone that goes to sleep stops the microphone, and a conversation has long silences: keep the screen on during a call.
   useEffect(() => {
@@ -1114,6 +1117,10 @@ export default function App() {
     const key = vars.name ? "inviteMsgNamed" : "inviteMsg"; // "Mokshitha invites you to…" when she has typed a name
     return uiLanguage === "en" ? tr("en", key, vars) : `${tr(uiLanguage, key, vars)}\n\n${tr("en", key, vars)}`;
   };
+  const openInvite = () => { setSheetNote(""); setInviteSheet(true); };
+  const copyLink = async () => {
+    try { await navigator.clipboard.writeText(inviteLink(room, source)); setSheetNote(t("linkCopied")); } catch { setSheetNote(t("copyFailed")); }
+  };
   const shareInvite = async () => {
     const text = inviteMessage();
     try {
@@ -1124,7 +1131,8 @@ export default function App() {
     } catch (e) {
       if (e && e.name === "AbortError") return;
     }
-    copy("invite", text);
+    // This browser has no share window (most laptops): copy the whole invite, and say so
+    try { await navigator.clipboard.writeText(text); setSheetNote(t("inviteCopied")); } catch { setSheetNote(t("copyFailed")); }
   };
 
   const basisNow = directOn ? "start" : "stop"; // delays measured two different ways are never mixed
@@ -1638,7 +1646,7 @@ export default function App() {
               </button>
               )}
               {inRoom && room && (
-                <button className="cb" onClick={shareInvite} title={t("tipShare")} aria-label={t("tipShare")}>
+                <button className="cb" onClick={openInvite} title={t("tipShare")} aria-label={t("tipShare")}>
                   <span className="disc">{ICONS.invite}</span>
                   <span className="cb-label">{copied === "invite" ? t("copied") : t("cbShare")}</span>
                 </button>
@@ -1679,6 +1687,22 @@ export default function App() {
               <button type="button" className="stay" autoFocus onClick={() => setConfirmLeave(false)}>{t("leaveStay")}</button>
               <button type="button" className="go" onClick={() => { setConfirmLeave(false); endCall(); }}>{t("cbLeave")}</button>
             </div>
+          </div>
+        </div>
+      )}
+      {inviteSheet && (
+        <div className="leave-backdrop" onClick={() => setInviteSheet(false)}>
+          <div className="leave-dialog invite-sheet" role="dialog" aria-modal="true" aria-labelledby="invite-sheet-title" onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => { if (e.key === "Escape") setInviteSheet(false); }}>
+            <strong id="invite-sheet-title">{t("inviteTitle")}</strong>
+            <p className="invite-code">{t("codeWord")}: <b>{showCode(room)}</b></p>
+            <p className="invite-link">{inviteLink(room, source)}</p>
+            <div className="leave-actions">
+              <button type="button" className="stay" onClick={copyLink}>{t("copyLink")}</button>
+              <button type="button" className="go" onClick={shareInvite}>{t("shareInvite")}</button>
+            </div>
+            <p className="sheet-note" role="status" aria-live="polite">{sheetNote}</p>
+            <button type="button" className="sheet-close" onClick={() => setInviteSheet(false)}>{t("closeSheet")}</button>
           </div>
         </div>
       )}

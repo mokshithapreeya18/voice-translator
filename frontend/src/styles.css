@@ -528,3 +528,12 @@ details.how > summary { cursor: pointer; color: var(--muted); min-height: 44px; 
 .dlg-field select { display: block; width: 100%; min-height: 48px; margin-top: 4px; padding: 10px 12px; font: inherit; font-size: 1rem; color: var(--ink); background: var(--sheet); border: 2px solid var(--rule); border-radius: 12px; }
 .name-dialog .picker-label { margin-top: 2px; }
 .name-dialog .go { background: var(--ink); border-color: var(--ink); color: #fff; }
+
+/* Share window: Copy link and Share invite, with a visible message after each */
+.invite-sheet .invite-code { margin: 2px 0; font-size: 1.1rem; }
+.invite-sheet .invite-link { margin: 0 0 14px; padding: 10px 12px; background: var(--paper); border: 1px solid var(--rule); border-radius: 10px; font-size: 0.9rem; overflow-wrap: anywhere; user-select: all; }
+.invite-sheet .sheet-note { min-height: 1.4em; margin: 10px 0 0; font-weight: 600; color: #1b7f3b; }
+.invite-sheet .sheet-close { display: block; width: 100%; min-height: 44px; margin-top: 8px; font: inherit; background: none; border: 0; color: var(--muted); cursor: pointer; }
+.invite-sheet .go { background: var(--ink); color: #fff; border-color: var(--ink); }
+.name-dialog .go { background: var(--ink); color: #fff; border-color: var(--ink); }
+.name-dialog .go[disabled] { opacity: 0.5; }
