@@ -7,13 +7,13 @@ in any direction. The code already knows 22 more languages (`languages.py`); the
 - **Two devices:** each person opens the page on their own phone or computer and joins the same code.
 - **One device, face to face:** put the phone between two people. Pick the two languages from the dropdowns. Each language has a **Tap to speak** button; whoever speaks next taps theirs, as on Google Translate's manual mode and Pocketalk.
 
-- **Live demo:** https://voice-translator-tau.vercel.app (the first load can take up to a minute while the free server wakes up)
+- **Live demo:** https://voice-translator-tau.vercel.app (runs on a free-trial server; if it does not answer, see docs/ORACLE.md)
 - [Real-world scenarios and limits](docs/SCENARIOS.md) · [Architecture and technology choices](docs/ARCHITECTURE.md) · [UI/UX notes](docs/UI_UX.md) · [Performance report](docs/PERFORMANCE.md) · [Roadmap](docs/ROADMAP.md)
 
 ## Try it in two minutes
 
-1. Open the live demo and wait for the page (the free server can need up to a minute to wake up). Allow the microphone.
-2. **One device:** choose the two languages (for example English and Hindi), press **Start interpreting** and put the phone between you. Tap the card of the person who speaks, speak, then pause: the translation is spoken and written. A translation is never cut off: what is said while the voice plays is kept and translated right after. After each translation the turn passes to the other card by itself; if the same person speaks again they tap their card. The app does not guess which language was spoken, and the screen stays awake during the call.
+1. Open the live demo. Allow the microphone when asked. Choose **Cascading** or **Speech-to-speech** at the top (see "How is this different?" on the page).
+2. **One device:** choose the two languages (for example English and Hindi), put the phone between you and tap the microphone on the card of whoever speaks first (that also starts the call; **Start interpreting** does the same), speak, then pause: the translation is spoken and written. A translation is never cut off: what is said while the voice plays is kept and translated right after. After each translation the turn passes to the other card by itself; if the same person speaks again they tap their card. The app does not guess which language was spoken, and the screen stays awake during the call.
 3. **Two devices:** choose **Two devices**, press **Start a conversation**, send the invite link to the other device and press **Join conversation** there. The first to speak has the turn; the other microphone is paused until the translation has played, and what they say meanwhile is kept and translated next.
 4. The page text follows the language you say you speak when it is English, Hindi or Telugu (other languages see English text).
 
@@ -32,7 +32,7 @@ Headphones are not needed. While a translation plays on a speaker, the microphon
 | Speech-to-speech option | **Speech-to-speech** engine (direct): Google's `gemini-4-live-translate` hears and speaks the translation in one model, while the person talks. Chosen on the page; the text transcript (original and translation) is shown in both engines. Falls back to Cascading by itself when it is not set up or its free allowance is used up (`direct.py`) |
 | Voice output, streamed | Cartesia Sonic (streaming). Edge TTS takes over automatically if Cartesia fails or its free credits run out |
 | Source and target language selectors, both directions, switch without restart | One device: two dropdowns (English, Hindi, Telugu for now) with a tap-to-speak button on each card; tapping a card sets the direction Two devices: you choose yours, the other person's is shown. Changes apply from the next sentence |
-| Interruptions | Nobody is cut off. The microphone is closed while a translation plays, and anything said meanwhile is kept (up to 60 seconds) and translated right after. A strict text check (4+ words matching the translation in order) sets aside only a true echo, and the page shows exactly what was set aside |
+| Interruptions | Nobody is cut off. The microphone is closed while a translation plays, and anything said out of turn is not kept: the person is told it was not heard and says it again (set `KEEP_SPEECH=1` on the server to bring back the old keep-and-translate-later behaviour). A strict text check (4+ words matching the translation in order) sets aside only a true echo, and the page shows exactly what was set aside |
 | UI | Selectors, microphone mute, connection status, live transcript (original and translated), listening / processing / speaking indicators |
 | Failure handling | Microphone blocked or missing, browser offline, server busy or unreachable, full, expired or invalid room, speech service limit, dropped connection: each shows a plain message |
 | Secrets | API keys only in environment variables |

@@ -9,6 +9,7 @@ the person chooses the target language themselves.
 Frames never leave the server: audio goes from one pipeline to the other inside this process.
 """
 import asyncio
+import os
 import re
 import difflib
 import time
@@ -69,6 +70,10 @@ NOISY_PAUSE = 15.0
 ECHO_MATCH = 0.85  # this share of the words being an in-order copy of the translation just played = the microphone heard its own speaker
 ECHO_WINDOW = 40.0  # seconds after a translation was played during which that check applies
 SAVE_MAX_SECS = 60.0  # most that is kept of what someone says while the other person has the floor
+# What someone says while it is not their turn (the other person has the floor, or a translation is playing) used to be
+# kept and translated afterwards. That loses the context: the answer arrives after the conversation has moved on. So by
+# default nothing is kept: it is not heard, and the person is told so. Set KEEP_SPEECH=1 to bring the old behaviour back.
+KEEP_SPEECH = os.getenv("KEEP_SPEECH", "0") == "1"
 PREROLL_FRAMES = 25  # the moments just before they were heard speaking, so the first word is not lost  # ...and cannot claim the floor for this long
 
 
@@ -289,6 +294,7 @@ class Seat:
     hold_until: float = 0.0  # safety: a stuck flag must never keep the microphone closed past this time
     detect_until: float = 0.0  # one device: until then the language of each sentence is detected (kept speech is replayed)
     room: str | None = None
+    bye: bool = False  # the person pressed End (or closed the page) on purpose, so a leave is not a dropped connection
     talking: bool = False  # the person is speaking right now
     speech_at: float = -1e9  # when the sound detector last heard speech from this microphone (quicker than `talking`)
     injector: Injector = field(default_factory=Injector)
@@ -331,6 +337,7 @@ class Hub:
         self.journal: dict[str, dict] = {}  # room -> {"n": last number, "items": [...], "until": None or the time it may be forgotten}
         self.recent: dict[tuple[str, str], float] = {}  # (room, tab id) -> until when that person may walk back into their room
         self.engines: dict[str, str] = {}  # room -> the engine the creator chose: every visitor must use the same one
+        self.exits: dict[str, str] = {}  # room -> how the last person went away: "left" (on purpose) or "lost" (connection)
         self.auto_available = False  # set by the app: can it tell from speech which language was spoken?
 
     def join(self, code: str, seat: Seat, create: bool = True, fallback: bool = False) -> None:
@@ -367,6 +374,8 @@ class Hub:
             self.engines[code] = seat.engine  # whoever creates the room decides (and a creator who comes back may change it)
         seat.floor_sent = None
         seat.rejoined = came_back
+        seat.bye = False
+        self.exits.pop(code, None)  # someone is here again: the note about who went away no longer applies
 
     def leave(self, seat: Seat) -> list[Seat]:
         """Removes the seat. Returns the seats that are left in its room (to be told)."""
@@ -376,6 +385,8 @@ class Hub:
         seats = self.rooms.get(code, [])
         if seat in seats:
             seats.remove(seat)
+            if code:
+                self.exits[code] = "left" if seat.bye else "lost"
         floor = self.floors.get(code)
         if floor:
             floor.release(seat)
@@ -383,6 +394,7 @@ class Hub:
             self.rooms.pop(code, None)
             self.floors.pop(code, None)
             self.engines.pop(code, None)
+            self.exits.pop(code, None)
             if code in self.journal:
                 self.journal[code]["until"] = self.clock() + REJOIN_SECS  # kept for a while: someone may come back
         seat.floor_sent = None
@@ -493,6 +505,7 @@ class Hub:
             "room": seat.room,
             "partner": other is not None,
             "partner_lang": other.lang if other else None,
+            "gone": self.exits.get(seat.room) if (seat.room and other is None) else None,
             "problem": self.blocked(seat),
             "hears": seat.hears,
             "heard": seat.heard,
@@ -1029,6 +1042,13 @@ class HalfDuplex(FrameProcessor):
         if seat.same_room:
             self._recent.clear()
             return
+        if not KEEP_SPEECH:
+            # Nothing is stored. The person is told once per stretch that they were not heard, so they can say it again.
+            if speech and not self._told:
+                self._told = True
+                logger.info("Speech while it was not this person's turn: not kept, the person is told")
+                await self._tell({"type": "missed"})
+            return
         if not speech:
             self._saving = False
             self._recent.append(frame)
@@ -1110,6 +1130,8 @@ class HalfDuplex(FrameProcessor):
             closed = "floor"  # the other person started in the meantime: keep waiting, keep saving
         if closed is None:
             self._closed = False
+            if not KEEP_SPEECH:
+                self._told = False  # a new stretch of closed microphone may tell the person again
             return frame
         if closed == "floor":
             await self._save(frame, now)
@@ -1158,6 +1180,8 @@ class HalfDuplex(FrameProcessor):
             elif keeps and self._saved:
                 await self._replay(frame)
                 return
+            elif not KEEP_SPEECH and self.seat.room is None:
+                self._told = False  # the translation has finished playing: the next out-of-turn speech tells the person again
         await self.push_frame(frame, direction)
 
 

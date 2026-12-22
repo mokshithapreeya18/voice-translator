@@ -115,7 +115,9 @@ milliseconds before being closed. Loud noise that the voice detector does not ca
 than about 4 s. One-device mode is not affected. Not covered: two devices in the same room (the microphones hear each
 other's speakers). Checked by offline tests (`tests/test_floor.py`), not yet by a timed live run.
 
-### What is said out of turn is kept
+### What is said out of turn (changed in update Y: it is NOT kept any more)
+> Since update Y nothing said out of turn is stored. Late answers lost their context, so the speaker is told once ("that was not heard, say it again") and the speech is dropped. The text below describes the old keep-and-replay mechanism, which is still in the code behind `KEEP_SPEECH=1` and is still covered by tests.
+
 While a person's microphone is closed because the other person has the floor, the server keeps what they say (up to 12
 seconds, only when the loudness check hears speech, plus a short pre-roll so the first word is not lost). When the floor
 is free the saved audio is played into the same pipeline a little faster than real time (two saved chunks for every live

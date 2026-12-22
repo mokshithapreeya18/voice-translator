@@ -24,6 +24,12 @@ from pipecat.processors.aggregators.llm_context import LLMContext  # noqa: E402
 
 import conversation as c  # noqa: E402
 
+@pytest.fixture
+def keep(monkeypatch):
+    """The old behaviour (KEEP_SPEECH=1): what is said out of turn is kept and translated afterwards."""
+    monkeypatch.setattr(c, "KEEP_SPEECH", True)
+
+
 LOUD = array.array("h", [9000, -9000] * 160).tobytes()  # 20 ms of loud sound
 QUIET = array.array("h", [20, -20] * 160).tobytes()
 
@@ -397,6 +403,7 @@ def test_what_a_visitor_with_a_code_would_find():
 
 
 # --- what is said out of turn is kept and translated afterwards ------------------------------------------------
+@pytest.mark.usefixtures("keep")
 def test_what_the_second_person_says_is_kept_and_played_in_once_the_floor_is_free():
     async def run():
         clock, hub, a, b = make_room()
@@ -427,6 +434,59 @@ def test_what_the_second_person_says_is_kept_and_played_in_once_the_floor_is_fre
     assert states == ["saving", "done"]
 
 
+def test_by_default_nothing_said_out_of_turn_is_kept_and_the_person_is_told_once():
+    async def run():
+        clock, hub, a, b = make_room()
+        told = []
+        b.notify = lambda m: _append(told, m)
+        ga, gb = gate_for(a, hub, clock), gate_for(b, hub, clock)
+        a.talking = True
+        await speak(ga, clock, 5)  # A has the floor
+        for _ in range(60):  # B talks over A for 1.2 s
+            await gb.process_frame(frame(), None)
+            await ga.process_frame(frame(), None)
+            clock.tick()
+        during = passed(gb)
+        kept = len(gb._saved)
+        clock.tick(10.0)  # A is done: the floor is free
+        before = len(gb.out)
+        for _ in range(150):  # B is quiet now
+            await gb.process_frame(frame(False), None)
+            clock.tick()
+        return told, during, kept, len(gb.out) - before
+
+    told, during, kept, after = asyncio.run(run())
+    assert during == 0  # nothing reached the pipeline while it was not their turn
+    assert kept == 0  # and nothing was stored for later
+    assert after == 150  # afterwards only live frames: no replay of old speech
+    assert [m for m in told if m.get("type") == "saved"] == []
+    assert len([m for m in told if m.get("type") == "missed"]) == 1  # told once, not on every frame
+
+
+def test_a_second_stretch_out_of_turn_tells_the_person_again():
+    async def run():
+        clock, hub, a, b = make_room()
+        told = []
+        b.notify = lambda m: _append(told, m)
+        ga, gb = gate_for(a, hub, clock), gate_for(b, hub, clock)
+        a.talking = True
+        for _ in range(2):
+            await speak(ga, clock, 5)
+            for _ in range(40):
+                await gb.process_frame(frame(), None)
+                await ga.process_frame(frame(), None)
+                clock.tick()
+            clock.tick(10.0)
+            for _ in range(20):
+                await gb.process_frame(frame(False), None)
+                clock.tick()
+        return told
+
+    told = asyncio.run(run())
+    assert len([m for m in told if m.get("type") == "missed"]) == 2
+
+
+@pytest.mark.usefixtures("keep")
 def test_the_first_person_can_not_be_cut_off_by_a_replay():
     async def run():
         clock, hub, a, b = make_room()
@@ -449,6 +509,7 @@ def test_the_first_person_can_not_be_cut_off_by_a_replay():
     assert ga.after == 0  # so A has to wait: the replay is not cut into by A
 
 
+@pytest.mark.usefixtures("keep")
 def test_only_so_much_is_kept_and_nothing_in_the_same_room(monkeypatch):
     monkeypatch.setattr(c, "SAVE_MAX_SECS", 12.0)  # the mechanism, with a small cap so the test stays short
     async def run():
@@ -618,6 +679,7 @@ def test_headphones_and_separate_places_do_not_close_the_microphone():
 
 
 # --- one device, two languages: nothing said is lost ----------------------------------------------------------
+@pytest.mark.usefixtures("keep")
 def test_one_device_pair_keeps_what_is_said_while_the_voice_plays_and_translates_it_after():
     async def run(pair):
         clock = Clock()
@@ -664,6 +726,7 @@ def test_one_device_pair_does_not_translate_its_own_voice_again():
 
 
 # --- one device, tap to speak: a translation is never cut off, and what is said meanwhile is kept -------------------
+@pytest.mark.usefixtures("keep")
 def test_tap_mode_keeps_what_is_said_while_a_translation_is_being_made_and_translates_it_after_the_turn_passes():
     async def run():
         clock = Clock()
@@ -795,6 +858,7 @@ async def _kept_share(amps, mode):
     return played / len(amps)
 
 
+@pytest.mark.usefixtures("keep")
 def test_speech_said_while_a_translation_plays_is_kept_for_loud_and_for_soft_talkers():
     import random
 
@@ -1138,3 +1202,28 @@ def test_each_person_is_told_which_engine_runs_for_whom():
     a.engine, b.engine = "direct", "standard"  # one chose speech-to-speech, the other cascading: each seat runs its own
     assert hub.state(a)["engine"] == "direct" and hub.state(a)["partner_engine"] == "standard"
     assert hub.state(b)["engine"] == "standard" and hub.state(b)["partner_engine"] == "direct"
+
+
+
+def test_tap_mode_by_default_drops_what_is_said_during_a_translation_and_tells_once_per_stretch():
+    async def run():
+        clock = Clock()
+        seat = c.Seat(lang="en", hears="hi", alternate=True)
+        told = []
+        seat.notify = lambda m: _append(told, m)
+        seat.tts_open = True
+        seat.hold_until = clock() + 10
+        gate = gate_for(seat, c.Hub(clock=clock), clock)
+        gate._clock = clock
+        await speak(gate, clock, frames=40)  # talked over the translation
+        first = len([m for m in told if m.get("type") == "missed"])
+        seat.tts_open, seat.pass_pending = False, False  # the translation finished
+        await speak(gate, clock, frames=60, loud=False)
+        seat.tts_open, seat.hold_until = True, clock() + 10  # the next translation plays, and they talk over it again
+        await speak(gate, clock, frames=40)
+        second = len([m for m in told if m.get("type") == "missed"])
+        return first, second, len(gate._saved)
+
+    first, second, stored = asyncio.run(run())
+    assert (first, second) == (1, 2)  # told once per stretch, and again for the next one
+    assert stored == 0  # nothing is stored

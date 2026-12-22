@@ -472,7 +472,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         auto=(body_mode == "solo") if direct else (provider in AUTO_PROVIDERS and body_mode == "pair"),
     )
     seat.provider = provider
-    logger.info("BACKEND VERSION: 21 Dec 2026, update W (the page now really sends the engine and languages to the server)")
+    logger.info("BACKEND VERSION: 21 Dec 2026, update Y (clear status, sounds, invite message, leave alerts)")
     seat.engine = "direct" if direct else "standard"
     seat.replay_rate = 1.25 if direct else 2.0  # the speech-to-speech model expects audio at about live speed
     seat.alternate = body_mode == "solo" and not direct  # one device, tap-to-speak: the turn passes to the other card after each translation
@@ -638,6 +638,9 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                 stt.force = wanted
                 logger.info(f"The next sentence is taken as {wanted}")
             return
+        if msg.type == "bye":
+            seat.bye = True  # End or a closed page: the other person is told "left", not "connection lost"
+            return
         if msg.type == "end-turn":
             # The person tapped Done: translate what they said so far, right now.
             if not direct and hasattr(dispatcher, "end_turn"):
@@ -697,7 +700,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         logger.info(
             f"LANGUAGES: speaks {seat.lang}, other {seat.hears} (auto={seat.auto}, headphones={seat.headphones}, room {seat.room})"
         )
-        if seat.room and seat.rejoined:
+        if seat.room and seat.rejoined and not data.get("fresh"):
             # Like a meeting app: whoever comes back is shown what was said while they were away.
             for missed in HUB.catch_up(seat, data.get("since")):
                 await notify(missed)

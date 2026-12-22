@@ -2,6 +2,7 @@ import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { PipecatClient } from "@pipecat-ai/client-js";
 import { SmallWebRTCTransport, WavMediaManager } from "@pipecat-ai/small-webrtc-transport";
 import { tr } from "./strings.js";
+import { cue, unlockSound, voiceFor } from "./cues.js";
 import { LANGUAGES, colorOf, isLive, nameOf, nativeOf } from "./languages.js";
 
 // Development only (npm run dev, ?media=wav): skips a browser-library download that the sandbox cannot reach.
@@ -46,12 +47,46 @@ const MIC = (
   </svg>
 );
 
+const icon = (d) => (<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="currentColor"><path d={d} /></svg>);
+// One shape per state, so the meaning never depends on colour or on being able to read.
+const ICONS = {
+  mic: icon("M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"),
+  micOff: icon("M19 11h-1.7c0 .74-.16 1.43-.43 2.05l1.23 1.23c.56-.98.9-2.09.9-3.28zm-4.02.17c0-.06.02-.11.02-.17V5a3 3 0 0 0-5.94-.6l5.92 5.92zM4.27 3L3 4.27l6.01 6.01V11a3 3 0 0 0 3 3c.22 0 .44-.03.65-.08l1.66 1.66c-.71.33-1.5.52-2.31.52a5 5 0 0 1-5-5H5a7 7 0 0 0 6 6.92V21h2v-3.08c.91-.13 1.77-.45 2.54-.9L19.73 21 21 19.73 4.27 3z"),
+  wait: icon("M6 2v6l4 4-4 4v6h12v-6l-4-4 4-4V2H6zm10 14.5V20H8v-3.5l4-4 4 4zM12 11.5l-4-4V4h8v3.5l-4 4z"),
+  ear: icon("M17 20c-.29 0-.56-.06-.76-.15-.71-.37-1.21-.88-1.71-2.38-.51-1.56-1.47-2.29-2.39-3-.79-.61-1.61-1.24-2.32-2.53C9.29 10.98 9 9.93 9 9c0-2.8 2.2-5 5-5s5 2.2 5 5h2c0-3.93-3.07-7-7-7S7 5.07 7 9c0 1.26.38 2.65 1.07 3.9.91 1.65 1.98 2.48 2.85 3.15.81.62 1.39 1.07 1.71 2.05.6 1.82 1.37 2.84 2.73 3.55.51.23 1.07.35 1.64.35 2.21 0 4-1.79 4-4h-2c0 1.1-.9 2-2 2zM7.64 2.64L6.22 1.22C4.23 3.21 3 5.96 3 9s1.23 5.79 3.22 7.78l1.41-1.41C6.01 13.74 5 11.49 5 9s1.01-4.74 2.64-6.36zM11.5 9a2.5 2.5 0 0 0 5 0 2.5 2.5 0 0 0-5 0z"),
+  speaker: icon("M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.23v2.06a7 7 0 0 1 0 13.42v2.06A9 9 0 0 0 14 3.23z"),
+  person: icon("M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"),
+  leave: icon("M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"),
+  wifiOff: icon("M23.64 7c-.45-.34-4.93-4-11.64-4-1.5 0-2.89.19-4.15.48L18.18 13.8 23.64 7zm-6.6 8.22L3.27 1.44 2 2.72l2.05 2.06C1.91 5.76.59 6.82.36 7l11.63 14.49.01.01.01-.01 3.9-4.86 3.32 3.32 1.27-1.27-3.46-3.46z"),
+  warn: icon("M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"),
+  globe: icon("M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zm6.93 6h-2.95a15.65 15.65 0 0 0-1.38-3.56A8.03 8.03 0 0 1 18.92 8zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.26 14C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2s.06 1.34.14 2H4.26zm.82 2h2.95c.32 1.25.78 2.45 1.38 3.56A7.987 7.987 0 0 1 5.08 16zm2.95-8H5.08a7.987 7.987 0 0 1 4.33-3.56A15.65 15.65 0 0 0 8.03 8zM12 19.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43-1.08 2.76-1.91 3.96zM14.34 14H9.66c-.09-.66-.16-1.32-.16-2s.07-1.35.16-2h4.68c.09.65.16 1.32.16 2s-.07 1.34-.16 2zm.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95a8.03 8.03 0 0 1-4.33 3.56zM16.36 14c.08-.66.14-1.32.14-2s-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2h-3.38z"),
+};
+const STATE_ICON = { free: ICONS.mic, you: ICONS.mic, you_wait: ICONS.wait, them: ICONS.ear, them_wait: ICONS.speaker };
+
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O or 1/I: easy to read out loud
 const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (n) => CODE_ALPHABET[n % CODE_ALPHABET.length]).join("");
 const cleanCode = (raw) => String(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
 const validCode = (c) => c.length >= 4 && c.length <= 8;
+// Shown in two groups ("K7P-4QX"), like a meeting code you read out loud. Typing it with or without the dash both work.
+const showCode = (c) => (c.length > 4 ? `${c.slice(0, 3)}-${c.slice(3)}` : c);
 const inviteLink = (code, from) =>
   `${window.location.origin}${window.location.pathname}?room=${code}${from ? `&from=${from}` : ""}`;
+// The language of the person's phone or computer, when it is one the app speaks: a Telugu phone starts on Telugu.
+const browserLang = () => {
+  try {
+    for (const l of navigator.languages?.length ? navigator.languages : [navigator.language]) {
+      const c = String(l || "").slice(0, 2).toLowerCase();
+      if (c === "en" || c === "hi" || c === "te") return c;
+    }
+  } catch { /* keep the default */ }
+  return "en";
+};
+const otherThan = (code) => (code === "en" ? "hi" : "en");
+// Browsers that cannot do a live call at all (an old one, or a page not served over https).
+const callUnsupported = () =>
+  typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia || typeof RTCPeerConnection === "undefined" || window.isSecureContext === false;
+// Apps that open links in their own small browser (Instagram, Facebook, LinkedIn...) often refuse the microphone.
+const inAppBrowser = () => /FBAN|FBAV|FB_IAB|Instagram|Snapchat|MicroMessenger|LinkedInApp|Line\/|Twitter|; wv\)/i.test(navigator.userAgent || "");
 const roomTarget = (source) => (source === "en" ? "hi" : "en"); // only the first guess; the server learns the real one when both join
 const urlFrom = () => {
   try { return new URLSearchParams(window.location.search).get("from") || ""; } catch { return ""; }
@@ -122,7 +157,7 @@ function turns(state, action) {
       if (i === state.length - 1 && i >= 0 && !state[i].translated) {
         return patch(i, { original: `${state[i].original} ${action.text}` });
       }
-      return [...state, { id: action.id, who: action.who, original: action.text, translated: "", from: action.lang, to: null, delay: null, engine: action.engine || "standard" }];
+      return [...state, { id: action.id, who: action.who, original: action.text, translated: "", from: action.lang, to: null, delay: null, engine: action.engine || "standard", at: Date.now() }];
     }
     case "translation": {
       const i = lastOf(action.who);
@@ -158,8 +193,8 @@ function median(values) {
 
 export default function App() {
   const [mode, setMode] = useState(() => (urlRoom() || urlWantsRoom() ? "room" : "solo"));
-  const [source, setSource] = useState("en");
-  const [target, setTarget] = useState("hi"); // one device: the right-hand card. Two devices: not used (the other person's language comes from the server)
+  const [source, setSource] = useState(browserLang);
+  const [target, setTarget] = useState(() => otherThan(browserLang())); // one device: the right-hand card. Two devices: not used (the other person's language comes from the server)
   const [patience, setPatience] = useState(() => {
     try { const v = localStorage.getItem("patience"); return v === "0" ? 0 : v === "2" ? 2 : v === "3" ? 3 : 1; } catch { return 1; }
   }); // how long to wait when the speaker pauses: 0 short, 1 normal, 2 long. People speak at very different speeds.
@@ -170,6 +205,7 @@ export default function App() {
   const [notice, setNotice] = useState(() =>
     import.meta.env.DEV && new URLSearchParams(window.location.search).get("notice") ? tr("en", "directFailed_limit") : ""
   ); // why the engine is not the one that was chosen
+  const [inApp, setInApp] = useState(inAppBrowser);
   const [side, setSide] = useState(0); // one device: which card is speaking now. 0 = left ("I speak"), 1 = right ("They speak")
   const [sameRoom, setSameRoom] = useState(false); // two devices in one room
   const [conn, setConn] = useState("idle");
@@ -192,7 +228,23 @@ export default function App() {
   const [soundBlocked, setSoundBlocked] = useState(false);
   const [floor, setFloor] = useState("free"); // two devices: free | you | them
   const [invite, setInvite] = useState(null); // what the server says about the code in the link: {state, partner_lang}
-  const [leftNote, setLeftNote] = useState(false);
+  const [peerEvent, setPeerEvent] = useState(null); // a popup about the other person: {kind: "joined" | "back" | "left" | "lost"}
+  const [uiLanguage, setUiLanguage] = useState(() => {
+    try { const v = localStorage.getItem("uiLanguage"); if (v === "en" || v === "hi" || v === "te") return v; } catch { /* private mode */ }
+    return browserLang();
+  }); // the language of the screen itself. It is not the language the person speaks: someone may speak Telugu and read English.
+  const [soundLevel, setSoundLevel] = useState(() => {
+    try { const v = localStorage.getItem("soundLevel"); if (v === "off" || v === "beeps" || v === "voice") return v; } catch { /* private mode */ }
+    return "voice"; // spoken cues on by default: people who cannot see or read the screen need them most
+  });
+  const [showDelays, setShowDelays] = useState(false);
+  const [, bumpVoices] = useState(0); // browsers load their speech voices late: draw again when they are ready
+  const [now, setNow] = useState(() => Date.now());
+  const freshRef = useRef(false);     // the next set-languages request starts a new conversation (nothing is replayed)
+  const prevPartner = useRef(false);
+  const everHad = useRef(false);      // the other person has been in this conversation
+  const silentNext = useRef(false);   // my own connection dropped and came back: the other person did not just "arrive"
+  const prevFloor = useRef("free");
   const [peerLink, setPeerLink] = useState("good"); // the other person's connection, as seen by the server
   const [savedMax, setSavedMax] = useState(30); // how many seconds the server keeps of what is said out of turn
   const [dropped, setDropped] = useState([]); // words the server set aside as an echo: shown so nothing is lost silently
@@ -229,10 +281,32 @@ export default function App() {
   const idRef = useRef(0);
 
   const inRoom = mode === "room";
-  uiLang = source;
+  uiLang = uiLanguage;
   const [server, setServer] = useState("waking"); // the free server sleeps when idle: wake it as soon as the page opens
   const endReason = useRef(""); // set when the server ends the call on purpose: "idle" (nobody spoke) or "max"
-  const t = (key, vars) => tr(source, key, vars);
+  const t = (key, vars) => tr(uiLanguage, key, vars);
+  const soundRef = useRef(soundLevel); soundRef.current = soundLevel;
+  const uiRef = useRef(uiLanguage); uiRef.current = uiLanguage;
+  // One cue: a tone, and (by the sound setting) the phrase in the screen language. `eventOnly` cues are also spoken at
+  // the "beeps" level, because they happen when nothing is being translated.
+  const pingRef = useRef(null);
+  pingRef.current = (kind, key, eventOnly = false, toneOnly = false) => cue(soundRef.current, kind, tr(uiRef.current, key), uiRef.current, eventOnly, toneOnly);
+  useEffect(() => { try { localStorage.setItem("uiLanguage", uiLanguage); } catch { /* private mode */ } }, [uiLanguage]);
+  useEffect(() => { try { localStorage.setItem("soundLevel", soundLevel); } catch { /* private mode */ } }, [soundLevel]);
+  useEffect(() => {
+    try {
+      const synth = window.speechSynthesis;
+      if (!synth) return undefined;
+      synth.getVoices();
+      const again = () => bumpVoices((n) => n + 1);
+      synth.addEventListener?.("voiceschanged", again);
+      return () => synth.removeEventListener?.("voiceschanged", again);
+    } catch { return undefined; }
+  }, []);
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 5000);
+    return () => clearInterval(id);
+  }, []);
   const [offline, setOffline] = useState(() => typeof navigator !== "undefined" && navigator.onLine === false);
   // A note about the engine is a heads-up, not a blocker: it goes away by itself. Errors stay until they are closed.
   useEffect(() => {
@@ -307,8 +381,15 @@ export default function App() {
     say("me", "en", "hi", "Where is the nearest pharmacy?", "सबसे नज़दीकी दवा की दुकान कहाँ है?", 1.9);
     say("peer", "hi", "en", "सीधे जाइए, फिर दाएँ मुड़िए।", "Go straight, then turn right.", 2.2);
     say("me", "en", "hi", "How far is it from here?", "यहाँ से यह कितनी दूर है?", 1.7);
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("floor")) setFloor(q.get("floor"));
+    if (q.get("alone")) setRoomState({ type: "room", partner: false });
+    if (q.get("host")) createRef.current = true;
+    if (q.get("pending")) dispatch({ type: "original", who: "peer", id: ++idRef.current, text: "हां, गलतियां नहीं हैं, है. मगर यह user interface जो भी है ना", lang: "hi", engine: "standard" });
+    if (q.get("peer")) setPeerEvent({ kind: q.get("peer") });
+    if (q.get("muted")) setMicOn(false);
   }, []);
-  useEffect(() => { document.documentElement.lang = source; document.title = tr(source, "title"); }, [source]);
+  useEffect(() => { document.documentElement.lang = uiLanguage; document.title = tr(uiLanguage, "title"); }, [uiLanguage]);
   const peerLang = roomState?.partner_lang || null;
   langsRef.current = { source, target, side, sameRoom, patience };
   modeRef.current = mode;
@@ -317,6 +398,25 @@ export default function App() {
   connRef.current = conn;
   const busy = conn === "connecting";
   const live = conn === "connected";
+
+  // A phone that goes to sleep stops the microphone, and a conversation has long silences: keep the screen on during a call.
+  useEffect(() => {
+    if (!live || !navigator.wakeLock) return undefined;
+    let lock = null;
+    let stopped = false;
+    const take = async () => {
+      try { lock = await navigator.wakeLock.request("screen"); } catch { /* not allowed (low battery, background): the call still works */ }
+    };
+    take();
+    const again = () => { if (document.visibilityState === "visible" && !stopped) take(); }; // the lock is dropped when the tab is hidden
+    document.addEventListener("visibilitychange", again);
+    return () => {
+      stopped = true;
+      document.removeEventListener("visibilitychange", again);
+      lock?.release?.().catch(() => {});
+    };
+  }, [live]);
+
   // What the server really runs (it falls back to Standard when Direct voice is not set up there).
   const directOn = (live ? roomState?.engine ?? engine : engine) === "direct";
   // A visitor (a link or a code) never chooses the engine: the person who created the room did.
@@ -342,7 +442,7 @@ export default function App() {
   const settings = (withRoom) => {
     const l = langsRef.current;
     if (modeRef.current === "room") {
-      return { source: l.source, patience: l.patience, headphones: false, same_room: l.sameRoom, client_id: TAB_ID, since: lastN.current, ...(withRoom ? { room: roomRef.current, create: createRef.current, ...(engineFailed.current ? { engine_failed: true } : {}) } : {}) };
+      return { source: l.source, patience: l.patience, headphones: false, same_room: l.sameRoom, client_id: TAB_ID, since: lastN.current, ...(freshRef.current ? { fresh: true } : {}), ...(withRoom ? { room: roomRef.current, create: createRef.current, ...(engineFailed.current ? { engine_failed: true } : {}) } : {}) };
     }
     const [from, to] = speakingPair(l);
     return { source: from, target: to, patience: l.patience, auto: false, headphones: false };
@@ -404,7 +504,19 @@ export default function App() {
 
   const connect = useCallback(async (isRetry = false) => {
     if (isRetry !== true) { retries.current = 0; setRetrying(0); resumeRef.current = null; lastN.current = 0; engineFailed.current = false; engineSwitched.current = false; }
+    if (isRetry !== true) {
+      // A new conversation starts clean: nothing from the last one stays on the screen or is replayed from the server.
+      unlockSound();
+      dispatch({ type: "clear" });
+      setDropped([]); setInterim(""); setCaption("");
+      freshRef.current = true; everHad.current = false; silentNext.current = false; prevPartner.current = false;
+      setPeerEvent(null);
+    }
     setError(null);
+    if (callUnsupported()) {
+      setError(tr(uiLang, "unsupported"));
+      return;
+    }
     setConn("connecting");
     endedByUser.current = false;
     noticed.current = false;
@@ -436,12 +548,14 @@ export default function App() {
           if (endReason.current) {
             wasLive.current = false;
             setError(tr(uiLang, endReason.current === "idle" ? "idleEnded" : "sessionEnded"));
+            pingRef.current?.("ended", "cueEnded", true);
             endReason.current = "";
             return;
           }
           if (retries.current < MAX_RETRIES) {
             retries.current += 1;
             setRetrying(retries.current);
+            if (retries.current === 1) pingRef.current?.("lost", "cueMyLost", true);
             clearTimeout(retryTimer.current);
             retryTimer.current = setTimeout(() => {
               if (navigator.onLine === false) return; // no network: the "online" event reconnects at once, no attempt is wasted
@@ -451,11 +565,13 @@ export default function App() {
           }
           setRetrying(0);
           setError(tr(uiLang, "connectionLost"));
+          pingRef.current?.("lost", "cueMyLost", true);
         },
         onBotReady: () => {
           setPhase("listening");
           // First message: languages, and the room when there is one. A refused room (full, bad code) ends the call.
           client.sendClientRequest("set-languages", settings(true), 10000).then(() => {
+            freshRef.current = false;
             retries.current = 0;
             setRetrying(0);
             continueUnfinished(client);
@@ -514,6 +630,11 @@ export default function App() {
             setDropped((d) => [...d.slice(-2), { id: ++idRef.current, text: "", kind: "peercut" }]);
           } else if (m.type === "peer_link") setPeerLink(m.state === "bad" ? "bad" : "good");
           else if (m.type === "dropped") { if (m.reason === "cut") dispatch({ type: "dropHalf", who: "me" }); if (typeof m.text === "string" && m.text) setDropped((d) => [...d.slice(-2), { id: ++idRef.current, text: m.text.slice(0, 300), kind: m.reason === "cut" ? "repeat" : "echo" }]); }
+          else if (m.type === "missed") {
+            // Spoke while it was not my turn: the server does not keep it. Say so (the microphone is closed, so a phrase is safe).
+            setNotice(tr(uiLang, "missedNote"));
+            pingRef.current?.("missed", "cueMissed", true);
+          }
           else if (m.type === "saved") { setSaved(m.state === "saving" || m.state === "full" ? m.state : ""); if (Number(m.max) > 0) setSavedMax(Number(m.max)); }
           else if (m.type === "caption") {
             setCaption(m.text);
@@ -593,6 +714,8 @@ export default function App() {
     clearTimeout(retryTimer.current);
     retries.current = 0;
     setRetrying(0);
+    // Tell the server this is on purpose, so the other person is told "left" and not "connection lost".
+    try { clientRef.current?.sendClientMessage("bye", {}); await new Promise((ok) => setTimeout(ok, 250)); } catch { /* ignore */ }
     try { await clientRef.current?.disconnect(); } catch { /* ignore */ }
     setConn("disconnected");
     cleanup();
@@ -697,7 +820,7 @@ export default function App() {
   }, [log, interim]);
 
   useEffect(() => {
-    const leave = () => clientRef.current?.disconnect();
+    const leave = () => { try { clientRef.current?.sendClientMessage("bye", {}); } catch { /* ignore */ } clientRef.current?.disconnect(); };
     window.addEventListener("pagehide", leave);
     return () => window.removeEventListener("pagehide", leave);
   }, []);
@@ -723,7 +846,8 @@ export default function App() {
         const theirs = info.partner_lang || urlFrom();
         if (info.state === "waiting" && theirs && presetFor.current !== wantedCode) {
           presetFor.current = wantedCode;
-          const mine = theirs === "en" ? "hi" : "en";
+          const own = browserLang();
+          const mine = own !== theirs ? own : otherThan(theirs);
           langsRef.current = { ...langsRef.current, source: mine };
           setSource(mine);
         }
@@ -733,25 +857,63 @@ export default function App() {
     return () => { ctl.abort(); clearTimeout(timer); };
   }, [wantedCode]);
 
-  // Tell the person when the other one leaves.
+  // Tell the person when the other one joins, leaves or drops, with a popup and a sound (they cannot hear the other person).
   useEffect(() => {
-    if (!live || !inRoom) { hadPartner.current = false; return; }
-    if (roomState?.partner) { hadPartner.current = true; setLeftNote(false); }
-    else if (hadPartner.current) { hadPartner.current = false; setLeftNote(true); }
+    if (!live || !inRoom) {
+      prevPartner.current = false;
+      if (inRoom && everHad.current) silentNext.current = true; // my own connection dropped: when it is back, nobody "arrived"
+      setPeerEvent(null); // a note about the other person means nothing once my own call is over
+      return;
+    }
+    const has = !!roomState?.partner;
+    if (has && !prevPartner.current) {
+      const first = !everHad.current;
+      everHad.current = true;
+      if (silentNext.current || (first && !createRef.current)) silentNext.current = false; // a joiner knows who they joined
+      else {
+        const kind = first ? "joined" : "back";
+        setPeerEvent({ kind });
+        pingRef.current?.(kind === "back" ? "back" : "joined", kind === "back" ? "peerBack" : "peerJoined");
+      }
+    } else if (!has && prevPartner.current) {
+      const kind = roomState?.gone === "left" ? "left" : "lost";
+      setPeerEvent({ kind });
+      pingRef.current?.(kind, kind === "left" ? "peerLeft" : "cuePeerLost", true);
+    }
+    prevPartner.current = has;
     setPeerLink("good"); // a new or returning partner: their connection starts fresh
-  }, [roomState?.partner, live, inRoom]);
+  }, [roomState?.partner, roomState?.gone, live, inRoom]);
+  useEffect(() => {
+    if (!peerEvent || (peerEvent.kind !== "joined" && peerEvent.kind !== "back")) return undefined;
+    const id = setTimeout(() => setPeerEvent(null), 6000);
+    return () => clearTimeout(id);
+  }, [peerEvent]);
+  // Who has the floor changed: a tone (and a phrase, if chosen) says it, because their voice is never heard here.
+  useEffect(() => {
+    if (!inRoom || !live || !roomState?.partner) { prevFloor.current = "free"; return; }
+    const was = prevFloor.current;
+    prevFloor.current = floor;
+    if (floor === "them" && was !== "them") pingRef.current?.("theySpeak", "cueTheySpeak");
+    else if (floor === "free" && (was === "them" || was === "them_wait")) pingRef.current?.("yourTurn", "cueYourTurn");
+  }, [floor, inRoom, live, roomState?.partner]);
 
-  const share = async () => {
-    const url = inviteLink(room, source);
+  // The message that goes to the other person: the link and the code together. The code is shown on screen only to
+  // whoever invited (and only behind "Show code"), like a meeting app that gives you "invitation" text to paste.
+  const inviteMessage = () => {
+    const vars = { link: inviteLink(room, source), code: showCode(room) };
+    return uiLanguage === "en" ? tr("en", "inviteMsg", vars) : `${tr(uiLanguage, "inviteMsg", vars)}\n\n${tr("en", "inviteMsg", vars)}`;
+  };
+  const shareInvite = async () => {
+    const text = inviteMessage();
     try {
       if (navigator.share) {
-        await navigator.share({ title: "Voice Interpreter", text: "Join my translated conversation:", url });
+        await navigator.share({ title: "Voice Interpreter", text });
         return;
       }
     } catch (e) {
       if (e && e.name === "AbortError") return;
     }
-    copy("link", url);
+    copy("invite", text);
   };
 
   const basisNow = directOn ? "start" : "stop"; // delays measured two different ways are never mixed
@@ -783,11 +945,134 @@ export default function App() {
       ? floor === "them" || floor === "them_wait" ? peerLang : floor === "you" || floor === "you_wait" ? source : ""
       : phase === "speaking" ? hearing : speaking;
 
+
+  // Settings. Before a call they are all in sight (the person is choosing). During a call they fold into one line, so the
+  // conversation gets the screen: nobody needs the wait time or the engine details while they are talking.
+  const patienceGroup = (
+    <div className="patience" role="radiogroup" aria-label={t("patienceLabel")}>
+      <span>{t("patienceLabel")}</span>
+      {(directOn ? [0, 1, 2] : [0, 1, 2, 3]).map((level) => (
+        <button key={level} role="radio" aria-checked={patience === level} className={patience === level ? "on" : ""} onClick={() => choosePatience(level)}>
+          {t(`patience${level}`)}
+        </button>
+      ))}
+    </div>
+  );
+  const sameRoomOption = inRoom && (
+    <label className="check">
+      <input type="checkbox" checked={sameRoom} onChange={(e) => toggleSameRoom(e.target.checked)} />
+      {t("sameRoom")}
+    </label>
+  );
+  const soundGroup = (
+    <div className="sound-group">
+      <div className="seg" role="radiogroup" aria-label={t("soundCues")}>
+        {[["off", "soundOff"], ["beeps", "soundBeeps"], ["voice", "soundVoice"]].map(([v, k]) => (
+          <button
+            key={v}
+            role="radio"
+            aria-checked={soundLevel === v}
+            className={soundLevel === v ? "on" : ""}
+            onClick={() => { setSoundLevel(v); if (v !== "off") { unlockSound(); cue(v, "yourTurn", t("cueYourTurn"), uiLanguage, false); } }}
+          >
+            {t(k)}
+          </button>
+        ))}
+      </div>
+      {soundLevel !== "off" && <p className="note">{t("soundVoiceNote")}{!voiceFor(uiLanguage) && <> {t("soundNoVoice")}</>}</p>}
+    </div>
+  );
+  const techGroup = (live || med != null) && (
+    <div className="tech">
+      <strong className="group-label">{t("techDetails")}</strong>
+          {live && (
+            <p className="engine-live" data-engine={directOn ? "direct" : "standard"}>
+              <strong>{t("engineRunning")}: {directOn ? t("engineDirect") : t("engineStandard")}</strong>
+              <span>{directOn ? t("pipeDirect") : t("pipeStandard")}</span>
+            </p>
+          )}
+          {live && inRoom && roomState?.partner && roomState.partner_engine && (
+            <p className="engine-pair">
+              {t("engineRunning")}: <b>{roomState.engine === "direct" ? t("engineDirect") : t("engineStandard")}</b> ({t("enginesYou")}) · <b>{roomState.partner_engine === "direct" ? t("engineDirect") : t("engineStandard")}</b> ({t("enginesThem")})
+            </p>
+          )}
+          <label className="check">
+            <input type="checkbox" checked={showDelays} onChange={(e) => setShowDelays(e.target.checked)} />
+            {t("showDelays")}
+          </label>
+      <div className="measure-wrap">
+        <div className="measure">
+          {med == null ? (
+            <span>{t("measureNone")}</span>
+          ) : (
+            <>
+              <span>
+                {t("medianDelay", { x: med.toFixed(1), n: delays.length })}
+              </span>
+              <button onClick={() => copy("delay", delayText())}>{copied === "delay" ? t("copied") : t("copyResults")}</button>
+            </>
+          )}
+        </div>
+        {med != null && (
+          <p className="note">
+            {directOn
+              ? "Delay is measured on the server: from the moment you started speaking to the first translated sound. Speech-to-speech translates while you talk, so there is no single end of the sentence. Network time is not included."
+              : "Delay is measured on the server: from the moment you stopped speaking (including the short wait to be sure you finished) to the moment the translated voice leaves it. Network time is not included."}
+          </p>
+        )}
+      </div>
+          <p className="build-stamp">Page version: 22 Dec 2026, update Y (clear status, sounds, invite message, leave alerts)</p>
+    </div>
+  );
+  const settingsBlock = live ? (
+    <details className="more all-settings">
+      <summary>{t("settings")}</summary>
+      {inRoom && createRef.current && room && (
+        <>
+          <strong className="group-label">{t("inviteTitle")}</strong>
+          <div className="invite-actions">
+            <button onClick={() => copy("invite", inviteMessage())}>{copied === "invite" ? t("copied") : t("inviteCopy")}</button>
+            <button onClick={shareInvite}>{t("inviteShare")}</button>
+          </div>
+        </>
+      )}
+      {patienceGroup}
+      {sameRoomOption}
+      <strong className="group-label">{t("soundCues")}</strong>
+      {soundGroup}
+      {techGroup}
+    </details>
+  ) : (
+    <>
+      {patienceGroup}
+      {inRoom && (
+        <div className="options">
+          <details className="more">
+            <summary>{t("moreOptions")}</summary>
+            {sameRoomOption}
+          </details>
+        </div>
+      )}
+      <details className="more">
+        <summary>{t("soundCues")}</summary>
+        {soundGroup}
+      </details>
+      {techGroup}
+    </>
+  );
+
   return (
     <main className={`app ${live ? "is-live" : ""}`}>
       <div className="turnbar" data-state={barState} data-lang={barLang || ""} aria-hidden="true" />
       <header className="top">
         <h1>{t("title")}</h1>
+        <label className="uilang">
+          <span className="ico" aria-hidden="true">{ICONS.globe}</span>
+          <span className="sr">{t("screenLang")}</span>
+          <select value={uiLanguage} onChange={(e) => setUiLanguage(e.target.value)} aria-label={t("screenLang")}>
+            {["en", "hi", "te"].map((c) => <option key={c} value={c}>{nativeOf(c)}</option>)}
+          </select>
+        </label>
         <span className={`status ${conn}`} role="status" aria-live="polite">
           <i aria-hidden="true" />
           {t(conn)}
@@ -795,8 +1080,20 @@ export default function App() {
       </header>
 
       <div className="popups" aria-live="assertive">
+        {inApp && (
+          <p className="warn-note" role="status">
+            {t("inApp")}
+            <button className="x" onClick={() => setInApp(false)} aria-label="Dismiss">×</button>
+          </p>
+        )}
         {roomState?.partner && peerLink === "bad" && <p className="warn pop" role="status">{t("peerLinkBad")}</p>}
-        {leftNote && !roomState?.partner && <p className="warn pop">The other person disconnected. They may be reconnecting; the call continues by itself when they are back. Otherwise share the link again.</p>}
+        {peerEvent && (
+          <p className={`pop peer ${peerEvent.kind}`} role={peerEvent.kind === "left" || peerEvent.kind === "lost" ? "alert" : "status"}>
+            <span className="ico" aria-hidden="true">{{ joined: ICONS.person, back: ICONS.person, left: ICONS.leave, lost: ICONS.wifiOff }[peerEvent.kind]}</span>
+            <span>{t({ joined: "peerJoined", back: "peerBack", left: "peerLeft", lost: "peerLost" }[peerEvent.kind])}</span>
+            <button className="x" onClick={() => setPeerEvent(null)} aria-label={t("dismiss")}>×</button>
+          </p>
+        )}
         {roomState?.problem === "same" && (
           <p className="warn pop">You both speak {name(source)}. One of you needs to choose another language.</p>
         )}
@@ -864,36 +1161,34 @@ export default function App() {
       </>
       )}
       {live && saved && <p className="note kept" role="status" aria-live="polite">{saved === "full" ? t("keptFull", { s: savedMax }) : t(inRoom ? "keptSavingRoom" : "keptSavingSolo", { s: savedMax })}</p>}
-      {live && (
-        <p className="engine-live" data-engine={directOn ? "direct" : "standard"}>
-          <strong>{t("engineRunning")}: {directOn ? t("engineDirect") : t("engineStandard")}</strong>
-          <span>{directOn ? t("pipeDirect") : t("pipeStandard")}</span>
-        </p>
-      )}
-
-      {inRoom && live && roomState?.partner && (
-        <div className={`speakbar ${floor}`} role="status" aria-live="assertive" data-state={floor}>
-          <span className="eq" aria-hidden="true"><i /><i /><i /><i /><i /></span>
-          <div>
-            <strong>{t({ you: "sbYou", you_wait: "sbYouWait", them: "sbThem", them_wait: "sbThemWait" }[floor] || "sbFree")}</strong>
-            <small>{t({ you: "floorYou", you_wait: "floorYouWait", them: "floorThem", them_wait: "floorThemWait" }[floor] || "floorFree")}</small>
-            {floor === "them" && caption && <em className="caption-line">{t("theySaying", { text: caption })}</em>}
+      {inRoom && live && roomState?.partner && (() => {
+        const muted = !micOn && (floor === "free" || floor === "you");
+        const key = muted ? "stMuted" : { you: "stYou", you_wait: "stYouWait", them: "stThem", them_wait: "stThemWait" }[floor] || "stFree";
+        return (
+          <div className={`turn-status ${muted ? "muted" : floor}`} role="status" aria-live="assertive" data-state={muted ? "muted" : floor}>
+            <span className="ico" aria-hidden="true">{muted ? ICONS.micOff : STATE_ICON[floor] || ICONS.mic}</span>
+            <div>
+              <strong>{t(key)}</strong>
+              {floor === "them" && caption && <em className="caption-line">{t("theySaying", { text: caption })}</em>}
+            </div>
           </div>
-        </div>
-      )}
-      {inRoom && live && (
-        <section className="roombox" aria-label="Conversation code">
+        );
+      })()}
+      {inRoom && live && !roomState?.partner && (
+        <section className="invite-card" aria-label={t("inviteTitle")}>
+          <span className="ico" aria-hidden="true">{ICONS.person}</span>
           <div>
-            <span>{t("code")}</span> <b className="code">{room}</b>
+            <strong>{createRef.current && room ? t("inviteTitle") : t("inviteWaiting")}</strong>
+            <p className="soft" aria-live="polite">{createRef.current && room ? t("inviteWaiting") : t("waitingPartner")}</p>
+            {createRef.current && room && (
+              <>
+                <div className="invite-actions">
+                  <button onClick={() => copy("invite", inviteMessage())}>{copied === "invite" ? t("copied") : t("inviteCopy")}</button>
+                  <button onClick={shareInvite}>{t("inviteShare")}</button>
+                </div>
+              </>
+            )}
           </div>
-          <button onClick={() => copy("link", inviteLink(room, source))}>{copied === "link" ? t("copied") : t("copyLink")}</button>
-          <button onClick={share}>{t("share")}</button>
-          <p aria-live="polite">{partnerLine}</p>
-          {roomState?.partner && roomState.partner_engine && (
-            <p className="engine-pair">
-              {t("engineRunning")}: <b>{roomState.engine === "direct" ? t("engineDirect") : t("engineStandard")}</b> ({t("enginesYou")}) · <b>{roomState.partner_engine === "direct" ? t("engineDirect") : t("engineStandard")}</b> ({t("enginesThem")})
-            </p>
-          )}
         </section>
       )}
       <section className={`sides ${inRoom ? "room" : "solo"}`} aria-label="Languages">
@@ -947,60 +1242,24 @@ export default function App() {
         )}
       </section>
 
-      {live ? (
-        <details className="more patience-more">
-          <summary>{t("patienceLabel")}</summary>
-      <div className="patience" role="radiogroup" aria-label={t("patienceLabel")}>
-        <span>{t("patienceLabel")}</span>
-        {(directOn ? [0, 1, 2] : [0, 1, 2, 3]).map((level) => (
-          <button key={level} role="radio" aria-checked={patience === level} className={patience === level ? "on" : ""} onClick={() => choosePatience(level)}>
-            {t(`patience${level}`)}
-          </button>
-        ))}
-      </div>
-
-        </details>
-      ) : (
-      <div className="patience" role="radiogroup" aria-label={t("patienceLabel")}>
-        <span>{t("patienceLabel")}</span>
-        {(directOn ? [0, 1, 2] : [0, 1, 2, 3]).map((level) => (
-          <button key={level} role="radio" aria-checked={patience === level} className={patience === level ? "on" : ""} onClick={() => choosePatience(level)}>
-            {t(`patience${level}`)}
-          </button>
-        ))}
-      </div>
-
-      )}
-
       {live && patience === 3 && !directOn && (
         <button type="button" className="done-btn" onClick={() => clientRef.current?.sendClientMessage("end-turn", {})}>
           {t("doneSpeaking")}
         </button>
       )}
 
-      {inRoom && (
-        <div className="options">
-          <details className="more">
-            <summary>{t("moreOptions")}</summary>
-            <label>
-              <input type="checkbox" checked={sameRoom} onChange={(e) => toggleSameRoom(e.target.checked)} />
-              {t("sameRoom")}
-            </label>
-          </details>
-        </div>
-      )}
-
-
-
+      {settingsBlock}
 
       <section className="stage" aria-label="Conversation">
-        <ol className="phases" aria-live="polite">
-          {PHASES.map((p) => (
-            <li key={p} className={live && phase === p ? "on" : ""} aria-current={live && phase === p ? "step" : undefined}>
-              {t(p)}
-            </li>
-          ))}
-        </ol>
+        {!inRoom && (
+          <ol className="phases" aria-live="polite">
+            {PHASES.map((p) => (
+              <li key={p} className={live && phase === p ? "on" : ""} aria-current={live && phase === p ? "step" : undefined}>
+                {t(p)}
+              </li>
+            ))}
+          </ol>
+        )}
 
         <div className="transcript" ref={listRef} role="log" aria-live="polite" aria-label="Transcript">
           {log.length === 0 && !interim ? (
@@ -1035,12 +1294,20 @@ export default function App() {
               >
                 {inRoom && <p className="who">{x.who === "me" ? t("you") : t("other")}</p>}
                 <p className="orig" lang={x.from || undefined}><small lang="en">{name(x.from)}</small>{x.original}</p>
-                <p className="trans" lang={x.to || undefined}><small lang="en">{name(x.to) || "…"}</small>{x.translated || "…"}</p>
-                <p className="delay">
-                  <b>{x.engine === "direct" ? t("engineDirect") : t("engineStandard")}</b>
-                  {x.delay != null && <> · {t(x.basis === "start" ? "delayFromStart" : "delayFromStop", { s: x.delay.toFixed(1) })}</>}
-                </p>
-                {x.parts && (
+                {x.translated ? (
+                  <p className="trans" lang={x.to || undefined}><small lang="en">{name(x.to)}</small>{x.translated}</p>
+                ) : x.engine === "standard" && now - x.at > 30000 ? (
+                  <p className="trans pending failed"><span className="ico" aria-hidden="true">{ICONS.warn}</span>{t("pendingFailed")}</p>
+                ) : (
+                  <p className="trans pending"><span className="spin" aria-hidden="true" />{t("translatingNow")}</p>
+                )}
+                {showDelays && (
+                  <p className="delay">
+                    <b>{x.engine === "direct" ? t("engineDirect") : t("engineStandard")}</b>
+                    {x.delay != null && <> · {t(x.basis === "start" ? "delayFromStart" : "delayFromStop", { s: x.delay.toFixed(1) })}</>}
+                  </p>
+                )}
+                {showDelays && x.parts && (
                   <p className="delay parts">
                     {t("delayParts", { r: x.parts.recognise.toFixed(1), w: x.parts.wait.toFixed(1), t: x.parts.translate.toFixed(1), v: x.parts.voice.toFixed(1) })}
                   </p>
@@ -1065,7 +1332,7 @@ export default function App() {
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      <p className="build-stamp">Page version: 21 Dec 2026, update W (the page now really sends the engine and languages to the server)</p>
+      {!live && <p className="build-stamp">Page version: 22 Dec 2026, update Y (clear status, sounds, invite message, leave alerts)</p>}
       {!live && inRoom && (
         <div className="join">
                 <input
@@ -1079,27 +1346,6 @@ export default function App() {
                 <button onClick={joinWithCode} disabled={busy}>Join</button>
               </div>
       )}
-      <div className="measure-wrap">
-        <div className="measure">
-          {med == null ? (
-            <span>{t("measureNone")}</span>
-          ) : (
-            <>
-              <span>
-                {t("medianDelay", { x: med.toFixed(1), n: delays.length })}
-              </span>
-              <button onClick={() => copy("delay", delayText())}>{copied === "delay" ? t("copied") : t("copyResults")}</button>
-            </>
-          )}
-        </div>
-        {med != null && (
-          <p className="note">
-            {directOn
-              ? "Delay is measured on the server: from the moment you started speaking to the first translated sound. Speech-to-speech translates while you talk, so there is no single end of the sentence. Network time is not included."
-              : "Delay is measured on the server: from the moment you stopped speaking (including the short wait to be sure you finished) to the moment the translated voice leaves it. Network time is not included."}
-          </p>
-        )}
-      </div>
       <footer className="controls">
         <div className="actions">
         {!live ? (
