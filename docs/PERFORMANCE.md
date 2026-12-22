@@ -92,7 +92,7 @@ Every sentence is split into four measured parts, logged as `LATENCY BREAKDOWN`,
 | Part | What it is | Median (fill in from a real run) |
 |---|---|---|
 | Speech recognition | End of speech until the recogniser's words arrive | |
-| Waiting on purpose | The wait that stops one sentence being cut in two (depends on "Wait after I pause") | |
+| Waiting on purpose | The wait that stops one sentence being cut in two (depends on "Wait time") | |
 | Translation | Words sent to the translator until the first translated words | |
 | Voice | First translated words until the first sound leaves the server | |
 

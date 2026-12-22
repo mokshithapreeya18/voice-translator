@@ -1,5 +1,17 @@
 # UI and UX notes
 
+## Current design (23 Dec 2026), read this first
+One night-sky design on every screen, the same on phone, tablet and desktop. The numbered notes further down are the original design thinking; where they differ (for example "Listening / Processing / Speaking" indicators), this section is the truth.
+
+- **Before the call:** start page with a glass One device / Two devices switch, Engine (Cascading or Speech-to-speech), Wait time, and the two language cards. A name window (white card) is asked first for Two devices. Language is asked once, on the very first screen.
+- **In a two-person call:** the whole screen is the conversation. A thin bar on top shows you (left), the other person (right) and one status pill in the middle (Your turn, You're speaking, They're speaking, Translating, Playing, Mic is off). Whoever is talking has a ring and glow around their circle.
+- **Icon bar at the bottom:** Mute, Language (change your language any time, with a warning if you and the other person would speak the same one), Wait time (Short, Normal, Long: how long the app waits after you pause), Share, More (copy conversation, we are in the same room, technical details), Leave.
+- **Alerts** float and never push the chat: joined / left / lost connection, "not heard, wait" (they were speaking, or a translation is playing), mic stopped, weak connection, "you are speaking but muted" with an Unmute button, same language.
+- **After the call:** a full "Call ended" page with Back to main page.
+- Page language (English, Hindi, Telugu) is the small globe in the top corner.
+
+---
+
 One screen, one column, designed phone first.
 
 1. **Choose how you use it.** *One device* (default) or *Two devices*, with one line saying what each means. The choice is locked during a call.
@@ -80,7 +92,7 @@ two languages chosen up front, then a conversation.
   language in its own script and in English. Only English, Hindi and Telugu are offered for now.
 - **Chat bubbles.** The left card's language on the left, the other on the right; translation large, original small.
   The colour of a language is the same on its card, its button and its bubbles.
-- **Wait after I pause (short / normal / long).** People speak at very different speeds. A slow speaker's pause in the middle of a sentence must not become a second translation, a fast speaker should not wait for nothing. Normal is the default, the choice is remembered on this device, and the app also learns during a call: if the person carries on right after a sentence was sent, it waits longer from then on. Works the same with one device and two.
+- **Wait time (short / normal / long).** People speak at very different speeds. A slow speaker's pause in the middle of a sentence must not become a second translation, a fast speaker should not wait for nothing. Normal is the default, the choice is remembered on this device, and the app also learns during a call: if the person carries on right after a sentence was sent, it waits longer from then on. Works the same with one device and two.
 - **Copy the conversation.** Real translators let you save the transcript.
 - **No countdown.** A call ends only after 5 minutes of silence (or a 4-hour safety limit).
 - **Left out on purpose.** A headphones box, an interrupt box, a swap arrow, a timer.

@@ -550,3 +550,9 @@ A full visual redo, same features:
 
 ## 23 Dec (night): speaking glow
 - Whoever is talking is shown the way Zoom and Meet do it: a thin white ring and a soft pulsing glow around their circle (purple for you, coral for the other person), and their name gets a little brighter. Your circle has a green ring while your mic is open and waiting. The middle pill shows the translation step (Translating… / Playing…).
+
+## 23 Dec (night): one design on every screen (v12)
+- The whole app now shares the night-sky look: start page, One device / Two devices, joining by link, first language picker, "Call ended" page, waiting for the other person, the One-device call and the two-person call.
+- Same parts everywhere: glass panels with thin borders, a glass switch for One device / Two devices, violet gradient buttons, coral and teal language accents, soft glow instead of hard shadows.
+- Small windows (your name, Share, Leave, technical details) stay white cards so they stand out on the dark page.
+- Checked at 320 to 1280 px in English, Hindi and Telugu: nothing scrolls sideways.

@@ -129,7 +129,7 @@ speaker, only the translation afterwards.
 ### When the translation request is sent
 A request is sent after the voice detector reports the end of speech plus a wait that depends on the text. The
 recogniser puts a full stop at nearly every pause, so a sentence that *looks* finished still waits 0.9 s x the person's
-"Wait after I pause" setting (short 0.7, normal 1, long 1.8), plus 0.25 s, plus 0.65 s more for Hindi and Telugu, plus half
+"Wait time" setting (short 0.7, normal 1, long 1.8), plus 0.25 s, plus 0.65 s more for Hindi and Telugu, plus half
 of what the call has learned about this speaker (`learned`). If the words stop in the middle of a sentence, the longer
 waits above apply. Measured with the real `Dispatcher` on simulated timelines (`tests/` has the unit versions; the
 simulation script is not part of the repo), when the recogniser puts a full stop at the pause: normal setting keeps
