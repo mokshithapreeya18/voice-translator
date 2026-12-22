@@ -604,3 +604,7 @@ A full visual redo, same features:
 
 ## 23 Dec 2026, update AU: name window
 - Removed the "Use one device" button (it was misleading). The window has one Continue button and a small close (x), which still returns to the One device tab.
+
+## 23 Dec 2026, update AV: no joining in the host's language
+- A person opening an invite link now sees, before joining, who is waiting and in which language. The name window always shows an "I speak" picker for joiners, pre-set to a different language.
+- Picking the same language as the host shows "{name} speaks {language} too. Pick a different language." and disables Continue and Join until it is changed. The in-call same-language warning stays as a second safety net.

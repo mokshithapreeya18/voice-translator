@@ -247,7 +247,7 @@ export default function App() {
   }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
   const closeNameDialog = () => setNameDialog(false);
   const backToOneDevice = () => { setNameDialog(false); pickMode("solo"); }; // changed their mind: nobody is stuck in this window
-  const saveNameDialog = () => { if (!nameDraft.trim()) return; changeName(nameDraft.trim()); if (langChangedInDialog.current && langDraft !== langsRef.current.source) pickSource(langDraft); if (speedDraft !== langsRef.current.patience) choosePatience(speedDraft); closeNameDialog(); };
+  const saveNameDialog = () => { if (!nameDraft.trim() || (invite?.state === "waiting" && invite.partner_lang === langDraft)) return; changeName(nameDraft.trim()); if (langChangedInDialog.current && langDraft !== langsRef.current.source) pickSource(langDraft); if (speedDraft !== langsRef.current.patience) choosePatience(speedDraft); closeNameDialog(); };
   const changeName = (v) => { const n = v.slice(0, 24); setMyName(n); myNameRef.current = n; try { localStorage.setItem("myName", n); } catch { /* private mode */ } };
   const [sameRoom, setSameRoom] = useState(false); // two devices in one room
   const [conn, setConn] = useState("idle");
@@ -504,6 +504,7 @@ export default function App() {
   // What the server really runs (it falls back to Standard when Direct voice is not set up there).
   const directOn = (live ? roomState?.engine ?? engine : engine) === "direct";
   // A visitor (a link or a code) never chooses the engine: the person who created the room did.
+  const sameAsPartner = inRoom && !live && invite?.state === "waiting" && !!invite.partner_lang && invite.partner_lang === source; // joining a room where the host speaks my language
   const engineLocked = inRoom && ((!live && invite?.state === "waiting" && !!invite.engine) || (live && !createRef.current));
   // What the card that has the turn says: waiting for the translation to finish is part of taking turns.
   const turnLabel = phase === "processing" ? t("translatingNow") : phase === "speaking" ? t("playingNow") : t("listeningNow");
@@ -1297,7 +1298,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 23 Dec 2026, update AU (name window: no one-device button)</p>
+          <p className="build-stamp">Page version: 23 Dec 2026, update AV (can't join in the host's language)</p>
     </div>
   );
   const settingsBlock = live ? (
@@ -1711,7 +1712,7 @@ export default function App() {
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      {!live && <p className="build-stamp">Page version: 23 Dec 2026, update AU (name window: no one-device button)</p>}
+      {!live && <p className="build-stamp">Page version: 23 Dec 2026, update AV (can't join in the host's language)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (
@@ -1722,6 +1723,7 @@ export default function App() {
                   {invite.partner_name ? t("waitingForNamed", { who: invite.partner_name, them: name(invite.partner_lang), me: name(source) }) : t("waitingFor", { them: name(invite.partner_lang), me: name(source) })}
                 </p>
               )}
+              {sameAsPartner && <p className="warn" role="alert">{t("sameLangHint", { who: invite.partner_name || t("otherPerson"), lang: name(invite.partner_lang) })}</p>}
               {invite?.state === "open" && urlRoom() && (
                 <p className="warn" role="alert">{t("linkExpired")}</p>
               )}
@@ -1734,7 +1736,7 @@ export default function App() {
               <button
                 className="start"
                 onClick={startFromRoom}
-                disabled={busy || !myName.trim()}
+                disabled={busy || !myName.trim() || sameAsPartner}
               >
                 {busy
                   ? t("connectingLong")
@@ -1943,7 +1945,7 @@ export default function App() {
               aria-label={t("yourName")}
               ref={(el) => { if (el && !el.dataset.f) { el.dataset.f = "1"; setTimeout(() => el.focus(), 50); } }}
             />
-            {invite?.state === "waiting" && invite.partner_lang === langDraft && <label className="dlg-field">
+            {invite?.state === "waiting" && <label className="dlg-field">
               <span className="picker-label">{t("iSpeak")}</span>
               <select value={langDraft} onChange={(e) => { langChangedInDialog.current = true; setLangDraft(e.target.value); }} aria-label={t("iSpeak")}>
                 {LANGUAGES.map((l) => (
@@ -1960,7 +1962,7 @@ export default function App() {
             {speedDraft === 2 && <small className="soft">{t("speedHint")}</small>}
             {invite?.state === "waiting" && invite.partner_lang === langDraft && <small className="need-note" role="status">{t("sameLangHint", { who: invite.partner_name || t("otherPerson"), lang: name(langDraft) })}</small>}
             <div className="leave-actions">
-              <button type="submit" className="go" disabled={!nameDraft.trim()}>{t("nameContinue")}</button>
+              <button type="submit" className="go" disabled={!nameDraft.trim() || (invite?.state === "waiting" && invite.partner_lang === langDraft)}>{t("nameContinue")}</button>
             </div>
           </form>
         </div>
