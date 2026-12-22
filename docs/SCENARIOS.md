@@ -556,3 +556,36 @@ A full visual redo, same features:
 - Same parts everywhere: glass panels with thin borders, a glass switch for One device / Two devices, violet gradient buttons, coral and teal language accents, soft glow instead of hard shadows.
 - Small windows (your name, Share, Leave, technical details) stay white cards so they stand out on the dark page.
 - Checked at 320 to 1280 px in English, Hindi and Telugu: nothing scrolls sideways.
+
+## 23 Dec 2026, update AJ: full-screen desktop and one-device translator
+- Root cause of the missing language popup and the blank "Call ended" card: a blur filter on the page container trapped the full-window overlays inside the card. The filter is removed; both overlays now cover the whole window.
+- The language popup shows once per browser (first visit). Open a private window to see it again.
+- Desktop (700px and wider) uses the full window; no card. Start page is two columns on wide screens.
+- One device is a plain translator, not a call: Stop button, swap-languages button, no call wording.
+- Two-device call: clock and call length at top-left, network signal chip (word + bars, tap for details) at top, More menu has Copy conversation, same room, Larger text, Technical details.
+
+## 23 Dec 2026, update AL: one device shows each language once
+- The two big talk buttons carry the language names. The language boxes at the top are gone during translation.
+- To change a language mid-conversation: bottom bar, Language. A small window opens with both pickers and a swap arrow.
+
+## 23 Dec 2026, update AM: one device, a language under each mic
+- One device: two big mic buttons, each with its own language picker underneath. Tap the picker to change that side's language at any time. No arrow, no pickers at the top.
+- Speed setting renamed to "How I speak": Fast / Normally / Slowly (Slowly waits longer before translating). The hint only shows when Slowly is chosen.
+- Name window title is now "What's your name?".
+
+## 23 Dec 2026, update AN: muted-speech alert and turn label
+- The "you are speaking but your mic is muted" alert reacts to quieter speech and repeats every 8 seconds while the person keeps talking.
+- The call band no longer says "Your turn" (the app cannot know whose turn it is). It says "Mic is on". Whoever starts speaking first holds the floor; the other person's speech is held until they finish.
+
+## 23 Dec 2026, update AO: name window language bug, "You can speak"
+- Fixed: choosing a language in the first-visit popup and then pressing Continue in the name window changed the language back to English. The name window now only changes the language if the person changed it there.
+- The call band says "You can speak" when the mic is on and nobody is talking.
+- On very narrow phones (under 360px) the network chip shows bars only, so it no longer touches the language button.
+
+## 23 Dec 2026, update AP: "Anyone can speak"
+- When the mic is open and nobody is talking, the call band says "Anyone can speak" (the app cannot know whose turn it is).
+
+## 23 Dec 2026, update AQ: audit round
+- Escape now closes the Settings window during a call and the name window (same as "Use one device").
+- Speech-to-speech on one device: the two language boxes no longer leave a gap where the swap arrow used to be.
+- Phone start page: the privacy line and version stamp are no longer hidden behind the Start button.

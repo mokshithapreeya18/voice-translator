@@ -232,6 +232,7 @@ export default function App() {
   const [nameDraft, setNameDraft] = useState("");
   const [langDraft, setLangDraft] = useState("en");
   const [speedDraft, setSpeedDraft] = useState(1);
+  const langChangedInDialog = useRef(false); // only a language chosen in the name window may change the language; never a stale copy
   const welcomed = useRef(false); // the window opens once per page load
   const [inviteSheet, setInviteSheet] = useState(false); // the Share window: Copy link and Share invite
   const [sheetNote, setSheetNote] = useState("");
@@ -240,12 +241,12 @@ export default function App() {
   useEffect(() => { // Two devices: ask name and language in a small window, like Zoom and Meet. Hosts once; people who open an invite link every time.
     if (mode !== "room") { welcomed.current = false; return undefined; } // asked again each time Two devices is opened
     if (live || welcomed.current) return undefined;
-    const id = setTimeout(() => { if (connRef.current === "connected") return; welcomed.current = true; setNameDraft(myNameRef.current); setLangDraft(langsRef.current.source); setSpeedDraft(langsRef.current.patience ?? 1); setNameDialog(true); }, 120);
+    const id = setTimeout(() => { if (connRef.current === "connected") return; welcomed.current = true; setNameDraft(myNameRef.current); langChangedInDialog.current = false; setLangDraft(langsRef.current.source); setSpeedDraft(langsRef.current.patience ?? 1); setNameDialog(true); }, 120);
     return () => clearTimeout(id);
   }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
   const closeNameDialog = () => setNameDialog(false);
   const backToOneDevice = () => { setNameDialog(false); pickMode("solo"); }; // changed their mind: nobody is stuck in this window
-  const saveNameDialog = () => { if (!nameDraft.trim()) return; changeName(nameDraft.trim()); if (langDraft !== langsRef.current.source) pickSource(langDraft); if (speedDraft !== langsRef.current.patience) choosePatience(speedDraft); closeNameDialog(); };
+  const saveNameDialog = () => { if (!nameDraft.trim()) return; changeName(nameDraft.trim()); if (langChangedInDialog.current && langDraft !== langsRef.current.source) pickSource(langDraft); if (speedDraft !== langsRef.current.patience) choosePatience(speedDraft); closeNameDialog(); };
   const changeName = (v) => { const n = v.slice(0, 24); setMyName(n); myNameRef.current = n; try { localStorage.setItem("myName", n); } catch { /* private mode */ } };
   const [sameRoom, setSameRoom] = useState(false); // two devices in one room
   const [conn, setConn] = useState("idle");
@@ -256,6 +257,12 @@ export default function App() {
   const [quality, setQuality] = useState("good"); // my connection to the server: good | fair | weak | offline (two devices only)
   const [weakWarn, setWeakWarn] = useState(false);
   const [signalTip, setSignalTip] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [bigText, setBigText] = useState(() => { try { return localStorage.getItem("bigText") === "1"; } catch { return false; } });
+  useEffect(() => {
+    document.documentElement.classList.toggle("big-text", bigText);
+    try { localStorage.setItem("bigText", bigText ? "1" : "0"); } catch { /* private mode */ }
+  }, [bigText]);
   useEffect(() => { if (!signalTip) return undefined; const id = setTimeout(() => setSignalTip(false), 3500); return () => clearTimeout(id); }, [signalTip]);
   const [micLost, setMicLost] = useState(false); // the microphone itself stopped: headphones unplugged, another app took it
   const [mutedSpeech, setMutedSpeech] = useState(false); // like Zoom: "you are speaking, but your mic is muted"
@@ -451,11 +458,21 @@ export default function App() {
   connRef.current = conn;
   const busy = conn === "connecting";
   const live = conn === "connected";
+  useEffect(() => {
+    if (!live) return undefined;
+    const id = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [live]);
   useEffect(() => { if (roomState?.partner || !live) setGoneSeen(false); }, [roomState?.partner, live]);
   useEffect(() => {
     document.body.classList.toggle("in-call", !!(live && inRoom));
     return () => document.body.classList.remove("in-call");
   }, [live, inRoom]);
+  useEffect(() => { // Escape closes the Settings window during a call
+    const onKey = (e) => { if (e.key !== "Escape") return; const sp = document.getElementById("settings-panel"); if (sp && sp.open && sp.closest(".app.is-live")) sp.open = false; };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
   useEffect(() => {
     if (!menu) return undefined;
     const onKey = (e) => { if (e.key === "Escape") setMenu(null); };
@@ -982,14 +999,14 @@ export default function App() {
           let sum = 0;
           for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
           const rms = Math.sqrt(sum / buf.length);
-          if (ticks < 8) { ticks++; base += rms / 8; if (ticks === 8) noise = Math.min(0.03, Math.max(0.002, base)); return; }
+          if (ticks < 8) { ticks++; base += rms / 8; if (ticks === 8) noise = Math.min(0.012, Math.max(0.002, base)); return; }
           const limit = Math.max(0.01, noise * 3.5);
           if (rms < limit) noise = noise * 0.95 + rms * 0.05; // keeps learning the room's quiet level
           loud = rms > limit ? loud + 100 : Math.max(0, loud - 40);
-          if (loud >= 500) { // speech (words with small gaps), not a cough or a door
-            mutedHintAt.current = Date.now() + 20000; // not again for 20 seconds
+          if (loud >= 300) { // speech (words with small gaps), not a cough or a door
+            mutedHintAt.current = Date.now() + 8000; // again after 8 seconds if they keep talking
             setMutedSpeech(true);
-            setTimeout(() => setRearm((n) => n + 1), 20500);
+            setTimeout(() => setRearm((n) => n + 1), 8500);
             clearInterval(timer);
           }
         }, 100);
@@ -1005,7 +1022,7 @@ export default function App() {
   useEffect(() => { if (!live || holding || (floor !== "free" && floor !== "you")) setMutedSpeech(false); }, [live, holding, floor]);
   useEffect(() => {
     if (!mutedSpeech) return undefined;
-    const id = setTimeout(() => setMutedSpeech(false), 9000);
+    const id = setTimeout(() => setMutedSpeech(false), 7000);
     return () => clearTimeout(id);
   }, [mutedSpeech]);
   useEffect(() => { if (micOn) setMutedSpeech(false); }, [micOn]);
@@ -1096,7 +1113,7 @@ export default function App() {
   };
   const joinWithCode = () => {
     const c = cleanCode(codeInput);
-    if (!myNameRef.current.trim()) { setNameDraft(""); setLangDraft(langsRef.current.source); setNameDialog(true); return; }
+    if (!myNameRef.current.trim()) { setNameDraft(""); langChangedInDialog.current = false; setLangDraft(langsRef.current.source); setNameDialog(true); return; }
     if (!validCode(c)) return setError(t("errBadCode"));
     startRoom(c);
   };
@@ -1288,7 +1305,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 23 Dec 2026, update AI (one night design on every screen)</p>
+          <p className="build-stamp">Page version: 23 Dec 2026, update AQ (Escape key, start page footer, pickers grid)</p>
     </div>
   );
   const settingsBlock = live ? (
@@ -1312,7 +1329,7 @@ export default function App() {
   );
 
   return (
-    <main className={`app ${live ? "is-live" : ""}`}>
+    <main className={`app ${live ? "is-live" : ""} ${live && !inRoom ? "solo-live" : ""}`}>
       <div className="turnbar" data-state={barState} data-lang={barLang || ""} aria-hidden="true" />
       {!langChosen && (
         <section className="welcome" role="dialog" aria-modal="true" aria-label="Choose your language">
@@ -1350,7 +1367,25 @@ export default function App() {
           <i aria-hidden="true" />
           {t(conn)}
         </span>
-        {inRoom && live && <span className={`signal hdr ${quality}`} role="img" aria-label={t(`signal_${quality}`)} title={t(`signal_${quality}`)}><i /><i /><i /><i /></span>}
+        {inRoom && live && (() => {
+          const secs = callStart.current ? Math.max(0, Math.floor((nowMs - callStart.current) / 1000)) : 0;
+          const mm = String(Math.floor(secs / 60)).padStart(2, "0"), ss = String(secs % 60).padStart(2, "0");
+          const clock = new Date(nowMs).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+          return (
+            <>
+              <span className="timechip" role="timer" aria-label={t("callTime", { clock, elapsed: `${mm}:${ss}` })} title={t("callTime", { clock, elapsed: `${mm}:${ss}` })}>
+                <b>{clock}</b><i aria-hidden="true">·</i><span>{mm}:{ss}</span>
+              </span>
+              <span className="cb-wrap sigwrap">
+                <button type="button" className={`sigbtn ${quality}`} onClick={() => setSignalTip(!signalTip)} aria-label={t(`signal_${quality}`)} title={t(`signal_${quality}`)}>
+                  <span className={`signal hdr ${quality}`} aria-hidden="true"><i /><i /><i /><i /></span>
+                  <span className="sigword">{t(`sig_${quality}`)}</span>
+                </button>
+                {signalTip && <span className="signal-tip down" role="status" onClick={() => setSignalTip(false)}>{t(`signal_${quality}`)}</span>}
+              </span>
+            </>
+          );
+        })()}
       </header>
 
       {ended && !live && !busy && (
@@ -1536,7 +1571,7 @@ export default function App() {
           </div>
         </section>
       )}
-      <section className={`sides ${inRoom ? "room" : "solo"}`} aria-label="Languages" hidden={inRoom && live}>
+      <section className={`sides ${inRoom ? "room" : "solo"} `} aria-label="Languages" hidden={live && (inRoom || !directOn)}>
         <div className={`side ${!inRoom && !directOn && live && side === 0 ? "active" : ""}`} data-lang={source} style={colorOf(source)}>
           <LangSelect
             label={inRoom && myName.trim() ? myWho : t("iSpeak")}
@@ -1561,12 +1596,14 @@ export default function App() {
             </div>
           </div>
         ) : (
+          <>
           <div className={`side ${!directOn && live && side === 1 ? "active" : ""}`} data-lang={target} style={colorOf(target)}>
             <LangSelect label={t("theySpeak")} value={target} onPick={pickTarget} />
             {directOn ? (
               live && <p className="hears" data-on="true">{MIC}<span>{phase === "speaking" ? t("directSpeaking") : t("directListening")}</span></p>
             ) : null}
           </div>
+          </>
         )}
       </section>
 
@@ -1680,7 +1717,7 @@ export default function App() {
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      {!live && <p className="build-stamp">Page version: 23 Dec 2026, update AI (one night design on every screen)</p>}
+      {!live && <p className="build-stamp">Page version: 23 Dec 2026, update AQ (Escape key, start page footer, pickers grid)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (
@@ -1724,20 +1761,22 @@ export default function App() {
             {!inRoom && !directOn && (
               <div className="dock" role="group" aria-label={t("callControls")}>
                 {[source, target].map((lang, i) => (
-                  <button
-                    key={i}
-                    type="button"
-                    className={`talk ${side === i && !micOn ? "paused" : ""}`}
-                    style={colorOf(lang)}
-                    aria-pressed={side === i}
-                    title={side === i ? t("tipPause") : undefined}
-                    disabled={busy}
-                    onClick={() => chooseSide(i)}
-                  >
-                    {MIC}
-                    <strong lang={lang}>{nativeOf(lang)}</strong>
-                    <span>{side === i ? (micOn ? turnLabel : t("pausedTap")) : t("tapToSpeak")}</span>
-                  </button>
+                  <div className="talk-col" key={i} data-lang={lang} style={colorOf(lang)}>
+                    <button
+                      type="button"
+                      className={`talk ${side === i && !micOn ? "paused" : ""}`}
+                      style={colorOf(lang)}
+                      aria-pressed={side === i}
+                      aria-label={`${nativeOf(lang)}: ${side === i ? (micOn ? turnLabel : t("pausedTap")) : t("tapToSpeak")}`}
+                      title={side === i ? t("tipPause") : undefined}
+                      disabled={busy}
+                      onClick={() => chooseSide(i)}
+                    >
+                      {MIC}
+                      <span>{side === i ? (micOn ? turnLabel : t("pausedTap")) : t("tapToSpeak")}</span>
+                    </button>
+                    <LangSelect label={i === 0 ? t("iSpeak") : t("theySpeak")} value={lang} onPick={i === 0 ? pickSource : pickTarget} />
+                  </div>
                 ))}
               </div>
             )}
@@ -1812,6 +1851,7 @@ export default function App() {
                     <ul className="tb-menu up right" role="menu" aria-label={t("cbMore")}>
                       {log.length > 0 && <li><button type="button" role="menuitem" onClick={() => { copy("chat", chatText()); setMenu(null); }}><span className="tick" aria-hidden="true" />{t("copyChat")}</button></li>}
                       <li><button type="button" role="menuitemcheckbox" aria-checked={sameRoom} className={sameRoom ? "on" : ""} onClick={() => toggleSameRoom(!sameRoom)}><span className="tick" aria-hidden="true">{sameRoom ? "✓" : ""}</span>{t("sameRoom")}</button></li>
+                      <li><button type="button" role="menuitemcheckbox" aria-checked={bigText} className={bigText ? "on" : ""} onClick={() => setBigText(!bigText)}><span className="tick" aria-hidden="true">{bigText ? "✓" : ""}</span>{t("bigText")}</button></li>
                       <li><button type="button" role="menuitem" onClick={() => { setMenu(null); const el = document.getElementById("settings-panel"); if (el) el.open = true; }}><span className="tick" aria-hidden="true" />{t("techDetails")}</button></li>
                     </ul>
                   )}
@@ -1831,14 +1871,14 @@ export default function App() {
                 {signalTip && <span className="signal-tip up" role="status">{t(`signal_${quality}`)}</span>}
               </span>
               )}
-              <button className={`cb ${inRoom ? "cb-leave" : "cb-end"}`} onClick={() => (inRoom ? setConfirmLeave(true) : endCall())} title={inRoom ? t("tipLeave") : t("tipEnd")} aria-label={inRoom ? t("tipLeave") : t("tipEnd")}>
+              <button className={`cb ${inRoom ? "cb-leave" : "cb-end"}`} onClick={() => (inRoom ? setConfirmLeave(true) : endCall())} title={inRoom ? t("tipLeave") : t("tipStop")} aria-label={inRoom ? t("tipLeave") : t("tipStop")}>
                 {inRoom ? (
                   <>
                     <span className="disc">{ICONS.hangup}</span>
                     <span className="cb-label">{t("cbLeave")}</span>
                   </>
                 ) : (
-                  <span className="end-word">{t("end")}</span>
+                  <span className="end-word">{t("stopSolo")}</span>
                 )}
               </button>
             </nav>
@@ -1892,8 +1932,9 @@ export default function App() {
         <div className="leave-backdrop">
           <form className="leave-dialog name-dialog" role="dialog" aria-modal="true" aria-labelledby="name-title" onClick={(e) => e.stopPropagation()}
             onSubmit={(e) => { e.preventDefault(); saveNameDialog(); }}
+            onKeyDown={(e) => { if (e.key === "Escape") backToOneDevice(); }}
             >
-            <strong id="name-title">{t("welcomeTitle")}</strong>
+            <strong id="name-title">{t("nameTitle")}</strong>
             <p>{t("nameAskBody")}</p>
             <span className="picker-label">{t("yourName")}</span>
             <input
@@ -1909,7 +1950,7 @@ export default function App() {
             />
             {invite?.state === "waiting" && invite.partner_lang === langDraft && <label className="dlg-field">
               <span className="picker-label">{t("iSpeak")}</span>
-              <select value={langDraft} onChange={(e) => setLangDraft(e.target.value)} aria-label={t("iSpeak")}>
+              <select value={langDraft} onChange={(e) => { langChangedInDialog.current = true; setLangDraft(e.target.value); }} aria-label={t("iSpeak")}>
                 {LANGUAGES.map((l) => (
                   <option key={l.code} value={l.code}>{l.native === l.name ? l.name : `${l.native} (${l.name})`}</option>
                 ))}
@@ -1921,7 +1962,7 @@ export default function App() {
                 {[0, 1, 2].map((level) => <option key={level} value={level}>{t(`patience${level}`)}</option>)}
               </select>
             </label>
-            <small className="soft">{t("speedHint")}</small>
+            {speedDraft === 2 && <small className="soft">{t("speedHint")}</small>}
             {invite?.state === "waiting" && invite.partner_lang === langDraft && <small className="need-note" role="status">{t("sameLangHint", { who: invite.partner_name || t("otherPerson"), lang: name(langDraft) })}</small>}
             <div className="leave-actions">
               <button type="button" className="stay" onClick={backToOneDevice}>{t("nameBack")}</button>

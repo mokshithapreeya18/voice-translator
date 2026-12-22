@@ -1367,3 +1367,111 @@ body { background: radial-gradient(900px 520px at 50% -140px, #3a3f9e 0%, rgba(5
 .app .check { color: var(--ink); }
 .name-dialog .check, .all-settings[open] .check { color: #15182e; }
 .app.is-live .popups .warn.pop { background: #f5a524 !important; color: #1b1300 !important; border: 0 !important; border-radius: 14px; }
+
+/* =====================================================================================================
+   DESIGN v13: no cards. The page IS the screen. Desktop fills the whole window; phone is the same design, narrower.
+   The pop-ups (language, call ended) cover the whole window again (a blur filter on the page was trapping them inside a box).
+   One device is a plain translator, not a call: two language selectors with a swap button, the conversation, two big talk buttons.
+   ===================================================================================================== */
+.app, .app:not(.is-live), .app.is-live { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; overflow: visible; }
+@media (min-width: 700px) {
+  .app, .app:not(.is-live), .app.is-live { max-width: none; width: 100%; margin: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+  .app:not(.is-live) { min-height: 100dvh; padding: 28px clamp(24px, 5vw, 72px) 20px; }
+  .app.is-live { height: 100dvh; padding: 14px clamp(16px, 3vw, 44px) 0; }
+}
+/* the start page on a big screen: big greeting on the left, the form on the right */
+@media (min-width: 1100px) {
+  .app:not(.is-live) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(420px, 560px); column-gap: clamp(48px, 8vw, 120px); align-content: start; max-width: 1400px; margin: 0 auto; }
+  .app:not(.is-live) > .top { grid-column: 1 / -1; }
+  .app:not(.is-live) > .hero { grid-column: 1; grid-row: 2 / span 40; align-self: center; flex-direction: column; align-items: flex-start; gap: 6px; font-size: clamp(3.4rem, 7vw, 6rem); line-height: 1.05; margin: 0; }
+  .app:not(.is-live) > :not(.top):not(.hero) { grid-column: 2; }
+}
+/* the conversation sits straight on the page: no box around it */
+.stage, .app.is-live > .stage, .stage.with-duo { border: 0 !important; background: none !important; box-shadow: none !important; border-radius: 0 !important; padding: 0; }
+.stage.with-duo > .transcript { padding: 12px 4px; }
+.stage.with-duo > .duo { border-radius: 18px; border: 1px solid rgba(255,255,255,.16); border-bottom: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.06); }
+
+/* top row of a two-person call: time and length on the left, network and page language on the right */
+.app.is-live > .top { gap: 8px; }
+.timechip { order: 0; display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); font-size: .8rem; color: #d5d8f5; font-variant-numeric: tabular-nums; }
+.timechip b { color: #fff; font-weight: 700; } .timechip i { font-style: normal; opacity: .5; }
+.app.is-live > .top .status { display: none; }
+.app.is-live > .top .sigwrap { order: 2; margin-left: auto; position: relative; display: inline-flex; }
+.app.is-live > .top .uilang { order: 3; margin-left: 0; }
+.sigbtn { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.08); color: #fff; font: inherit; font-size: .78rem; font-weight: 600; cursor: pointer; }
+.sigbtn.good .sigword { color: #5fe0b4; } .sigbtn.fair .sigword { color: #f5c46a; } .sigbtn.weak .sigword, .sigbtn.offline .sigword { color: #ff9a86; }
+.signal.hdr, .app.is-live > .top .signal.hdr.good { display: inline-flex; }
+.signal.hdr.fair i:nth-child(-n+3) { background: #f5a524; } .signal.hdr.weak i:nth-child(-n+2) { background: #ef4444; } .signal.hdr.offline i:nth-child(1) { background: #ef4444; }
+.signal-tip.down { top: calc(100% + 6px); bottom: auto; right: 0; left: auto; transform: none; background: #232852; border: 1px solid rgba(255,255,255,.2); color: #fff; }
+.app.is-live .cb-wrap.sigwrap { display: inline-flex; }
+
+/* ===== One device: a plain translator ===== */
+.solo-live { gap: 10px; }
+.solo-live > .top .status { display: inline-flex; }
+.solo-live > .sides.solo { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items: center; gap: 8px; }
+.solo-live .side { padding: 6px 8px 8px; border-radius: 18px; }
+.solo-live .side .picker-label { font-size: .72rem; }
+.solo-live .select { height: 50px; }
+.solo-live .side.active { box-shadow: 0 0 0 2px var(--c); }
+.swap-langs { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.1); color: #fff; cursor: pointer; }
+.swap-langs svg { width: 22px; height: 22px; }
+.swap-langs:hover { background: rgba(255,255,255,.2); }
+.solo-live > .phase, .solo-live > .phases, .solo-live > [class*="phase"] { align-self: center; }
+.solo-live > .stage { flex: 1 1 0; min-height: 0; }
+.solo-live .dock { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.solo-live .talk { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 76px; border-radius: 22px; border: 1px solid color-mix(in srgb, var(--c) 70%, #fff 0%); background: color-mix(in srgb, var(--c) 14%, rgba(255,255,255,.04)); color: #fff; cursor: pointer; font: inherit; }
+.solo-live .talk strong { font-size: 1.15rem; } .solo-live .talk span { font-size: .78rem; color: #c9cdf0; }
+.solo-live .talk svg { width: 22px; height: 22px; color: var(--c); }
+.solo-live .talk[aria-pressed="true"] { background: var(--c); color: #0d1030; box-shadow: 0 10px 30px color-mix(in srgb, var(--c) 45%, transparent); }
+.solo-live .talk[aria-pressed="true"] span, .solo-live .talk[aria-pressed="true"] svg { color: #0d1030; }
+.solo-live .callbar { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 12px; }
+.solo-live .callbar .end-word { display: inline-grid; place-items: center; min-height: 44px; padding: 0 26px; border-radius: 999px; background: #ef4444; color: #fff; font-weight: 800; }
+@media (min-width: 1000px) {
+  .solo-live > .sides.solo, .solo-live > .stage, .solo-live > .controls, .solo-live > .phases { width: min(1000px, 100%); margin-inline: auto; }
+  .solo-live .talk { min-height: 84px; }
+}
+.sides.solo { grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items: center; gap: 8px; }
+.solo-live > .top .uilang, .app:not(.is-live) > .top .uilang { margin-left: auto; }
+@media (max-width: 420px) { .sides.solo { gap: 6px; } .swap-langs { width: 38px; height: 38px; } }
+@media (min-width: 1100px) {
+  .app:not(.is-live) { position: relative; }
+  .app:not(.is-live) > .hero { position: absolute; left: clamp(24px, 5vw, 72px); top: 50%; transform: translateY(-50%); grid-row: auto; margin: 0; z-index: 0; }
+}
+@media (min-width: 1000px) {
+  .app.solo-live > .sides.solo, .app.solo-live > .stage, .app.solo-live > .controls { width: min(1000px, 100%); margin-inline: auto; }
+  .app.is-live:not(.solo-live) > .stage { width: min(1100px, 100%); margin-inline: auto; }
+  .app.is-live:not(.solo-live) > .controls { margin-inline: auto; }
+}
+html.big-text { font-size: 118%; }
+.solo-live .dock .talk { min-height: 64px; justify-content: center; gap: 4px; }
+.solo-live .dock .talk span { font-size: 1rem; font-weight: 600; }
+/* v14: one device, languages shown once (on the talk buttons); pickers live in a window */
+.sides.solo.pop:not([hidden]) {
+  position: fixed; z-index: 60; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(460px, calc(100vw - 32px)); display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
+  align-items: center; gap: 10px; padding: 16px; border-radius: 20px;
+  background: #171a45; border: 1px solid rgba(255,255,255,.18); box-shadow: 0 24px 60px rgba(0,0,0,.5);
+}
+.solo-scrim { z-index: 55; background: rgba(5,7,25,.6); }
+.solo-live .dock .talk { min-height: 84px; }
+.solo-live .dock .talk strong { font-size: 1.3rem; }
+.solo-live .dock .talk span { font-size: .85rem; font-weight: 500; opacity: .85; }
+.sides.solo.pop[hidden] { display: none !important; }
+.solo-live .callbar { gap: 4px; padding-inline: 10px; }
+.solo-live .callbar .cb-end { padding: 0 20px; min-width: 84px; }
+/* v15: each mic has its own language picker underneath */
+.solo-live .dock { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
+.solo-live .dock .talk-col { display: grid; gap: 8px; min-width: 0; }
+.solo-live .dock .talk { min-height: 92px; width: 100%; }
+.solo-live .dock .talk span { font-size: 1rem; font-weight: 600; opacity: 1; }
+.talk-col .pick { margin: 0; }
+.talk-col .picker-label { display: none; }
+.talk-col .select { min-height: 48px; border-radius: 14px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.2); }
+.talk-col .chosen { font-weight: 700; font-size: 1.05rem; }
+.name-dialog .soft { display: block; margin: 8px 0 4px; }
+.name-dialog .leave-actions { margin-top: 18px; }
+.sides[hidden] { display: none !important; }
+@media (max-width: 359px) { .sigbtn .sigword { display: none; } .sigbtn { padding: 0 10px; } .timechip { padding-inline: 8px; } }
+.sides.solo, .solo-live > .sides.solo { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+.app:not(.is-live) > .build-stamp { margin-bottom: 92px; }
+@media (min-width: 700px) { .app:not(.is-live) > .build-stamp { margin-bottom: 8px; } }
