@@ -30,7 +30,7 @@ Not built, in order of value: automatic reconnect, spoken instructions, a screen
 
 Different speakers and talking over the translation:
 
-- **Slow speaker who pauses in the middle of a sentence** (Built, not yet tried on real speech): Waits 2 s (normal) after text that is not a finished sentence, longer after "and"/"when"; "Wait after I pause: Long" and learning during the call extend it
+- **Slow speaker who pauses in the middle of a sentence** (Built, not yet tried on real speech): Waits 2 s (normal) after text that is not a finished sentence, longer after "and"/"when"; "My speed: Long" and learning during the call extend it
 - **Fast speaker** (Built): A finished sentence is sent right after the pause; "Short" shortens the other waits
 - **Someone talks while the translation plays** (Built): The translation is never cut off; what is said meanwhile is kept and translated right after
 
@@ -459,3 +459,94 @@ Found and fixed:
 3. A very long unbroken name (24 letters) pushed the page sideways on a 320 px phone through the new language pills. They now wrap inside the pill. Re-swept 320 to 1280 wide in English, Hindi and Telugu: no sideways scroll, no page errors.
 Checked and fine: all 130 text keys exist in English, Hindi and Telugu; 227 automated tests pass; lint clean.
 Not tested: real phones, other browsers, real voices, two real people.
+
+## Muted while speaking was not warning (22 Dec 2026, found by the user's own test)
+Cause: the "you seem to be speaking but you are muted" check opened a SECOND microphone, which some laptops refuse (the same laptop that shows "Could not start audio source"), and the check failed silently. Fix: it now listens through a copy of the call's own microphone track. A copy has its own on/off switch, so it hears while the call's track is muted, needs no second microphone, and also works on iPhones. Proved in a test browser with a fake microphone: the copy heard sound (level 0.12) while the muted original heard nothing (0). Also the audio listener is now resumed explicitly, and a failure is written to the browser console instead of being swallowed. Not proven on real laptops and phones: please test once (mute, speak, expect the "You are muted" bar and a beep).
+
+## Three sizes (22 Dec 2026)
+- Phone: one column, as before.
+- Tablet (700 to 999 wide): a wider card.
+- Desktop (1000 and wider): in a call, a left panel (status, language chips, alerts, call buttons) and a big conversation area on the right; before a call the form stays a comfortable card in the middle. Swept 320 to 1280 wide in English, Hindi and Telugu: no sideways scroll, no page errors.
+
+## Every interruption and alert, in one table (22 Dec 2026)
+| What happens | What the person sees and hears | Where handled |
+|---|---|---|
+| They speak, I speak at the same time | Amber "Not heard. Ravi is speaking. Wait, then say it again." + beep; their circle is lit orange | server floor, page alert |
+| My last sentence is still being translated and I speak | Amber "Not heard. Your last sentence is still being translated..." + beep | same |
+| The translation is playing on my phone and I speak | Amber "Not heard. The translation is playing. Wait, then say it again." + beep (new today) | same |
+| I am muted and speak | "You are muted" bar with Unmute button + beep (now listens through a copy of the call's own microphone) | page |
+| My microphone stops (headphones or Bluetooth unplugged, another app or a phone call takes it) | Amber "Your microphone stopped. Check your headphones or other apps..." + beep; clears when sound returns (new today) | page, track events |
+| The other person leaves on purpose / loses connection | Toast plus a red card "Ravi left the call." / "lost their connection." | server tells at once |
+| The other person joins or comes back | Toast "Ravi joined." / "is back." | server |
+| My connection is weak, drops, comes back | Weak-network warning, "reconnecting", beep when it drops and when it is back | page |
+| I have no network | Offline notice; reconnects by itself when the network returns | page |
+| Same language on both sides | Warning while choosing, warning during the call, translation skipped until one changes | page and server |
+| Microphone refused / busy / not found | Plain message saying which and what to do | page |
+| Code wrong / room full / link expired / engine mismatch / server busy / too many calls | Plain message each, in English, Hindi and Telugu | page |
+| Speech-to-speech fails | Room drops to Cascading, both told | server |
+| Call time limit / idle | Call-ended message with the reason | server |
+| Echo or a cut-off sentence | Small "say it again" note under the cards | server |
+| Screen locks (phone) | Screen is kept awake during a call where the browser allows it | page |
+Not tested for real: Bluetooth/headphone unplug on a real device, a phone call arriving mid-call, a locked screen on iOS.
+
+## Language asked once, small dropdowns on phone (22 Dec 2026)
+- The language is picked once, on the first screen. The "Before you start" window no longer asks it again (it shows the "I speak" choice only when you would end up on the same language as the person who invited you). The in-call Settings no longer repeat "Screen language"; changing your language during a call is still one tap on the "Change" pill.
+- On phones the language pickers are small one-line dropdowns instead of big cards. Desktop is unchanged.
+
+## "Left the call" window, call-ended page, page-language pill (22 Dec 2026)
+- When the other person leaves or loses connection, a window pops up in the middle: "Ravi left the call." (or "lost their connection") with two buttons, "Wait for them" and "End call". The red banner at the top is gone; after "Wait for them" a calm waiting card remains. If they come back and leave again, the window appears again.
+- After a call ends, the whole screen becomes a "Call ended" page (who with, how long) with "Back to main page" (and "Rejoin" only if the other person was still there). Tapping it goes to the main page.
+- The page language is a tiny pill in the top corner (globe + EN / हिं / తె); tapping it lists the full names.
+- A crash was caught while testing this (an effect used the room state before it existed) and fixed before packaging; sweeps re-run clean.
+
+## Top drop-downs in a call: language and pause (22 Dec 2026)
+Inspired by the user's sketch: at the top of a two-device call there are two small drop-downs. "My language" opens a list (tick on the current one) and the new language applies from the next sentence. "My speed" opens Short / Normal / Long pause with a Done button. Escape or tapping outside closes them. They replace the "Change" pill and the repeated "I speak" and talking-speed boxes in Settings, so each choice lives in one place. Desktop shows the same bar, bigger, at the top of the left panel. Fixed on the way: on desktop the "Mic is open" line sat above the header (grid row), and join toasts were pushed sideways.
+
+## Design v3 and "My speed" (22 Dec 2026)
+A full visual redo, same features:
+- Look: very light background with a soft glow at the top, almost no borders or boxes; iris blue = me, coral = the other person, teal = translation, amber = warnings; Bricolage Grotesque for headings and Figtree for text (Hindi and Telugu use Noto).
+- Conversation is a messenger: my sentences on the right in a blue bubble, theirs on the left in white.
+- The three steps are a thin timeline of three circles (no container). The status sentence is plain coloured words with a small pulse.
+- Controls: one dark floating dock at the bottom (mic, share, settings, network, leave); End on one device is a white pill.
+- Top of a call: status on the left, globe (page language) in the corner, then two drop-downs "My language" and "My speed" (Fast / Normal / Slow, as before).
+- Windows (leave, share, name, left-the-call) have rounder corners and a blurred backdrop.
+- Checked: layouts 320 to 1280 wide in English, Hindi and Telugu, no sideways scroll (one 6 px overflow at 320 wide caused by the new dock was found and fixed).
+- Not checked: how the real web fonts look (the test machine cannot download them), real phones.
+
+
+## 22 Dec: Design v4, the call is its own dark screen
+
+- During a call the page turns dark and immersive (like FaceTime/Meet). Before and after the call it stays light.
+- Two big faces at the top: you (purple) and the other person (coral). Initial letter, name, language under each.
+- The speaker gets a glowing ring. Your ring is green when your mic is open, grey with an amber mic-off badge when muted.
+- The middle connector shows what the translator is doing: teal spinning arrows while translating, teal speaker while the translation plays.
+- Their messages are white bubbles on the left, yours glow purple on the right. Controls are a frosted-glass dock.
+- Menus, windows (Leave, Share, name) and the settings sheet stay light and readable on the dark screen. On desktop, settings are glass-styled in the left panel.
+- Speed menu: Fast / Normal / Slow, each with a short hint ("Translates sooner", "Balanced", "Waits longer when you pause").
+- Animations stop for people who turn on reduced motion.
+
+## 22 Dec (evening): Design v5, chat first, no boxes
+- The two people are a slim strip down the left edge (initial, short name, language, speaking ring, translation connector between them). The conversation gets the full width and height.
+- Dropdowns are plain words with a hairline, notices are a thin coloured line, settings on desktop is a flat list. Bubbles have one squared corner like real chat apps.
+
+## 22 Dec (late): Design v6, tidy bordered panels
+- Back to clear boxes, but tidy: the people strip, the conversation, notices, dropdowns, settings and the control bar all use the same hairline border and rounded corners on the dark call screen.
+
+## 22 Dec (night): Design v7, the call band
+- One calm panel. Top of it is the call band: you on the left, the other person on the right, and ONE status pill in the middle: Your turn (green) / You're speaking (purple) / They're speaking (coral) / Translating… (teal) / Playing… (teal) / Mic is off (amber). A hairline separates it from the conversation, which takes all the rest.
+- The old separate "Mic is open" line is gone (the pill says it; screen readers still get the full sentence). Same layout on phone, tablet and desktop, only the sizes grow.
+
+## 23 Dec: Design v8, Zoom style (final)
+- During a call the whole screen is the conversation. Top: a thin bar with who is on the call and ONE status pill (Your turn / You're speaking / They're speaking / Translating… / Playing… / Mic is off); connection dot, signal bars and the page-language globe sit above it.
+- Everything else is in the icon bar at the bottom: Mute, Language, Speed, Share, Settings, Leave. Language and Speed open small pop-up menus above the bar. Settings opens as a drawer (side drawer on desktop, bottom sheet on phone), never as a permanent panel.
+- Desktop is one wide screen (no more left panel). Notices float over the chat.
+- Network quality moved to the signal bars at the top (Network button remains on the one-device screen).
+
+## 23 Dec (later): no side panel, "Wait time", floating notices
+- The settings side panel is gone. In a call the bottom bar has "More": Copy conversation, We are in the same room (tick), Technical details (a centred window, not a panel).
+- "My speed" was misleading, so it is now "Wait time" (timer icon): how long the app waits after you pause before translating. Short = translates right after I stop; Normal = balanced; Long = waits if I pause a lot. Same wording in the first-screen setup window and in Hindi/Telugu.
+- A healthy connection shows nothing at the top; the connection dot and signal bars appear only when something is wrong.
+- Every notice floats and never pushes the chat: joined/left toasts and amber "not heard" alerts at the top, the weak-connection warning, the "you are speaking but muted" bar with an Unmute button and the saved-sentences note just above the icon bar.
+
+## 23 Dec (night): speaking glow
+- Whoever is talking is shown the way Zoom and Meet do it: a thin white ring and a soft pulsing glow around their circle (purple for you, coral for the other person), and their name gets a little brighter. Your circle has a green ring while your mic is open and waiting. The middle pill shows the translation step (Translating… / Playing…).

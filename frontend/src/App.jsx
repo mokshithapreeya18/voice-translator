@@ -46,6 +46,9 @@ const icon = (d) => (<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden
 const ICONS = {
   mic: icon("M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"),
   micOff: icon("M19 11h-1.7c0 .74-.16 1.43-.43 2.05l1.23 1.23c.56-.98.9-2.09.9-3.28zm-4.02.17c0-.06.02-.11.02-.17V5a3 3 0 0 0-5.94-.6l5.92 5.92zM4.27 3L3 4.27l6.01 6.01V11a3 3 0 0 0 3 3c.22 0 .44-.03.65-.08l1.66 1.66c-.71.33-1.5.52-2.31.52a5 5 0 0 1-5-5H5a7 7 0 0 0 6 6.92V21h2v-3.08c.91-.13 1.77-.45 2.54-.9L19.73 21 21 19.73 4.27 3z"),
+  speed: icon("M20.38 8.57l-1.23 1.85a8 8 0 0 1-.22 7.58H5.07A8 8 0 0 1 15.58 6.85l1.85-1.23A10 10 0 0 0 3.35 19a2 2 0 0 0 1.72 1h13.85a2 2 0 0 0 1.74-1 10 10 0 0 0-.27-10.44zm-9.79 6.84a2 2 0 0 0 2.83 0l5.66-8.49-8.49 5.66a2 2 0 0 0 0 2.83z"),
+  more: icon("M6 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm12 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm-6 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"),
+  timer: icon("M15 1H9v2h6V1zm-4 13h2V8h-2v6zm8.03-6.61l1.42-1.42c-.43-.51-.9-.99-1.41-1.41l-1.42 1.42A8.962 8.962 0 0012 4c-4.97 0-9 4.03-9 9s4.02 9 9 9 9-4.03 9-9c0-2.12-.74-4.07-1.97-5.61zM12 20c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"),
   swap: icon("M6.99 11L3 15l3.99 4v-3H14v-2H6.99v-3zM21 9l-3.99-4v3H10v2h7.01v3L21 9z"),
   voice: icon("M9 13c2.67 0 8 1.34 8 4v2H1v-2c0-2.66 5.33-4 8-4zm0-2c-2.21 0-4-1.79-4-4s1.79-4 4-4 4 1.79 4 4-1.79 4-4 4zm7.76-9.64l-1.68 1.69c.84 1.18.84 2.71 0 3.89l1.68 1.69c2.02-2.02 2.02-5.07 0-7.27zM20.07 2l-1.63 1.63c2.77 3.02 2.77 7.56 0 10.74L20.07 16c3.9-3.89 3.91-9.95 0-14z"),
   bubble: icon("M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"),
@@ -63,7 +66,6 @@ const ICONS = {
   hangup: icon("M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08a.956.956 0 0 1-.29-.7c0-.28.11-.53.29-.71C3.34 8.78 7.46 7 12 7s8.66 1.78 11.71 4.67c.18.18.29.43.29.71 0 .28-.11.53-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28a11.27 11.27 0 0 0-2.67-1.85.996.996 0 0 1-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z"),
   globe: icon("M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zm6.93 6h-2.95a15.65 15.65 0 0 0-1.38-3.56A8.03 8.03 0 0 1 18.92 8zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.26 14C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2s.06 1.34.14 2H4.26zm.82 2h2.95c.32 1.25.78 2.45 1.38 3.56A7.987 7.987 0 0 1 5.08 16zm2.95-8H5.08a7.987 7.987 0 0 1 4.33-3.56A15.65 15.65 0 0 0 8.03 8zM12 19.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43-1.08 2.76-1.91 3.96zM14.34 14H9.66c-.09-.66-.16-1.32-.16-2s.07-1.35.16-2h4.68c.09.65.16 1.32.16 2s-.07 1.34-.16 2zm.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95a8.03 8.03 0 0 1-4.33 3.56zM16.36 14c.08-.66.14-1.32.14-2s-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2h-3.38z"),
 };
-const STATE_ICON = { free: ICONS.mic, you: ICONS.mic, you_wait: ICONS.swap, them: ICONS.voice, them_wait: ICONS.speaker };
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O or 1/I: easy to read out loud
 const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (n) => CODE_ALPHABET[n % CODE_ALPHABET.length]).join("");
@@ -255,6 +257,7 @@ export default function App() {
   const [weakWarn, setWeakWarn] = useState(false);
   const [signalTip, setSignalTip] = useState(false);
   useEffect(() => { if (!signalTip) return undefined; const id = setTimeout(() => setSignalTip(false), 3500); return () => clearTimeout(id); }, [signalTip]);
+  const [micLost, setMicLost] = useState(false); // the microphone itself stopped: headphones unplugged, another app took it
   const [mutedSpeech, setMutedSpeech] = useState(false); // like Zoom: "you are speaking, but your mic is muted"
   const [hintSeen, setHintSeen] = useState(() => { try { return localStorage.getItem("hintSeen") === "1"; } catch { return false; } });
   const [confirmLeave, setConfirmLeave] = useState(false);
@@ -278,6 +281,8 @@ export default function App() {
   const [waitAlert, setWaitAlert] = useState(null); // spoke out of turn: "them" (they have the floor) or "you" (my last sentence is still being translated)
   const waitAlertTimer = useRef(null);
   const [invite, setInvite] = useState(null); // what the server says about the code in the link: {state, partner_lang}
+  const [menu, setMenu] = useState(null); // the open top dropdown: "lang" | "pause" | null
+  const [goneSeen, setGoneSeen] = useState(false); // the "left the call" window was answered
   const [peerEvent, setPeerEvent] = useState(null); // a popup about the other person: {kind: "joined" | "back" | "left" | "lost"}
   const [uiLanguage, setUiLanguage] = useState(() => {
     try { const v = localStorage.getItem("uiLanguage"); if (v === "en" || v === "hi" || v === "te") return v; } catch { /* private mode */ }
@@ -427,7 +432,9 @@ export default function App() {
     if (q.get("peer")) setPeerEvent({ kind: q.get("peer") });
     if (q.get("waitalert")) setWaitAlert(q.get("waitalert"));
     if (q.get("caption")) setCaption(q.get("caption"));
+    if (q.get("miclost")) setTimeout(() => setMicLost(true), 900);
     if (q.get("muted")) setMicOn(false);
+    if (q.get("mutedspeech")) setTimeout(() => setMutedSpeech(true), 900);
   }, []);
   useEffect(() => { document.documentElement.lang = uiLanguage; document.title = tr(uiLanguage, "title"); }, [uiLanguage]);
   const peerLang = roomState?.partner_lang || null;
@@ -444,6 +451,17 @@ export default function App() {
   connRef.current = conn;
   const busy = conn === "connecting";
   const live = conn === "connected";
+  useEffect(() => { if (roomState?.partner || !live) setGoneSeen(false); }, [roomState?.partner, live]);
+  useEffect(() => {
+    document.body.classList.toggle("in-call", !!(live && inRoom));
+    return () => document.body.classList.remove("in-call");
+  }, [live, inRoom]);
+  useEffect(() => {
+    if (!menu) return undefined;
+    const onKey = (e) => { if (e.key === "Escape") setMenu(null); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [menu]);
   useEffect(() => { if (import.meta.env.DEV) window.__setRoom = setRoomState; }, []); // development only: lets a test change what the server reports
   useEffect(() => { if (live) setNameDialog(false); }, [live]); // a call that resumes by itself must not sit behind the setup window
 
@@ -682,7 +700,7 @@ export default function App() {
           else if (m.type === "dropped") { if (m.reason === "cut") dispatch({ type: "dropHalf", who: "me" }); if (typeof m.text === "string" && m.text) setDropped((d) => [...d.slice(-2), { id: ++idRef.current, text: m.text.slice(0, 300), kind: m.reason === "cut" ? "repeat" : "echo" }]); }
           else if (m.type === "missed") {
             // Spoke while it was not my turn: the server does not keep it. Say so (the microphone is closed, so a phrase is safe).
-            setWaitAlert(floorRef.current === "you_wait" || floorRef.current === "you" ? "you" : "them");
+            setWaitAlert(floorRef.current === "you_wait" || floorRef.current === "you" ? "you" : floorRef.current === "them_wait" ? "play" : "them");
             clearTimeout(waitAlertTimer.current);
             waitAlertTimer.current = setTimeout(() => setWaitAlert(null), 6000);
             alertBeep();
@@ -913,6 +931,19 @@ export default function App() {
     return () => { stopped = true; clearInterval(id); };
   }, [live]);
 
+  // The microphone itself stopping (headphones or Bluetooth unplugged, another app or a phone call took it) is not the same as muting.
+  useEffect(() => {
+    if (!live) { setMicLost(false); return undefined; }
+    let tr;
+    try { tr = clientRef.current?.tracks?.()?.local?.audio; } catch { tr = null; }
+    if (!tr || typeof tr.addEventListener !== "function") return undefined;
+    const lost = () => { setMicLost(true); alertBeep(); };
+    const back = () => setMicLost(false);
+    tr.addEventListener("ended", lost);
+    tr.addEventListener("mute", lost);
+    tr.addEventListener("unmute", back);
+    return () => { tr.removeEventListener("ended", lost); tr.removeEventListener("mute", lost); tr.removeEventListener("unmute", back); };
+  }, [live, micOn]);
   // Zoom's "you seem to be speaking, but you are muted". Only while muted, only when nobody else has the floor, and only on this
   // device: the sound is measured here and never sent anywhere. It uses its own short microphone stream (echo cancelled), because
   // the call's own stream is switched off while muted. iPhones and iPads are left out: a second stream can interrupt the call there.
@@ -920,34 +951,49 @@ export default function App() {
   const [rearm, setRearm] = useState(0); // the detector stops after it fires; this starts it again once the pause is over
   useEffect(() => {
     const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-    if (!live || micOn || holding || ios || (floor !== "free" && floor !== "you") || Date.now() < mutedHintAt.current) return undefined;
+    // Best way: listen through a COPY of the call's own microphone track. A copy has its own on/off switch, so it hears while the
+    // call's track is muted, and it needs no second microphone (which some laptops refuse, and iPhones dislike).
+    let base;
+    try { base = clientRef.current?.tracks?.()?.local?.audio || null; } catch { base = null; }
+    const canCopy = !!base && base.readyState === "live" && typeof base.clone === "function";
+    if (!live || micOn || holding || (ios && !canCopy) || (floor !== "free" && floor !== "you") || Date.now() < mutedHintAt.current) return undefined;
     let stopped = false, stream = null, ctx = null, timer = null;
     (async () => {
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false } });
+        if (canCopy) {
+          const copy = base.clone();
+          copy.enabled = true; // the copy listens even though the call's own track is switched off
+          stream = new MediaStream([copy]);
+        } else {
+          stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+        }
         if (stopped) { stream.getTracks().forEach((tk) => tk.stop()); return; }
         ctx = new (window.AudioContext || window.webkitAudioContext)();
+        try { await ctx.resume(); } catch { /* a browser that starts it paused: it will start on the next tap */ }
         const an = ctx.createAnalyser();
         an.fftSize = 1024;
         ctx.createMediaStreamSource(stream).connect(an);
         const buf = new Float32Array(an.fftSize);
-        let noise = 0.01, loud = 0; // `loud` builds up while there is sound and drains slowly in the gaps between words
+        // Quiet laptop microphones give small numbers, so the limit is not fixed: it is a few times the room's own quiet level,
+        // measured in the first second (people are usually silent when they mute).
+        let noise = 0.004, loud = 0, ticks = 0, base = 0; // `loud` builds up while there is sound and drains slowly in the gaps
         timer = setInterval(() => {
           an.getFloatTimeDomainData(buf);
           let sum = 0;
           for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
           const rms = Math.sqrt(sum / buf.length);
-          const limit = Math.max(0.03, noise * 4);
-          if (rms < limit) noise = noise * 0.95 + rms * 0.05; // learns the room's quiet level
+          if (ticks < 8) { ticks++; base += rms / 8; if (ticks === 8) noise = Math.min(0.03, Math.max(0.002, base)); return; }
+          const limit = Math.max(0.01, noise * 3.5);
+          if (rms < limit) noise = noise * 0.95 + rms * 0.05; // keeps learning the room's quiet level
           loud = rms > limit ? loud + 100 : Math.max(0, loud - 40);
-          if (loud >= 700) { // speech (words with small gaps), not a cough or a door
+          if (loud >= 500) { // speech (words with small gaps), not a cough or a door
             mutedHintAt.current = Date.now() + 20000; // not again for 20 seconds
             setMutedSpeech(true);
             setTimeout(() => setRearm((n) => n + 1), 20500);
             clearInterval(timer);
           }
         }, 100);
-      } catch { /* no second microphone stream: the muted status still tells the person */ }
+      } catch (e) { console.warn("Could not listen for speech while muted:", e?.name || e); }
     })();
     return () => {
       stopped = true;
@@ -1248,22 +1294,13 @@ export default function App() {
   const settingsBlock = live ? (
     <details className="more all-settings" id="settings-panel">
       <summary>{t("settings")}</summary>
-      {inRoom && (
-        <>
-          <LangSelect label={t("iSpeak")} value={source} onPick={pickSource} allow={!directOn ? (l) => l.live === startedLive.current : null} />
-        </>
-      )}
-      <strong className="group-label">{t("screenLang")}</strong>
-      <select className="screenlang" value={uiLanguage} onChange={(e) => setUiLanguage(e.target.value)} aria-label={t("screenLang")} title={t("screenLang")}>
-        {["en", "hi", "te"].map((c) => <option key={c} value={c}>{nativeOf(c)}</option>)}
-      </select>
-      {log.length > 0 && (
+      {!inRoom && log.length > 0 && (
         <button type="button" className="savechat" onClick={() => copy("chat", chatText())}>
           {copied === "chat" ? t("copied") : t("copyChat")}
         </button>
       )}
-      {patienceGroup}
-      {sameRoomOption}
+      {!inRoom && patienceGroup}
+      {!inRoom && sameRoomOption}
       {techGroup}
       {live && <button type="button" className="sheet-close" onClick={() => { const el = document.getElementById("settings-panel"); if (el) el.open = false; }}>{t("closeSheet")}</button>}
     </details>
@@ -1304,6 +1341,7 @@ export default function App() {
         <label className="uilang">
           <span className="ico" aria-hidden="true">{ICONS.globe}</span>
           <span className="sr">{t("screenLang")}</span>
+          <span className="uicode" aria-hidden="true">{{ en: "EN", hi: "हिं", te: "తె" }[uiLanguage] || "EN"}<i>▾</i></span>
           <select value={uiLanguage} onChange={(e) => setUiLanguage(e.target.value)} aria-label={t("screenLang")} title={t("screenLang")}>
             {["en", "hi", "te"].map((c) => <option key={c} value={c}>{nativeOf(c)}</option>)}
           </select>
@@ -1312,6 +1350,7 @@ export default function App() {
           <i aria-hidden="true" />
           {t(conn)}
         </span>
+        {inRoom && live && <span className={`signal hdr ${quality}`} role="img" aria-label={t(`signal_${quality}`)} title={t(`signal_${quality}`)}><i /><i /><i /><i /></span>}
       </header>
 
       {ended && !live && !busy && (
@@ -1332,17 +1371,24 @@ export default function App() {
           </p>
         )}
         {roomState?.partner && peerLink === "bad" && <p className="warn pop" role="status">{t("peerLinkBad")}</p>}
-        {peerEvent && (
+        {peerEvent && (peerEvent.kind === "joined" || peerEvent.kind === "back") && (
           <p className={`pop peer ${peerEvent.kind}`} role={peerEvent.kind === "left" || peerEvent.kind === "lost" ? "alert" : "status"}>
             <span className="ico" aria-hidden="true">{{ joined: ICONS.person, back: ICONS.person, left: ICONS.leave, lost: ICONS.wifiOff }[peerEvent.kind]}</span>
             <span>{t({ joined: "peerJoined", back: "peerBack", left: "peerLeft", lost: "peerLost" }[peerEvent.kind], { name: peerWho })}</span>
             <button className="x" onClick={() => setPeerEvent(null)} aria-label={t("dismiss")} title={t("dismiss")}>×</button>
           </p>
         )}
+        {live && micLost && (
+          <p className="pop wait" role="alert">
+            <span className="ico" aria-hidden="true">{ICONS.micOff}</span>
+            <span>{t("micLost")}</span>
+            <button className="x" onClick={() => setMicLost(false)} aria-label={t("dismiss")} title={t("dismiss")}>×</button>
+          </p>
+        )}
         {waitAlert && (
           <p className="pop wait" role="alert">
             <span className="ico" aria-hidden="true">{ICONS.pause}</span>
-            <span>{t(waitAlert === "you" ? "waitYou" : "waitThem", { name: peerWho })}</span>
+            <span>{t(waitAlert === "you" ? "waitYou" : waitAlert === "play" ? "waitPlay" : "waitThem", { name: peerWho })}</span>
             <button className="x" onClick={() => setWaitAlert(null)} aria-label={t("dismiss")} title={t("dismiss")}>×</button>
           </p>
         )}
@@ -1481,37 +1527,14 @@ export default function App() {
           </>
         );
       })()}
-      {inRoom && live && roomState?.partner && floor === "free" && micOn && (() => {
-        const muted = !micOn && (floor === "free" || floor === "you");
-        const key = muted ? "stMuted" : { you: "stYou", you_wait: "stYouWait", them: "stThem", them_wait: "stThemWait" }[floor] || "stFree";
-        return (
-          <div className={`turn-status ${muted ? "muted" : floor}`} role="status" aria-live="assertive" data-state={muted ? "muted" : floor}>
-            <span className="ico" aria-hidden="true">{muted ? ICONS.micOff : STATE_ICON[floor] || ICONS.mic}</span>
-            <div>
-              <strong>{t(key, { name: peerWho })}</strong>
-              {muted && <em className="caption-line">{t("mutedTip")}</em>}
-              {floor === "them" && caption && <em className="caption-line">{t("theySaying", { text: caption })}</em>}
-            </div>
-          </div>
-        );
-      })()}
-      {inRoom && live && !roomState?.partner && (() => {
-        const gone = everHad.current ? (roomState?.gone === "left" ? "left" : "lost") : null; // the other person was here and is not now
-        return (
-        <section className={`invite-card ${gone ? "gone" : ""}`} aria-label={t("inviteTitle")} role={gone ? "alert" : undefined}>
-          <span className="ico" aria-hidden="true">{gone ? (gone === "left" ? ICONS.leave : ICONS.wifiOff) : ICONS.person}</span>
+      {inRoom && live && !roomState?.partner && (
+        <section className="invite-card" aria-label={t("inviteTitle")}>
+          <span className="ico" aria-hidden="true">{ICONS.person}</span>
           <div>
-            <strong>{gone ? t(gone === "left" ? "peerLeft" : "peerLostShort", { name: peerWho }) : createRef.current && room ? t("inviteTitle") : t("inviteWaiting")}</strong>
-            <p className="soft" aria-live="polite">{gone ? t("goneWait") : createRef.current && room ? t("inviteWaiting") : t("waitingPartner")}</p>
+            <strong>{everHad.current ? t("goneWait") : createRef.current && room ? t("inviteTitle") : t("inviteWaiting")}</strong>
+            {!everHad.current && <p className="soft" aria-live="polite">{createRef.current && room ? t("inviteWaiting") : t("waitingPartner")}</p>}
           </div>
         </section>
-        );
-      })()}
-      {inRoom && live && (
-        <div className="langline" aria-label="Languages">
-          <button type="button" className="chg-lang" onClick={() => { const el = document.getElementById("settings-panel"); if (el) { el.open = true; el.scrollIntoView({ block: "nearest" }); } }} aria-label={t("changeLang")}>{myName.trim() ? myWho : t("iSpeak")}: <b lang={source}>{nativeOf(source)}</b><span className="ico" aria-hidden="true">{ICONS.edit}</span><em>{t("changeLang")}</em></button>
-          <span>{peerName ? t("nameSpeaks", { name: peerName }) : t("theySpeak")}: <b lang={peerLang || undefined}>{peerLang ? nativeOf(peerLang) : t("waiting")}</b></span>
-        </div>
       )}
       <section className={`sides ${inRoom ? "room" : "solo"}`} aria-label="Languages" hidden={inRoom && live}>
         <div className={`side ${!inRoom && !directOn && live && side === 0 ? "active" : ""}`} data-lang={source} style={colorOf(source)}>
@@ -1549,24 +1572,25 @@ export default function App() {
 
       {settingsBlock}
 
-      <section className={`stage ${inRoom && live ? "with-rail" : ""}`} aria-label="Conversation">
+      <section className={`stage ${inRoom && live ? "with-duo" : ""}`} aria-label="Conversation">
         {inRoom && live && (() => {
           const mutedNow = !micOn && (floor === "free" || floor === "you");
-          const active = mutedNow ? null : floor === "them" ? "them" : floor === "you_wait" || floor === "them_wait" ? "trans" : "you";
-          const items = [
-            ["you", mutedNow ? ICONS.micOff : ICONS.mic, t("railYou")],
-            ["trans", floor === "them_wait" ? ICONS.speaker : ICONS.swap, t("railTrans")],
-            ["them", initialOf(peerName) || ICONS.voice, t("railThem")],
-          ];
+          const state = mutedNow ? "off" : floor === "you" ? "talking" : floor === "free" ? "ready" : "";
+          const midState = floor === "you_wait" ? "busy" : floor === "them_wait" ? "play" : "";
           return (
-            <ol className="rail" aria-label={t("railLabel")}>
-              {items.map(([k, ic, label]) => (
-                <li key={k} className={`${k} ${active === k ? "on" : ""} ${k === "you" && floor === "free" ? "ready" : ""}`} aria-current={active === k ? "step" : undefined}>
-                  <span className="disc" aria-hidden="true">{ic}</span>
-                  <span className="rail-label">{label}</span>
-                </li>
-              ))}
-            </ol>
+            <div className="duo" role="group" aria-label={t("railLabel")}>
+              <div className={`duo-card me ${state}`}>
+                <span className="avatar" aria-hidden="true">{initialOf(myName) || ICONS.mic}{mutedNow && <i className="mbadge">{ICONS.micOff}</i>}</span>
+                <strong>{myName.trim() || t("railYou")}</strong>
+                <small lang={source}>{nativeOf(source)}</small>
+              </div>
+              <div className={`duo-mid ${midState || (mutedNow ? "muted" : floor)}`}><span className="pill"><span className="chip" aria-hidden="true">{midState === "play" ? ICONS.speaker : midState === "busy" ? ICONS.swap : mutedNow ? ICONS.micOff : floor === "them" ? ICONS.voice : ICONS.mic}</span><span className="word">{midState === "busy" ? t("translatingNow") : midState === "play" ? t("bandPlay") : mutedNow ? t("bandMuted") : floor === "them" ? t("bandThem") : floor === "you" ? t("bandYou") : t("bandFree")}</span></span></div>
+              <div className={`duo-card peer ${floor === "them" ? "talking" : ""} ${roomState?.partner ? "" : "away"}`}>
+                <span className="avatar" aria-hidden="true">{initialOf(peerName) || ICONS.person}</span>
+                <strong>{peerName || t("railThem")}</strong>
+                <small lang={peerLang || undefined}>{peerLang ? nativeOf(peerLang) : t("waiting")}</small>
+              </div>
+            </div>
           );
         })()}
         {!inRoom && (
@@ -1735,16 +1759,70 @@ export default function App() {
                 <span className="cb-label">{holding ? t("cbTalking") : micOn ? t("cbMute") : t("cbUnmute")}</span>
               </button>
               )}
+              {inRoom && (
+                <>
+                  {menu && <div className="tb-scrim" onClick={() => setMenu(null)} />}
+                  <span className="cb-wrap">
+                    <button type="button" className="cb" aria-haspopup="listbox" aria-expanded={menu === "lang"} onClick={() => setMenu(menu === "lang" ? null : "lang")} title={t("myLang")} aria-label={t("myLang")}>
+                      <span className="disc code" lang={source}>{{ en: "EN", hi: "हिं", te: "తె" }[source] || String(source).toUpperCase()}</span>
+                      <span className="cb-label">{t("cbLang")}</span>
+                    </button>
+                    {menu === "lang" && (<ul className="tb-menu up" role="listbox" aria-label={t("myLang")}>
+                  {LANGUAGES.filter((l) => directOn || l.live === startedLive.current || l.code === source).map((l) => (
+                    <li key={l.code}>
+                      <button type="button" role="option" aria-selected={l.code === source} className={l.code === source ? "on" : ""} onClick={() => { if (l.code !== source) pickSource(l.code); setMenu(null); }}>
+                        <span className="tick" aria-hidden="true">{l.code === source ? "✓" : ""}</span>
+                        <span lang={l.code}>{l.native}</span>{l.native !== l.name && <small>{l.name}</small>}
+                      </button>
+                    </li>
+                  ))}
+                </ul>)}
+                  </span>
+                  <span className="cb-wrap">
+                    <button type="button" className="cb" aria-haspopup="listbox" aria-expanded={menu === "pause"} onClick={() => setMenu(menu === "pause" ? null : "pause")} title={t("waitAfter")} aria-label={t("waitAfter")}>
+                      <span className="disc">{ICONS.timer}</span>
+                      <span className="cb-label">{t("cbSpeed")}</span>
+                    </button>
+                    {menu === "pause" && (<ul className="tb-menu up right" role="listbox" aria-label={t("waitAfter")}>
+                  {[0, 1, 2].map((level) => (
+                    <li key={level}>
+                      <button type="button" role="option" aria-selected={patience === level} className={patience === level ? "on" : ""} onClick={() => choosePatience(level)}>
+                        <span className="tick" aria-hidden="true">{patience === level ? "✓" : ""}</span>{t(`patience${level}`)}<small>{t(`speedTip${level}`)}</small>
+                      </button>
+                    </li>
+                  ))}
+                  <li className="tb-done"><button type="button" onClick={() => setMenu(null)}>{t("menuDone")}</button></li>
+                </ul>)}
+                  </span>
+                </>
+              )}
               {inRoom && room && (
                 <button className="cb" onClick={openInvite} title={t("tipShare")} aria-label={t("tipShare")}>
                   <span className="disc">{ICONS.invite}</span>
                   <span className="cb-label">{copied === "invite" ? t("copied") : t("cbShare")}</span>
                 </button>
               )}
+              {inRoom ? (
+                <span className="cb-wrap">
+                  <button type="button" className="cb" aria-haspopup="menu" aria-expanded={menu === "more"} onClick={() => setMenu(menu === "more" ? null : "more")} title={t("cbMore")} aria-label={t("cbMore")}>
+                    <span className="disc">{ICONS.more}</span>
+                    <span className="cb-label">{t("cbMore")}</span>
+                  </button>
+                  {menu === "more" && (
+                    <ul className="tb-menu up right" role="menu" aria-label={t("cbMore")}>
+                      {log.length > 0 && <li><button type="button" role="menuitem" onClick={() => { copy("chat", chatText()); setMenu(null); }}><span className="tick" aria-hidden="true" />{t("copyChat")}</button></li>}
+                      <li><button type="button" role="menuitemcheckbox" aria-checked={sameRoom} className={sameRoom ? "on" : ""} onClick={() => toggleSameRoom(!sameRoom)}><span className="tick" aria-hidden="true">{sameRoom ? "✓" : ""}</span>{t("sameRoom")}</button></li>
+                      <li><button type="button" role="menuitem" onClick={() => { setMenu(null); const el = document.getElementById("settings-panel"); if (el) el.open = true; }}><span className="tick" aria-hidden="true" />{t("techDetails")}</button></li>
+                    </ul>
+                  )}
+                </span>
+              ) : (
               <button className="cb" onClick={openSettings} title={t("tipSettings")} aria-label={t("tipSettings")}>
                 <span className="disc">{ICONS.gear}</span>
                 <span className="cb-label">{t("settings")}</span>
               </button>
+              )}
+              {!inRoom && (
               <span className="cb-wrap">
                 <button className="cb cb-net" onClick={() => setSignalTip(true)} title={t(`signal_${quality}`)} aria-label={t(`signal_${quality}`)}>
                   <span className="disc"><span className={`signal ${quality}`} aria-hidden="true"><i /><i /><i /><i /></span></span>
@@ -1752,6 +1830,7 @@ export default function App() {
                 </button>
                 {signalTip && <span className="signal-tip up" role="status">{t(`signal_${quality}`)}</span>}
               </span>
+              )}
               <button className={`cb ${inRoom ? "cb-leave" : "cb-end"}`} onClick={() => (inRoom ? setConfirmLeave(true) : endCall())} title={inRoom ? t("tipLeave") : t("tipEnd")} aria-label={inRoom ? t("tipLeave") : t("tipEnd")}>
                 {inRoom ? (
                   <>
@@ -1776,6 +1855,19 @@ export default function App() {
             <div className="leave-actions">
               <button type="button" className="stay" autoFocus onClick={() => setConfirmLeave(false)}>{t("leaveStay")}</button>
               <button type="button" className="go" onClick={() => { setConfirmLeave(false); endCall(); }}>{t("cbLeave")}</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {inRoom && live && !roomState?.partner && everHad.current && !goneSeen && !confirmLeave && (
+        <div className="leave-backdrop">
+          <div className="leave-dialog gone-dialog" role="alertdialog" aria-modal="true" aria-labelledby="gone-title">
+            <span className="gone-ico" aria-hidden="true">{roomState?.gone === "left" ? ICONS.leave : ICONS.wifiOff}</span>
+            <strong id="gone-title">{t(roomState?.gone === "left" ? "peerLeft" : "peerLostShort", { name: peerWho })}</strong>
+            <p>{t("goneWait")}</p>
+            <div className="leave-actions">
+              <button type="button" className="stay" autoFocus onClick={() => setGoneSeen(true)}>{t("goneStay")}</button>
+              <button type="button" className="go" onClick={endCall}>{t("goneEnd")}</button>
             </div>
           </div>
         </div>
@@ -1815,14 +1907,14 @@ export default function App() {
               aria-label={t("yourName")}
               ref={(el) => { if (el && !el.dataset.f) { el.dataset.f = "1"; setTimeout(() => el.focus(), 50); } }}
             />
-            <label className="dlg-field">
+            {invite?.state === "waiting" && invite.partner_lang === langDraft && <label className="dlg-field">
               <span className="picker-label">{t("iSpeak")}</span>
               <select value={langDraft} onChange={(e) => setLangDraft(e.target.value)} aria-label={t("iSpeak")}>
                 {LANGUAGES.map((l) => (
                   <option key={l.code} value={l.code}>{l.native === l.name ? l.name : `${l.native} (${l.name})`}</option>
                 ))}
               </select>
-            </label>
+            </label>}
             <label className="dlg-field">
               <span className="picker-label">{t("patienceLabel")}</span>
               <select value={speedDraft} onChange={(e) => setSpeedDraft(Number(e.target.value))} aria-label={t("patienceLabel")}>
