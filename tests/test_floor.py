@@ -394,7 +394,7 @@ def test_what_a_visitor_with_a_code_would_find():
     assert hub.info("abcd23") == {"state": "open", "partner_lang": None}
     a, b, third = c.Seat(lang="te"), c.Seat(lang="en"), c.Seat(lang="hi")
     hub.join("ABCD23", a)
-    assert hub.info("abcd23") == {"state": "waiting", "partner_lang": "te", "engine": "standard"}
+    assert hub.info("abcd23") == {"state": "waiting", "partner_lang": "te", "partner_name": "", "engine": "standard"}
     hub.join("ABCD23", b)
     assert hub.info(" abcd-23 ")["state"] == "full"
     hub.leave(b)

@@ -247,7 +247,7 @@ def test_odd_room_lookups_never_crash_and_never_reveal_a_room():
     hub.join("ABCD12", c.Seat(lang="en"))
     for raw in ("", " ", "../../etc/passwd", "A" * 5000, "ab", "ABCD12;DROP", "é\u0000z", "ABCD12/", "%00", "abcd12"):
         info = hub.info(raw)
-        assert set(info) <= {"state", "partner_lang", "engine"}  # the engine is shown only to someone who holds a code that is in use
+        assert set(info) <= {"state", "partner_lang", "partner_name", "engine"}  # the engine is shown only to someone who holds a code that is in use
     assert hub.info("ABCD12")["state"] == "waiting" and hub.info("ZZZZ99")["state"] == "open"
     assert "engine" not in hub.info("ZZZZ99")  # nothing about a room that is not there
 

@@ -215,8 +215,6 @@ details.engine-note summary { cursor: pointer; color: var(--muted); }
 
 .talk svg { width: 30px; height: 30px; }
 .sides { position: relative; }
-.swap { position: absolute; left: 50%; top: 92px; transform: translateX(-50%); z-index: 2; width: 40px; height: 40px; border: 2px solid var(--rule); border-radius: 50%; background: var(--sheet); font-size: 1.2rem; line-height: 1; cursor: pointer; }
-.swap:hover { border-color: var(--ink); }
 .actions .mic { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 1rem; }
 .actions .mic svg { flex: none; }
 .actions .end { background: var(--warn-soft); color: var(--warn); border: 2px solid var(--warn) !important; }
@@ -404,7 +402,9 @@ details.engine-note summary { cursor: pointer; color: var(--muted); }
 .app.is-live .turn-status .ico { width: 38px; height: 38px; }
 .app.is-live .turn-status .ico svg { width: 22px; height: 22px; }
 .app.is-live .turn-status strong { font-size: 1.05rem; }
-.app.is-live .all-settings[open] { max-height: 60dvh; overflow-y: auto; }
+/* Settings in a call open as a sheet above the call bar, so nothing is squeezed or cut off. */
+.app.is-live .all-settings[open] { position: fixed; left: 50%; transform: translateX(-50%); width: min(736px, calc(100% - 24px)); bottom: calc(104px + env(safe-area-inset-bottom)); max-height: 62dvh; overflow-y: auto; z-index: 30; box-shadow: 0 10px 34px rgba(20, 22, 60, 0.28); }
+.sheet-close { position: sticky; bottom: -12px; margin-top: 12px; width: 100%; min-height: 44px; border-radius: 12px; border: 1px solid var(--rule); background: var(--sheet); font-weight: 600; cursor: pointer; }
 
 /* Connection strength: four bars, like a meeting app. */
 .signal { display: inline-flex; align-items: flex-end; gap: 3px; margin-left: auto; height: 20px; font-size: 0.8rem; color: var(--muted); }
@@ -430,3 +430,96 @@ details.engine-note summary { cursor: pointer; color: var(--muted); }
 
 /* Strict-user audit: the "How is this different?" line was 17 px high, too small to tap. */
 .engine-note > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+
+/* Layman pass: signal is a button with a label on tap; one-device End is not red; calmer start screen. */
+.signal-wrap { position: relative; margin-left: auto; display: inline-flex; }
+button.signal { background: none; border: 0; padding: 12px 8px; margin: -12px -8px; min-width: 44px; min-height: 44px; box-sizing: content-box; cursor: pointer; }
+.signal-tip { position: absolute; right: 0; top: 100%; margin-top: 4px; padding: 6px 12px; border-radius: 10px; background: var(--ink); color: #fff; font-size: 0.85rem; white-space: nowrap; z-index: 40; }
+.cb-end .disc { width: 64px; border-radius: 24px; background: var(--ink); border-color: var(--ink); color: #fff; }
+.cb-end { margin-left: auto; }
+.cb-end .cb-label { color: var(--ink); }
+@media (max-width: 360px) { .cb-end .disc { width: 54px; } .cb-end { flex: 1.2 1 0; } }
+details.how > summary { cursor: pointer; color: var(--muted); min-height: 44px; display: flex; align-items: center; }
+.more > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+
+/* One device: End is just a word on a dark button, no phone symbol. */
+.cb.cb-end { margin-left: auto; align-self: center; }
+.end-word { display: inline-flex; align-items: center; justify-content: center; min-width: 96px; min-height: 52px; padding: 0 24px; border-radius: 26px; background: var(--ink); color: #fff; font-weight: 700; font-size: 1.05rem; }
+
+/* Network lives in the call bar, as a button with the bars inside and a label under it. */
+.cb-wrap { position: relative; display: inline-flex; }
+.cb-net .signal { margin: 0; height: 20px; }
+.signal-tip.up { top: auto; bottom: 100%; margin: 0 0 6px; right: 50%; transform: translateX(50%); }
+@media (max-width: 360px) { .cb-wrap { flex: 1 1 0; min-width: 0; } .cb-wrap .cb { width: 100%; } }
+
+/* Professional alerts (22 Dec): the way Zoom and Meet do it. Short dark toasts for events, quiet light banners for states. */
+.popups > * { padding: 10px 8px 10px 14px; border: 0; border-radius: 12px; background: #1f2347; color: #fff; font-size: 0.95rem; font-weight: 500; line-height: 1.35; gap: 10px; justify-content: flex-start; box-shadow: 0 8px 24px rgba(20, 22, 60, 0.3); }
+.popups > .error { background: #4a1b1b; color: #fff; }
+.popups > .warn-note, .popups > .warn { background: #1f2347; color: #fff; border: 0; }
+.popups > * > :not(button):not(.ico) { flex: 1; }
+.popups > * button { min-width: 44px; min-height: 44px; font-size: 1.25rem; opacity: 0.8; }
+.popups > * button:hover { opacity: 1; }
+.popups > * button.sound { opacity: 1; font-size: 0.9rem; padding: 6px 14px; border: 1px solid rgba(255, 255, 255, 0.7); }
+.popups > .peer .ico { width: 22px; height: 22px; border-radius: 0; background: none; }
+.popups > .peer .ico svg { width: 22px; height: 22px; }
+.popups > .peer.joined .ico, .popups > .peer.back .ico { background: none; color: #5fd7a5; }
+.popups > .peer.left .ico, .popups > .peer.lost .ico { background: none; color: #ffb4a8; }
+.popups > .peer.left, .popups > .peer.lost, .popups > .peer.joined, .popups > .peer.back { background: #1f2347; border: 0; }
+.weak-warn { align-items: center; padding: 10px 12px; border: 1px solid #f0c98a; border-radius: 12px; background: #fff7e8; color: #5c3a00; }
+.weak-warn .ico, .weak-warn .ico svg { width: 20px; height: 20px; }
+.weak-warn strong { font-weight: 600; }
+.weak-warn p { margin: 0; font-size: 0.88rem; }
+.muted-speech { padding: 10px 12px; border: 1px solid var(--rule); border-radius: 12px; background: var(--sheet); color: var(--ink); }
+.muted-speech .ico, .muted-speech .ico svg { width: 20px; height: 20px; color: var(--muted); }
+.muted-speech strong { font-weight: 600; font-size: 0.95rem; }
+.muted-speech button { background: var(--ink); }
+
+/* Engine and wait time: two plain drop-downs side by side, always visible before a call. */
+.opts { display: flex; gap: 12px; flex-wrap: wrap; }
+.opt { display: flex; flex-direction: column; gap: 4px; flex: 1 1 150px; font-size: 0.85rem; color: var(--muted); }
+.opt select { width: 100%; min-height: 44px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--rule); background: var(--sheet); color: var(--ink); font-size: 1rem; }
+.opt select:disabled { opacity: 0.6; }
+.app.is-live .all-settings .opt { margin: 8px 0; }
+
+.engine-line { margin: 0; color: var(--muted); font-size: 0.9rem; }
+
+/* One device: the two language buttons sit at the bottom, within thumb reach, like Google Translate. */
+.dock { display: flex; gap: 8px; margin: 0 0 8px; }
+.dock .talk { flex: 1; min-height: 56px; padding: 6px 8px; gap: 0; border-radius: 14px; }
+.dock .talk strong { font-size: 1rem; font-weight: 700; }
+.dock .talk span { font-size: 0.78rem; }
+.dock .talk svg { width: 18px; height: 18px; }
+
+/* Two devices: the name field on the start screen (like Zoom and Meet asking for a name before you join). */
+.name-field { display: block; width: 100%; margin: 0 0 12px; }
+.name-field input { display: block; width: 100%; min-height: 48px; margin-top: 4px; padding: 10px 12px; font: inherit; font-size: 1rem; color: var(--ink); background: var(--sheet); border: 2px solid var(--rule); border-radius: 12px; }
+.name-field input:focus-visible { outline: 3px solid var(--c, #3a43c4); outline-offset: 1px; }
+.name-field.need input { border-color: var(--c, #3a43c4); }
+.need-note { display: block; margin-top: 4px; color: var(--muted); font-size: 0.85rem; }
+
+/* Long names (a single word with no spaces) must never push the page sideways. */
+.picker-label { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pop span:not(.ico), .turn .who { min-width: 0; overflow-wrap: anywhere; }
+.pop { max-width: 100%; }
+.langline { flex-wrap: wrap; min-width: 0; }
+.langline > span { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.side, .pick { min-width: 0; }
+
+/* Join with a code: near the top of the start screen, where someone with only a code will look first. */
+.join { display: block; margin: 0 0 12px; }
+.join-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 4px; }
+.join-row input { min-width: 0; min-height: 48px; padding: 10px 16px; font: inherit; font-size: 1.05rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink); background: var(--sheet); border: 2px solid var(--rule); border-radius: 12px; }
+.join-row input::placeholder { letter-spacing: 0; text-transform: none; }
+.join-row button { min-height: 48px; min-width: 84px; padding: 0 18px; font: inherit; font-weight: 700; color: #fff; background: var(--ink); border: 0; border-radius: 12px; cursor: pointer; }
+.join-row button:disabled { background: var(--rule); color: var(--muted); cursor: not-allowed; }
+
+/* "Call ended" card (like Zoom and Meet) and the name window */
+.ended-card { margin: 12px 0; padding: 16px; border: 2px solid var(--rule); border-radius: 14px; background: var(--sheet); text-align: center; }
+.ended-card strong { display: block; font-size: 1.25rem; }
+.ended-card p { margin: 4px 0 12px; color: var(--muted); overflow-wrap: anywhere; }
+.ended-actions { display: flex; gap: 10px; justify-content: center; }
+.ended-actions button { min-height: 48px; padding: 0 22px; font: inherit; font-weight: 700; border-radius: 12px; cursor: pointer; }
+.ended-actions .go { background: var(--ink); color: #fff; border: 2px solid var(--ink); }
+.ended-actions .stay { background: var(--sheet); color: var(--ink); border: 2px solid var(--rule); }
+.name-dialog input { width: 100%; min-height: 48px; margin: 4px 0 14px; padding: 10px 12px; font: inherit; font-size: 1rem; color: var(--ink); background: var(--sheet); border: 2px solid var(--rule); border-radius: 12px; }
+.name-dialog button[disabled] { opacity: 0.5; cursor: not-allowed; }

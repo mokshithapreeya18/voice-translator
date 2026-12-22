@@ -109,6 +109,12 @@ def clean_code(raw) -> str | None:
     return code if CODE_LENGTH[0] <= len(code) <= CODE_LENGTH[1] and code.isascii() else None
 
 
+def clean_name(raw) -> str:
+    """A display name for the other person to see: up to 24 characters, no control characters or angle brackets, spaces tidied."""
+    text = "".join(c for c in str(raw or "") if c.isprintable() and c not in "<>")
+    return " ".join(text.split())[:24]
+
+
 class RoomFull(Exception):
     pass
 
@@ -322,6 +328,7 @@ class Seat:
     cut_text: str = ""  # the half sentence that was not translated because the connection went in the middle of it
     link: str = "good"  # "bad" while the audio has stopped arriving for a few seconds (the other person is told)
     rejoined: bool = False  # this seat replaced someone who had just dropped (it may be sent what it missed)
+    name: str = ""  # what this person typed as their name (two devices): shown to the other person, may be empty
     client_id: str = ""  # random per browser tab: lets a person who reconnects replace their own stale seat
     same_room: bool = False  # two devices in one room: each microphone also hears the other person, so nothing is kept out of turn
     spoken: list = field(default_factory=list)  # recognised sentences of the current turn, not yet sent to translation
@@ -423,7 +430,7 @@ class Hub:
             return {"state": "open", "partner_lang": None}  # nobody is there yet: the visitor would be first
         if len(seats) >= 2:
             return {"state": "full", "partner_lang": None}
-        return {"state": "waiting", "partner_lang": seats[0].lang, "engine": self.room_engine(code)}
+        return {"state": "waiting", "partner_lang": seats[0].lang, "partner_name": seats[0].name, "engine": self.room_engine(code)}
 
     # --- turn-taking ---------------------------------------------------------------------------------------
     def floor(self, seat) -> Floor | None:
@@ -505,6 +512,7 @@ class Hub:
             "room": seat.room,
             "partner": other is not None,
             "partner_lang": other.lang if other else None,
+            "partner_name": other.name if other else "",
             "gone": self.exits.get(seat.room) if (seat.room and other is None) else None,
             "problem": self.blocked(seat),
             "hears": seat.hears,

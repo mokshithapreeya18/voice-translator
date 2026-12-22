@@ -34,12 +34,6 @@ function LangSelect({ label, value, onPick, allow }) {
   );
 }
 
-const MIC_OFF = (
-  <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-    <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" stroke="none" />
-    <path d="M5 11a7 7 0 0 0 14 0M12 18v3M4 4l16 16" />
-  </svg>
-);
 const MIC = (
   <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
     <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" stroke="none" />
@@ -59,7 +53,7 @@ const ICONS = {
   leave: icon("M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"),
   wifiOff: icon("M23.64 7c-.45-.34-4.93-4-11.64-4-1.5 0-2.89.19-4.15.48L18.18 13.8 23.64 7zm-6.6 8.22L3.27 1.44 2 2.72l2.05 2.06C1.91 5.76.59 6.82.36 7l11.63 14.49.01.01.01-.01 3.9-4.86 3.32 3.32 1.27-1.27-3.46-3.46z"),
   warn: icon("M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"),
-  invite: icon("M15 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"),
+  invite: icon("M16 5l-1.42 1.42-1.59-1.59V16h-1.98V4.83L9.42 6.42 8 5l4-4 4 4zm4 5v11c0 1.1-.9 2-2 2H6c-1.11 0-2-.9-2-2V10c0-1.11.89-2 2-2h3v2H6v11h12V10h-3V8h3c1.1 0 2 .89 2 2z"),
   gear: icon("M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"),
   hangup: icon("M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08a.956.956 0 0 1-.29-.7c0-.28.11-.53.29-.71C3.34 8.78 7.46 7 12 7s8.66 1.78 11.71 4.67c.18.18.29.43.29.71 0 .28-.11.53-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28a11.27 11.27 0 0 0-2.67-1.85.996.996 0 0 1-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z"),
   globe: icon("M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zm6.93 6h-2.95a15.65 15.65 0 0 0-1.38-3.56A8.03 8.03 0 0 1 18.92 8zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.26 14C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2s.06 1.34.14 2H4.26zm.82 2h2.95c.32 1.25.78 2.45 1.38 3.56A7.987 7.987 0 0 1 5.08 16zm2.95-8H5.08a7.987 7.987 0 0 1 4.33-3.56A15.65 15.65 0 0 0 8.03 8zM12 19.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43-1.08 2.76-1.91 3.96zM14.34 14H9.66c-.09-.66-.16-1.32-.16-2s.07-1.35.16-2h4.68c.09.65.16 1.32.16 2s-.07 1.34-.16 2zm.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95a8.03 8.03 0 0 1-4.33 3.56zM16.36 14c.08-.66.14-1.32.14-2s-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2h-3.38z"),
@@ -200,7 +194,7 @@ export default function App() {
   const [source, setSource] = useState(browserLang);
   const [target, setTarget] = useState(() => otherThan(browserLang())); // one device: the right-hand card. Two devices: not used (the other person's language comes from the server)
   const [patience, setPatience] = useState(() => {
-    try { const v = localStorage.getItem("patience"); return v === "0" ? 0 : v === "2" ? 2 : v === "3" ? 3 : 1; } catch { return 1; }
+    try { const v = localStorage.getItem("patience"); return v === "0" ? 0 : v === "2" ? 2 : 1; } catch { return 1; }
   }); // how long to wait when the speaker pauses: 0 short, 1 normal, 2 long. People speak at very different speeds.
   const [engine, setEngine] = useState(() => {
     if (import.meta.env.DEV && new URLSearchParams(window.location.search).get("engine") === "direct") return "direct"; // development preview only
@@ -211,6 +205,22 @@ export default function App() {
   ); // why the engine is not the one that was chosen
   const [inApp, setInApp] = useState(inAppBrowser);
   const [side, setSide] = useState(0); // one device: which card is speaking now. 0 = left ("I speak"), 1 = right ("They speak")
+  const [myName, setMyName] = useState(() => { try { return (localStorage.getItem("myName") || "").slice(0, 24); } catch { return ""; } }); // two devices: shown to the other person
+  const myNameRef = useRef(myName);
+  const nameInput = useRef(null);
+  const [nameDialog, setNameDialog] = useState(false); // the small "What's your name?" window
+  const [nameDraft, setNameDraft] = useState("");
+  const [ended, setEnded] = useState(null); // after I leave: {secs, code, mode, who} for the "Call ended" card
+  const callStart = useRef(0);
+  useEffect(() => { // Two devices opened and no name saved yet: ask for it in a small window, like Zoom and Meet
+    if (mode !== "room" || myNameRef.current.trim()) return undefined;
+    try { if (localStorage.getItem("nameAsked") === "1") return undefined; } catch { /* private mode */ }
+    const id = setTimeout(() => { setNameDraft(""); setNameDialog(true); }, 120);
+    return () => clearTimeout(id);
+  }, [mode]);
+  const closeNameDialog = () => { setNameDialog(false); try { localStorage.setItem("nameAsked", "1"); } catch { /* private mode */ } }; // asked once; the box on the page stays for later
+  const saveNameDialog = () => { const n = nameDraft.trim(); if (!n) return; changeName(n); closeNameDialog(); };
+  const changeName = (v) => { const n = v.slice(0, 24); setMyName(n); myNameRef.current = n; try { localStorage.setItem("myName", n); } catch { /* private mode */ } };
   const [sameRoom, setSameRoom] = useState(false); // two devices in one room
   const [conn, setConn] = useState("idle");
   const [phase, setPhase] = useState("listening");
@@ -219,6 +229,8 @@ export default function App() {
   const [micOn, setMicOn] = useState(true);
   const [quality, setQuality] = useState("good"); // my connection to the server: good | fair | weak | offline (two devices only)
   const [weakWarn, setWeakWarn] = useState(false);
+  const [signalTip, setSignalTip] = useState(false);
+  useEffect(() => { if (!signalTip) return undefined; const id = setTimeout(() => setSignalTip(false), 3500); return () => clearTimeout(id); }, [signalTip]);
   const [mutedSpeech, setMutedSpeech] = useState(false); // like Zoom: "you are speaking, but your mic is muted"
   const [hintSeen, setHintSeen] = useState(() => { try { return localStorage.getItem("hintSeen") === "1"; } catch { return false; } });
   const [confirmLeave, setConfirmLeave] = useState(false);
@@ -257,7 +269,6 @@ export default function App() {
   const [caption, setCaption] = useState(""); // two devices: the words the other person is saying right now
   const startedLive = useRef(true); // was the language at the start one the streaming recogniser handles?
   const captionTimer = useRef(null);
-  const hadPartner = useRef(false);
   const presetFor = useRef("");
   const engineSwitched = useRef(false); // the engine was already changed once to follow the room's creator
   const engineFailed = useRef(false); // Speech-to-speech stopped working in this call: a reconnect says so, so the room can carry on with Cascading
@@ -370,7 +381,7 @@ export default function App() {
     setSide(1);
     const demoDirect = new URLSearchParams(window.location.search).get("demo") === "direct";
     if (demoDirect) { engineRef.current = "direct"; setEngine("direct"); if (modeRef.current !== "room") setRoomState({ type: "room", engine: "direct" }); }
-    if (modeRef.current === "room") { setRoom("K7M2QX"); roomRef.current = "K7M2QX"; setRoomState({ type: "room", partner: true, partner_lang: "hi" }); }
+    if (modeRef.current === "room") { setRoom("K7M2QX"); roomRef.current = "K7M2QX"; setRoomState({ type: "room", partner: true, partner_lang: "hi", partner_name: new URLSearchParams(window.location.search).get("peername") || "" }); const dn = new URLSearchParams(window.location.search).get("myname"); if (dn) changeName(dn); }
     const say = (who, from, to, original, translated, delay) => {
       const id = ++idRef.current;
       dispatch({ type: "original", who, id, text: original, lang: from, engine: engineRef.current });
@@ -390,6 +401,12 @@ export default function App() {
   }, []);
   useEffect(() => { document.documentElement.lang = uiLanguage; document.title = tr(uiLanguage, "title"); }, [uiLanguage]);
   const peerLang = roomState?.partner_lang || null;
+  const liveName = (roomState?.partner ? roomState?.partner_name : invite?.partner_name) || "";
+  const [rememberedPeer, setRememberedPeer] = useState({ room: null, name: "" }); // keeps the name for "Ravi left the call", when the server no longer lists them
+  useEffect(() => { if (liveName) setRememberedPeer({ room, name: liveName }); }, [liveName, room]);
+  const peerName = liveName || (rememberedPeer.room === room ? rememberedPeer.name : "");
+  const peerWho = peerName || t("otherPerson");
+  const myWho = myName.trim() ? t("youNamed", { name: myName.trim() }) : t("you");
   langsRef.current = { source, target, side, sameRoom, patience };
   modeRef.current = mode;
   engineRef.current = engine;
@@ -441,7 +458,7 @@ export default function App() {
   const settings = (withRoom) => {
     const l = langsRef.current;
     if (modeRef.current === "room") {
-      return { source: l.source, patience: l.patience, headphones: false, same_room: l.sameRoom, client_id: TAB_ID, since: lastN.current, ...(freshRef.current ? { fresh: true } : {}), ...(withRoom ? { room: roomRef.current, create: createRef.current, ...(engineFailed.current ? { engine_failed: true } : {}) } : {}) };
+      return { source: l.source, patience: l.patience, headphones: false, same_room: l.sameRoom, name: myNameRef.current.trim(), client_id: TAB_ID, since: lastN.current, ...(freshRef.current ? { fresh: true } : {}), ...(withRoom ? { room: roomRef.current, create: createRef.current, ...(engineFailed.current ? { engine_failed: true } : {}) } : {}) };
     }
     const [from, to] = speakingPair(l);
     return { source: from, target: to, patience: l.patience, auto: false, headphones: false };
@@ -518,6 +535,7 @@ export default function App() {
     }
     setConn("connecting");
     endedByUser.current = false;
+    setEnded(null);
     noticed.current = false;
 
     // Ask for the microphone first, so a blocked microphone is reported as exactly that.
@@ -697,6 +715,7 @@ export default function App() {
         },
       });
       setMicOn(true);
+      callStart.current = Date.now();
     } catch (e) {
       console.error("Connect failed:", e);
       endedByUser.current = true; // show the real reason, not "connection lost"
@@ -725,6 +744,15 @@ export default function App() {
       setRoom("");
     }
   }, [cleanup]);
+
+  // The person ends or leaves: remember what the "Call ended" card needs, then hang up.
+  const endCall = async () => {
+    const secs = callStart.current ? Math.round((Date.now() - callStart.current) / 1000) : 0;
+    const info = { secs, code: modeRef.current === "room" ? roomRef.current : "", mode: modeRef.current, who: modeRef.current === "room" ? peerName : "", partner: !!roomState?.partner };
+    await disconnect();
+    callStart.current = 0;
+    setEnded(info);
+  };
 
   // One device: the person taps the card of whoever speaks next. Applies from the next sentence.
   const chooseSide = (i) => {
@@ -808,9 +836,9 @@ export default function App() {
   // Connection strength, like the bars in a meeting app. Every 4 seconds the page asks the server's health address and times the answer.
   // That measures the same internet path the voice uses (to the same server), though not the voice stream itself: the WebRTC
   // library does not expose its own statistics. It looks at the last 8 answers: how many came back, and how long they took.
-  // Two devices only, and not while the page is in the background.
+  // One or two devices, and not while the page is in the background.
   useEffect(() => {
-    if (!live || !inRoom) { setQuality("good"); setWeakWarn(false); return undefined; }
+    if (!live) { setQuality("good"); setWeakWarn(false); return undefined; }
     const demoQ = new URLSearchParams(window.location.search).get("signal");
     if (demoQ) { setQuality(demoQ); if (demoQ === "weak" || demoQ === "offline") setWeakWarn(true); return undefined; }
     const samples = []; // milliseconds, or null when there was no answer
@@ -849,7 +877,7 @@ export default function App() {
     tick();
     const id = setInterval(tick, 4000);
     return () => { stopped = true; clearInterval(id); };
-  }, [live, inRoom]);
+  }, [live]);
 
   // Zoom's "you seem to be speaking, but you are muted". Only while muted, only when nobody else has the floor, and only on this
   // device: the sound is measured here and never sent anywhere. It uses its own short microphone stream (echo cancelled), because
@@ -973,6 +1001,7 @@ export default function App() {
   const pickMode = (m) => {
     if (live || busy || m === mode) return;
     setMode(m);
+    setEnded(null);
     setError(null);
     dispatch({ type: "clear" });
     setDropped([]);
@@ -1077,8 +1106,9 @@ export default function App() {
   // The message that goes to the other person: the link and the code together. The code is shown on screen only to
   // whoever invited (and only behind "Show code"), like a meeting app that gives you "invitation" text to paste.
   const inviteMessage = () => {
-    const vars = { link: inviteLink(room, source), code: showCode(room) };
-    return uiLanguage === "en" ? tr("en", "inviteMsg", vars) : `${tr(uiLanguage, "inviteMsg", vars)}\n\n${tr("en", "inviteMsg", vars)}`;
+    const vars = { link: inviteLink(room, source), code: showCode(room), name: myName.trim() };
+    const key = vars.name ? "inviteMsgNamed" : "inviteMsg"; // "Mokshitha invites you to…" when she has typed a name
+    return uiLanguage === "en" ? tr("en", key, vars) : `${tr(uiLanguage, key, vars)}\n\n${tr("en", key, vars)}`;
   };
   const shareInvite = async () => {
     const text = inviteMessage();
@@ -1106,12 +1136,6 @@ export default function App() {
   };
 
   const name = nameOf;
-  const partnerLine = !live
-    ? null
-    : !roomState?.partner
-      ? t("waitingPartner")
-      : t("connectedPartner", { lang: name(peerLang) });
-
   // The bar across the top of the page: whose turn it is (two devices) or what the app is doing (one device).
   const [speaking, hearing] = speakingPair({ side, source, target }); // one device: who talks now, and the language it becomes
   const waiting = floor === "you_wait" || floor === "them_wait"; // a sentence is being translated or played: the bar shows work in progress
@@ -1126,14 +1150,12 @@ export default function App() {
   // Settings. Before a call they are all in sight (the person is choosing). During a call they fold into one line, so the
   // conversation gets the screen: nobody needs the wait time or the engine details while they are talking.
   const patienceGroup = (
-    <div className="patience" role="radiogroup" aria-label={t("patienceLabel")}>
+    <label className="opt">
       <span>{t("patienceLabel")}</span>
-      {(directOn ? [0, 1, 2] : [0, 1, 2, 3]).map((level) => (
-        <button key={level} role="radio" aria-checked={patience === level} className={patience === level ? "on" : ""} onClick={() => choosePatience(level)}>
-          {t(`patience${level}`)}
-        </button>
-      ))}
-    </div>
+      <select value={patience} onChange={(e) => choosePatience(Number(e.target.value))} aria-label={t("patienceLabel")} title={t("patienceLabel")}>
+        {[0, 1, 2].map((level) => <option key={level} value={level}>{t(`patience${level}`)}</option>)}
+      </select>
+    </label>
   );
   const sameRoomOption = inRoom && (
     <label className="check">
@@ -1180,7 +1202,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 22 Dec 2026, update Z (sound cues removed, one beep with alerts)</p>
+          <p className="build-stamp">Page version: 22 Dec 2026, update AB (name asked first, new share icon)</p>
     </div>
   );
   const settingsBlock = live ? (
@@ -1188,7 +1210,6 @@ export default function App() {
       <summary>{t("settings")}</summary>
       {inRoom && (
         <>
-          <strong className="group-label">{t("iSpeak")}</strong>
           <LangSelect label={t("iSpeak")} value={source} onPick={pickSource} allow={!directOn ? (l) => l.live === startedLive.current : null} />
         </>
       )}
@@ -1204,18 +1225,11 @@ export default function App() {
       {patienceGroup}
       {sameRoomOption}
       {techGroup}
+      {live && <button type="button" className="sheet-close" onClick={() => { const el = document.getElementById("settings-panel"); if (el) el.open = false; }}>{t("closeSheet")}</button>}
     </details>
   ) : (
     <>
-      {patienceGroup}
-      {inRoom && (
-        <div className="options">
-          <details className="more">
-            <summary>{t("moreOptions")}</summary>
-            {sameRoomOption}
-          </details>
-        </div>
-      )}
+      {sameRoomOption}
       {techGroup}
     </>
   );
@@ -1236,13 +1250,18 @@ export default function App() {
           <i aria-hidden="true" />
           {t(conn)}
         </span>
-        {inRoom && live && (
-          <span className={`signal ${quality}`} role="img" aria-label={t(`signal_${quality}`)} title={t(`signal_${quality}`)}>
-            <i /><i /><i /><i />
-          </span>
-        )}
       </header>
 
+      {ended && !live && !busy && (
+        <section className="ended-card" role="status" aria-live="polite">
+          <strong>{t("endedTitle")}</strong>
+          <p>{ended.who ? t("endedWith", { name: ended.who }) + " · " : ""}{t("endedFor", { time: `${Math.floor(ended.secs / 60)}:${String(ended.secs % 60).padStart(2, "0")}` })}</p>
+          <div className="ended-actions">
+            {ended.code && ended.partner && <button type="button" className="go" onClick={() => startRoom(ended.code)}>{t("endedRejoin")}</button>}
+            <button type="button" className="stay" onClick={() => setEnded(null)}>{t("endedDone")}</button>
+          </div>
+        </section>
+      )}
       <div className="popups" aria-live="assertive">
         {inApp && (
           <p className="warn-note" role="status">
@@ -1254,7 +1273,7 @@ export default function App() {
         {peerEvent && (
           <p className={`pop peer ${peerEvent.kind}`} role={peerEvent.kind === "left" || peerEvent.kind === "lost" ? "alert" : "status"}>
             <span className="ico" aria-hidden="true">{{ joined: ICONS.person, back: ICONS.person, left: ICONS.leave, lost: ICONS.wifiOff }[peerEvent.kind]}</span>
-            <span>{t({ joined: "peerJoined", back: "peerBack", left: "peerLeft", lost: "peerLost" }[peerEvent.kind])}</span>
+            <span>{t({ joined: "peerJoined", back: "peerBack", left: "peerLeft", lost: "peerLost" }[peerEvent.kind], { name: peerWho })}</span>
             <button className="x" onClick={() => setPeerEvent(null)} aria-label={t("dismiss")} title={t("dismiss")}>×</button>
           </p>
         )}
@@ -1302,26 +1321,59 @@ export default function App() {
           </button>
         ))}
       </div>
+      {inRoom && !live && !linkCode.current && (
+        <div className="join" role="group" aria-label={t("codeLabel")}>
+          <span className="picker-label">{t("codeLabel")}</span>
+          <div className="join-row">
+            <input
+              value={codeInput}
+              onChange={(e) => setCodeInput(cleanCode(e.target.value))}
+              onKeyDown={(e) => { if (e.key === "Enter" && codeInput) joinWithCode(); }}
+              placeholder={t("codeHint")}
+              aria-label={t("codeLabel")}
+              autoCapitalize="characters"
+              autoComplete="off"
+              enterKeyHint="go"
+              maxLength={8}
+            />
+            <button type="button" onClick={joinWithCode} disabled={busy || !cleanCode(codeInput)}>{t("join")}</button>
+          </div>
+        </div>
+      )}
+
+      {inRoom && !live && (
+        <label className="name-field">
+          <span className="picker-label">{t("yourName")}</span>
+          <input
+            type="text"
+            value={myName}
+            onChange={(e) => changeName(e.target.value)}
+            maxLength={24}
+            ref={nameInput}
+          autoComplete="given-name"
+            enterKeyHint="done"
+            placeholder={t("yourNameHint")}
+            aria-label={t("yourName")}
+          />
+        </label>
+      )}
       <p className="mode-note">{inRoom ? t("roomNote") : directOn ? t("directSoloNote") : live && log.length === 0 ? t("tapFirst") : t("soloNote")}</p>
 
-      <div className="engine" role="radiogroup" aria-label={t("engineLabel")}>
-        <span>{t("engineLabel")}</span>
-        {[["standard", t("engineStandard")], ["direct", t("engineDirect")]].map(([value, label]) => (
-          <button key={value} role="radio" aria-checked={engine === value} className={engine === value ? "on" : ""} onClick={() => chooseEngine(value)} disabled={live || busy || engineLocked}>
-            {label}
-          </button>
-        ))}
+      <div className="opts">
+        <label className="opt">
+          <span>{t("engineLabel")}</span>
+          <select value={engine} onChange={(e) => chooseEngine(e.target.value)} disabled={live || busy || engineLocked} aria-label={t("engineLabel")} title={t("engineLabel")}>
+            <option value="standard">{t("engineStandard")}</option>
+            <option value="direct">{t("engineDirect")}</option>
+          </select>
+        </label>
+        {patienceGroup}
       </div>
       {engineLocked && (
         <p className="engine-lock" role="status">{t("engineLocked", { engine: engine === "direct" ? t("engineDirect") : t("engineStandard") })}</p>
       )}
       {!live && inRoom && !engineLocked && <p className="engine-lock" role="status">{t("engineCreator")}</p>}
-      {!live && (
-        <details className="engine-note">
-          <summary>{t("engineHow")}</summary>
-          {engine === "direct" ? t("engineDirectNote") : t("engineStandardNote")}
-        </details>
-      )}
+      {!live && <p className="engine-line">{t(engine === "direct" ? "engineLineDirect" : "engineLineStandard")}</p>}
       </>
       )}
       {live && micOn && !hintSeen && (
@@ -1330,7 +1382,7 @@ export default function App() {
           <button type="button" onClick={dismissHint}>{t("hintGotIt")}</button>
         </div>
       )}
-      {inRoom && live && weakWarn && (quality === "weak" || quality === "offline") && (
+      {live && weakWarn && (quality === "weak" || quality === "offline") && (
         <div className="weak-warn" role="alert">
           <span className="ico" aria-hidden="true">{ICONS.wifiOff}</span>
           <div>
@@ -1373,38 +1425,26 @@ export default function App() {
       )}
       {inRoom && live && (
         <div className="langline" aria-label="Languages">
-          <span>{t("iSpeak")}: <b lang={source}>{nativeOf(source)}</b></span>
-          <span>{t("theySpeak")}: <b lang={peerLang || undefined}>{peerLang ? nativeOf(peerLang) : t("waiting")}</b></span>
+          <span>{myName.trim() ? myWho : t("iSpeak")}: <b lang={source}>{nativeOf(source)}</b></span>
+          <span>{peerName ? t("nameSpeaks", { name: peerName }) : t("theySpeak")}: <b lang={peerLang || undefined}>{peerLang ? nativeOf(peerLang) : t("waiting")}</b></span>
         </div>
       )}
       <section className={`sides ${inRoom ? "room" : "solo"}`} aria-label="Languages" hidden={inRoom && live}>
-        {!inRoom && (
-          <button type="button" className="swap" onClick={() => apply(target, source)} aria-label={t("swapLangs")} title={t("swapLangs")}>⇄</button>
-        )}
         <div className={`side ${!inRoom && !directOn && live && side === 0 ? "active" : ""}`} data-lang={source} style={colorOf(source)}>
           <LangSelect
-            label={t("iSpeak")}
+            label={inRoom && myName.trim() ? myWho : t("iSpeak")}
             value={source}
             onPick={pickSource}
             allow={inRoom && live && !directOn ? (l) => l.live === startedLive.current : null}
           />
-          {!inRoom && !directOn && (
-            <button className={`talk ${live && side === 0 && !micOn ? "paused" : ""}`} aria-pressed={live && side === 0} title={live && side === 0 ? t("tipPause") : undefined} disabled={busy} onClick={() => chooseSide(0)}>
-              {MIC}
-              <span>{live && side === 0 ? (micOn ? turnLabel : t("pausedTap")) : t("tapToSpeak")}</span>
-            </button>
+          {!inRoom && directOn && live && (
+            <p className="hears" data-on="true">{MIC}<span>{phase === "speaking" ? t("directSpeaking") : t("directListening")}</span></p>
           )}
-          {inRoom && !live && (
-            <button className="talk" disabled={busy} onClick={startFromRoom}>{MIC}<span>{t("tapToSpeak")}</span></button>
-          )}
-          {!inRoom && directOn && (live
-            ? <p className="hears" data-on="true">{MIC}<span>{phase === "speaking" ? t("directSpeaking") : t("directListening")}</span></p>
-            : <button className="talk" disabled={busy} onClick={() => connect()}>{MIC}<span>{t("tapToSpeak")}</span></button>)}
         </div>
         {inRoom ? (
           <div className="side" data-lang={peerLang || ""} style={colorOf(peerLang)}>
             <div className="pick fixed" aria-live="polite">
-              <span className="picker-label">{t("theySpeak")}</span>
+              <span className="picker-label">{peerName ? t("nameSpeaks", { name: peerName }) : t("theySpeak")}</span>
               <span className="select">
                 <span className="chosen" lang={peerLang || undefined}>
                   {peerLang ? nativeOf(peerLang) : t("waiting")}
@@ -1417,36 +1457,25 @@ export default function App() {
           <div className={`side ${!directOn && live && side === 1 ? "active" : ""}`} data-lang={target} style={colorOf(target)}>
             <LangSelect label={t("theySpeak")} value={target} onPick={pickTarget} />
             {directOn ? (
-              <p className="hears" data-on={live}>{MIC}<span>{live ? (phase === "speaking" ? t("directSpeaking") : t("directListening")) : t("directIdle")}</span></p>
-            ) : (
-              <button className={`talk ${live && side === 1 && !micOn ? "paused" : ""}`} aria-pressed={live && side === 1} title={live && side === 1 ? t("tipPause") : undefined} disabled={busy} onClick={() => chooseSide(1)}>
-                {MIC}
-                <span>{live && side === 1 ? (micOn ? turnLabel : t("pausedTap")) : t("tapToSpeak")}</span>
-              </button>
-            )}
+              live && <p className="hears" data-on="true">{MIC}<span>{phase === "speaking" ? t("directSpeaking") : t("directListening")}</span></p>
+            ) : null}
           </div>
         )}
       </section>
-
-      {live && patience === 3 && !directOn && (
-        <button type="button" className="done-btn" onClick={() => clientRef.current?.sendClientMessage("end-turn", {})}>
-          {t("doneSpeaking")}
-        </button>
-      )}
 
       {settingsBlock}
 
       <section className="stage" aria-label="Conversation">
         {!inRoom && (
           <>
-          <ol className="phases" aria-live="polite">
+          {live && <ol className="phases" aria-live="polite">
             {PHASES.map((p) => (
               <li key={p} className={live && phase === p ? "on" : ""} aria-current={live && phase === p ? "step" : undefined}>
                 <span className="ico" aria-hidden="true">{PHASE_ICON[p]}</span>
                 {t(p)}
               </li>
             ))}
-          </ol>
+          </ol>}
           </>
         )}
 
@@ -1456,6 +1485,8 @@ export default function App() {
               <p>
                 <strong>{inRoom ? t("emptyRoom") : directOn ? t("directEmpty") : t("emptySolo")}</strong>
               </p>
+              <details className="how">
+              <summary>{t("howItWorks")}</summary>
               <ol>
                 {inRoom ? (
                   <>
@@ -1471,6 +1502,7 @@ export default function App() {
                   </>
                 )}
               </ol>
+              </details>
             </div>
           ) : (
             log.map((x) => (
@@ -1481,7 +1513,7 @@ export default function App() {
                 data-side={(inRoom ? x.who === "me" : x.from === source || !x.from) ? "a" : "b"}
                 style={colorOf(x.from)}
               >
-                {inRoom && <p className="who">{x.who === "me" ? t("you") : t("other")}</p>}
+                {inRoom && <p className="who">{x.who === "me" ? myWho : peerName || t("other")}</p>}
                 <p className="orig" lang={x.from || undefined}><small lang="en">{name(x.from)}</small>{x.original}</p>
                 {x.translated ? (
                   <p className="trans" lang={x.to || undefined}><small lang="en">{name(x.to)}</small>{x.translated}</p>
@@ -1521,20 +1553,7 @@ export default function App() {
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      {!live && <p className="build-stamp">Page version: 22 Dec 2026, update Z (sound cues removed, one beep with alerts)</p>}
-      {!live && inRoom && (
-        <div className="join">
-                <input
-                  value={codeInput}
-                  onChange={(e) => setCodeInput(cleanCode(e.target.value))}
-                  placeholder="Or enter a code"
-                  aria-label="Conversation code"
-                  autoCapitalize="characters"
-                  maxLength={8}
-                />
-                <button onClick={joinWithCode} disabled={busy}>Join</button>
-              </div>
-      )}
+      {!live && <p className="build-stamp">Page version: 22 Dec 2026, update AB (name asked first, new share icon)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (
@@ -1542,7 +1561,7 @@ export default function App() {
             <>
               {invite?.state === "waiting" && (
                 <p className="invite" aria-live="polite">
-                  {t("waitingFor", { them: name(invite.partner_lang), me: name(source) })}
+                  {invite.partner_name ? t("waitingForNamed", { who: invite.partner_name, them: name(invite.partner_lang), me: name(source) }) : t("waitingFor", { them: name(invite.partner_lang), me: name(source) })}
                 </p>
               )}
               {invite?.state === "open" && urlRoom() && (
@@ -1566,17 +1585,35 @@ export default function App() {
                     : ["full", "open", "invalid"].includes(invite?.state) && urlRoom()
                       ? t("startNew")
                       : t("startRoom")}
-                {!busy && <span className="start-engine">{engine === "direct" ? t("engineDirect") : t("engineStandard")}</span>}
               </button>
             </>
           ) : (
             <button className="start" onClick={connect} disabled={busy}>
               {busy ? t("connectingLong") : t("startSolo")}
-              {!busy && <span className="start-engine">{engine === "direct" ? t("engineDirect") : t("engineStandard")}</span>}
             </button>
           )
         ) : (
           <>
+            {!inRoom && !directOn && (
+              <div className="dock" role="group" aria-label={t("callControls")}>
+                {[source, target].map((lang, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    className={`talk ${side === i && !micOn ? "paused" : ""}`}
+                    style={colorOf(lang)}
+                    aria-pressed={side === i}
+                    title={side === i ? t("tipPause") : undefined}
+                    disabled={busy}
+                    onClick={() => chooseSide(i)}
+                  >
+                    {MIC}
+                    <strong lang={lang}>{nativeOf(lang)}</strong>
+                    <span>{side === i ? (micOn ? turnLabel : t("pausedTap")) : t("tapToSpeak")}</span>
+                  </button>
+                ))}
+              </div>
+            )}
             <nav className="callbar" aria-label={t("callControls")}>
               {(inRoom || directOn) && (
               <button
@@ -1605,9 +1642,22 @@ export default function App() {
                 <span className="disc">{ICONS.gear}</span>
                 <span className="cb-label">{t("settings")}</span>
               </button>
-              <button className="cb cb-leave" onClick={() => (inRoom ? setConfirmLeave(true) : disconnect())} title={inRoom ? t("tipLeave") : t("tipEnd")} aria-label={inRoom ? t("tipLeave") : t("tipEnd")}>
-                <span className="disc">{ICONS.hangup}</span>
-                <span className="cb-label">{inRoom ? t("cbLeave") : t("end")}</span>
+              <span className="cb-wrap">
+                <button className="cb cb-net" onClick={() => setSignalTip(true)} title={t(`signal_${quality}`)} aria-label={t(`signal_${quality}`)}>
+                  <span className="disc"><span className={`signal ${quality}`} aria-hidden="true"><i /><i /><i /><i /></span></span>
+                  <span className="cb-label">{t("cbNetwork")}</span>
+                </button>
+                {signalTip && <span className="signal-tip up" role="status">{t(`signal_${quality}`)}</span>}
+              </span>
+              <button className={`cb ${inRoom ? "cb-leave" : "cb-end"}`} onClick={() => (inRoom ? setConfirmLeave(true) : endCall())} title={inRoom ? t("tipLeave") : t("tipEnd")} aria-label={inRoom ? t("tipLeave") : t("tipEnd")}>
+                {inRoom ? (
+                  <>
+                    <span className="disc">{ICONS.hangup}</span>
+                    <span className="cb-label">{t("cbLeave")}</span>
+                  </>
+                ) : (
+                  <span className="end-word">{t("end")}</span>
+                )}
               </button>
             </nav>
           </>
@@ -1622,9 +1672,34 @@ export default function App() {
             <p>{inRoom && roomState?.partner ? t("leaveRoom") : t("leaveSolo")}</p>
             <div className="leave-actions">
               <button type="button" className="stay" autoFocus onClick={() => setConfirmLeave(false)}>{t("leaveStay")}</button>
-              <button type="button" className="go" onClick={() => { setConfirmLeave(false); disconnect(); }}>{t("cbLeave")}</button>
+              <button type="button" className="go" onClick={() => { setConfirmLeave(false); endCall(); }}>{t("cbLeave")}</button>
             </div>
           </div>
+        </div>
+      )}
+      {nameDialog && (
+        <div className="leave-backdrop" onClick={closeNameDialog}>
+          <form className="leave-dialog name-dialog" role="dialog" aria-modal="true" aria-labelledby="name-title" onClick={(e) => e.stopPropagation()}
+            onSubmit={(e) => { e.preventDefault(); saveNameDialog(); }}
+            onKeyDown={(e) => { if (e.key === "Escape") closeNameDialog(); }}>
+            <strong id="name-title">{t("nameAsk")}</strong>
+            <p>{t("nameAskBody")}</p>
+            <input
+              type="text"
+              value={nameDraft}
+              onChange={(e) => setNameDraft(e.target.value.slice(0, 24))}
+              maxLength={24}
+              autoComplete="given-name"
+              enterKeyHint="done"
+              placeholder={t("yourNameHint")}
+              aria-label={t("yourName")}
+              ref={(el) => { if (el && !el.dataset.f) { el.dataset.f = "1"; setTimeout(() => el.focus(), 50); } }}
+            />
+            <div className="leave-actions">
+              <button type="button" className="stay" onClick={closeNameDialog}>{t("nameSkip")}</button>
+              <button type="submit" className="go" disabled={!nameDraft.trim()}>{t("nameContinue")}</button>
+            </div>
+          </form>
         </div>
       )}
       <audio ref={audioRef} autoPlay onPause={onVoicePaused} />

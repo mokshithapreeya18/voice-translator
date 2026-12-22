@@ -59,7 +59,7 @@ from pipecat.turns.user_turn_strategies import UserTurnStrategies, default_user_
 from pipecat.workers.runner import WorkerRunner
 
 from languages import LANGUAGES as LANGUAGE_TABLE, WHISPER_NAMES
-from conversation import SUPPORTED, Dispatcher, DropAudio, EngineMismatch, Gate, Handoff, HalfDuplex, Hub, Narrator, RoomFull, RoomGone, Seat, clean_code, next_speaker, pass_due  # noqa: F401  (SUPPORTED is used by the tests)
+from conversation import SUPPORTED, Dispatcher, DropAudio, EngineMismatch, Gate, Handoff, HalfDuplex, Hub, Narrator, RoomFull, RoomGone, Seat, clean_code, clean_name, next_speaker, pass_due  # noqa: F401  (SUPPORTED is used by the tests)
 from direct import DirectInterpreter, google_sessions
 from edge_tts_service import EdgeTTSService
 
@@ -472,7 +472,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         auto=(body_mode == "solo") if direct else (provider in AUTO_PROVIDERS and body_mode == "pair"),
     )
     seat.provider = provider
-    logger.info("BACKEND VERSION: 22 Dec 2026, update Z (sound cues removed, one beep with alerts)")
+    logger.info("BACKEND VERSION: 22 Dec 2026, update AB (name asked first, new share icon)")
     seat.engine = "direct" if direct else "standard"
     seat.replay_rate = 1.25 if direct else 2.0  # the speech-to-speech model expects audio at about live speed
     seat.alternate = body_mode == "solo" and not direct  # one device, tap-to-speak: the turn passes to the other card after each translation
@@ -660,6 +660,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                 code = clean_code(data["room"])
                 if code is None:
                     raise ValueError("That room code is not valid. Use 4 to 8 letters or numbers.")
+                seat.name = clean_name(data.get("name"))
                 cid = data.get("client_id")
                 seat.client_id = cid[:64] if isinstance(cid, str) else ""
                 HUB.join(code, seat, create=bool(data.get("create", False)), fallback=bool(data.get("engine_failed", False)))

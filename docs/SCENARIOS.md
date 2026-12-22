@@ -314,7 +314,7 @@ Limit: a browser allows sound only after the person has tapped something, so it 
 This replaces every earlier line in this file about sound cues; older sections are kept only as history.
 
 ## Connection bars always visible (22 Dec 2026)
-Two-device calls show four signal bars in the header all the time, as in a meeting app: good = four green bars, fair = two orange, weak = one red, offline = none lit (red words). The words appear only when the connection is not good. One device has no bars. The popup and beep for a weak connection are unchanged.
+Calls show four signal bars in the header all the time (since 22 Dec on one device too), as in a meeting app: good = four green bars, fair = two orange, weak = one red, offline = none lit (red words). The words appear only when the connection is not good. One device has no bars. The popup and beep for a weak connection are unchanged.
 
 ## Hints on every control, no words beside the bars (22 Dec 2026)
 - The connection bars have no words beside them any more: colour and number of bars say it (four green = strong, two orange = fair, one red = weak, none lit = no connection). Hovering shows "Connection: strong / fair / weak"; screen readers read the same text.
@@ -332,3 +332,59 @@ Known, not fixed:
 - A join/leave popup covers the status line for up to 6 seconds.
 - Nothing here has been tried on real phones, real microphones, Safari or Firefox.
 - The server does not yet start by itself after a restart (`oracle_autostart.sh` not run).
+
+## One way to start (22 Dec 2026)
+Before the call there were two ways to start: the "Tap to speak" buttons on the language cards and the big Start button. Two devices also showed a "Tap to speak" card although nothing is tapped to speak there. Now before the call the cards only choose the language, and the one Start button starts. After Start on one device the cards become the turn buttons (left person first; tap the other card to hand over, tap the listening card to pause). The ⇄ between the cards still swaps the two languages.
+
+## Settings sheet during a call (22 Dec 2026)
+Settings used to open inside the page and got squeezed and cut off at the bottom (found by looking at a screenshot). During a call they now open as a sheet above the call bar, scroll inside if long, and have a Close button. The duplicate "I speak" label in two-device settings is gone.
+
+## Plain-language pass (22 Dec 2026)
+For people who are not technical:
+- The big button just says **Start** (and **Join** when someone invited you). Before, it said "Start interpreting" / "Start a conversation" with the engine name underneath.
+- **"I'll tap Done" is removed.** Wait time is Short / Normal / Long, inside a closed "More options" drop-down. A saved "I'll tap Done" choice becomes Normal.
+- The steps ("How it works") are in a drop-down. The "Listening / Processing / Speaking" row shows only during a call. Notes under the tabs are one short line.
+- The connection bars are a **button**: tap them and a small label says "Connection: strong / fair / weak". (On a phone there is no hover, so a tap is the only way to read it.)
+- One device: **End** is a plain dark button with just the word, no phone symbol and not red, because ending there only stops the app, nobody else is told. Two devices keep the red **Leave** with its symbol (the other person is told, so it asks first).
+- The swap arrow between the two language cards is centred.
+One device: End is only the word "End" in a dark button, with no phone symbol. Two devices keep the red hang-up symbol with "Leave".
+
+## No swap arrow; connection bars on one device too (22 Dec 2026)
+- The ⇄ swap arrow between the language cards is removed (it replaces the earlier lines about it). To switch direction, pick the languages in the two drop-downs: choosing the language the other side already has trades places with it, so the two can never be the same. On one device, tap the other card to hand over the turn.
+- The connection bars now show on **one device as well as two** (top right, tap for the label), with the same weak-connection banner and beep, because a one-device call also needs the internet.
+
+## Alerts, in one professional style (22 Dec 2026)
+Events (someone joined, left or lost their connection, an error) are short dark messages at the top, the way Zoom and Meet show them, with a small icon and a close button; they leave by themselves. States (weak connection, muted while speaking) are quiet light notices, not large red boxes. Texts were shortened ("Weak connection. Translations may be slow. Try moving closer to your Wi-Fi.", "Not heard: it wasn't your turn. Please say it again."). One beep goes with each, as before.
+The connection bars are a **Network** button in the bottom bar (both modes): tap it for "Connection: strong / fair / weak". The header bars were removed.
+
+## Simple start screen (22 Dec 2026)
+Everything a person needs is visible before pressing Start, with no "More options" folder: **Engine** (a drop-down: Cascading or Speech-to-speech, with one line saying what it does), **Talking speed** (a drop-down: Fast, Normal, Slow; it sets how long the app waits after a pause before translating) and, on two devices, the "We are in the same room" tick box. "How is this different?" is replaced by that one line. Only the step-by-step help stays folded ("How it works").
+
+## One device: language buttons at the bottom (22 Dec 2026)
+The two "Tap to speak" cards at the top were hard to reach while a phone lies between two people. During a call on one device the two language buttons are now big and sit at the bottom, within thumb reach, as in Google Translate's conversation mode, above Settings, Network and End. The filled button is the one listening ("Listening…", then "Translating…" and "Playing translation…"); tap the other one to hand over; tap the filled one to pause ("Paused. Tap to continue"). The turn still passes by itself after each translation. The two language drop-downs at the top stay for changing a language during the call. Not tried on a real phone.
+
+## Names and the share icon (22 Dec 2026)
+- **Share icon:** the old three-dots icon was easy to read as "add person". It is now the usual box with an arrow pointing up, as on phones.
+- **Names (two devices):** like Zoom and Meet, "Your name" is the first thing on the Two devices screen and Start or Join stays off until it is filled in ("Type your name to continue"). It is remembered on that device. Up to 24 characters; the server removes control characters and angle brackets (`clean_name`). The server still accepts an empty name (an older page or a link from another client): the other person then sees "The other person".
+- Where names show: the invite screen ("Ravi is waiting for you"), the two language cards ("Mokshitha (you)" and "Ravi speaks"), the join, back, left and lost-connection pop-ups ("Ravi joined."), and above each line of the transcript.
+- **Privacy note:** the name is shown to anyone who holds the room code before they join, the same as a meeting invite page. It is kept only in memory on the server for the length of the call and is not written to any file.
+- One device: no names (there is only one person using the phone).
+- Not tried: names in Hindi or Telugu script on a real phone; very long names on a 320 px screen (the field stops at 24 characters).
+- **Name asked first, and in the invite (22 Dec 2026):** the "Your name" box is at the top of the Two devices start screen and is focused straight away when no name is saved yet (a saved name is not asked again). The Share message now reads "Mokshitha invites you to a voice interpreter call. Link: … Code: …" (Hindi and Telugu too, with English added below). With no name typed it falls back to "Join my voice interpreter call."
+
+## Strict-user audit after names (22 Dec 2026)
+Found and fixed:
+- **Name lost at the worst moment:** when the other person left, the page forgot their name and said "The other person left the call." It now remembers the name for the rest of that call and says "Ravi left the call."
+- **Long names:** a single 24-letter word with no spaces pushed the page sideways in the pop-ups, the language line and the card labels (checked at 320, 360, 390 and 768 px, in English, Hindi and Telugu, with Latin, Devanagari and Telugu names). Pop-ups and the language line now wrap, and card labels cut with "…". Normal names with spaces were never a problem.
+Checked and fine: layout sweep 320 to 1280 px and the landscape, tablet and foldable sizes (no sideways scroll, no page errors); 223 tests; ESLint clean; the server starts with the new code and answers /health. A name typed as plain text is shown as plain text (React does not run it as HTML), and the server also strips angle brackets and control characters.
+Known and left alone: the name cannot be changed during a call (leave and join again); two people may type the same name (your own is always marked "(you)"); not tried on a real phone, with a real second person, or with names read aloud.
+
+## Join with a code is at the top (22 Dec 2026)
+On the Two devices start screen the "Have a code?" box now sits right under "Your name", not at the very bottom of the page where it could not be seen without scrolling. The Join button stays grey until a valid code is typed, and Enter also joins. If the person opened an invite link the box is hidden (the link already holds the code).
+Process note: while moving the box a careless edit removed the call bar from the file; it was caught by the test run and restored from the last package before anything was sent. The checks (223 tests, dock, call bars, layout) were run again after the restore.
+
+## Name window, code box on top, "Call ended" (22 Dec 2026)
+- **Name window:** the first time Two devices opens with no saved name, a small window asks "What is your name?" ("The other person will see it, like in a meeting."). It is optional: Skip, Escape or a tap outside closes it, it is not asked again, and Start and Join work without a name (the other person then sees "The other person"). The name box stays on the page for changing it before a call.
+- **Code box first:** "Have a code? Enter it here" is now the top item of the Two devices start screen, above the name, engine and language cards, so a person who was given a code sees it without scrolling. (Opening the invite link skips the box: the code is already in the link.)
+- **Call ended:** after End or Leave a "Call ended" card shows the call length (m:ss) and who it was with, with Done, and Rejoin when the other person was still in the call. It goes away when a new call starts or the mode is switched. If the other person leaves, the call is not ended for you: you see "Ravi left the call" and the page keeps waiting, as before.
+- Not tried on a real phone or with a real second person.
