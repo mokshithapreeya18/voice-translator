@@ -523,3 +523,8 @@ details.how > summary { cursor: pointer; color: var(--muted); min-height: 44px; 
 .ended-actions .stay { background: var(--sheet); color: var(--ink); border: 2px solid var(--rule); }
 .name-dialog input { width: 100%; min-height: 48px; margin: 4px 0 14px; padding: 10px 12px; font: inherit; font-size: 1rem; color: var(--ink); background: var(--sheet); border: 2px solid var(--rule); border-radius: 12px; }
 .name-dialog button[disabled] { opacity: 0.5; cursor: not-allowed; }
+
+.dlg-field { display: block; margin: 0 0 14px; }
+.dlg-field select { display: block; width: 100%; min-height: 48px; margin-top: 4px; padding: 10px 12px; font: inherit; font-size: 1rem; color: var(--ink); background: var(--sheet); border: 2px solid var(--rule); border-radius: 12px; }
+.name-dialog .picker-label { margin-top: 2px; }
+.name-dialog .go { background: var(--ink); border-color: var(--ink); color: #fff; }

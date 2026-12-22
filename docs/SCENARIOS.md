@@ -388,3 +388,16 @@ Process note: while moving the box a careless edit removed the call bar from the
 - **Code box first:** "Have a code? Enter it here" is now the top item of the Two devices start screen, above the name, engine and language cards, so a person who was given a code sees it without scrolling. (Opening the invite link skips the box: the code is already in the link.)
 - **Call ended:** after End or Leave a "Call ended" card shows the call length (m:ss) and who it was with, with Done, and Rejoin when the other person was still in the call. It goes away when a new call starts or the mode is switched. If the other person leaves, the call is not ended for you: you see "Ravi left the call" and the page keeps waiting, as before.
 - Not tried on a real phone or with a real second person.
+
+## Welcome window asks name and language (22 Dec 2026)
+The small window before Two devices is now "Before you start": Your name (optional) and "I speak" (any of the languages). A host sees it the first time Two devices opens (never again after Continue or Skip). A person who opens an invite link sees it every time, with the saved name filled in, before they join, so they can confirm who they are and which language they speak. Skip keeps what was there. Continue saves the name and sets the language on the card. Not tried on a real phone.
+
+## "Before you start" window: name and language (22 Dec 2026)
+- Two devices: a small window asks for the name (optional) and the language the person speaks. A host sees it once (the first time Two devices opens). A person who opens an invite link sees it every time they open the link, with the last name and language already filled in, because the language decides who they can talk to. Continue saves both; Skip keeps the language chosen but no name; Escape or a tap outside does the same as Skip.
+- If the joiner picks the language the inviter speaks, a note under the language box says to pick another (the existing "you both speak" warning still appears if they go ahead).
+- No name: the other person sees "The other person" in the pop-ups, the card label and above each transcript line; the person themselves sees "You". Nothing is blocked.
+
+## Setup window: name and language, name required (22 Dec 2026)
+- On Two devices, a window "Before you start" asks for **name** and **the language you speak** before the page is used. A host is asked until a name exists; a person who opens an invite link is asked every time (the name is filled in, they confirm the language). If the host's language is the same as the joiner's, the window says so and asks for another one.
+- **The name is required** (this replaces the earlier "optional" rule): Continue stays grey until a name is typed, Start and Join are disabled without one (the page says "Type your name to continue."), and an outside tap or Escape does not close the window. A person who opened Two devices by mistake is not stuck: "Use one device" closes it and goes back to One device.
+- Not tried on a real phone or with a real second person.

@@ -210,16 +210,19 @@ export default function App() {
   const nameInput = useRef(null);
   const [nameDialog, setNameDialog] = useState(false); // the small "What's your name?" window
   const [nameDraft, setNameDraft] = useState("");
+  const [langDraft, setLangDraft] = useState("en");
+  const welcomed = useRef(false); // the window opens once per page load
   const [ended, setEnded] = useState(null); // after I leave: {secs, code, mode, who} for the "Call ended" card
   const callStart = useRef(0);
-  useEffect(() => { // Two devices opened and no name saved yet: ask for it in a small window, like Zoom and Meet
-    if (mode !== "room" || myNameRef.current.trim()) return undefined;
-    try { if (localStorage.getItem("nameAsked") === "1") return undefined; } catch { /* private mode */ }
-    const id = setTimeout(() => { setNameDraft(""); setNameDialog(true); }, 120);
+  useEffect(() => { // Two devices: ask name and language in a small window, like Zoom and Meet. Hosts once; people who open an invite link every time.
+    if (mode !== "room" || live || welcomed.current) return undefined;
+    if (!linkCode.current && myNameRef.current.trim()) return undefined; // a host is asked until a name exists; people with an invite link every time
+    const id = setTimeout(() => { welcomed.current = true; setNameDraft(myNameRef.current); setLangDraft(langsRef.current.source); setNameDialog(true); }, 120);
     return () => clearTimeout(id);
-  }, [mode]);
-  const closeNameDialog = () => { setNameDialog(false); try { localStorage.setItem("nameAsked", "1"); } catch { /* private mode */ } }; // asked once; the box on the page stays for later
-  const saveNameDialog = () => { const n = nameDraft.trim(); if (!n) return; changeName(n); closeNameDialog(); };
+  }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
+  const closeNameDialog = () => setNameDialog(false);
+  const backToOneDevice = () => { setNameDialog(false); pickMode("solo"); }; // changed their mind: nobody is stuck in this window
+  const saveNameDialog = () => { if (!nameDraft.trim()) return; changeName(nameDraft.trim()); if (langDraft !== langsRef.current.source) pickSource(langDraft); closeNameDialog(); };
   const changeName = (v) => { const n = v.slice(0, 24); setMyName(n); myNameRef.current = n; try { localStorage.setItem("myName", n); } catch { /* private mode */ } };
   const [sameRoom, setSameRoom] = useState(false); // two devices in one room
   const [conn, setConn] = useState("idle");
@@ -1016,6 +1019,7 @@ export default function App() {
   };
   const joinWithCode = () => {
     const c = cleanCode(codeInput);
+    if (!myNameRef.current.trim()) { setNameDraft(""); setLangDraft(langsRef.current.source); setNameDialog(true); return; }
     if (!validCode(c)) return setError("That code is not valid. Use 4 to 8 letters or numbers.");
     startRoom(c);
   };
@@ -1355,6 +1359,7 @@ export default function App() {
             placeholder={t("yourNameHint")}
             aria-label={t("yourName")}
           />
+          {!myName.trim() && <small className="need-note">{t("nameNeeded")}</small>}
         </label>
       )}
       <p className="mode-note">{inRoom ? t("roomNote") : directOn ? t("directSoloNote") : live && log.length === 0 ? t("tapFirst") : t("soloNote")}</p>
@@ -1576,7 +1581,7 @@ export default function App() {
               <button
                 className="start"
                 onClick={startFromRoom}
-                disabled={busy}
+                disabled={busy || !myName.trim()}
               >
                 {busy
                   ? t("connectingLong")
@@ -1678,12 +1683,13 @@ export default function App() {
         </div>
       )}
       {nameDialog && (
-        <div className="leave-backdrop" onClick={closeNameDialog}>
+        <div className="leave-backdrop">
           <form className="leave-dialog name-dialog" role="dialog" aria-modal="true" aria-labelledby="name-title" onClick={(e) => e.stopPropagation()}
             onSubmit={(e) => { e.preventDefault(); saveNameDialog(); }}
-            onKeyDown={(e) => { if (e.key === "Escape") closeNameDialog(); }}>
-            <strong id="name-title">{t("nameAsk")}</strong>
+            >
+            <strong id="name-title">{t("welcomeTitle")}</strong>
             <p>{t("nameAskBody")}</p>
+            <span className="picker-label">{t("yourName")}</span>
             <input
               type="text"
               value={nameDraft}
@@ -1695,8 +1701,17 @@ export default function App() {
               aria-label={t("yourName")}
               ref={(el) => { if (el && !el.dataset.f) { el.dataset.f = "1"; setTimeout(() => el.focus(), 50); } }}
             />
+            <label className="dlg-field">
+              <span className="picker-label">{t("iSpeak")}</span>
+              <select value={langDraft} onChange={(e) => setLangDraft(e.target.value)} aria-label={t("iSpeak")}>
+                {LANGUAGES.map((l) => (
+                  <option key={l.code} value={l.code}>{l.native === l.name ? l.name : `${l.native} (${l.name})`}</option>
+                ))}
+              </select>
+            </label>
+            {invite?.state === "waiting" && invite.partner_lang === langDraft && <small className="need-note" role="status">{t("sameLangHint", { who: invite.partner_name || t("otherPerson"), lang: name(langDraft) })}</small>}
             <div className="leave-actions">
-              <button type="button" className="stay" onClick={closeNameDialog}>{t("nameSkip")}</button>
+              <button type="button" className="stay" onClick={backToOneDevice}>{t("nameBack")}</button>
               <button type="submit" className="go" disabled={!nameDraft.trim()}>{t("nameContinue")}</button>
             </div>
           </form>
