@@ -89,7 +89,7 @@ listener's browser cannot know when the speaker stopped.
 | Speech to text | Deepgram Nova-3 (default), Whisper on Groq or Soniox by setting | The assignment asks for streaming recognition, and Deepgram streams words while the person is still speaking, which keeps the delay low; it has a free credit and no card is needed. Its weakness is that one language is listened to at a time, so the direction comes from the selectors. Whisper on Groq is free and detects the language itself, which allows "detect who is speaking", but it sends each sentence after a pause (not streaming) and is slower. Soniox streams and handles all languages at once, but runs on free credits and failed to connect with our key, so it is untested here |
 | Translation | Groq, `gpt-oss-120b` | Fast; free without a card. Limit on the free plan, per Groq's rate-limits page (checked 2026-12-20): 10 requests a minute, 100 a day |
 | Voice | Cartesia Sonic, Edge TTS as backup | Cartesia is the voice the assignment suggests, streams audio and covers Hindi and Telugu; free plan without a card (20,000 characters a month). Edge TTS needs no key, so the app still speaks when Cartesia is unavailable |
-| Backend hosting | Oracle Cloud VM (E3.Flex, 1 OCPU, 4 GB, on the free-trial credit) running the Docker image with Podman, behind a free Cloudflare quick tunnel; Render free Web Service kept as a fallback | The free Render machine (0.1 CPU) was the measured bottleneck for two-person calls (see PERFORMANCE.md). Oracle's Always Free machines were out of capacity in the chosen region. The trial credit ends on a set date, and the tunnel address changes when it restarts: see docs/ORACLE.md |
+| Backend hosting | Oracle Cloud VM (E3.Flex, 1 OCPU, 4 GB, on the free-trial credit) running the Docker image with Podman, at a fixed free DuckDNS name with HTTPS from Caddy; Render free Web Service kept as a fallback | The free Render machine (0.1 CPU) was the measured bottleneck for two-person calls (see PERFORMANCE.md). Oracle's Always Free machines were out of capacity in the chosen region. The trial credit ends on a set date, and if the VM ever gets a new IP the DuckDNS entry must be updated: see docs/ORACLE.md |
 | Frontend hosting | Vercel (Vite and React) | Free, builds from GitHub. Netlify was dropped after its free credits ran out. The page holds no secrets, only the backend address |
 
 A separate frontend and backend is allowed by the assignment and is the simplest hosting that is free. Serving the page from the
@@ -185,10 +185,10 @@ shows two equal cards, one per language, each with a **Tap to speak** button. Th
   `InterruptionFrame`. Because nothing is cut off, `LatestOnly(merge=False)` translates every sentence once, alone.
 - **Mic and voice.** From the first sound of the translated voice until the turn has passed, the microphone is closed
   (`HalfDuplex`, `translation_in_flight`), so the app cannot translate its own voice, and what is said meanwhile is
-  **kept** (up to 60 s, chosen by a detector tuned to keep soft speech). Before the voice starts, while the translation is still being written, the microphone stays
+  **not kept** since update Y (the old keep-and-replay of up to 60 s sits behind `KEEP_SPEECH=1`; the speaker is told and says it again). Before the voice starts, while the translation is still being written, the microphone stays
   open: the speaker is probably carrying on, and that is translated as the next sentence. A stuck flag cannot keep the
   microphone closed for more than 25 s (`HOLD_MAX_SECS`).
-- **Kept speech: whose is it?** It may be the other person answering, or the first person carrying on. The turn first
+- **Kept speech: whose is it?** (only with `KEEP_SPEECH=1`, off by default) It may be the other person answering, or the first person carrying on. The turn first
   passes to whoever the last translation was meant for (`next_speaker`). If speech was kept, the language of each sentence
   is then detected (Whisper, only between the two chosen languages) until it has been played back and translated, so
   both cases are translated the right way. Detection is a short exception; the page never relies on it for live speech.
@@ -260,3 +260,13 @@ choice. Without a preset voice (`GEMINI_VOICE`), the model copies each speaker's
 access to this model from the server's region, the real size of the free allowance, whether Hindi and Telugu input
 transcripts carry a language code (the code copes if they do not, by using the answering connection), and the delay.
 Tests use a fake connection that follows the documented message shapes.
+
+
+## Interruptions (barge-in): a deliberate choice
+The assignment says "ideally, allow interruptions while the agent is speaking (barge-in)". This app deliberately does not cut a translation off when someone speaks over it. Reason: in an interpreter, the listener is waiting for the meaning of what was just said, and a translation that stops half way is worse than one that finishes. A voice assistant is different: there the person is the one in charge of the conversation, so cutting the agent off makes sense.
+What happens instead:
+- The translation always finishes.
+- Whoever starts speaking first holds the floor; the other person's microphone is closed meanwhile.
+- If someone speaks out of turn, it is not stored or translated later (late translations lose their context). They get a short notice and a tone, and say it again when the translation has finished.
+- One device: tapping the other card hands over the turn at once, and the turn also passes by itself after each translation.
+Pipecat supports barge-in (interruption strategies on the pipeline); it is switched off here on purpose. Turning it on would be a configuration change, but the floor and turn logic above would then need to decide what to do with the half-finished translation. If the interviewer would rather see barge-in, say so: it is a known trade-off, not something that was missed.

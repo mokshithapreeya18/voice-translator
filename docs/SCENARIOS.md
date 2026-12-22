@@ -232,3 +232,103 @@ A row of small round buttons with a short label under each, in the order a meeti
 | Leave (red) | Asks "Leave this conversation?" with Stay and Leave, so a stray tap cannot end a call. The other person is told "left". | Everyone |
 The question before leaving says what will happen: in a room, that the other person will be told; on one device, that the conversation on screen will be cleared. Escape or tapping outside means Stay. On a 320 px wide phone the labels shrink and wrap, and nothing runs off the screen (checked in English, Hindi and Telugu).
 Not tested on real phones.
+
+The call bar is for calls between two devices only, where it works like a meeting. On one shared device the bottom of the screen is the simple pair it was before: a Mic on / Mic muted button (tap to mute, hold to talk while muted) and an End button, with no Invite, Sound, Settings or Leave confirmation, because nobody is invited, nobody is told anything, and the screen is in the person's hands.
+
+## One device keeps it simple (update Y)
+The call bar (Mute, Invite, Sound, Settings, red Leave with a question) is for calls between two devices, which are like a meeting. On one shared device the bottom of the screen is only the microphone button and End, with no question before ending, because nobody else is told and there is nothing to confirm. The Settings section is still on the page for sound cues and waiting time.
+Sound cues on one device: when a translation has been spoken and the turn passes to the other card, a tone plays and the phone says "You can speak" in the language of the person whose turn it is (in Hindi for the Hindi speaker). If the device has no voice for that language, only the tone plays. The microphone is switched off while the phrase is spoken, so it is never heard or translated. A tap on a card by the person does not trigger it (they already know). Lost connection, "not heard" and call-ended cues work the same as before. Cues can be turned off in Settings, and start on "Beeps and voice".
+Not tested with real voices on a real phone.
+
+## Sound cues, simplified (22 Dec 2026): this replaces every earlier line about spoken cues
+After looking at how Zoom, Google Meet and Microsoft Teams handle sound, the spoken phrases were removed.
+| What the real apps do | Source |
+|---|---|
+| Zoom plays no sound when someone joins by default; the chime is an option the host turns on. | Brown University and George Mason University Zoom guides |
+| Meet plays a chime for the first five people to join, then goes silent. | Google Meet help |
+| Teams users complain that a repeated beep on every join is annoying, and ask for a personal off switch. | Microsoft Q&A and Tech Community threads |
+| Spoken "muted" / "unmuted" and "someone entered" announcements in Zoom come from screen-reader alerts, and ordinary users ask how to turn them off. | Zoom Community threads |
+| Zoom's "you are muted" box is visual (and many people find it in the way), but it is kept because speaking while muted is the most common mistake in calls. | Zoom Community threads |
+What the page does now:
+- **Short tones only**, on by default, with one on/off switch (Settings, or the speaker button in the two-device call bar). No spoken phrases, no voices, so nothing depends on the device having a voice for Hindi or Telugu, and nothing can be picked up by the microphone.
+- **Tones play for:** the other person joined, came back, left, or dropped; the call ended; the connection was lost; "that was not heard" (spoke out of turn).
+- **No tones for turns.** Who is speaking is shown on the screen by the status block, and the translated voice is itself the sound that tells you it is your turn. This is also true on one device.
+- **Speaking while muted** shows the red notice with an Unmute button, without a sound (like Zoom).
+- A person who chose "Beeps and voice" in an earlier build is moved to "On" (tones). A person who chose "Off" stays off.
+Earlier lines in this file that mention spoken phrases, turn tones or "Beeps and voice" describe the previous build.
+
+## A clean call screen (22 Dec 2026)
+During a call the screen is the conversation, who is speaking, and a row of buttons, like a meeting app. Everything else lives behind the gear.
+| Part | Two devices (a meeting) | One device (a phone passed between two people) |
+|---|---|---|
+| Top | Only "Connected". The title and the screen-language picker are hidden during a call. | The same. |
+| Who is speaking | One line with an icon: you can speak, you are speaking, they are speaking (and what they are saying), wait for the translation. A slim line under it shows the two languages. | The two language cards, with the active speaker highlighted and a large "Tap to speak" on each, because here the people take turns on one phone. The Listening / Processing / Speaking strip underneath. |
+| Middle | The conversation. | The conversation. |
+| Buttons | Mute, Share (only for the person who made the room), Settings, and a red Leave that asks first. | Mute, Settings, and a red End that ends at once. |
+| Behind Settings | My language, screen language, copy the conversation, wait time, same-room option, sound on or off, technical details and the measured delays. | The same, without the room items. |
+Share sends the invitation (link and code together) again at any time; it was the "Invite" button. The code is never on the screen. While waiting for the other person the screen says so in one line.
+Not tested on real phones, only in screenshots at 390 and 320 pixels wide.
+
+## Share is for both people (22 Dec 2026)
+The Share button is in the call bar for the person who made the room and for the person who joined, so if the creator drops out or is unreachable the other person can still send the invitation (link and code together). This replaces the earlier line "Joiners cannot send an invitation". The room still holds two people; a third gets "room full".
+
+## Connection strength (two-device calls only, 22 Dec 2026)
+Like the bars in a meeting app: three bars next to "Connected" (green = good, amber = fair, red = weak), with a short word when it is not good. Nothing is shown on one device, where the other person is in the room.
+| Case | What happens |
+|---|---|
+| How it is measured | Every 4 seconds the page asks the server's /health address and times the answer. The last 8 answers are judged: all came back and they were quick = good; one missing, or slow = fair; three or more missing, or very slow = weak; the last three missing, or the browser says it is offline = no connection. This measures the same internet path the voice uses, not the voice stream itself (the WebRTC library does not expose its own statistics). |
+| Weak for about 8 seconds | A red notice: "Your connection is weak. Translations may be slow or cut off. Move closer to your Wi-Fi router, or switch to another network." and one tone. It can be dismissed and does not come back until the connection has been good again. |
+| Back to good | The notice goes away by itself and the bars turn green. |
+| The page is in the background | No measuring (nothing to warn about, and it saves battery). |
+| The other person's connection | Unchanged: the server already tells this page when the other person's link is bad ("peer link"). |
+Tested with a local server that was fast, then slow, then fast: good, then weak with the notice, then good with the notice gone. Not tested on a real mobile network.
+
+## One device: one microphone control (22 Dec 2026)
+Before, the bottom "Mute" and the "Tap to speak" buttons on the two cards both looked like microphone buttons. Now the cards are the only ones, as in Google Translate's conversation mode:
+| Action | Result |
+|---|---|
+| The card that is listening shows "Listening…" (solid colour) | Whose turn it is. The turn also passes by itself after each translation. |
+| Tap the other card | Hands the turn to that person at once. |
+| Tap the card that is listening | Pauses the microphone: "Paused. Tap to continue" (grey, dashed). Tap it again, or the other card, to carry on. |
+| Between the cards | The ⇄ button swaps the two languages. (A direction line with an arrow under the cards was tried and removed.) |
+| Bottom buttons | Settings and a red End. There is no separate Mute, except in speech-to-speech mode, which has no turns and no cards to tap. |
+Main need on one device, as I understand it: two people share one phone, each talks in their own language, and the only questions are "is it my turn?" and "what did they say?". So the screen shows whose turn it is, the translation in large text, and one way to pause.
+Not tested on real phones.
+
+## Sound: one beep with every alert (22 Dec 2026)
+There is no sound-cue feature: no setting, no spoken phrases, no vibration, no different tones. One short beep plays together with each alert that appears on screen:
+| Alert | Why it beeps |
+|---|---|
+| Partner joined, came back, left or dropped | You cannot hear them leave. |
+| My connection dropped (reconnecting), and when it is back | The person may not be looking at the screen. |
+| My connection is weak (two devices) | Translations may be slow. |
+| The other person's connection is weak | Same. |
+| The call ended (nobody spoke for a while, or the server ended it) | Nothing else would tell them. |
+| Connection lost for good, microphone refused, invalid code, any other error | Action is needed. |
+| "Not heard": spoke out of turn | They must say it again. |
+| A sentence was cut off or the other person's was cut | Same. |
+| "You are muted" while speaking | Like Zoom's banner, with a beep. |
+| Speech-to-speech failed and the room moved to Cascading | The way it works has changed. |
+No beep: a note that echo was set aside (information only), copying the invite, tapping Start.
+Limit: a browser allows sound only after the person has tapped something, so it is unlocked when the call starts. If it still refuses, the popup alone is shown. Not heard on a real phone yet.
+This replaces every earlier line in this file about sound cues; older sections are kept only as history.
+
+## Connection bars always visible (22 Dec 2026)
+Two-device calls show four signal bars in the header all the time, as in a meeting app: good = four green bars, fair = two orange, weak = one red, offline = none lit (red words). The words appear only when the connection is not good. One device has no bars. The popup and beep for a weak connection are unchanged.
+
+## Hints on every control, no words beside the bars (22 Dec 2026)
+- The connection bars have no words beside them any more: colour and number of bars say it (four green = strong, two orange = fair, one red = weak, none lit = no connection). Hovering shows "Connection: strong / fair / weak"; screen readers read the same text.
+- Every call-bar button has a hint (a tooltip on a computer, a spoken name for screen readers): Mute ("hold to talk while muted") / Turn your microphone on, Share, Settings, Leave this conversation / End the call. The language selectors, swap button, close (×) buttons and the listening card also have hints.
+- Phones have no hover, so there the buttons keep their visible words (Mute, Share, Settings, Leave) and a weak connection still shows its popup and beep.
+
+## Strict-user audit, 22 Dec 2026
+Checked in a headless browser at 320, 360, 390, 768 and 1280 px, in English, Hindi and Telugu, on the start screen, one device, two devices (their turn, my turn, muted, waiting alone): no sideways scrolling, no clipped buttons, no page errors.
+Found and fixed:
+- "How is this different?" was 17 px high, too small to tap. Now 44 px.
+- The start screen said "Waking the free server… only the first time". That was true for the Render fallback, not for the always-on Oracle server. Now "Connecting to the server… this can take a few seconds"; the error text was made neutral as well.
+- 71 unused texts (old mic-mode, floor and invite wording) removed from the three languages; every text the page uses was checked to exist in all three.
+- Docs still said the backend runs behind a changing Cloudflare tunnel and that out-of-turn speech is kept. Corrected in README, ORACLE.md and ARCHITECTURE.md.
+Known, not fixed:
+- A join/leave popup covers the status line for up to 6 seconds.
+- Nothing here has been tried on real phones, real microphones, Safari or Firefox.
+- The server does not yet start by itself after a restart (`oracle_autostart.sh` not run).

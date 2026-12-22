@@ -389,3 +389,44 @@ details.engine-note summary { cursor: pointer; color: var(--muted); }
   .cb-leave .disc { width: 54px; }
   .cb-leave { flex: 1.2 1 0; }
 }
+
+/* Clean call screen, like a meeting app: the conversation in the middle, who is speaking in one line, and the buttons. */
+.app.is-live .top h1, .app.is-live .top .uilang { display: none; }
+.app.is-live .all-settings > summary { display: none; }
+.app.is-live .all-settings { padding: 12px 14px; border: 1px solid var(--rule); border-radius: 14px; background: var(--sheet); }
+.app.is-live .all-settings:not([open]) { display: none; }
+.app.is-live .all-settings .screenlang { width: 100%; padding: 10px; border-radius: 10px; border: 1px solid var(--rule); background: var(--paper); font-size: 1rem; }
+.app.is-live .all-settings .savechat { margin-top: 10px; }
+.langline { display: flex; justify-content: space-between; gap: 10px; font-size: 0.9rem; color: var(--muted); }
+.langline b { color: var(--ink); }
+.sides[hidden] { display: none; }
+.app.is-live .turn-status { padding: 10px 14px; gap: 12px; }
+.app.is-live .turn-status .ico { width: 38px; height: 38px; }
+.app.is-live .turn-status .ico svg { width: 22px; height: 22px; }
+.app.is-live .turn-status strong { font-size: 1.05rem; }
+.app.is-live .all-settings[open] { max-height: 60dvh; overflow-y: auto; }
+
+/* Connection strength: four bars, like a meeting app. */
+.signal { display: inline-flex; align-items: flex-end; gap: 3px; margin-left: auto; height: 20px; font-size: 0.8rem; color: var(--muted); }
+.signal i { width: 6px; border-radius: 1px; background: var(--rule); }
+.signal i:nth-child(1) { height: 6px; } .signal i:nth-child(2) { height: 10px; } .signal i:nth-child(3) { height: 15px; } .signal i:nth-child(4) { height: 20px; }
+/* good: four green bars. fair: two orange. weak: one red. offline: none lit. */
+.signal.good i { background: #1b7f3b; }
+.signal.fair i:nth-child(-n+2) { background: #e08600; }
+.signal.weak i:nth-child(1) { background: #d32f2f; }
+.weak-warn { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; margin: 0 0 8px; border-radius: 14px; background: #fdecea; border: 2px solid #b3261e; color: #5c1410; }
+.weak-warn .ico { display: inline-flex; width: 24px; height: 24px; flex: none; }
+.weak-warn .ico svg { width: 24px; height: 24px; }
+.weak-warn div { flex: 1; } .weak-warn p { margin: 2px 0 0; font-size: 0.92rem; }
+.weak-warn button { flex: none; background: none; border: 0; font-size: 1.4rem; line-height: 1; color: inherit; cursor: pointer; }
+
+/* One device: the card that is listening is the only microphone control. Tap it to pause, tap the other card to hand over. */
+.talk[aria-pressed="true"] { cursor: pointer; }
+.talk.paused { background: var(--sheet) !important; color: var(--muted) !important; border-style: dashed; }
+.talk.paused svg { animation: none !important; }
+.direction { display: flex; align-items: baseline; justify-content: center; gap: 12px; margin: 0 0 4px; font-size: 1rem; }
+.direction b { font-weight: 700; }
+.direction .arrow { font-size: 1.4rem; line-height: 1; color: var(--ink); }
+
+/* Strict-user audit: the "How is this different?" line was 17 px high, too small to tap. */
+.engine-note > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }

@@ -1,8 +1,8 @@
+import { alertBeep, unlockAlert } from "./alert.js";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { PipecatClient } from "@pipecat-ai/client-js";
 import { SmallWebRTCTransport, WavMediaManager } from "@pipecat-ai/small-webrtc-transport";
 import { tr } from "./strings.js";
-import { cue, unlockSound, voiceFor, setMicGuard } from "./cues.js";
 import { LANGUAGES, colorOf, isLive, nameOf, nativeOf } from "./languages.js";
 
 // Development only (npm run dev, ?media=wav): skips a browser-library download that the sandbox cannot reach.
@@ -24,7 +24,7 @@ function LangSelect({ label, value, onPick, allow }) {
       <span className="picker-label">{label}</span>
       <span className="select">
         <span className="chosen" lang={value}>{nativeOf(value)}{nativeOf(value) !== nameOf(value) && <small lang="en">{nameOf(value)}</small>}</span>
-        <select value={value} onChange={(e) => onPick(e.target.value)} aria-label={label}>
+        <select value={value} onChange={(e) => onPick(e.target.value)} aria-label={label} title={label}>
           {list.map((l) => (
             <option key={l.code} value={l.code}>{l.native === l.name ? l.name : `${l.native} (${l.name})`}</option>
           ))}
@@ -142,7 +142,7 @@ function explain(e) {
   if (/deepgram|speech recognition/i.test(msg))
     return "Speech recognition could not connect. Press Start to try again. If it keeps happening, the free service may be at its limit.";
   if (/failed to fetch|networkerror|load failed|timeout|timed out/i.test(msg))
-    return "Could not reach the server. The free server may be waking up (it can take up to a minute). Check your connection and press Start again.";
+    return "Could not reach the server. Check your connection, wait a few seconds and press Start again.";
   return `Something went wrong: ${msg || "unknown error"}. Press Start to try again.`;
 }
 
@@ -217,10 +217,11 @@ export default function App() {
   const phaseRef = useRef("listening");
   phaseRef.current = phase;
   const [micOn, setMicOn] = useState(true);
+  const [quality, setQuality] = useState("good"); // my connection to the server: good | fair | weak | offline (two devices only)
+  const [weakWarn, setWeakWarn] = useState(false);
   const [mutedSpeech, setMutedSpeech] = useState(false); // like Zoom: "you are speaking, but your mic is muted"
   const [hintSeen, setHintSeen] = useState(() => { try { return localStorage.getItem("hintSeen") === "1"; } catch { return false; } });
   const [confirmLeave, setConfirmLeave] = useState(false);
-  const lastSound = useRef("voice");
   const [holding, setHolding] = useState(false); // muted, and the person is holding the button or Space to talk
 
   const [interim, setInterim] = useState("");
@@ -242,10 +243,6 @@ export default function App() {
     try { const v = localStorage.getItem("uiLanguage"); if (v === "en" || v === "hi" || v === "te") return v; } catch { /* private mode */ }
     return browserLang();
   }); // the language of the screen itself. It is not the language the person speaks: someone may speak Telugu and read English.
-  const [soundLevel, setSoundLevel] = useState(() => {
-    try { const v = localStorage.getItem("soundLevel2"); if (v === "off" || v === "beeps" || v === "voice") return v; } catch { /* private mode */ }
-    return "voice"; // spoken cues on by default: people who cannot see or read the screen need them most
-  });
   const [showDelays, setShowDelays] = useState(false);
   const [, bumpVoices] = useState(0); // browsers load their speech voices late: draw again when they are ready
   const [now, setNow] = useState(() => Date.now());
@@ -253,7 +250,6 @@ export default function App() {
   const prevPartner = useRef(false);
   const everHad = useRef(false);      // the other person has been in this conversation
   const silentNext = useRef(false);   // my own connection dropped and came back: the other person did not just "arrive"
-  const prevFloor = useRef("free");
   const [peerLink, setPeerLink] = useState("good"); // the other person's connection, as seen by the server
   const [savedMax, setSavedMax] = useState(30); // how many seconds the server keeps of what is said out of turn
   const [dropped, setDropped] = useState([]); // words the server set aside as an echo: shown so nothing is lost silently
@@ -291,17 +287,11 @@ export default function App() {
 
   const inRoom = mode === "room";
   uiLang = uiLanguage;
-  const [server, setServer] = useState("waking"); // the free server sleeps when idle: wake it as soon as the page opens
+  const [server, setServer] = useState("waking"); // check the server as soon as the page opens (a sleeping free fallback host can take up to a minute)
   const endReason = useRef(""); // set when the server ends the call on purpose: "idle" (nobody spoke) or "max"
   const t = (key, vars) => tr(uiLanguage, key, vars);
-  const soundRef = useRef(soundLevel); soundRef.current = soundLevel;
   const uiRef = useRef(uiLanguage); uiRef.current = uiLanguage;
-  // One cue: a tone, and (by the sound setting) the phrase in the screen language. `eventOnly` cues are also spoken at
-  // the "beeps" level, because they happen when nothing is being translated.
-  const pingRef = useRef(null);
-  pingRef.current = (kind, key, eventOnly = false, toneOnly = false) => cue(soundRef.current, kind, tr(uiRef.current, key), uiRef.current, eventOnly, toneOnly);
   useEffect(() => { try { localStorage.setItem("uiLanguage", uiLanguage); } catch { /* private mode */ } }, [uiLanguage]);
-  useEffect(() => { try { localStorage.setItem("soundLevel2", soundLevel); } catch { /* private mode */ } }, [soundLevel]);
   useEffect(() => {
     try {
       const synth = window.speechSynthesis;
@@ -515,7 +505,7 @@ export default function App() {
     if (isRetry !== true) { retries.current = 0; setRetrying(0); resumeRef.current = null; lastN.current = 0; engineFailed.current = false; engineSwitched.current = false; }
     if (isRetry !== true) {
       // A new conversation starts clean: nothing from the last one stays on the screen or is replayed from the server.
-      unlockSound();
+      unlockAlert();
       dispatch({ type: "clear" });
       setDropped([]); setInterim(""); setCaption("");
       freshRef.current = true; everHad.current = false; silentNext.current = false; prevPartner.current = false;
@@ -557,15 +547,13 @@ export default function App() {
           if (endReason.current) {
             wasLive.current = false;
             setError(tr(uiLang, endReason.current === "idle" ? "idleEnded" : "sessionEnded"));
-            pingRef.current?.("ended", "cueEnded", true);
             endReason.current = "";
             return;
           }
           if (retries.current < MAX_RETRIES) {
             retries.current += 1;
             setRetrying(retries.current);
-            if (retries.current === 1) pingRef.current?.("lost", "cueMyLost", true);
-            clearTimeout(retryTimer.current);
+                        clearTimeout(retryTimer.current);
             retryTimer.current = setTimeout(() => {
               if (navigator.onLine === false) return; // no network: the "online" event reconnects at once, no attempt is wasted
               connectRef.current?.(true);
@@ -574,7 +562,6 @@ export default function App() {
           }
           setRetrying(0);
           setError(tr(uiLang, "connectionLost"));
-          pingRef.current?.("lost", "cueMyLost", true);
         },
         onBotReady: () => {
           setPhase("listening");
@@ -591,6 +578,7 @@ export default function App() {
               engineSwitched.current = true; // once: a second refusal is shown as an error instead of looping
               engineRef.current = mismatch[1];
               setEngine(mismatch[1]);
+              alertBeep();
               setNotice(tr(uiLang, "engineSwitched", { engine: tr(uiLang, mismatch[1] === "direct" ? "engineDirect" : "engineStandard") }));
               endedByUser.current = true; // a planned restart, not a dropped connection
               client.disconnect().catch(() => {});
@@ -614,13 +602,13 @@ export default function App() {
             setRoomState(m);
             if (m.engine === "standard" && engineRef.current === "direct" && !noticed.current) {
               noticed.current = true;
-              setNotice(tr(uiLang, "directUnavailable"));
+              setNotice(tr(uiLang, "directUnavailable")); alertBeep();
             }
           } else if (m.type === "engine_failed") {
             // Direct voice stopped working (key refused, free limit reached, not available): carry on with Standard,
             // keeping everything said so far on the page.
             const why = ["key", "limit", "model", "region", "network"].includes(m.reason) ? m.reason : "network";
-            setNotice(tr(uiLang, `directFailed_${why}`));
+            setNotice(tr(uiLang, `directFailed_${why}`)); alertBeep();
             engineRef.current = "standard";
             setEngine("standard");
             engineFailed.current = true;
@@ -632,7 +620,10 @@ export default function App() {
             // One device: the server passed the turn to the other card after a translation was spoken.
             const l = langsRef.current;
             const next = m.lang === l.source ? 0 : m.lang === l.target ? 1 : null;
-            if (next !== null && next !== l.side) { langsRef.current = { ...l, side: next }; setSide(next); }
+            if (next !== null && next !== l.side) {
+              langsRef.current = { ...l, side: next };
+              setSide(next);
+            }
           } else if (m.type === "call_end") endReason.current = m.reason === "idle" ? "idle" : "max";
           else if (m.type === "peer_cut") {
             dispatch({ type: "dropHalf", who: "peer" });
@@ -642,7 +633,7 @@ export default function App() {
           else if (m.type === "missed") {
             // Spoke while it was not my turn: the server does not keep it. Say so (the microphone is closed, so a phrase is safe).
             setNotice(tr(uiLang, "missedNote"));
-            pingRef.current?.("missed", "cueMissed", true);
+            alertBeep();
           }
           else if (m.type === "saved") { setSaved(m.state === "saving" || m.state === "full" ? m.state : ""); if (Number(m.max) > 0) setSavedMax(Number(m.max)); }
           else if (m.type === "caption") {
@@ -745,7 +736,8 @@ export default function App() {
       connect();
       return;
     }
-    if (i === side) return;
+    if (i === side) { toggleMic(); return; } // the card that is listening is also the pause button: one microphone control, not two
+    if (!micOn) { try { clientRef.current?.enableMic(true); } catch { /* not connected */ } setMicOn(true); }
     langsRef.current = { ...langsRef.current, side: i };
     setSide(i);
     send();
@@ -754,13 +746,8 @@ export default function App() {
   const chatText = () =>
     log.map((x) => `${nameOf(x.from)}: ${x.original}\n${nameOf(x.to)}: ${x.translated}`).join("\n\n");
 
-  // A spoken cue switches the microphone off while it is spoken, then back to what the person chose.
   const micOnRef = useRef(true);
   micOnRef.current = micOn;
-  useEffect(() => {
-    setMicGuard((on) => { try { clientRef.current?.enableMic(on ? false : micOnRef.current); } catch { /* not connected */ } });
-    return () => setMicGuard(null);
-  }, []);
 
   const toggleMic = () => {
     const next = !micOn;
@@ -811,13 +798,59 @@ export default function App() {
   useEffect(() => {
     // Space is push-to-talk everywhere except where it already means something else (typing, other buttons). On the mic button itself it is
     // push-to-talk too, so it does not depend on where the focus happens to be.
-    const typing = (el) => el && (/^(INPUT|SELECT|TEXTAREA|SUMMARY)$/.test(el.tagName) || (el.tagName === "BUTTON" && !el.classList.contains("cb-mic")));
+    const typing = (el) => el && (/^(INPUT|SELECT|TEXTAREA|SUMMARY)$/.test(el.tagName) || (el.tagName === "BUTTON" && !el.classList.contains("cb-mic") && !el.classList.contains("mic")));
     const down = (e) => { if (e.code === "Space" && !e.repeat && !typing(e.target)) { e.preventDefault(); pttStart(0); } };
     const up = (e) => { if (e.code === "Space" && !typing(e.target)) { e.preventDefault(); pttEnd(); } };
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
     return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); };
   });
+  // Connection strength, like the bars in a meeting app. Every 4 seconds the page asks the server's health address and times the answer.
+  // That measures the same internet path the voice uses (to the same server), though not the voice stream itself: the WebRTC
+  // library does not expose its own statistics. It looks at the last 8 answers: how many came back, and how long they took.
+  // Two devices only, and not while the page is in the background.
+  useEffect(() => {
+    if (!live || !inRoom) { setQuality("good"); setWeakWarn(false); return undefined; }
+    const demoQ = new URLSearchParams(window.location.search).get("signal");
+    if (demoQ) { setQuality(demoQ); if (demoQ === "weak" || demoQ === "offline") setWeakWarn(true); return undefined; }
+    const samples = []; // milliseconds, or null when there was no answer
+    let bad = 0, warned = false, stopped = false;
+    const judge = () => {
+      const ok = samples.filter((x) => x !== null).sort((x, y) => x - y);
+      const lost = samples.length - ok.length;
+      const median = ok.length ? ok[Math.floor(ok.length / 2)] : Infinity;
+      const lastThree = samples.slice(-3);
+      if (!navigator.onLine || (lastThree.length === 3 && lastThree.every((x) => x === null))) return "offline";
+      if (lost >= 3 || median > 800) return "weak";
+      if (lost >= 1 || median > 350) return "fair";
+      return "good";
+    };
+    const tick = async () => {
+      if (stopped || document.hidden) return;
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 3000);
+      const t0 = performance.now();
+      let ms = null;
+      try { const r = await fetch(`${BOT_URL}/health`, { cache: "no-store", signal: ctl.signal }); if (r.ok) ms = performance.now() - t0; } catch { /* no answer */ }
+      clearTimeout(timer);
+      if (stopped) return;
+      samples.push(ms);
+      if (samples.length > 8) samples.shift();
+      const q = judge();
+      setQuality(q);
+      if (q === "weak" || q === "offline") {
+        bad += 1;
+        if (bad >= 2 && !warned) { warned = true; setWeakWarn(true); alertBeep(); } // after about 8 seconds, once per bad spell
+      } else {
+        bad = 0;
+        if (q === "good") { warned = false; setWeakWarn(false); }
+      }
+    };
+    tick();
+    const id = setInterval(tick, 4000);
+    return () => { stopped = true; clearInterval(id); };
+  }, [live, inRoom]);
+
   // Zoom's "you seem to be speaking, but you are muted". Only while muted, only when nobody else has the floor, and only on this
   // device: the sound is measured here and never sent anywhere. It uses its own short microphone stream (echo cancelled), because
   // the call's own stream is switched off while muted. iPhones and iPads are left out: a second stream can interrupt the call there.
@@ -849,7 +882,6 @@ export default function App() {
             mutedHintAt.current = Date.now() + 20000; // not again for 20 seconds
             setMutedSpeech(true);
             setTimeout(() => setRearm((n) => n + 1), 20500);
-            pingRef.current?.("missed", "cueMutedSpeak", true);
             clearInterval(timer);
           }
         }, 100);
@@ -869,6 +901,19 @@ export default function App() {
     return () => clearTimeout(id);
   }, [mutedSpeech]);
   useEffect(() => { if (micOn) setMutedSpeech(false); }, [micOn]);
+  // One beep with each alert that appears on screen.
+  useEffect(() => { if (error) alertBeep(); }, [error]); // call ended, connection lost, microphone refused, bad code...
+  useEffect(() => { if (mutedSpeech) alertBeep(); }, [mutedSpeech]); // "you are muted" while speaking
+  const lastDrop = dropped[dropped.length - 1];
+  useEffect(() => { if (lastDrop && lastDrop.kind !== "echo") alertBeep(); }, [lastDrop?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // ...a sentence that was cut off and has to be said again (echo notes are only information: no beep)
+  useEffect(() => { if (peerLink === "bad") alertBeep(); }, [peerLink]); // the other person's connection is weak
+  const wasRetrying = useRef(0);
+  useEffect(() => {
+    if (retrying === 1) alertBeep(); // my connection dropped, trying again
+    else if (retrying === 0 && wasRetrying.current > 0 && live && !error) alertBeep(); // and it is back
+    wasRetrying.current = retrying;
+  }, [retrying]); // eslint-disable-line react-hooks/exhaustive-deps
   // First call on this device: say once that nothing needs pressing.
   const dismissHint = () => { setHintSeen(true); try { localStorage.setItem("hintSeen", "1"); } catch { /* private mode */ } };
   useEffect(() => {
@@ -876,12 +921,6 @@ export default function App() {
     const id = setTimeout(dismissHint, 20000);
     return () => clearTimeout(id);
   }, [live, hintSeen]);
-  // The speaker button in the call bar: sound cues off, or back to what they were.
-  const toggleSound = () => {
-    unlockSound();
-    if (soundLevel === "off") setSoundLevel(lastSound.current || "voice");
-    else { lastSound.current = soundLevel; setSoundLevel("off"); }
-  };
   const openSettings = () => {
     const el = document.getElementById("settings-panel");
     if (!el) return;
@@ -1003,7 +1042,7 @@ export default function App() {
     return () => { ctl.abort(); clearTimeout(timer); };
   }, [wantedCode]);
 
-  // Tell the person when the other one joins, leaves or drops, with a popup and a sound (they cannot hear the other person).
+  // Tell the person when the other one joins, leaves or drops, with a popup.
   useEffect(() => {
     if (!live || !inRoom) {
       prevPartner.current = false;
@@ -1019,12 +1058,12 @@ export default function App() {
       else {
         const kind = first ? "joined" : "back";
         setPeerEvent({ kind });
-        pingRef.current?.(kind === "back" ? "back" : "joined", kind === "back" ? "peerBack" : "peerJoined");
+        alertBeep();
       }
     } else if (!has && prevPartner.current) {
       const kind = roomState?.gone === "left" ? "left" : "lost";
       setPeerEvent({ kind });
-      pingRef.current?.(kind, kind === "left" ? "peerLeft" : "cuePeerLost", true);
+      alertBeep();
     }
     prevPartner.current = has;
     setPeerLink("good"); // a new or returning partner: their connection starts fresh
@@ -1034,14 +1073,6 @@ export default function App() {
     const id = setTimeout(() => setPeerEvent(null), 6000);
     return () => clearTimeout(id);
   }, [peerEvent]);
-  // Who has the floor changed: a tone (and a phrase, if chosen) says it, because their voice is never heard here.
-  useEffect(() => {
-    if (!inRoom || !live || !roomState?.partner) { prevFloor.current = "free"; return; }
-    const was = prevFloor.current;
-    prevFloor.current = floor;
-    if (floor === "them" && was !== "them") pingRef.current?.("theySpeak", "cueTheySpeak");
-    else if (floor === "free" && (was === "them" || was === "them_wait")) pingRef.current?.("yourTurn", micOnRef.current ? "cueYourTurn" : "cueYourTurnMuted");
-  }, [floor, inRoom, live, roomState?.partner]);
 
   // The message that goes to the other person: the link and the code together. The code is shown on screen only to
   // whoever invited (and only behind "Show code"), like a meeting app that gives you "invitation" text to paste.
@@ -1110,24 +1141,6 @@ export default function App() {
       {t("sameRoom")}
     </label>
   );
-  const soundGroup = (
-    <div className="sound-group">
-      <div className="seg" role="radiogroup" aria-label={t("soundCues")}>
-        {[["off", "soundOff"], ["beeps", "soundBeeps"], ["voice", "soundVoice"]].map(([v, k]) => (
-          <button
-            key={v}
-            role="radio"
-            aria-checked={soundLevel === v}
-            className={soundLevel === v ? "on" : ""}
-            onClick={() => { setSoundLevel(v); if (v !== "off") { unlockSound(); cue(v, "yourTurn", t("cueYourTurn"), uiLanguage, false); } }}
-          >
-            {t(k)}
-          </button>
-        ))}
-      </div>
-      {soundLevel !== "off" && <p className="note">{t("soundVoiceNote")}{!voiceFor(uiLanguage) && <> {t("soundNoVoice")}</>}</p>}
-    </div>
-  );
   const techGroup = (live || med != null) && (
     <div className="tech">
       <strong className="group-label">{t("techDetails")}</strong>
@@ -1167,25 +1180,29 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 22 Dec 2026, update Y (clear status, sounds, invite message, leave alerts)</p>
+          <p className="build-stamp">Page version: 22 Dec 2026, update Z (sound cues removed, one beep with alerts)</p>
     </div>
   );
   const settingsBlock = live ? (
     <details className="more all-settings" id="settings-panel">
       <summary>{t("settings")}</summary>
-      {inRoom && createRef.current && room && (
+      {inRoom && (
         <>
-          <strong className="group-label">{t("inviteTitle")}</strong>
-          <div className="invite-actions">
-            <button onClick={() => copy("invite", inviteMessage())}>{copied === "invite" ? t("copied") : t("inviteCopy")}</button>
-            <button onClick={shareInvite}>{t("inviteShare")}</button>
-          </div>
+          <strong className="group-label">{t("iSpeak")}</strong>
+          <LangSelect label={t("iSpeak")} value={source} onPick={pickSource} allow={!directOn ? (l) => l.live === startedLive.current : null} />
         </>
+      )}
+      <strong className="group-label">{t("screenLang")}</strong>
+      <select className="screenlang" value={uiLanguage} onChange={(e) => setUiLanguage(e.target.value)} aria-label={t("screenLang")} title={t("screenLang")}>
+        {["en", "hi", "te"].map((c) => <option key={c} value={c}>{nativeOf(c)}</option>)}
+      </select>
+      {log.length > 0 && (
+        <button type="button" className="savechat" onClick={() => copy("chat", chatText())}>
+          {copied === "chat" ? t("copied") : t("copyChat")}
+        </button>
       )}
       {patienceGroup}
       {sameRoomOption}
-      <strong className="group-label">{t("soundCues")}</strong>
-      {soundGroup}
       {techGroup}
     </details>
   ) : (
@@ -1199,10 +1216,6 @@ export default function App() {
           </details>
         </div>
       )}
-      <details className="more">
-        <summary>{t("soundCues")}</summary>
-        {soundGroup}
-      </details>
       {techGroup}
     </>
   );
@@ -1215,7 +1228,7 @@ export default function App() {
         <label className="uilang">
           <span className="ico" aria-hidden="true">{ICONS.globe}</span>
           <span className="sr">{t("screenLang")}</span>
-          <select value={uiLanguage} onChange={(e) => setUiLanguage(e.target.value)} aria-label={t("screenLang")}>
+          <select value={uiLanguage} onChange={(e) => setUiLanguage(e.target.value)} aria-label={t("screenLang")} title={t("screenLang")}>
             {["en", "hi", "te"].map((c) => <option key={c} value={c}>{nativeOf(c)}</option>)}
           </select>
         </label>
@@ -1223,13 +1236,18 @@ export default function App() {
           <i aria-hidden="true" />
           {t(conn)}
         </span>
+        {inRoom && live && (
+          <span className={`signal ${quality}`} role="img" aria-label={t(`signal_${quality}`)} title={t(`signal_${quality}`)}>
+            <i /><i /><i /><i />
+          </span>
+        )}
       </header>
 
       <div className="popups" aria-live="assertive">
         {inApp && (
           <p className="warn-note" role="status">
             {t("inApp")}
-            <button className="x" onClick={() => setInApp(false)} aria-label="Dismiss">×</button>
+            <button className="x" onClick={() => setInApp(false)} aria-label={t("dismiss")} title={t("dismiss")}>×</button>
           </p>
         )}
         {roomState?.partner && peerLink === "bad" && <p className="warn pop" role="status">{t("peerLinkBad")}</p>}
@@ -1237,7 +1255,7 @@ export default function App() {
           <p className={`pop peer ${peerEvent.kind}`} role={peerEvent.kind === "left" || peerEvent.kind === "lost" ? "alert" : "status"}>
             <span className="ico" aria-hidden="true">{{ joined: ICONS.person, back: ICONS.person, left: ICONS.leave, lost: ICONS.wifiOff }[peerEvent.kind]}</span>
             <span>{t({ joined: "peerJoined", back: "peerBack", left: "peerLeft", lost: "peerLost" }[peerEvent.kind])}</span>
-            <button className="x" onClick={() => setPeerEvent(null)} aria-label={t("dismiss")}>×</button>
+            <button className="x" onClick={() => setPeerEvent(null)} aria-label={t("dismiss")} title={t("dismiss")}>×</button>
           </p>
         )}
         {roomState?.problem === "same" && (
@@ -1246,7 +1264,7 @@ export default function App() {
       {notice && (
         <p className="warn-note" role="status">
           {notice}
-          <button className="x" onClick={() => setNotice("")} aria-label="Dismiss">×</button>
+          <button className="x" onClick={() => setNotice("")} aria-label={t("dismiss")} title={t("dismiss")}>×</button>
         </p>
       )}
       {soundBlocked && live && (
@@ -1262,7 +1280,7 @@ export default function App() {
       {error && (
         <p className="error" role="alert">
           {error}
-          <button onClick={() => setError(null)} aria-label="Dismiss">×</button>
+          <button onClick={() => setError(null)} aria-label={t("dismiss")} title={t("dismiss")}>×</button>
         </p>
       )}
       </div>
@@ -1312,6 +1330,16 @@ export default function App() {
           <button type="button" onClick={dismissHint}>{t("hintGotIt")}</button>
         </div>
       )}
+      {inRoom && live && weakWarn && (quality === "weak" || quality === "offline") && (
+        <div className="weak-warn" role="alert">
+          <span className="ico" aria-hidden="true">{ICONS.wifiOff}</span>
+          <div>
+            <strong>{t(quality === "offline" ? "signal_offline" : "weakTitle")}</strong>
+            <p>{t("weakBody")}</p>
+          </div>
+          <button type="button" onClick={() => setWeakWarn(false)} aria-label={t("dismiss")} title={t("dismiss")}>×</button>
+        </div>
+      )}
       {live && mutedSpeech && !micOn && (
         <div className="muted-speech" role="alert">
           <span className="ico" aria-hidden="true">{ICONS.micOff}</span>
@@ -1340,18 +1368,16 @@ export default function App() {
           <div>
             <strong>{createRef.current && room ? t("inviteTitle") : t("inviteWaiting")}</strong>
             <p className="soft" aria-live="polite">{createRef.current && room ? t("inviteWaiting") : t("waitingPartner")}</p>
-            {createRef.current && room && (
-              <>
-                <div className="invite-actions">
-                  <button onClick={() => copy("invite", inviteMessage())}>{copied === "invite" ? t("copied") : t("inviteCopy")}</button>
-                  <button onClick={shareInvite}>{t("inviteShare")}</button>
-                </div>
-              </>
-            )}
           </div>
         </section>
       )}
-      <section className={`sides ${inRoom ? "room" : "solo"}`} aria-label="Languages">
+      {inRoom && live && (
+        <div className="langline" aria-label="Languages">
+          <span>{t("iSpeak")}: <b lang={source}>{nativeOf(source)}</b></span>
+          <span>{t("theySpeak")}: <b lang={peerLang || undefined}>{peerLang ? nativeOf(peerLang) : t("waiting")}</b></span>
+        </div>
+      )}
+      <section className={`sides ${inRoom ? "room" : "solo"}`} aria-label="Languages" hidden={inRoom && live}>
         {!inRoom && (
           <button type="button" className="swap" onClick={() => apply(target, source)} aria-label={t("swapLangs")} title={t("swapLangs")}>⇄</button>
         )}
@@ -1363,9 +1389,9 @@ export default function App() {
             allow={inRoom && live && !directOn ? (l) => l.live === startedLive.current : null}
           />
           {!inRoom && !directOn && (
-            <button className="talk" aria-pressed={live && side === 0} disabled={busy} onClick={() => chooseSide(0)}>
+            <button className={`talk ${live && side === 0 && !micOn ? "paused" : ""}`} aria-pressed={live && side === 0} title={live && side === 0 ? t("tipPause") : undefined} disabled={busy} onClick={() => chooseSide(0)}>
               {MIC}
-              <span>{live && side === 0 ? turnLabel : t("tapToSpeak")}</span>
+              <span>{live && side === 0 ? (micOn ? turnLabel : t("pausedTap")) : t("tapToSpeak")}</span>
             </button>
           )}
           {inRoom && !live && (
@@ -1393,9 +1419,9 @@ export default function App() {
             {directOn ? (
               <p className="hears" data-on={live}>{MIC}<span>{live ? (phase === "speaking" ? t("directSpeaking") : t("directListening")) : t("directIdle")}</span></p>
             ) : (
-              <button className="talk" aria-pressed={live && side === 1} disabled={busy} onClick={() => chooseSide(1)}>
+              <button className={`talk ${live && side === 1 && !micOn ? "paused" : ""}`} aria-pressed={live && side === 1} title={live && side === 1 ? t("tipPause") : undefined} disabled={busy} onClick={() => chooseSide(1)}>
                 {MIC}
-                <span>{live && side === 1 ? turnLabel : t("tapToSpeak")}</span>
+                <span>{live && side === 1 ? (micOn ? turnLabel : t("pausedTap")) : t("tapToSpeak")}</span>
               </button>
             )}
           </div>
@@ -1412,6 +1438,7 @@ export default function App() {
 
       <section className="stage" aria-label="Conversation">
         {!inRoom && (
+          <>
           <ol className="phases" aria-live="polite">
             {PHASES.map((p) => (
               <li key={p} className={live && phase === p ? "on" : ""} aria-current={live && phase === p ? "step" : undefined}>
@@ -1420,6 +1447,7 @@ export default function App() {
               </li>
             ))}
           </ol>
+          </>
         )}
 
         <div className="transcript" ref={listRef} role="log" aria-live="polite" aria-label="Transcript">
@@ -1479,21 +1507,21 @@ export default function App() {
           {dropped.map((d) => (
             <p key={d.id} className="dropped" role="status">
               {t(d.kind === "lost" ? "resumeLost" : d.kind === "repeat" ? "resumeRepeat" : d.kind === "peercut" ? "peerCut" : "droppedEcho", { text: d.text })}
-              <button type="button" onClick={() => setDropped((list) => list.filter((x) => x.id !== d.id))} aria-label={t("dismiss")}>×</button>
+              <button type="button" onClick={() => setDropped((list) => list.filter((x) => x.id !== d.id))} aria-label={t("dismiss")} title={t("dismiss")}>×</button>
             </p>
           ))}
           {interim && <p className="interim">{interim}</p>}
         </div>
       </section>
 
-      {log.length > 0 && (
+      {!live && log.length > 0 && (
         <button className="savechat" onClick={() => copy("chat", chatText())}>
           {copied === "chat" ? t("copied") : t("copyChat")}
         </button>
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      {!live && <p className="build-stamp">Page version: 22 Dec 2026, update Y (clear status, sounds, invite message, leave alerts)</p>}
+      {!live && <p className="build-stamp">Page version: 22 Dec 2026, update Z (sound cues removed, one beep with alerts)</p>}
       {!live && inRoom && (
         <div className="join">
                 <input
@@ -1550,6 +1578,7 @@ export default function App() {
         ) : (
           <>
             <nav className="callbar" aria-label={t("callControls")}>
+              {(inRoom || directOn) && (
               <button
                 className={`cb cb-mic ${micOn ? "" : "off"} ${holding ? "holding" : ""}`}
                 onClick={micClick}
@@ -1559,28 +1588,26 @@ export default function App() {
                 onPointerLeave={pttEnd}
                 onContextMenu={(e) => e.preventDefault()}
                 aria-pressed={!micOn}
-                aria-label={micOn ? t("micOn") : t("micOff")}
+                aria-label={micOn ? t("tipMute") : t("tipUnmute")}
+                title={micOn ? t("tipMute") : t("tipUnmute")}
               >
                 <span className="disc">{micOn ? ICONS.mic : ICONS.micOff}</span>
                 <span className="cb-label">{holding ? t("cbTalking") : micOn ? t("cbMute") : t("cbUnmute")}</span>
               </button>
-              {inRoom && createRef.current && room && (
-                <button className="cb" onClick={shareInvite}>
+              )}
+              {inRoom && room && (
+                <button className="cb" onClick={shareInvite} title={t("tipShare")} aria-label={t("tipShare")}>
                   <span className="disc">{ICONS.invite}</span>
-                  <span className="cb-label">{copied === "invite" ? t("copied") : t("cbInvite")}</span>
+                  <span className="cb-label">{copied === "invite" ? t("copied") : t("cbShare")}</span>
                 </button>
               )}
-              <button className={`cb ${soundLevel === "off" ? "off-sound" : ""}`} onClick={toggleSound} aria-pressed={soundLevel === "off"} aria-label={t("soundCues")}>
-                <span className="disc">{ICONS.speaker}</span>
-                <span className="cb-label">{soundLevel === "off" ? t("cbSoundOff") : t("cbSound")}</span>
-              </button>
-              <button className="cb" onClick={openSettings}>
+              <button className="cb" onClick={openSettings} title={t("tipSettings")} aria-label={t("tipSettings")}>
                 <span className="disc">{ICONS.gear}</span>
                 <span className="cb-label">{t("settings")}</span>
               </button>
-              <button className="cb cb-leave" onClick={() => setConfirmLeave(true)}>
+              <button className="cb cb-leave" onClick={() => (inRoom ? setConfirmLeave(true) : disconnect())} title={inRoom ? t("tipLeave") : t("tipEnd")} aria-label={inRoom ? t("tipLeave") : t("tipEnd")}>
                 <span className="disc">{ICONS.hangup}</span>
-                <span className="cb-label">{t("cbLeave")}</span>
+                <span className="cb-label">{inRoom ? t("cbLeave") : t("end")}</span>
               </button>
             </nav>
           </>

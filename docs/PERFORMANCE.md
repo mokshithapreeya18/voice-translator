@@ -66,7 +66,7 @@ Note meaning, naturalness, and errors with numbers and names. Ask a fluent speak
 
 | Test | What happened |
 |---|---|
-| Speaking while the translation plays (barge-in) | |
+| Speaking while the translation plays (barge-in) | By design, the translation is not cut off (see "Interruptions" in ARCHITECTURE.md). What is said meanwhile is not stored; the speaker is told it was not heard and says it again. Not yet measured with real speech. |
 | Two devices: listener talks over the translation | |
 | Wi-Fi switched off for 10 seconds, then on | |
 | Microphone permission denied | |

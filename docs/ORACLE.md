@@ -7,7 +7,7 @@ This is the real setup, written so it can be repeated or repaired. Nothing here 
 |---|---|---|
 | Page (React) | Vercel, free | Only knows the backend address (`VITE_BOT_URL`, not a secret). Holds no API keys. |
 | Backend (Pipecat) | Oracle Cloud VM, a container run by Podman | Keys are in `~/translator.env` on the server (chmod 600), never on GitHub. |
-| Public address of the backend | Cloudflare quick tunnel (free) | The address **changes every time the tunnel restarts**. |
+| Public address of the backend | Free DuckDNS name `voice-interpreter.duckdns.org` pointing at the VM, with HTTPS from Caddy (a container, Let's Encrypt certificate) | Fixed. Ports 80 and 443 are open in Oracle's security list and the server firewall. |
 | Relay for audio (TURN) | Cloudflare, free, via `HF_TOKEN` | Needed when two people are on different networks. |
 
 Machine used for the measured numbers: VM.Standard.E3.Flex, 1 OCPU, 4 GB, Oracle Linux 9, region India South (Hyderabad), on the free-trial credit.
@@ -15,13 +15,12 @@ Machine used for the measured numbers: VM.Standard.E3.Flex, 1 OCPU, 4 GB, Oracle
 ## One-time facts to know
 - The trial credit ends on the date shown in Oracle's Billing page. A paid-shape machine created with trial credit is reclaimed afterwards unless the account is upgraded. We did not upgrade.
 - Stopping the machine pauses compute billing (it still counts toward limits); terminating it with "delete the boot volume" ticked removes everything.
-- Neither the app nor the tunnel started by themselves after a restart until `oracle_autostart.sh` is run once (the tunnel never does).
+- The app and Caddy are started with `--restart=always`, but that only helps after a crash. After a **server restart** they come back only once `oracle_autostart.sh` has been run (not done yet: check with `bash ~/voice-translator/scripts/oracle_status.sh` after any restart).
 
 ## Day-to-day commands (on the server, after `ssh`)
 ```
 bash ~/voice-translator/scripts/oracle_status.sh     # look at everything (changes nothing)
 bash ~/voice-translator/scripts/oracle_update.sh     # after uploading new code to GitHub
-bash ~/voice-translator/scripts/oracle_tunnel.sh     # (re)start the tunnel and print its address
 bash ~/voice-translator/scripts/oracle_autostart.sh  # once: app returns after a server restart
 ```
 
@@ -32,8 +31,8 @@ bash ~/voice-translator/scripts/oracle_autostart.sh  # once: app returns after a
 4. It keeps the previous image and **goes back by itself** if the new one does not answer on `/health` within 60 seconds.
 5. It starts the container with `--restart=always`, so a crash restarts it.
 
-### When the tunnel address changes
-Vercel → the project → Settings → Environment Variables → `VITE_BOT_URL` (type Config, Production) → new value without a slash at the end → Deployments → Redeploy. Until then the public page cannot reach the backend. This is the weakest part of the setup. A fixed address (a free DuckDNS name plus Caddy for HTTPS, with ports 80 and 443 opened in Oracle's security list and the server firewall) removes it, and is not built yet.
+### If the VM's public IP ever changes
+(It stayed the same after a stop and start, but Oracle does not promise that.) Open duckdns.org, change only the "current ip" of `voice-interpreter` and click update. Vercel, Caddy and the certificate stay as they are. The DuckDNS token is private: it is never sent in chat or put on GitHub.
 
 ## Fallback
 The earlier free Render backend (`https://voice-translator-2505.onrender.com`) still works; setting `VITE_BOT_URL` back to it and redeploying restores the page. It is slower under two-person load (measured flat 15% CPU, see PERFORMANCE.md).
