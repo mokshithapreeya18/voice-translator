@@ -197,3 +197,26 @@ Tested: unit tests that nothing reaches the pipeline and nothing is stored while
 
 ## The code is never shown on screen (update Y)
 Like a meeting app, the person who made the room does not read a code from the screen. They use "Copy invite message" or "Share invite", which put the link and the code together in one message. The same two buttons stay in Settings during the whole call, so the invitation can be sent again (for example to someone who dropped) without leaving the call. Joiners cannot send an invitation. Typing a code still works for someone who only has the code.
+
+## Microphone: one automatic mode, with a normal mute and a push-to-talk (update Y)
+There is one mode, automatic: the microphone is open and the app hears when someone speaks and when they pause. A separate "tap to talk" mode was built and then removed, because it would be a second setting to explain and the real apps (Zoom, Meet) do not have one. Instead the mic button works like Zoom's:
+| Action | Result |
+|---|---|
+| Tap the mic button | Mute / unmute, as before. While muted the status says so, and says how to talk anyway. |
+| Hold the mic button while muted (about a third of a second), or hold the Space bar on a computer | The microphone is open while held (the button turns red). Letting go translates what was said right away (the same "finish now" message as "I'll tap Done") and mutes again half a second later, so the last words are not cut off. |
+| A short press | Just a tap: it mutes or unmutes. |
+| Space while typing or on a button | Ignored. |
+| Someone finishes and it is my turn, but I am muted | The tone plays and the phrase is "Your turn. Your mic is off", so a muted person is not left waiting in silence. |
+| The call ends or the connection drops while holding | The hold is cancelled. |
+Not tested with real fingers, keyboards or microphones: only that the page builds, shows the states, and the tests pass.
+
+## Speaking while muted, and "it is automatic" (update Y)
+| Case | What happens |
+|---|---|
+| Muted, nobody else has the floor, and the person speaks for about 0.7 seconds | A red notice: "You are speaking, but your mic is muted." with an Unmute button, a tone and the spoken phrase "Your mic is muted". It goes away after 9 seconds or when they unmute. It does not come back for 20 seconds. |
+| A cough, a door or short noise | Ignored (it has to be sustained, and louder than the room's quiet level). |
+| The other person is speaking, or their translation is playing | Not checked, so the translated voice from the speaker cannot set it off. |
+| Where the sound is measured | On the person's own device only, with a short separate microphone stream that is never sent. It is closed as soon as the mic is unmuted or the call ends. |
+| iPhone and iPad | Not checked: a second microphone stream can interrupt the call there. The status line still says the mic is muted. |
+| First call on a device | A short note once: "It is automatic: just speak, there is nothing to press. Tap the mic to mute." with a Got it button. It disappears after 20 seconds and is not shown again on that device. |
+Not tested with real microphones and real speech; see the note in the build report.

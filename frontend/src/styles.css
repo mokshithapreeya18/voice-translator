@@ -339,3 +339,23 @@ details.engine-note summary { cursor: pointer; color: var(--muted); }
 .app.is-live .sides .chosen { font-size: 1.05rem; }
 .app.is-live .stage { min-height: 38dvh; }
 .app.is-live .transcript { min-height: 0; }
+
+/* One-person mode: each phase has its icon, the active one is solid, the others are faded. */
+.phases li { display: flex; align-items: center; gap: 6px; padding-left: 0; }
+.phases li::before { display: none; }
+.phases .ico { display: inline-flex; width: 18px; height: 18px; opacity: 0.45; }
+.phases .ico svg { width: 18px; height: 18px; }
+.phases li.on .ico { opacity: 1; }
+
+/* Push to talk: while the muted mic button is held it turns red, so it is clear the microphone is open. */
+.mic { touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.mic.holding { background: #b3261e; color: #fff; box-shadow: 0 0 0 4px rgba(179, 38, 30, 0.25); }
+
+/* "It is automatic" (once) and "you are speaking while muted" (like Zoom). */
+.auto-hint { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 10px 14px; margin: 0 0 8px; border-radius: 12px; background: var(--sheet); border: 1px solid var(--rule); font-size: 0.92rem; }
+.auto-hint button { flex: none; }
+.muted-speech { display: flex; gap: 10px; align-items: center; padding: 12px 14px; margin: 0 0 8px; border-radius: 14px; background: #fdecea; border: 2px solid #b3261e; color: #5c1410; }
+.muted-speech .ico { display: inline-flex; width: 24px; height: 24px; flex: none; }
+.muted-speech .ico svg { width: 24px; height: 24px; }
+.muted-speech strong { flex: 1; }
+.muted-speech button { flex: none; background: #b3261e; color: #fff; border: 0; border-radius: 999px; padding: 8px 16px; font-weight: 600; }

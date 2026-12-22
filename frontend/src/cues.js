@@ -79,6 +79,12 @@ export function voiceFor(lang) {
   }
 }
 
+// While a phrase is spoken, the microphone is switched off (and back on a moment after), so the phrase can never be heard,
+// translated and sent to the other person. This works with or without headphones. The page registers the switch.
+let micGuard = null;
+export function setMicGuard(fn) { micGuard = fn; }
+function guard(on) { try { micGuard?.(on); } catch { /* the guard is a help */ } }
+
 export function speak(text, lang) {
   try {
     const v = voiceFor(lang);
@@ -88,9 +94,16 @@ export function speak(text, lang) {
     u.voice = v;
     u.lang = v.lang;
     u.volume = 1;
+    let done = false;
+    const release = () => { if (!done) { done = true; setTimeout(() => guard(false), 350); } };
+    u.onstart = () => guard(true);
+    u.onend = release;
+    u.onerror = release;
+    setTimeout(release, 6000); // never leave the microphone off if the browser forgets to say the phrase has finished
     window.speechSynthesis.speak(u);
     return true;
   } catch {
+    guard(false);
     return false;
   }
 }
@@ -108,8 +121,8 @@ export function cue(level, kind, say, lang, eventOnly = false, toneOnly = false)
   if (level === "off") return;
   tone(kind);
   buzz(kind === "left" || kind === "lost" ? [120, 80, 120] : 60);
-  // `toneOnly`: the person is speaking right now, so a spoken phrase would be heard by their own microphone and translated.
-  if (!toneOnly && (level === "voice" || (level === "beeps" && eventOnly))) {
+  // `toneOnly` is kept for old callers; the microphone guard in speak() makes a spoken phrase safe in every case.
+  if (level === "voice" || (level === "beeps" && eventOnly)) {
     // A short pause, so the tone is not cut by the voice.
     setTimeout(() => speak(say, lang), 450);
   }

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { PipecatClient } from "@pipecat-ai/client-js";
 import { SmallWebRTCTransport, WavMediaManager } from "@pipecat-ai/small-webrtc-transport";
 import { tr } from "./strings.js";
-import { cue, unlockSound, voiceFor } from "./cues.js";
+import { cue, unlockSound, voiceFor, setMicGuard } from "./cues.js";
 import { LANGUAGES, colorOf, isLive, nameOf, nativeOf } from "./languages.js";
 
 // Development only (npm run dev, ?media=wav): skips a browser-library download that the sandbox cannot reach.
@@ -108,6 +108,7 @@ const TAB_ID = (() => {
   } catch { return Math.random().toString(36).slice(2); }
 })();
 const PHASES = ["listening", "processing", "speaking"];
+const PHASE_ICON = { listening: ICONS.ear, processing: ICONS.wait, speaking: ICONS.speaker };
 
 // The language of the page (what the person says they speak). Read by explain(), which lives outside the component.
 let uiLang = "en";
@@ -213,6 +214,9 @@ export default function App() {
   const phaseRef = useRef("listening");
   phaseRef.current = phase;
   const [micOn, setMicOn] = useState(true);
+  const [mutedSpeech, setMutedSpeech] = useState(false); // like Zoom: "you are speaking, but your mic is muted"
+  const [hintSeen, setHintSeen] = useState(() => { try { return localStorage.getItem("hintSeen") === "1"; } catch { return false; } });
+  const [holding, setHolding] = useState(false); // muted, and the person is holding the button or Space to talk
 
   const [interim, setInterim] = useState("");
   const interimRef = useRef("");
@@ -234,7 +238,7 @@ export default function App() {
     return browserLang();
   }); // the language of the screen itself. It is not the language the person speaks: someone may speak Telugu and read English.
   const [soundLevel, setSoundLevel] = useState(() => {
-    try { const v = localStorage.getItem("soundLevel"); if (v === "off" || v === "beeps" || v === "voice") return v; } catch { /* private mode */ }
+    try { const v = localStorage.getItem("soundLevel2"); if (v === "off" || v === "beeps" || v === "voice") return v; } catch { /* private mode */ }
     return "voice"; // spoken cues on by default: people who cannot see or read the screen need them most
   });
   const [showDelays, setShowDelays] = useState(false);
@@ -292,7 +296,7 @@ export default function App() {
   const pingRef = useRef(null);
   pingRef.current = (kind, key, eventOnly = false, toneOnly = false) => cue(soundRef.current, kind, tr(uiRef.current, key), uiRef.current, eventOnly, toneOnly);
   useEffect(() => { try { localStorage.setItem("uiLanguage", uiLanguage); } catch { /* private mode */ } }, [uiLanguage]);
-  useEffect(() => { try { localStorage.setItem("soundLevel", soundLevel); } catch { /* private mode */ } }, [soundLevel]);
+  useEffect(() => { try { localStorage.setItem("soundLevel2", soundLevel); } catch { /* private mode */ } }, [soundLevel]);
   useEffect(() => {
     try {
       const synth = window.speechSynthesis;
@@ -745,11 +749,129 @@ export default function App() {
   const chatText = () =>
     log.map((x) => `${nameOf(x.from)}: ${x.original}\n${nameOf(x.to)}: ${x.translated}`).join("\n\n");
 
+  // A spoken cue switches the microphone off while it is spoken, then back to what the person chose.
+  const micOnRef = useRef(true);
+  micOnRef.current = micOn;
+  useEffect(() => {
+    setMicGuard((on) => { try { clientRef.current?.enableMic(on ? false : micOnRef.current); } catch { /* not connected */ } });
+    return () => setMicGuard(null);
+  }, []);
+
   const toggleMic = () => {
     const next = !micOn;
     clientRef.current?.enableMic(next);
     setMicOn(next);
   };
+
+  // Push to talk, like Zoom: while the microphone is muted, holding the mic button (or the Space bar on a computer) opens it for as
+  // long as it is held. Letting go sends what was said to be translated right away and mutes again. A normal tap still
+  // mutes or unmutes. So someone who prefers to control the microphone by hand has a way, without a second mode to choose.
+  const ptt = useRef({ on: false, timer: null, muteTimer: null, swallow: false });
+  const pttStart = (delay) => {
+    const r = ptt.current;
+    if (!live) return;
+    if (r.muteTimer) { clearTimeout(r.muteTimer); r.muteTimer = null; r.on = true; setHolding(true); return; } // pressed again at once
+    if (micOnRef.current || r.on || r.timer) return;
+    r.timer = setTimeout(() => {
+      r.timer = null;
+      r.on = true;
+      try { clientRef.current?.enableMic(true); } catch { /* not connected */ }
+      setMicOn(true);
+      setHolding(true);
+    }, delay);
+  };
+  const pttEnd = () => {
+    const r = ptt.current;
+    if (r.timer) { clearTimeout(r.timer); r.timer = null; return; } // a short press: the click toggles as usual
+    if (!r.on) return;
+    r.on = false;
+    r.swallow = true; // the click that follows letting go must not toggle the microphone again
+    setTimeout(() => { r.swallow = false; }, 300);
+    setHolding(false);
+    try { clientRef.current?.sendClientMessage("end-turn", {}); } catch { /* not connected */ }
+    r.muteTimer = setTimeout(() => { // a moment later, so the last words are not cut off
+      r.muteTimer = null;
+      try { clientRef.current?.enableMic(false); } catch { /* not connected */ }
+      setMicOn(false);
+    }, 500);
+  };
+  useEffect(() => {
+    if (live) return undefined;
+    const r = ptt.current;
+    clearTimeout(r.timer); clearTimeout(r.muteTimer);
+    r.on = false; r.timer = r.muteTimer = null;
+    setHolding(false);
+    return undefined;
+  }, [live]);
+  useEffect(() => {
+    // Space is push-to-talk everywhere except where it already means something else (typing, other buttons). On the mic button itself it is
+    // push-to-talk too, so it does not depend on where the focus happens to be.
+    const typing = (el) => el && (/^(INPUT|SELECT|TEXTAREA|SUMMARY)$/.test(el.tagName) || (el.tagName === "BUTTON" && !el.classList.contains("mic")));
+    const down = (e) => { if (e.code === "Space" && !e.repeat && !typing(e.target)) { e.preventDefault(); pttStart(0); } };
+    const up = (e) => { if (e.code === "Space" && !typing(e.target)) { e.preventDefault(); pttEnd(); } };
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); };
+  });
+  // Zoom's "you seem to be speaking, but you are muted". Only while muted, only when nobody else has the floor, and only on this
+  // device: the sound is measured here and never sent anywhere. It uses its own short microphone stream (echo cancelled), because
+  // the call's own stream is switched off while muted. iPhones and iPads are left out: a second stream can interrupt the call there.
+  const mutedHintAt = useRef(0);
+  const [rearm, setRearm] = useState(0); // the detector stops after it fires; this starts it again once the pause is over
+  useEffect(() => {
+    const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    if (!live || micOn || holding || ios || (floor !== "free" && floor !== "you") || Date.now() < mutedHintAt.current) return undefined;
+    let stopped = false, stream = null, ctx = null, timer = null;
+    (async () => {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false } });
+        if (stopped) { stream.getTracks().forEach((tk) => tk.stop()); return; }
+        ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const an = ctx.createAnalyser();
+        an.fftSize = 1024;
+        ctx.createMediaStreamSource(stream).connect(an);
+        const buf = new Float32Array(an.fftSize);
+        let noise = 0.01, loud = 0; // `loud` builds up while there is sound and drains slowly in the gaps between words
+        timer = setInterval(() => {
+          an.getFloatTimeDomainData(buf);
+          let sum = 0;
+          for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+          const rms = Math.sqrt(sum / buf.length);
+          const limit = Math.max(0.03, noise * 4);
+          if (rms < limit) noise = noise * 0.95 + rms * 0.05; // learns the room's quiet level
+          loud = rms > limit ? loud + 100 : Math.max(0, loud - 40);
+          if (loud >= 700) { // speech (words with small gaps), not a cough or a door
+            mutedHintAt.current = Date.now() + 20000; // not again for 20 seconds
+            setMutedSpeech(true);
+            setTimeout(() => setRearm((n) => n + 1), 20500);
+            pingRef.current?.("missed", "cueMutedSpeak", true);
+            clearInterval(timer);
+          }
+        }, 100);
+      } catch { /* no second microphone stream: the muted status still tells the person */ }
+    })();
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      try { stream?.getTracks().forEach((tk) => tk.stop()); } catch { /* already stopped */ }
+      try { ctx?.close(); } catch { /* already closed */ }
+    };
+  }, [live, micOn, holding, floor, rearm]);
+  useEffect(() => { if (!live || holding || (floor !== "free" && floor !== "you")) setMutedSpeech(false); }, [live, holding, floor]);
+  useEffect(() => {
+    if (!mutedSpeech) return undefined;
+    const id = setTimeout(() => setMutedSpeech(false), 9000);
+    return () => clearTimeout(id);
+  }, [mutedSpeech]);
+  useEffect(() => { if (micOn) setMutedSpeech(false); }, [micOn]);
+  // First call on this device: say once that nothing needs pressing.
+  const dismissHint = () => { setHintSeen(true); try { localStorage.setItem("hintSeen", "1"); } catch { /* private mode */ } };
+  useEffect(() => {
+    if (!live || hintSeen) return undefined;
+    const id = setTimeout(dismissHint, 20000);
+    return () => clearTimeout(id);
+  }, [live, hintSeen]);
+  const micClick = () => { if (ptt.current.swallow) return; toggleMic(); };
 
   // Language changes during a conversation apply from the next sentence.
   const send = () => {
@@ -894,7 +1016,7 @@ export default function App() {
     const was = prevFloor.current;
     prevFloor.current = floor;
     if (floor === "them" && was !== "them") pingRef.current?.("theySpeak", "cueTheySpeak");
-    else if (floor === "free" && (was === "them" || was === "them_wait")) pingRef.current?.("yourTurn", "cueYourTurn");
+    else if (floor === "free" && (was === "them" || was === "them_wait")) pingRef.current?.("yourTurn", micOnRef.current ? "cueYourTurn" : "cueYourTurnMuted");
   }, [floor, inRoom, live, roomState?.partner]);
 
   // The message that goes to the other person: the link and the code together. The code is shown on screen only to
@@ -1160,6 +1282,19 @@ export default function App() {
       )}
       </>
       )}
+      {live && micOn && !hintSeen && (
+        <div className="auto-hint" role="note">
+          <span>{t("autoHint")}</span>
+          <button type="button" onClick={dismissHint}>{t("hintGotIt")}</button>
+        </div>
+      )}
+      {live && mutedSpeech && !micOn && (
+        <div className="muted-speech" role="alert">
+          <span className="ico" aria-hidden="true">{ICONS.micOff}</span>
+          <strong>{t("mutedSpeak")}</strong>
+          <button type="button" onClick={() => { setMutedSpeech(false); toggleMic(); }}>{t("mutedUnmute")}</button>
+        </div>
+      )}
       {live && saved && <p className="note kept" role="status" aria-live="polite">{saved === "full" ? t("keptFull", { s: savedMax }) : t(inRoom ? "keptSavingRoom" : "keptSavingSolo", { s: savedMax })}</p>}
       {inRoom && live && roomState?.partner && (() => {
         const muted = !micOn && (floor === "free" || floor === "you");
@@ -1169,6 +1304,7 @@ export default function App() {
             <span className="ico" aria-hidden="true">{muted ? ICONS.micOff : STATE_ICON[floor] || ICONS.mic}</span>
             <div>
               <strong>{t(key)}</strong>
+              {muted && <em className="caption-line">{t("mutedTip")}</em>}
               {floor === "them" && caption && <em className="caption-line">{t("theySaying", { text: caption })}</em>}
             </div>
           </div>
@@ -1255,6 +1391,7 @@ export default function App() {
           <ol className="phases" aria-live="polite">
             {PHASES.map((p) => (
               <li key={p} className={live && phase === p ? "on" : ""} aria-current={live && phase === p ? "step" : undefined}>
+                <span className="ico" aria-hidden="true">{PHASE_ICON[p]}</span>
                 {t(p)}
               </li>
             ))}
@@ -1388,9 +1525,18 @@ export default function App() {
           )
         ) : (
           <>
-            <button className={`mic ${micOn ? "" : "off"}`} onClick={toggleMic} aria-pressed={!micOn}>
+            <button
+              className={`mic ${micOn ? "" : "off"} ${holding ? "holding" : ""}`}
+              onClick={micClick}
+              onPointerDown={() => pttStart(350)}
+              onPointerUp={pttEnd}
+              onPointerCancel={pttEnd}
+              onPointerLeave={pttEnd}
+              onContextMenu={(e) => e.preventDefault()}
+              aria-pressed={!micOn}
+            >
               {micOn ? MIC : MIC_OFF}
-              <span>{micOn ? t("micOn") : t("micOff")}</span>
+              <span>{holding ? t("micHolding") : micOn ? t("micOn") : t("micOff")}</span>
             </button>
             <button className="end" onClick={disconnect}>{t("end")}</button>
           </>
