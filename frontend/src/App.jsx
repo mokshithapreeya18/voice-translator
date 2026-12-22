@@ -1288,7 +1288,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 22 Dec 2026, update AB (name asked first, new share icon)</p>
+          <p className="build-stamp">Page version: 23 Dec 2026, update AH (ring highlight, Wait time, More menu)</p>
     </div>
   );
   const settingsBlock = live ? (
@@ -1680,7 +1680,7 @@ export default function App() {
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      {!live && <p className="build-stamp">Page version: 22 Dec 2026, update AB (name asked first, new share icon)</p>}
+      {!live && <p className="build-stamp">Page version: 23 Dec 2026, update AH (ring highlight, Wait time, More menu)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (
