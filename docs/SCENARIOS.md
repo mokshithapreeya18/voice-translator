@@ -777,3 +777,60 @@ Not measured yet: the new numbers with these changes.
 - The hint on the page now says so, in one sentence, for one device.
 - Not built (decided against for now): a "wrong language, translate the other way" button on each bubble. It needs the sentence to be sent through the translator again in the other direction, which speech-to-speech cannot do (it only has sound).
 - Not measured: how often detection is wrong in real use. If the Developer report shows wrong directions, say which words, and the next step can be tuned from that. Hindi and Telugu wording of the new strings needs a native-speaker check.
+
+## Update BX (23 Dec 2026): one device is tap-to-choose again (both engines); speech-to-speech is told the spoken language
+- Why: in real use, hands-free detection on one device mixed up Hindi and Telugu (and sometimes reversed the direction). Detection cannot be made reliable enough for short sentences, mixed Hindi/English speech and noisy rooms, so Updates BV (detect every sentence) and BW (hold a card) are replaced. Update BV's held voice, Send now and the muted-microphone safety stay.
+- One device now: tap the card of whoever speaks. That card stays selected until the other card is tapped; the app never passes the turn by itself and never guesses the language. Tapping the selected card pauses or resumes the microphone. After a translation has played, the other card pulses gently as an invitation to reply (the app does not switch for you). Same screen for Cascading and Speech-to-speech.
+- Cascading: the speech recogniser (Sarvam Saaras) is told the language of the selected card, instead of detecting it itself. That removes the Hindi/Telugu mix-ups at the source. The language is changed live when the other card is tapped (Saaras takes this without reconnecting, per Pipecat's Sarvam service).
+- Speech-to-speech, one device: the sound goes only to the connection that translates INTO the other language (before: both connections heard everything and the model decided). Both connections stay open, so tapping the other card is instant.
+- Speech-to-speech, all modes: each connection now tells Google's transcription which language is spoken into it (`language_codes`, a documented option in the Google SDK). Without it the model tries to recognise any of 70+ languages, which is a likely cause of poor or wrong input text. If Google's server ever refuses this setting, the app connects without it (once, logged) instead of failing.
+- Not verified: I cannot reach Google's service from here, so how much the hint improves the input text is NOT measured. The next speech-to-speech Developer report (TEXT ON SCREEN) will show it. The translated voice is still held until you pause (Update BV).
+- Hindi and Telugu wording of the changed hints and steps needs a native-speaker check.
+
+## Update BY: speech-to-speech voice that breaks up (status: unverified against the real model)
+
+Reported: the translated voice is "robotic and broken, half I could not hear". Checked and ruled out by reading the code and Pipecat:
+nothing in the speech-to-speech pipeline sends an interruption (no user aggregator, no RTVI turn strategy), so the output queue is not
+cleared mid-sentence. Changes, each aimed at a plausible cause (not proven, Google cannot be reached from the build machine):
+- A piece of voice ending in the middle of a 16-bit sample used to lose that byte, which shifts every later sample (crackle, robot voice).
+  The odd byte is now kept and put in front of the next piece.
+- Playback starts only when 0.6 s of the voice is already here (never waits more than 0.8 s), so a slow trickle does not play as short
+  pieces with silences between them.
+- The Developer report now prints for each sentence: pieces, seconds of sound, breaks in the voice, and the pace the model sent it at
+  (1 = same speed it plays; below 1 means the model is too slow and a stutter is expected). That tells slow model from our bug.
+
+## Update BZ: developer reports are saved
+
+The Developer report of every conversation is saved in the browser (localStorage) a few seconds after each sentence and when the page is
+closed, one entry per conversation (up to 40; the oldest go first if the browser is full). The panel's "Saved" button and tab list them,
+open one, copy it or delete it. Clearing the browser's site data removes them. They are per browser: another phone or browser has its own.
+
+## Update CA: the page remembers the person
+
+No database is needed: these are kept in the browser (localStorage), like any app's settings. The first-visit language window is shown once
+(it used to come back every time the app was opened). Remembered: page language, the language the person speaks, the language they
+translate to, the name used on two devices (it was already remembered; the window shows it filled in), reading size, speed, the
+"how I speak" patience. Not remembered on purpose: the engine (every visit starts on Cascading). It is per browser and per device; clearing
+the browser's site data forgets it; private windows forget it when closed. Changing the page language (top right) or the speaking
+languages updates what is remembered.
+
+## Update CB: the two-devices name window is asked only once
+
+The window ("your name, your language, how you speak") opens on Two devices only while no name is saved. After that it is skipped; the
+name field and the language cards on the page change them, and Start still needs a name (a person who clears the name gets the window
+back). Tested: no saved name shows the window, a saved name does not.
+
+## Update CC: alerts and interruptions, checked again after updates BU to CB
+
+Checked by reading the code and by tests (one device as it is now: tap-to-choose, no detection, no turn passing):
+- Speaking while a translation plays (either engine): nothing reaches the recogniser, nothing is stored, the person is told once per
+  stretch ("Not heard. The translation is playing..."), the microphone opens again by itself, and the next stretch tells them again.
+  New tests use the real one-device seat settings (the older test used the retired `alternate` mode).
+- Speaking before the voice starts (still translating): not an interruption, nobody is told off, it becomes the next sentence.
+- Speech-to-speech never emits an `InterruptionFrame` (no aggregator, no turn strategy): the voice is never cleared mid-sentence.
+- Every text the page uses exists in English, Hindi and Telugu (checked by a script). Hindi and Telugu still need a native check.
+- The muted-speech, microphone-stopped, weak-connection, offline, peer-left, same-language and start-error alerts were not touched by these
+  updates; two-device floor rules passed their full test set.
+- Found and fixed: ARCHITECTURE.md still described the old modes (Whisper on Groq for one device, "the turn passes by itself", and "what
+  is said meanwhile is kept" for two devices). It now describes what the code does.
+- Not tested for real: Bluetooth or headphone unplug, a phone call arriving mid-conversation, a locked screen, two real microphones.

@@ -178,6 +178,7 @@ export function debugReport({ stats, metrics, pipeline, ping, quality, mode, spe
       L.push(`#${i + 1} ${x.from || "?"} to ${x.to || "?"}`);
       L.push(`  heard: ${x.original || ""}   [${scriptMix(x.original)}]`);
       L.push(`  translated: ${x.translated || ""}   [${scriptMix(x.translated)}]`);
+      if (x.voice) L.push(`  voice: ${x.voice.pieces} pieces, ${x.voice.sound} s of sound, ${x.voice.breaks} breaks in it (${x.voice.break_secs} s of silence)${x.voice.pace != null ? `, the model sent it at ${x.voice.pace}x the speed it plays (below 1 = too slow, the voice stutters)` : ""}`);
     });
   }
   L.push("");
@@ -261,10 +262,39 @@ function Waterfall({ wf, direct }) {
   );
 }
 
-const TABS = [["timeline", "Timeline"], ["components", "Components"], ["sentences", "Sentences"], ["system", "System"], ["findings", "Findings"]];
+// Saved reports: kept in this browser (localStorage), so closing the app does not lose them.
+const KEY = "dbgReports";
+const MAX_SAVED = 40;
+export function loadSaved() {
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY) || "[]");
+    return Array.isArray(v) ? v : [];
+  } catch { return []; }
+}
+function writeSaved(list) {
+  let l = list.slice(0, MAX_SAVED);
+  for (;;) {
+    try { localStorage.setItem(KEY, JSON.stringify(l)); return l; } catch {
+      if (l.length <= 1) return l; // the browser has no room: keep what is already there
+      l = l.slice(0, l.length - 1); // drop the oldest and try again
+    }
+  }
+}
+// One record per session (id): saving again replaces it, so a long conversation is one entry that keeps growing.
+export function saveReport(rec) {
+  const rest = loadSaved().filter((r) => r.id !== rec.id);
+  return writeSaved([rec, ...rest]);
+}
+export function deleteSaved(id) { return writeSaved(loadSaved().filter((r) => r.id !== id)); }
+export function clearSaved() { try { localStorage.removeItem(KEY); } catch { /* nothing to clear */ } return []; }
+const when = (at) => new Date(at).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
-export default function DebugPanel({ onClose, log, pipeline, svc, ping, quality, mode, speed, langs, stamp, onCopy, copied }) {
+const TABS = [["saved", "Saved"], ["timeline", "Timeline"], ["components", "Components"], ["sentences", "Sentences"], ["system", "System"], ["findings", "Findings"]];
+
+export default function DebugPanel({ onClose, log, pipeline, svc, ping, quality, mode, speed, langs, stamp, onCopy, copied, saved = [], sessionId, onDeleteSaved, onClearSaved }) {
   const [tab, setTab] = useState("timeline");
+  const [openId, setOpenId] = useState(null);
+  const [sure, setSure] = useState(false);
   const [pick, setPick] = useState(null);
   const st = debugStats(log);
   const metrics = metricStats(svc);
@@ -301,6 +331,7 @@ export default function DebugPanel({ onClose, log, pipeline, svc, ping, quality,
             </div>
           </div>
           <div className="dbg-actions">
+            <button type="button" className="dbg-copy" onClick={() => setTab("saved")}>Saved ({saved.length})</button>
             <button type="button" className="dbg-copy" onClick={() => onCopy(report)}>{copied ? "Copied" : "Copy report"}</button>
             <button type="button" className="dbg-x" onClick={onClose} aria-label="Close">×</button>
           </div>
@@ -340,6 +371,32 @@ export default function DebugPanel({ onClose, log, pipeline, svc, ping, quality,
             </>
           )}
 
+          {tab === "saved" && (
+            <>
+              <p className="dbg-note">Every conversation is saved here automatically, in this browser, a few seconds after each sentence. Closing the app does not lose it. Clearing the browser's site data does.</p>
+              {saved.length === 0 && <p className="dbg-empty">Nothing saved yet. Have a conversation and it appears here.</p>}
+              {saved.map((r) => (
+                <div key={r.id} className={`dbg-saved ${openId === r.id ? "open" : ""}`}>
+                  <button type="button" className="dbg-saved-row" onClick={() => setOpenId(openId === r.id ? null : r.id)} aria-expanded={openId === r.id}>
+                    <b>{when(r.at)}{r.id === sessionId ? " (this one, live)" : ""}</b>
+                    <span>{r.engine === "direct" ? "Speech to speech" : "Cascading"} | {r.mode} | {r.n} sentence{r.n === 1 ? "" : "s"}{r.median != null ? ` | median ${fmtT(r.median)}` : ""}</span>
+                  </button>
+                  {openId === r.id && (
+                    <>
+                      <div className="dbg-saved-act">
+                        <button type="button" className="dbg-copy" onClick={() => onCopy(r.text)}>{copied ? "Copied" : "Copy this report"}</button>
+                        {r.id !== sessionId && <button type="button" className="dbg-del" onClick={() => { setOpenId(null); onDeleteSaved(r.id); }}>Delete</button>}
+                      </div>
+                      <pre className="dbg-saved-text">{r.text}</pre>
+                    </>
+                  )}
+                </div>
+              ))}
+              {saved.length > 1 && (sure
+                ? <p className="dbg-note">Delete all {saved.length} saved reports? <button type="button" className="dbg-del" onClick={() => { setSure(false); setOpenId(null); onClearSaved(); }}>Yes, delete all</button> <button type="button" className="dbg-copy" onClick={() => setSure(false)}>No</button></p>
+                : <p className="dbg-note"><button type="button" className="dbg-del" onClick={() => setSure(true)}>Delete all saved reports</button></p>)}
+            </>
+          )}
           {tab === "components" && (
             <>
               {!direct && st.chains.length > 0 && (

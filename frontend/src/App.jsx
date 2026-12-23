@@ -3,7 +3,7 @@ import { alertBeep, unlockAlert } from "./alert.js";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { PipecatClient } from "@pipecat-ai/client-js";
 import { SmallWebRTCTransport, WavMediaManager } from "@pipecat-ai/small-webrtc-transport";
-import DebugPanel from "./DebugPanel.jsx";
+import DebugPanel, { debugReport, debugStats, metricStats, loadSaved, saveReport, deleteSaved, clearSaved } from "./DebugPanel.jsx";
 import { tr } from "./strings.js";
 import { LANGUAGES, colorOf, isLive, nameOf, nativeOf } from "./languages.js";
 
@@ -91,6 +91,10 @@ const browserLang = () => {
   return "en";
 };
 const otherThan = (code) => (code === "en" ? "hi" : "en");
+// What the person chose last time (kept in this browser, like any app's settings): the language they speak and the one they translate to.
+const savedLang = (key) => { try { const v = localStorage.getItem(key); return v === "en" || v === "hi" || v === "te" ? v : null; } catch { return null; } };
+const startSource = () => savedLang("spokenLang") || browserLang();
+const startTarget = () => { const s = startSource(), t = savedLang("targetLang"); return t && t !== s ? t : otherThan(s); };
 // Browsers that cannot do a live call at all (an old one, or a page not served over https).
 const callUnsupported = () =>
   typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia || typeof RTCPeerConnection === "undefined" || window.isSecureContext === false;
@@ -177,7 +181,7 @@ function turns(state, action) {
       const i = lastOf(action.who);
       if (i < 0) return state;
       const t = state[i];
-      return patch(i, { translated: t.translated ? `${t.translated} ${action.text}` : action.text, to: action.lang });
+      return patch(i, { translated: t.translated ? `${t.translated} ${action.text}` : action.text, to: action.lang, ...(action.voice ? { voice: action.voice } : {}) });
     }
     case "latency": {
       for (let i = state.length - 1; i >= 0; i--) {
@@ -207,8 +211,8 @@ function median(values) {
 
 export default function App() {
   const [mode, setMode] = useState(() => (urlRoom() || urlWantsRoom() ? "room" : "solo"));
-  const [source, setSource] = useState(browserLang);
-  const [target, setTarget] = useState(() => otherThan(browserLang())); // one device: the right-hand card. Two devices: not used (the other person's language comes from the server)
+  const [source, setSource] = useState(startSource);
+  const [target, setTarget] = useState(startTarget); // one device: the right-hand card. Two devices: not used (the other person's language comes from the server)
   const [patience, setPatience] = useState(() => {
     try { const v = localStorage.getItem("patience"); return v === "0" ? 0 : v === "2" ? 2 : 1; } catch { return 1; }
   }); // how long to wait when the speaker pauses: 0 short, 1 normal, 2 long. People speak at very different speeds.
@@ -225,11 +229,11 @@ export default function App() {
   const myNameRef = useRef(myName);
   const nameInput = useRef(null);
   const [langChosen, setLangChosen] = useState(() => {
-    try { return sessionStorage.getItem("langChosen") === "1" || (import.meta.env.DEV && !!new URLSearchParams(window.location.search).get("demo")); } catch { return true; }
+    try { return localStorage.getItem("langChosen") === "1" || (import.meta.env.DEV && !!new URLSearchParams(window.location.search).get("demo")); } catch { return true; }
   }); // the very first screen: choose a language, shown in every language so anyone can read it
   const chooseFirstLanguage = (code) => {
     setUiLanguage(code);
-    try { sessionStorage.setItem("langChosen", "1"); } catch { /* private mode */ }
+    try { localStorage.setItem("langChosen", "1"); } catch { /* private mode: it is asked again next time */ }
     setLangChosen(true);
     if (code !== langsRef.current.source) pickSource(code); // the language they read is the language they speak, until they say otherwise
   };
@@ -243,9 +247,10 @@ export default function App() {
   const [sheetNote, setSheetNote] = useState("");
   const [ended, setEnded] = useState(null); // after I leave: {secs, code, mode, who} for the "Call ended" card
   const callStart = useRef(0);
-  useEffect(() => { // Two devices: ask name and language in a small window, like Zoom and Meet. Hosts once; people who open an invite link every time.
+  useEffect(() => { // Two devices: ask name and language in a small window, like Zoom and Meet, only until a name is saved (the first time).
     if (mode !== "room") { welcomed.current = false; return undefined; } // asked again each time Two devices is opened
     if (live || welcomed.current || !langChosen) return undefined; // the language window comes first
+    if (myNameRef.current.trim()) return undefined; // a name is already saved: nothing to ask. The name and languages can be changed on the page.
     const id = setTimeout(() => { if (connRef.current === "connected") return; welcomed.current = true; setNameDraft(myNameRef.current); langChangedInDialog.current = false; setLangDraft(langsRef.current.source); setSpeedDraft(langsRef.current.patience ?? 1); setNameDialog(true); }, 120);
     return () => clearTimeout(id);
   }, [mode, langChosen]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -273,6 +278,9 @@ export default function App() {
   const [pipeline, setPipeline] = useState(null); // what the server says it is made of (developer panel)
   const [ping, setPing] = useState(null); // my page to the server: last and median, in milliseconds
   const [debugOpen, setDebugOpen] = useState(false);
+  const [savedReports, setSavedReports] = useState(() => loadSaved());
+  const sessionId = useRef(Date.now()).current;
+  const saveNow = useRef(null);
   const [svc, setSvc] = useState({}); // Pipecat's own timing of each service (developer panel)
   const [switching, setSwitching] = useState(false); // the speech recogniser is changing language: the microphone is closed for a moment
   const switchTimer = useRef(0);
@@ -482,6 +490,28 @@ export default function App() {
   const busy = conn === "connecting";
   const live = conn === "connected";
   useEffect(() => { if (live && new URLSearchParams(window.location.search).get("debug") === "1") setDebugOpen(true); }, [live]);
+  // Every conversation is saved for the developer panel, so closing the app does not lose its report.
+  const PAGE_STAMP = "Page version: 23 Dec 2026, update CC (alerts and interruptions checked)";
+  useEffect(() => {
+    if (!log.length || !pipeline) return undefined;
+    const write = () => {
+      try {
+        const stats = debugStats(log);
+        const direct = pipeline.engine === "direct";
+        const text = debugReport({ stats, metrics: metricStats(svc), pipeline, ping, quality, mode: inRoom ? "two devices" : "one device", speed: patience, langs: { from: source, to: inRoom ? null : target }, stamp: PAGE_STAMP, log });
+        const rec = { id: sessionId, at: sessionId, engine: pipeline.engine, mode: inRoom ? "two devices" : "one device", n: direct ? stats.direct.length : stats.std.length, median: direct ? null : stats.median, text };
+        setSavedReports(saveReport(rec));
+      } catch { /* saving the report must never disturb a conversation */ }
+    };
+    saveNow.current = write;
+    const timer = setTimeout(write, 2500);
+    return () => clearTimeout(timer);
+  }, [log, pipeline, svc, ping, quality, inRoom, patience, source, target, sessionId]);
+  useEffect(() => {
+    const flush = () => { if (saveNow.current) saveNow.current(); };
+    window.addEventListener("pagehide", flush);
+    return () => window.removeEventListener("pagehide", flush);
+  }, []);
   useEffect(() => {
     if (!live) return undefined;
     const id = setInterval(() => setNowMs(Date.now()), 1000);
@@ -773,7 +803,7 @@ export default function App() {
             dispatch({ type: "original", who: m.who, id: ++idRef.current, text: m.text, lang: m.lang, engine: engineRef.current });
           } else if (m.type === "translation") {
             if (Number.isInteger(m.n)) lastN.current = m.n;
-            dispatch({ type: "translation", who: m.who, text: m.text, lang: m.lang });
+            dispatch({ type: "translation", who: m.who, text: m.text, lang: m.lang, voice: m.voice });
             // With two devices my own translation is played to the other person, so nothing is heard here.
             if (m.who === "me" && modeRef.current === "room") setPhase((p) => (p === "processing" ? "listening" : p));
           } else if (m.type === "latency") dispatch({ type: "latency", who: m.who, secs: m.secs, basis: m.basis, parts: m.parts, vendors: m.vendors, server: m.server });
@@ -869,6 +899,24 @@ export default function App() {
     if (modeRef.current === "room") setEnded(info); // one device is not a call: after Stop the page is simply ready again
   };
 
+  // One device: the person taps the card of whoever speaks. That card stays selected (the turn is never passed by itself, the app
+  // does not guess who speaks) until the other card is tapped. Tapping the selected card pauses or resumes the microphone.
+  const chooseSide = (i) => {
+    if (!live) {
+      // Before the call: tapping a microphone starts it, with that side as the first speaker.
+      if (busy) return;
+      langsRef.current = { ...langsRef.current, side: i };
+      setSide(i);
+      connect();
+      return;
+    }
+    if (i === side) { toggleMic(); return; }
+    if (!micOn) { try { clientRef.current?.enableMic(true); } catch { /* not connected */ } setMicOn(true); }
+    langsRef.current = { ...langsRef.current, side: i };
+    setSide(i);
+    send();
+  };
+
   const chatText = () =>
     log.map((x) => {
       const who = inRoom ? (x.who === "me" ? (myName.trim() || "Me") : (peerName || "Other")) + " (" + nameOf(x.from) + ")" : nameOf(x.from);
@@ -889,48 +937,6 @@ export default function App() {
   // Push to talk, like Zoom: while the microphone is muted, holding the mic button (or the Space bar on a computer) opens it for as
   // long as it is held. Letting go sends what was said to be translated right away and mutes again. A normal tap still
   // mutes or unmutes. So someone who prefers to control the microphone by hand has a way, without a second mode to choose.
-  // One device, hands-free by default. If the app would pick the wrong language (a very short word, a mix of languages, a noisy
-  // room), the person holds the card of the language they speak: that language is then certain (no detection), the microphone
-  // is open only while the card is held, and letting go sends the sentence at once. A short tap still pauses the microphone.
-  const [heldCard, setHeldCard] = useState(null);
-  const card = useRef({ timer: null, on: false, swallow: false, opened: false, mute: null });
-  const cardDown = (i, lang) => {
-    const r = card.current;
-    if (!live || r.timer || r.on) return;
-    r.timer = setTimeout(() => {
-      r.timer = null;
-      r.on = true;
-      r.opened = !micOnRef.current;
-      clearTimeout(r.mute);
-      if (r.opened) { try { clientRef.current?.enableMic(true); } catch { /* not connected */ } setMicOn(true); }
-      try { clientRef.current?.sendClientMessage("talk-as", { lang }); } catch { /* not connected */ }
-      setHeldCard(i);
-    }, 350);
-  };
-  const cardUp = () => {
-    const r = card.current;
-    if (r.timer) { clearTimeout(r.timer); r.timer = null; return; } // a short press: the click pauses or resumes as usual
-    if (!r.on) return;
-    r.on = false;
-    r.swallow = true; // the click that follows letting go must not pause the microphone
-    setTimeout(() => { r.swallow = false; }, 300);
-    setHeldCard(null);
-    try { clientRef.current?.sendClientMessage("end-turn", {}); clientRef.current?.sendClientMessage("talk-as", { lang: null }); } catch { /* not connected */ }
-    if (r.opened) {
-      r.mute = setTimeout(() => { // a moment later, so the last words are not cut off
-        try { clientRef.current?.enableMic(false); } catch { /* not connected */ }
-        setMicOn(false);
-      }, 500);
-    }
-  };
-  const cardClick = () => { if (card.current.swallow) return; toggleMic(); };
-  useEffect(() => {
-    if (live) return undefined;
-    clearTimeout(card.current.timer); clearTimeout(card.current.mute);
-    card.current = { timer: null, on: false, swallow: false, opened: false, mute: null };
-    setHeldCard(null);
-    return undefined;
-  }, [live]);
   const ptt = useRef({ on: false, timer: null, muteTimer: null, swallow: false });
   const pttStart = (delay) => {
     const r = ptt.current;
@@ -1139,6 +1145,7 @@ export default function App() {
     langsRef.current = { ...langsRef.current, source: s, target: t };
     setSource(s);
     setTarget(t);
+    try { localStorage.setItem("spokenLang", s); localStorage.setItem("targetLang", t); } catch { /* private mode: just not remembered */ }
     send();
   };
   // Never the same language on both sides: choosing the other side's language trades places with it.
@@ -1226,7 +1233,7 @@ export default function App() {
         const theirs = info.partner_lang || urlFrom();
         if (info.state === "waiting" && theirs && presetFor.current !== wantedCode) {
           presetFor.current = wantedCode;
-          const own = browserLang();
+          const own = startSource();
           const mine = own !== theirs ? own : otherThan(theirs);
           langsRef.current = { ...langsRef.current, source: mine };
           setSource(mine);
@@ -1374,7 +1381,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 23 Dec 2026, update BW (hold a card to say who is speaking, better mixed-language detection)</p>
+          <p className="build-stamp">Page version: 23 Dec 2026, update CC (alerts and interruptions checked)</p>
     </div>
   );
   const settingsBlock = live ? (
@@ -1483,9 +1490,13 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={patience}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 23 Dec 2026, update BW (hold a card to say who is speaking, better mixed-language detection)"
+          stamp="Page version: 23 Dec 2026, update CC (alerts and interruptions checked)"
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
+          saved={savedReports}
+          sessionId={sessionId}
+          onDeleteSaved={(id) => setSavedReports(deleteSaved(id))}
+          onClearSaved={() => setSavedReports(clearSaved())}
         />
       )}
       <div className="popups" aria-live="assertive">
@@ -1610,7 +1621,7 @@ export default function App() {
           {!myName.trim() && <small className="need-note">{t("nameNeeded")}</small>}
         </label>
       )}
-      <p className="mode-note">{inRoom ? t("roomNote") : live ? t("directSoloNote") : t("soloNote")}</p>
+      <p className="mode-note">{inRoom ? t("roomNote") : live && log.length === 0 ? t("tapFirst") : t("soloNote")}</p>
 
       <div className="engine-pick" role="radiogroup" aria-label={t("engineLabel")}>
         {["standard", "direct"].map((value) => (
@@ -1756,7 +1767,7 @@ export default function App() {
           {log.length === 0 && !interim ? (
             <div className="empty">
               <p>
-                <strong>{inRoom ? t("emptyRoom") : t("directEmpty")}</strong>
+                <strong>{inRoom ? t("emptyRoom") : t("emptySolo")}</strong>
               </p>
               <details className="how">
               <summary>{t("howItWorks")}</summary>
@@ -1769,9 +1780,9 @@ export default function App() {
                   </>
                 ) : (
                   <>
-                    <li>{t("directStep1")}</li>
-                    <li>{t("directStep2")}</li>
-                    <li>{t("directStep3")}</li>
+                    <li>{t("soloStep1")}</li>
+                    <li>{t("soloStep2")}</li>
+                    <li>{t("soloStep3")}</li>
                   </>
                 )}
               </ol>
@@ -1826,7 +1837,7 @@ export default function App() {
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      {!live && <p className="build-stamp">Page version: 23 Dec 2026, update BW (hold a card to say who is speaking, better mixed-language detection)</p>}
+      {!live && <p className="build-stamp">Page version: 23 Dec 2026, update CC (alerts and interruptions checked)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (
@@ -1871,27 +1882,22 @@ export default function App() {
             {!inRoom && (
               <div className="dock" role="group" aria-label={t("callControls")}>
                 {[source, target].map((lang, i) => {
-                  // Both languages are listened for at once. A card lights up only for the sentence that is being heard,
-                  // translated or played, in the language that was detected: nobody has to tap to say who is speaking.
-                  const held = heldCard === i;
-                  const lit = held || (heldCard === null && micOn && side === i && (phase !== "listening" || !!interim));
-                  const label = held ? t("holdRelease") : !micOn ? t("pausedTap") : lit ? turnLabel : t("listeningNow");
+                  const mine = side === i;
+                  // The card that was tapped is the language being spoken. The other card, once a translation has been played and
+                  // nothing is being said, gently invites the reply (an invitation: the app never switches by itself).
+                  const nudge = !mine && micOn && log.length > 0 && phase === "listening" && !interim;
+                  const label = mine ? (micOn ? turnLabel : t("pausedTap")) : t("tapToSpeak");
                   return (
                     <div className="talk-col" key={i} data-lang={lang} style={colorOf(lang)}>
                       <button
                         type="button"
-                        className={`talk ${!micOn && heldCard !== i ? "paused" : ""} ${heldCard === i ? "held" : ""}`}
+                        className={`talk ${mine && !micOn ? "paused" : ""} ${nudge ? "nudge" : ""}`}
                         style={colorOf(lang)}
-                        aria-pressed={lit}
+                        aria-pressed={mine}
                         aria-label={`${nativeOf(lang)}: ${label}`}
-                        title={t("tipCard")}
+                        title={mine ? t("tipPause") : undefined}
                         disabled={busy}
-                        onClick={cardClick}
-                        onPointerDown={() => cardDown(i, lang)}
-                        onPointerUp={cardUp}
-                        onPointerCancel={cardUp}
-                        onPointerLeave={cardUp}
-                        onContextMenu={(e) => e.preventDefault()}
+                        onClick={() => chooseSide(i)}
                       >
                         {MIC}
                         <span>{label}</span>

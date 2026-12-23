@@ -108,11 +108,13 @@ class World:
 
     def __init__(self, fail=None):
         self.sessions = {}
+        self.sources = []
         self.opened = []
         self.fail = fail
 
-    def open_session(self, target):
+    def open_session(self, target, source=None):
         world = self
+        self.sources.append((target, source))
 
         @contextlib.asynccontextmanager
         async def cm():
@@ -175,7 +177,7 @@ def pcm(ms=100, loud=True):
 
 def build(world, seat=None, hub=None, **kwargs):
     hub = hub or c.Hub()
-    seat = seat or c.Seat(lang="en", hears="hi", auto=True)
+    seat = seat or c.Seat(lang="en", hears="hi")
     seat.engine = "direct"
     pushed, latencies, failures = [], [], []
     interp = d.DirectInterpreter(
@@ -193,6 +195,7 @@ def build(world, seat=None, hub=None, **kwargs):
     interp.push_frame = keep
     interp.segmenter.quiet = 0.15
     interp.hold_secs = 0.05  # the real wait is 1 s; tests do not wait that long
+    interp.lead_secs = 0.0  # (and the real voice waits for 0.6 s of sound; the fake sound is 0.02 s long)
     return interp, seat, hub, pushed, latencies, failures
 
 
@@ -223,7 +226,7 @@ def test_one_device_both_languages_hear_the_speech_and_one_translation_comes_out
             await interp.process_frame(pcm(100), None)
         await interp.process_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2), None)
         await settle(0.1)
-        assert world.sent("hi") == world.sent("en") == 5 * 3200  # the same sound went to both, in 100 ms chunks
+        assert world.sent("hi") == 5 * 3200 and world.sent("en") == 0  # English was tapped: only the connection into Hindi hears it, in 100 ms chunks
         hi, en = world.current("hi"), world.current("en")
         hi.say(input_transcription=heard("Where is the pharmacy", "en"))
         en.say(input_transcription=heard("Where is the pharmacy", "en"))
@@ -461,7 +464,7 @@ def test_the_page_gets_the_original_and_the_translation_through_the_same_narrato
     asyncio.run(run())
     shown = [m for m in seen if m["type"] in ("original", "translation")]
     assert shown[0] == {"type": "original", "lang": "en", "text": "Thank you very much", "who": "me"}
-    assert shown[1] == {"type": "translation", "lang": "hi", "text": "बहुत धन्यवाद", "who": "me"}
+    assert {k: v for k, v in shown[1].items() if k != "voice"} == {"type": "translation", "lang": "hi", "text": "बहुत धन्यवाद", "who": "me"}
 
 
 def test_the_floor_is_claimed_while_talking_in_a_room():
@@ -520,6 +523,7 @@ def test_two_people_in_a_room_through_real_pipelines():
         interps[s] = d.DirectInterpreter(s, hub, world.open_session)
         interps[s].segmenter.quiet = 0.15
         interps[s].hold_secs = 0.05
+        interps[s].lead_secs = 0.0
         tasks[s] = PipelineTask(
             Pipeline(
                 [
@@ -789,7 +793,8 @@ def test_changing_language_in_the_middle_of_a_call_moves_the_connections():
         return opened, closed_hi
 
     opened, closed_hi = asyncio.run(run())
-    assert opened == ["en", "hi", "te"] and closed_hi
+    assert opened == ["en", "en", "hi", "te"] and closed_hi  # the English connection is opened again: its speaker language is now Telugu
+    assert ("te", "en") in world.sources and ("en", "te") in world.sources
 
 
 def test_direct_parts_only_use_marks_that_were_seen():
@@ -948,7 +953,20 @@ def test_send_now_plays_the_held_voice_at_once():
     assert before == 0 and after == 1
 
 
-def test_holding_a_card_sends_the_sound_only_to_the_connection_that_translates_it():
+def test_each_connection_is_told_which_language_is_spoken_into_it():
+    world = World()
+
+    async def run():
+        interp, seat, hub, pushed, *_ = build(world)
+        await interp.refresh()
+        await settle(0.1)
+        await interp.stop()
+
+    asyncio.run(run())
+    assert sorted(world.sources) == [("en", "hi"), ("hi", "en")]  # into English: Hindi is spoken; into Hindi: English is spoken
+
+
+def test_tapping_the_other_card_moves_the_sound_to_the_other_connection_without_opening_anything_new():
     world = World()
 
     async def run():
@@ -956,13 +974,129 @@ def test_holding_a_card_sends_the_sound_only_to_the_connection_that_translates_i
         interp._ticker = asyncio.create_task(interp._tick())
         await interp.refresh()
         await settle(0.1)
-        seat.forced, seat.forced_until = "en", float("inf")  # the English card is held: Hindi is the answer
+        opened_before = list(world.opened)
         await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)
         for _ in range(3):
             await interp.process_frame(pcm(100), None)
+        await interp.process_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2), None)
+        await settle(0.1)
+        seat.lang, seat.hears = "hi", "en"  # the other card is tapped: Hindi is spoken now
+        await interp.refresh()
+        await settle(0.1)
+        await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)
+        for _ in range(2):
+            await interp.process_frame(pcm(100), None)
         await settle(0.1)
         await interp.stop()
-        return world.sent("hi"), world.sent("en")
+        return opened_before, list(world.opened), world.sent("hi"), world.sent("en")
 
-    to_hindi, to_english = asyncio.run(run())
-    assert to_hindi == 3 * 3200 and to_english == 0
+    before, after, to_hindi, to_english = asyncio.run(run())
+    assert before == after  # both connections were already open and stay so
+    assert to_hindi == 3 * 3200 and to_english == 2 * 3200
+
+
+def test_a_server_that_refuses_the_language_hint_is_connected_to_without_it_and_not_asked_again():
+    calls = []
+
+    class Refuses:
+        def __init__(self, hinted):
+            self.hinted = hinted
+
+        async def __aenter__(self):
+            calls.append(self.hinted)
+            if self.hinted:
+                raise ValueError("400 INVALID_ARGUMENT: Unknown name \"language_codes\"")
+            return "session"
+
+        async def __aexit__(self, *exc):
+            return False
+
+    state = {}
+
+    async def run():
+        out = []
+        for _ in range(2):
+            async with d.HintedConnect(lambda hinted: Refuses(hinted), True, state) as session:
+                out.append(session)
+        return out
+
+    assert asyncio.run(run()) == ["session", "session"]
+    assert calls == [True, False, False]  # the second connection did not even try the hint
+
+
+def test_a_refusal_that_is_not_about_the_hint_is_not_hidden():
+    class Down:
+        def __init__(self, hinted):
+            pass
+
+        async def __aenter__(self):
+            raise ConnectionError("network is down")
+
+        async def __aexit__(self, *exc):
+            return False
+
+    async def run():
+        async with d.HintedConnect(lambda hinted: Down(hinted), True, {}):
+            pass
+
+    try:
+        asyncio.run(run())
+    except ConnectionError:
+        return
+    raise AssertionError("the error must reach the caller")
+
+
+def test_a_short_piece_of_voice_waits_for_a_little_more_before_playing_so_it_does_not_break_up():
+    world = World()
+
+    async def run():
+        interp, seat, hub, pushed, *_ = build(world)
+        interp.lead_secs = 0.6
+        interp.hold_secs = 0.0
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)
+        await interp.process_frame(pcm(100), None)
+        await interp.process_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2), None)
+        hi = world.current("hi")
+        hi.say(input_transcription=heard("Hi", "en"), model_turn=voice(480), output_transcription=heard("नमस्ते"))  # 0.02 s of sound
+        await settle(0.3)
+        early = sum(isinstance(f, TTSAudioRawFrame) for f in pushed)
+        hi.say(model_turn=voice(24000))  # one more second arrives
+        await settle(0.3)
+        later = sum(isinstance(f, TTSAudioRawFrame) for f in pushed)
+        await interp.stop()
+        return early, later
+
+    early, later = asyncio.run(run())
+    assert early == 0 and later == 2  # both pieces were played together once 0.6 s was there
+
+
+def test_the_report_says_how_the_voice_arrived_and_whether_it_broke_up():
+    interp = d.DirectInterpreter.__new__(d.DirectInterpreter)
+    interp._v = {}
+    assert interp._voice_summary() is None
+    interp._v = {"chunks": 3, "secs": 1.5, "first_at": 10.0, "last_at": 11.0, "gaps": 1, "gap_secs": 0.4}
+    assert interp._voice_summary() == {"pieces": 3, "sound": 1.5, "breaks": 1, "break_secs": 0.4, "pace": 1.5}
+
+
+def test_a_piece_of_voice_that_ends_in_the_middle_of_a_sample_does_not_shift_the_rest():
+    got = []
+
+    async def run():
+        async def on_event(target, kind, **info):
+            if kind == "audio":
+                got.append(info["data"])
+
+        link = d.GeminiLink("hi", lambda *a, **k: None, on_event, asyncio.get_event_loop().time)
+
+        def message(data):
+            blob = NS(data=data)
+            return NS(go_away=None, server_content=NS(model_turn=NS(parts=[NS(inline_data=blob)]), turn_complete=False))
+
+        await link._read(message(b"\x01\x02\x03"))  # 1.5 samples
+        await link._read(message(b"\x04\x05\x06"))  # 3 bytes more: the half sample is finished first
+
+    asyncio.run(run())
+    assert b"".join(got) == b"\x01\x02\x03\x04\x05\x06" and all(len(x) % 2 == 0 for x in got)

@@ -1688,6 +1688,15 @@ html.big-text { font-size: 118%; }
 .talk.armed svg { animation: none !important; }
 .solo-live .dock .talk.paused span, .solo-live .dock .talk.armed span { color: #fff !important; }
 .solo-live .dock .talk.paused svg, .solo-live .dock .talk.armed svg { color: var(--c); }
-.dock .talk { touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.solo-live .talk.held { background: var(--c) !important; color: #0d1030 !important; transform: scale(0.98); box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 40%, transparent); }
-.solo-live .dock .talk.held span, .solo-live .talk.held svg { color: #0d1030 !important; }
+.solo-live .talk.nudge { box-shadow: 0 0 0 2px color-mix(in srgb, var(--c) 55%, transparent); }
+@media (prefers-reduced-motion: no-preference) { .solo-live .talk.nudge { animation: nudge 2.4s ease-in-out infinite; } }
+@keyframes nudge { 0%, 100% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--c) 30%, transparent); } 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--c) 45%, transparent); } }
+.dbg-saved { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); margin: 10px 0 0; overflow: hidden; }
+.dbg-saved.open { border-color: var(--accent); }
+.dbg-saved-row { width: 100%; display: grid; gap: 2px; padding: 10px 12px; border: 0; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.dbg-saved-row b { font-size: .86rem; color: #fff; }
+.dbg-saved-row span { font-size: .74rem; color: var(--muted); }
+.dbg-saved-act { display: flex; gap: 8px; padding: 0 12px 8px; }
+.dbg-saved-text { margin: 0; padding: 10px 12px; max-height: 50vh; overflow: auto; border-top: 1px solid var(--line); font: .72rem/1.45 ui-monospace, Menlo, Consolas, monospace; color: var(--text); white-space: pre-wrap; word-break: break-word; }
+.dbg-del { min-height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--bad); background: transparent; color: #fecaca; font: inherit; font-weight: 600; cursor: pointer; }
+.dbg-del:hover { background: rgba(248,113,113,.14); }

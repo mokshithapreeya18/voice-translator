@@ -86,8 +86,7 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-FORCED_RELEASE_SECS = 8.0  # after the card is let go of, its language holds for this long at most (until the sentence is translated)
-BACKEND_VERSION = "23 Dec 2026, update BW (hold a card to say who is speaking, better mixed-language detection)"
+BACKEND_VERSION = "23 Dec 2026, update CC (alerts and interruptions checked)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 PATIENCE = {0: 0.7, 1: 1.0, 2: 1.8, 3: 1.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
 CONNECT_TIMEOUT_SECS = int(os.getenv("CONNECT_TIMEOUT_SECS", "60"))
@@ -207,6 +206,10 @@ def language_frames(
         )
     if (provider or STT_PROVIDER) == "deepgram" and listening != source:
         frames.insert(0, STTUpdateSettingsFrame(delta=DeepgramSTTService.Settings(language=LANGUAGES[source]["language"])))
+    if provider == "sarvam" and listening is not None and listening != source:
+        from pipecat.services.sarvam.stt import SarvamRealtimeSTTService  # Saaras takes a new language live, without reconnecting
+
+        frames.insert(0, STTUpdateSettingsFrame(delta=SarvamRealtimeSTTService.Settings(language=LANGUAGES[source]["language"])))
     return frames
 
 
@@ -770,18 +773,18 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     seat = Seat(
         lang=first_source,
         hears=first_target,
-        # One device: the language of every sentence is detected, never assumed from "whose turn it is". Whoever speaks,
-        # in whichever order, is translated into the other language (the cards only show who was heard).
-        auto=(body_mode == "solo") if direct else (provider in AUTO_PROVIDERS and body_mode in ("pair", "solo")),
+        # One device: the person taps the card of whoever speaks, and that stays selected until the other card is tapped.
+        # Nothing is detected (detection mixed up Hindi and Telugu) and no turn is assumed.
+        auto=(provider in AUTO_PROVIDERS and body_mode == "pair"),
     )
     seat.provider = provider
     logger.info("BACKEND VERSION: " + BACKEND_VERSION)
     seat.engine = "direct" if direct else "standard"
     seat.replay_rate = 1.25 if direct else 2.0  # the speech-to-speech model expects audio at about live speed
-    seat.alternate = body_mode == "solo" and not direct and provider not in AUTO_PROVIDERS  # turn passing only if the language cannot be detected
+    seat.alternate = False  # the turn never passes by itself: the card stays selected until the person taps the other one
     seat.can_detect = direct or provider in AUTO_PROVIDERS
     seat.voice = first_target  # what the voice is built to speak
-    seat.stt_lang = first_source if provider == "deepgram" else None  # what Deepgram is built to listen for
+    seat.stt_lang = first_source if provider in ("deepgram", "sarvam") and body_mode != "pair" else None  # what the recogniser is set to listen for
 
     stt = llm = tts = latest = user_aggregator = assistant_aggregator = None
     if not direct:
@@ -801,7 +804,10 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             stt = SarvamRealtimeSTTService(
                 api_key=os.environ["SARVAM_API_KEY"],
                 settings=SarvamRealtimeSTTService.Settings(
-                    language=None if body_mode in ("pair", "solo") else LANGUAGES[first_source]["language"],
+                    # The language of the person who speaks is known (they tapped their card, or it is their own device): telling
+                    # Saaras removes the Hindi/Telugu mix-ups that its own detection (language=None) made. It changes live, without
+                    # reconnecting, when the other card is tapped. Only the old two-language "pair" mode still detects.
+                    language=None if body_mode == "pair" else LANGUAGES[first_source]["language"],
                     silence_duration_ms=sarvam_silence_ms(),
                 ),
             )
@@ -961,7 +967,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             stt.fixed = None if detecting else source
             stt.pair = (seat.lang, seat.hears) if detecting and seat.hears else ()
         if frames:  # nothing to change when the other person only joined or left
-            if any(isinstance(f, STTUpdateSettingsFrame) for f in frames):
+            if seat.provider == "deepgram" and any(isinstance(f, STTUpdateSettingsFrame) for f in frames):
                 # Deepgram reconnects for the new language and drops audio meanwhile. The microphone is closed until
                 # it is connected again (at most SWITCH_MAX_SECS), and the page is told, so nothing is half heard.
                 seat.switching_until = time.monotonic() + SWITCH_MAX_SECS
@@ -992,16 +998,6 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             if isinstance(stt, AutoLanguageGroqSTT) and seat.room is None and wanted in (seat.lang, seat.hears):
                 stt.force = wanted
                 logger.info(f"The next sentence is taken as {wanted}")
-            return
-        if msg.type == "talk-as":
-            # One device: the person holds the card of a language (lang = that language) or lets go of it (lang = null). While it is
-            # held that language is the one being spoken, without detection; after letting go it stays for the sentence in flight.
-            wanted = (msg.data if isinstance(msg.data, dict) else {}).get("lang")
-            if seat.room is None and wanted in (seat.lang, seat.hears) and wanted:
-                seat.forced, seat.forced_until = wanted, float("inf")
-                seat.heard = wanted
-            elif seat.forced:
-                seat.forced_until = HUB.clock() + FORCED_RELEASE_SECS
             return
         if msg.type == "bye":
             seat.bye = True  # End or a closed page: the other person is told "left", not "connection lost"
@@ -1042,7 +1038,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             if seat.room is None:
                 # One device. The other language is a code, or "auto" (learn it from the first other-language speech).
                 other = data.get("target")
-                auto = direct or (seat.can_detect and (bool(data.get("auto", False)) or body_mode == "solo"))
+                auto = seat.can_detect and bool(data.get("auto", False))
                 if other == "auto" and auto:
                     hears = None
                 else:

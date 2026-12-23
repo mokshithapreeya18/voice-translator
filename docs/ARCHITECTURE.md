@@ -59,8 +59,11 @@ the first person's language.
 
 ## Interruptions
 
-- One device and two devices: nothing interrupts a translation (interruptions are switched off in the turn strategies, and `LatestOnly(merge=False)` translates every sentence once). Two devices: nobody interrupts a translation either, the microphone is closed while a translation plays on that person's speaker, and what is said meanwhile is kept and translated next. (The older `?classic=1` mode still has the headphones option that lets a person cut a translation off.)
-- A speaker who pauses and carries on is not cut off: what they add becomes the next sentence, translated after the first.
+- **Nothing interrupts a translation, on either engine.** Cascading: interruptions are switched off in the turn strategies, and `LatestOnly(merge=False)` translates every sentence once. Speech-to-speech: there is no user aggregator or turn strategy in that pipeline, so nothing ever emits an `InterruptionFrame` (checked in Pipecat's source and by a test), and the voice is not cleared mid-sentence.
+- **While a translation plays, the microphone is closed** (`HalfDuplex`, one device: `playing_until` plus a short tail; two devices: the floor). What is said meanwhile is **not kept**: the person is told once ("Not heard... wait, then say it again") and the microphone opens again by itself. Switch `KEEP_SPEECH=1` on to bring back keep-and-translate-later (it is off by default).
+- **Before the voice starts** (the translation is still being made) the microphone stays open on one device: a speaker who pauses and carries on is not cut off, and what they add becomes the next sentence in the same direction.
+- A page alert is raised for: not heard, muted while speaking, microphone stopped, weak or lost connection, offline, the other person leaving or returning, same language on both sides, and each start error. They exist in English, Hindi and Telugu (Hindi and Telugu need a native check).
+- (The older `?classic=1` mode still has the headphones option that lets a person cut a translation off.)
 
 ## Voice fallback
 
@@ -86,7 +89,7 @@ listener's browser cannot know when the speaker stopped.
 |---|---|---|
 | Backend framework | Pipecat (Python) | Required by the assignment. Gives streaming audio, voice activity detection, interruption handling and service switching |
 | Audio transport | WebRTC (Pipecat SmallWebRTC) | Low-delay audio both ways, echo cancellation in the browser. A TURN relay (free, from Hugging Face) lets audio cross different networks |
-| Speech to text | Deepgram Nova-3 for English and Hindi; Sarvam Saaras for Telugu (and for one device, where the language must be detected) when `SARVAM_API_KEY` is set; Whisper on Groq or Soniox by setting | Deepgram streams words while the person is still speaking and has a free credit with no card; in Pipecat's own published table its time-to-final-transcript is among the lowest of the services compared (see COMPARISON.md). Deepgram listens in one language at a time, so the direction comes from the selectors. Sarvam is made for Indian languages and reports which language was spoken, which one device needs. Whisper on Groq is the fallback without a Sarvam key (sends each sentence after a pause, slower). Soniox was dropped because it asks for a card. The Sarvam paths are built and tested with simulated audio only |
+| Speech to text | Deepgram Nova-3 for English and Hindi; Sarvam Saaras for Telugu, and for all three languages on one device, when `SARVAM_API_KEY` is set; Whisper on Groq or Soniox by setting | Deepgram streams words while the person is still speaking and has a free credit with no card; in Pipecat's own published table its time-to-final-transcript is among the lowest of the services compared (see COMPARISON.md). Deepgram listens in one language at a time, so the direction comes from the selectors. Sarvam is made for Indian languages and can be told the spoken language live, which one device needs. Whisper on Groq is the fallback without a Sarvam key (sends each sentence after a pause, slower). Soniox was dropped because it asks for a card. The Sarvam paths are built and tested with simulated audio only |
 | Translation | Sarvam `sarvam-105b` with reasoning off (Groq `gpt-oss-120b` when there is no Sarvam key) | Sarvam is trained for Indian languages, which is where Telugu and Hindi quality matters most; the choice among models is compared in COMPARISON.md and scripts/benchmark_translation.py. Not yet measured against Groq on real calls. Sarvam's free credit is shared with Telugu listening |
 | Voice | Speechify Simba 3.5 first, then Piper (open source, runs on the server) | Cartesia's free allowance (20,000 characters a month) ran out in 2-3 days of testing. Speechify's free plan shows 333,000 characters a month for Simba 3.5, which lists Telugu, Hindi and English, and pauses instead of charging. Piper needs no key and has no limit, so the app can always speak; it sounds plainer. Edge TTS is used only if no other voice is set up. Voice quality in Telugu has not been judged by a native speaker |
 | Backend hosting | Oracle Cloud VM (E3.Flex, 1 OCPU, 4 GB, on the free-trial credit) running the Docker image with Podman, at a fixed free DuckDNS name with HTTPS from Caddy; Render free Web Service kept as a fallback | The free Render machine (0.1 CPU) was the measured bottleneck for two-person calls (see PERFORMANCE.md). Oracle's Always Free machines were out of capacity in the chosen region. The trial credit ends on a set date, and if the VM ever gets a new IP the DuckDNS entry must be updated: see docs/ORACLE.md |
@@ -164,38 +167,26 @@ and so the echo is transcribed in the same language as the translation that was 
 - **Reconnect.** The page retries up to 3 times (after 2, 4 and 6 seconds) when a call drops. It does not retry after the server ended the call because nobody spoke (the page is told with a `call_end` message), so a forgotten tab cannot keep using the free allowances. A guest whose host has gone gets "conversation ended" instead of a retry loop.
 - **Per-address limit.** `SessionGate` counts new calls per address (the one the host's proxy added) and answers 429 `too_many_sessions` above `MAX_STARTS_PER_HOUR` (20).
 
-## One device: tap the language you speak ("solo" mode)
+## One device: tap the card of the person who speaks ("solo" mode, rewritten in update BX)
 
-Real interpreters do not guess: Google Translate's manual mode and Pocketalk have one talk button per language. The page
-shows two equal cards, one per language, each with a **Tap to speak** button. The call is started with `mode: "solo"`.
+Real interpreters do not guess: Google Translate's conversation mode and Pocketalk have one button per language. The page shows two
+cards, one per language. **Tapping a card says who speaks now, and it stays** until the other card is tapped; there is no language
+detection and no automatic turn passing (they mixed up Hindi and Telugu and sometimes reversed the direction). The microphone is open
+(hands free) once the call has started; tapping the selected card pauses or resumes it. A **Send now** button ends a sentence at once.
 
-- **Direction.** Tapping a card sends `set-languages` with that language as `source` and the other as `target`. It applies
-  from the next sentence. No direction is guessed from the audio.
-- **Recogniser.** `provider_for_language(.., "solo")` returns Whisper on Groq with the language fixed to the tapped one
-  (`AutoLanguageGroqSTT.fixed`). The direction changes with every tap, and Deepgram would have to reconnect (seconds,
-  audio lost) each time. Whisper sends a sentence after the pause instead of while the person talks, so it is slower than
-  Deepgram; the delay for this mode has not been measured.
-- **The turn passes by itself.** Most talk alternates, so after a translation has been written, spoken and played (plus
-  0.5 s) the server swaps the two languages and tells the page (`speaker` message); the other card lights up. `Handoff`
-  tracks the text (`LLMFullResponse*`) and voice (`TTSStarted/Stopped`) so the turn never passes in the middle of a
-  translation, and `pass_due()` checks it. A tap on a card always wins: `set-languages` cancels a pending pass. If the
-  same person speaks twice in a row, they tap their card.
-- **A translation is never cut off.** In this mode the turn-start strategies are built with
-  `enable_interruptions=False` (checked by a test that feeds a real aggregator), so speaking never produces an
-  `InterruptionFrame`. Because nothing is cut off, `LatestOnly(merge=False)` translates every sentence once, alone.
-- **Mic and voice.** From the first sound of the translated voice until the turn has passed, the microphone is closed
-  (`HalfDuplex`, `translation_in_flight`), so the app cannot translate its own voice, and what is said meanwhile is
-  **not kept** since update Y (the old keep-and-replay of up to 60 s sits behind `KEEP_SPEECH=1`; the speaker is told and says it again). Before the voice starts, while the translation is still being written, the microphone stays
-  open: the speaker is probably carrying on, and that is translated as the next sentence. A stuck flag cannot keep the
-  microphone closed for more than 25 s (`HOLD_MAX_SECS`).
-- **Kept speech: whose is it?** (only with `KEEP_SPEECH=1`, off by default) It may be the other person answering, or the first person carrying on. The turn first
-  passes to whoever the last translation was meant for (`next_speaker`). If speech was kept, the language of each sentence
-  is then detected (Whisper, only between the two chosen languages) until it has been played back and translated, so
-  both cases are translated the right way. Detection is a short exception; the page never relies on it for live speech.
-  Not tried on real speech.
-- **Language detection (not used).** The server can still detect the spoken language (`mode: "pair"`, `force-language`);
-  the page does not offer it. It was removed because a wrong guess garbles the translation and the person cannot see why.
-  It stays in the code, with its tests, in case it is wanted again.
+- **Direction.** Tapping a card sends `set-languages` with that language as `source`. It applies from the next sentence.
+- **Recogniser (Cascading).** One device uses Sarvam Saaras for all three languages when `SARVAM_API_KEY` is set (`PAIR_PROVIDER`;
+  Whisper on Groq otherwise). It is told the language of the selected card while the call runs, with a live `config.update`
+  and no reconnect. (Two devices use Deepgram for English and Hindi and Sarvam for Telugu, see below.)
+- **Speech-to-speech.** Audio goes only to the connection translating into the other language, and that connection is told the
+  spoken language as a transcription hint (if the service refuses the hint, it is retried without and remembered).
+  The translated voice is held back while the person is still talking (about 1 s after they stop, or at once on **Send now**).
+  Playback starts once about 0.6 s of it has arrived, so a slow trickle does not play as short pieces.
+- **A translation is never cut off, and the app never translates its own voice.** While the voice plays on this speaker (and for
+  a short tail) the microphone is closed (`HalfDuplex`, `playing_until`, unless headphones are on). What is said meanwhile is not
+  kept: the person is told once and says it again. Before the voice starts the microphone stays open.
+- **Old modes.** The server can still do automatic detection (`mode: "pair"`) and turn passing (`alternate`); the page does not
+  offer them, and they stay in the code with their tests.
 
 ## Languages (3 on, 22 ready)
 
@@ -205,8 +196,7 @@ Only English, Hindi and Telugu are offered for now (`LANGUAGES_ENABLED`, default
 All languages live in `languages.py`: code, names, the script the translation must be written in, the free Edge voice
 and one flag, `live`. The page has the same list (`frontend/src/languages.js`); a test fails if the two drift apart.
 
-- **Speech recognition per call.** One device ("pair") always uses Whisper on Groq, which knows all 25 and reports the
-  language it heard. Two devices use Deepgram when `live` is true for the speaker's language, and Whisper with the
+- **Speech recognition per call.** One device uses Sarvam (all three languages, told which one is spoken; Whisper on Groq without a Sarvam key). Two devices use Deepgram when `live` is true for the speaker's language, and Whisper with the
   language fixed otherwise. `live` is true only where Deepgram's change log mentions live support (I could not confirm
   per-language streaming support from its documentation); `DEEPGRAM_LANGS` overrides it.
 - **One recogniser per call.** It is chosen when the call starts. During a two-device call the page therefore offers only

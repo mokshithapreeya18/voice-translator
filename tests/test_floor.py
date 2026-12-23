@@ -1310,3 +1310,49 @@ def test_handoff_reports_pipecat_metrics_by_service():
     frame = MetricsFrame(data=[TTFBMetricsData(processor="GroqLLMService#0", model="m", value=0.4), TTSUsageMetricsData(processor="x", value=12)])
     asyncio.run(h._report_metrics(frame))
     assert sent == [{"type": "metrics", "items": [{"service": "GroqLLMService#0", "model": "m", "kind": "first byte", "secs": 0.4}]}]
+
+
+# --- one device as it is now (tap to choose who speaks: no detection, no turn passing) ---------------------------
+def one_device_seat(provider="sarvam"):
+    return c.Seat(lang="en", hears="hi", provider=provider)  # auto and alternate are both off
+
+
+def test_one_device_now_a_translation_that_is_playing_is_never_talked_over_and_the_person_is_told_once():
+    async def run():
+        clock = Clock()
+        seat = one_device_seat()
+        assert not seat.auto and not seat.alternate and seat.room is None
+        told = []
+        seat.notify = lambda m: _append(told, m)
+        gate = gate_for(seat, c.Hub(clock=clock), clock)
+        seat.playing_until = clock() + 5.0  # a translation is playing on this speaker
+        await speak(gate, clock, frames=60)  # they talk over it
+        during, stored, first = passed(gate), len(gate._saved), len([m for m in told if m.get("type") == "missed"])
+        clock.tick(6.0)  # it has finished (and the echo tail has gone)
+        before = passed(gate)
+        await speak(gate, clock, frames=20)
+        heard_after = passed(gate) - before
+        seat.playing_until = clock() + 5.0  # the next translation plays and they talk over that one too
+        await speak(gate, clock, frames=60)
+        second = len([m for m in told if m.get("type") == "missed"])
+        return during, stored, first, heard_after, second
+
+    during, stored, first, heard_after, second = asyncio.run(run())
+    assert during == 0 and stored == 0  # nothing reached the recogniser and nothing was stored
+    assert first == 1  # told once, not on every frame
+    assert heard_after == 20  # the microphone opens again by itself
+    assert second == 2  # and the next stretch tells them again
+
+
+def test_one_device_now_speech_before_the_voice_starts_is_taken_as_the_next_sentence():
+    async def run():
+        clock = Clock()
+        seat = one_device_seat()
+        told = []
+        seat.notify = lambda m: _append(told, m)
+        gate = gate_for(seat, c.Hub(clock=clock), clock)
+        await speak(gate, clock, frames=30)  # the translation is still being made: no voice yet
+        return passed(gate), told
+
+    heard, told = asyncio.run(run())
+    assert heard == 30 and told == []  # carrying on is not an interruption: nobody is told off

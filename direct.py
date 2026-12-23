@@ -63,6 +63,8 @@ UNANSWERED_SECS = 5.0  # speech that got no answer for this long is forgotten wh
 PENDING_MAX_SECS = 12.0  # most audio kept for a connection that is still being opened
 INTERIM_EVERY = 0.3  # the live words of the speaker are shown this often at most
 HOLD_SECS = float(os.getenv("DIRECT_HOLD_SECS", "1.0"))  # the translated voice waits until the speaker has been quiet this long (times "My speed"): see `_voice`
+LEAD_SECS = 0.6  # a translation starts playing only when this much of it is already here (or the model has finished): fewer gaps in the voice
+LEAD_MAX_SECS = 0.8  # ...but never waits longer than this for that
 MIC_GONE_SECS = 1.5  # no microphone sound for this long while "talking" means the microphone went away
 HOLD_MAX_ROOM_SECS = 8.0  # two devices only: a very long speech is not held longer than this (nothing can be heard back there)
 # Codes the model uses that differ from the app's own
@@ -234,8 +236,9 @@ class GeminiLink:
     unused. `open_session(target)` must return an async context manager that yields a live session (the Google SDK
     provides one; the tests provide a fake)."""
 
-    def __init__(self, target: str, open_session, on_event, clock=time.monotonic):
+    def __init__(self, target: str, open_session, on_event, clock=time.monotonic, source: str | None = None):
         self.target, self._open, self._event, self._clock = target, open_session, on_event, clock
+        self.source = source  # the language spoken into this connection (a hint for its transcription), if known
         self.state = "idle"  # idle, connecting, open, closed
         self.last_used = clock()
         self.ever_opened = False
@@ -247,6 +250,7 @@ class GeminiLink:
         self._sending = asyncio.Lock()
         self._gen = 0  # every opening is a new generation: news from an old connection must not touch a new one
         self._retire = False  # the model announced it will close this connection: replace it before the next audio
+        self._odd = b""  # a half sample left over from the end of the last piece of voice
         self._no_stream_end = False  # the model did not accept "end of speech": stop sending it
 
     async def feed(self, pcm: bytes):
@@ -293,17 +297,21 @@ class GeminiLink:
                 self._no_stream_end = True
                 logger.warning(f"DIRECT [{self.target}]: 'end of speech' was not accepted ({type(e).__name__}: {e}); the pause decides instead")
 
+    def _opening(self):
+        return self._open(self.target, self.source) if self.source else self._open(self.target)
+
     def start(self):
         if self.state in ("connecting", "open"):
             return
         self.state, self._gen = "connecting", self._gen + 1
+        self._odd = b""
         self._tasks = [asyncio.create_task(self._run(self._gen))]
 
     async def _run(self, gen: int):
         try:
             self._stack = contextlib.AsyncExitStack()
             self._session = await asyncio.wait_for(
-                self._stack.enter_async_context(self._open(self.target)), CONNECT_TIMEOUT
+                self._stack.enter_async_context(self._opening()), CONNECT_TIMEOUT
             )
         except asyncio.CancelledError:
             raise
@@ -360,9 +368,16 @@ class GeminiLink:
         for part in getattr(turn, "parts", None) or []:
             blob = getattr(part, "inline_data", None)
             data = getattr(blob, "data", None) if blob is not None else None
-            if isinstance(data, (bytes, bytearray)) and len(data) >= 2:
-                await self._event(t, "audio", data=bytes(data[: len(data) // 2 * 2]))  # never half a sample
+            if isinstance(data, (bytes, bytearray)) and data:
+                # A piece can end in the middle of a sample. Dropping that byte would shift every sample after it (a crackling,
+                # robotic voice), so it is kept and put in front of the next piece.
+                data = self._odd + bytes(data)
+                self._odd = data[len(data) // 2 * 2:]
+                data = data[: len(data) // 2 * 2]
+                if data:
+                    await self._event(t, "audio", data=data)
         if getattr(content, "turn_complete", None):
+            self._odd = b""
             await self._event(t, "turn_complete")
 
     async def _cleanup(self):
@@ -385,20 +400,52 @@ class GeminiLink:
         return self._clock() - self.last_used
 
 
+class HintedConnect:
+    """Opens a connection with the transcription language hint; if the server refuses the hint as an unknown or invalid setting, opens
+    it again without (once, and not tried again for the rest of the server's life), so a hint can never break the engine."""
+
+    BAD_CONFIG = ("language_codes", "languagecodes", "invalid argument", "invalid_argument", "unknown name", "unrecognized", "400")
+
+    def __init__(self, make, hinted: bool, state: dict):
+        self._make, self._hinted, self._state, self._cm = make, hinted, state, None
+
+    async def __aenter__(self):
+        for hinted in ([True, False] if self._hinted and self._state.get("hints", True) else [False]):
+            cm = self._make(hinted)
+            try:
+                session = await cm.__aenter__()
+            except Exception as e:
+                if hinted and any(w in f"{type(e).__name__} {e}".lower() for w in self.BAD_CONFIG):
+                    self._state["hints"] = False
+                    logger.warning(f"DIRECT: the language hint was refused ({type(e).__name__}: {e}); connecting without it from now on")
+                    continue
+                raise
+            self._cm = cm
+            return session
+
+    async def __aexit__(self, *exc):
+        return await self._cm.__aexit__(*exc) if self._cm is not None else False
+
+
 def google_sessions(api_key: str, model: str, voice: str | None = None):
     """The real `open_session`: a Google Live connection that translates everything it hears into `target`."""
     from google import genai
     from google.genai import types
 
     client = genai.Client(api_key=api_key, http_options=types.HttpOptions(api_version="v1beta"))
+    state: dict = {}
 
-    def open_session(target: str):
+    def open_session(target: str, source: str | None = None):
+        return HintedConnect(lambda hinted: connect(target, source if hinted else None), bool(source), state)
+
+    def connect(target: str, source: str | None):
         speech = None
         if voice:  # without one, the model copies each speaker's own voice
             speech = types.SpeechConfig(voice_config=types.VoiceConfig(prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=voice)))
         config = types.LiveConnectConfig(
             response_modalities=["AUDIO"],
-            input_audio_transcription=types.AudioTranscriptionConfig(),
+            # Without a hint the model recognises any of 70+ languages and often picks a neighbouring one.
+            input_audio_transcription=types.AudioTranscriptionConfig(language_codes=[gemini_code(source)] if source else None),
             output_audio_transcription=types.AudioTranscriptionConfig(),
             translation_config=types.TranslationConfig(target_language_code=gemini_code(target), echo_target_language=False),
             speech_config=speech,
@@ -424,7 +471,8 @@ class DirectInterpreter(FrameProcessor):
         self._speaking = False
         self._tts_open = False
         self.hold_secs = HOLD_SECS
-        self._announced = None  # the answering connection whose speaker was already shown on the page
+        self.lead_secs = LEAD_SECS
+        self._v: dict = {}  # how this sentence's voice arrived and played (for the Developer report)
         self._last_audio_at = 0.0  # when the last microphone frame arrived (a muted page sends none)
         self._held: list[bytes] = []  # the model's voice, kept back while the person is still talking (see `_voice`)
         self._held_since = 0.0
@@ -454,15 +502,26 @@ class DirectInterpreter(FrameProcessor):
     def _link(self, target: str) -> GeminiLink:
         link = self.links.get(target)
         if link is None:
-            link = self.links[target] = GeminiLink(target, self._open, self._on_event, self._clock)
+            link = self.links[target] = GeminiLink(target, self._open, self._on_event, self._clock, source=self.source_for(target))
         return link
+
+    def source_for(self, target: str) -> str | None:
+        """The language the person speaks into this connection. It is told to the model's transcription, which otherwise
+        tries to recognise any of 70+ languages and mixes up Hindi, Telugu and others. One device: the other language of the
+        pair (this connection only ever hears that one). Two devices: this person's own language."""
+        seat = self.seat
+        if seat.room is None:
+            pair = [c for c in (seat.lang, seat.hears) if c]
+            others = [c for c in pair if c != target]
+            return others[0] if len(others) == 1 else None
+        return seat.lang
 
     async def refresh(self):
         """Languages or the room changed: connections for languages no longer needed are closed, the needed ones opened."""
         wanted = set() if self._failed else set(self.targets())
         for target in list(self.links):
-            if target not in wanted:
-                await self.links.pop(target).close()
+            if target not in wanted or self.links[target].source != self.source_for(target):
+                await self.links.pop(target).close()  # (a connection whose speaker language changed is opened again with the new hint)
         for target in wanted:
             self._link(target).start()
 
@@ -498,6 +557,7 @@ class DirectInterpreter(FrameProcessor):
             await link.close()
         self.links.clear()
         self._held = []
+        self._v = {}
 
     # -- microphone -> model --------------------------------------------------------------------------------------
     @staticmethod
@@ -529,9 +589,8 @@ class DirectInterpreter(FrameProcessor):
         targets = self.targets()
         if not targets or self._failed:
             return
-        forced = self.hub.forced_lang(self.seat)
-        if forced and forced in targets and len(targets) > 1:
-            targets = [t for t in targets if t != forced]  # the person said which language this is: only the connection that translates it hears it
+        if self.seat.room is None and self.seat.hears in targets:
+            targets = [self.seat.hears]  # one device: the person tapped who is speaking, so only the connection into the OTHER language hears it
         for target in targets:
             await self._link(target).feed(audio)
 
@@ -593,7 +652,7 @@ class DirectInterpreter(FrameProcessor):
         elif kind == "output":
             self._m.setdefault("first_output", now)
             seg.add_output(target, data["text"], now)
-            await self._announce_speaker()
+
             conv.set_stage(self.seat, "translating")
         elif kind == "audio":
             if seg.add_audio(target, now):
@@ -605,19 +664,6 @@ class DirectInterpreter(FrameProcessor):
             await self._failure(data["error"], data.get("first", False))
         elif kind == "closed":
             pass  # opened again when someone next speaks
-
-    async def _announce_speaker(self):
-        """One device: tells the page which language was spoken (the one the answering connection does not translate into),
-        so the right card lights up without anyone tapping."""
-        seat, owner = self.seat, self.segmenter.owner
-        if seat.room is not None or owner is None or self._announced == owner or not seat.notify:
-            return
-        spoken = seat.hears if owner == seat.lang else seat.lang if owner == seat.hears else None
-        if spoken:
-            spoken = self.hub.forced_lang(seat) or spoken
-            self._announced = owner
-            seat.heard = spoken
-            await seat.notify({"type": "speaker", "lang": spoken})
 
     def _direct_parts(self, began: float, now: float) -> dict | None:
         """What Gemini did, in seconds from the moment the person started talking (it translates while they talk, so there
@@ -639,20 +685,28 @@ class DirectInterpreter(FrameProcessor):
         the microphone closes the moment it plays and the rest of the sentence is lost ("Hi," was translated and nothing
         after it). The voice therefore waits until the person has paused; the model keeps translating meanwhile, so most of
         it is ready when the pause comes and little time is added."""
-        if now >= self._release_at:
-            return False
-        if self.seat.room is not None and self._held and now - self._held_since >= HOLD_MAX_ROOM_SECS:
-            return False  # the other person's speaker: a long speech is played in parts instead of all at the end
-        return True
+        if now < self._release_at:
+            if self.seat.room is not None and self._held and now - self._held_since >= HOLD_MAX_ROOM_SECS:
+                return False  # the other person's speaker: a long speech is played in parts instead of all at the end
+            return True
+        if self._held and not self._tts_open and not self.segmenter.turn_done:
+            # Not started yet: wait until a little of the voice is here, so it does not play in short pieces with gaps between them.
+            have = sum(len(c) for c in self._held) / 2 / OUTPUT_RATE
+            if have < self.lead_secs and now - self._held_since < LEAD_MAX_SECS:
+                return True
+        return False
 
     async def _voice(self, audio: bytes, now: float):
-        if self._holding(now):
-            if not self._held:
-                self._held_since = now
-            self._held.append(audio)
-            return
-        await self._release(now)
-        await self._play(audio, now)
+        v = self._v
+        v["chunks"] = v.get("chunks", 0) + 1
+        v["secs"] = round(v.get("secs", 0.0) + len(audio) / 2 / OUTPUT_RATE, 3)
+        v.setdefault("first_at", now)
+        v["last_at"] = now
+        if not self._held:
+            self._held_since = now
+        self._held.append(audio)
+        if not self._holding(now):
+            await self._release(now)
 
     async def _release(self, now: float):
         """Plays what was held back, in order."""
@@ -663,18 +717,37 @@ class DirectInterpreter(FrameProcessor):
             await self._play(chunk, now)
 
     async def _play(self, audio: bytes, now: float):
+        v = self._v
+        secs = len(audio) / 2 / OUTPUT_RATE
+        end = v.get("play_end")
+        if end is not None and now > end + 0.03:
+            v["gaps"] = v.get("gaps", 0) + 1  # the speaker had run out of sound before this piece came: a break in the voice
+            v["gap_secs"] = round(v.get("gap_secs", 0.0) + (now - end), 2)
+        v["play_end"] = max(now, end if end is not None else now) + secs
         if not self._tts_open:
             self._tts_open = True
             await self.push_frame(TTSStartedFrame())
             if self._began is not None:
                 began = self._began
-                secs, self._began = now - began, None
+                lat, self._began = now - began, None
                 if self.on_latency:
                     try:
-                        await self.on_latency(secs, basis="start", parts=self._direct_parts(began, now))
+                        await self.on_latency(lat, basis="start", parts=self._direct_parts(began, now))
                     except Exception as e:  # measuring the delay must never cost the person their translation
                         logger.warning(f"DIRECT: could not report the delay: {type(e).__name__}: {e}")
         await self.push_frame(TTSAudioRawFrame(audio=audio, sample_rate=OUTPUT_RATE, num_channels=1))
+
+    def _voice_summary(self) -> dict | None:
+        """How this sentence's voice arrived and played, for the Developer report: pieces, seconds of sound, breaks in it (the
+        speaker ran dry between two pieces) and how fast the model delivered it (above 1 = faster than it plays)."""
+        v = self._v
+        if not v.get("chunks"):
+            return None
+        out = {"pieces": v["chunks"], "sound": round(v["secs"], 1), "breaks": v.get("gaps", 0), "break_secs": v.get("gap_secs", 0.0)}
+        span = v["last_at"] - v["first_at"]
+        if span > 0.3:
+            out["pace"] = round(v["secs"] / span, 2)
+        return out
 
     async def _failure(self, error, first: bool):
         reason = failure_reason(error)
@@ -712,9 +785,10 @@ class DirectInterpreter(FrameProcessor):
     async def _emit(self, bubble: Bubble, now: float):
         seat = self.seat
         voiced, self._tts_open = self._tts_open, False
+        summary = self._voice_summary()
+        self._v = {}
         conv.set_stage(seat, "")
         self._began = None  # the next delay is measured from the next time they start talking
-        self._announced = None
         if bubble.translation and not bubble.text and bubble.target is not None and bubble.silent_input:
             bubble.text = "\u2026"  # the model spoke a translation but gave no words for the original: still show it
         if not bubble.translation or not bubble.text or bubble.target is None:
@@ -732,8 +806,7 @@ class DirectInterpreter(FrameProcessor):
                 await self.push_frame(TTSStoppedFrame())
             return
         seat.turn_target = bubble.target
-        if seat.forced and seat.forced_until != float("inf"):
-            seat.forced = None  # the card was let go of and its sentence is done: back to hands-free
+        seat.voice_stats = summary
         language = LANGUAGES[bubble.heard]["language"] if bubble.heard in LANGUAGES else None
         await self.push_frame(TranscriptionFrame(text=bubble.text, user_id="", timestamp=_stamp(), language=language))
         await self.push_frame(LLMFullResponseStartFrame())

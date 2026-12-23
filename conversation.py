@@ -332,8 +332,7 @@ class Seat:
     echo_until: float = 0.0
     said: list = field(default_factory=list)  # what was heard since the last translation (to keep it if the translation cannot happen)
     last_audio: float = 0.0  # when microphone audio last arrived from this person's page
-    forced: str | None = None  # one device: the person is HOLDING the card of this language, so it is the language being spoken
-    forced_until: float = 0.0  # while held: infinity; after letting go: a few seconds, until that sentence has been translated
+    voice_stats: dict | None = None  # speech-to-speech: how the last sentence's voice arrived and played (shown in the Developer report)
     manual: bool = False  # the person ends each turn by tapping Done (nothing is sent on a timer)
     last_source: str = ""  # the last sentence sent for translation and what it was translated to (context for a continuation)
     last_translation: str = ""
@@ -497,20 +496,11 @@ class Hub:
     def partner(self, seat: Seat) -> Seat | None:
         return next((s for s in self.rooms.get(seat.room, []) if s is not seat), None)
 
-    def forced_lang(self, seat: Seat) -> str | None:
-        """One device: the language the person says they are speaking (they hold that card). Beats detection."""
-        if seat.room is None and seat.auto and seat.forced in (seat.lang, seat.hears) and self.clock() < seat.forced_until:
-            return seat.forced
-        return None
-
     def target(self, seat: Seat) -> str | None:
         """The language the current speech of this seat is translated into. None when it cannot be known yet."""
         if seat.room is not None:
             other = self.partner(seat)
             return other.lang if other else None
-        forced = self.forced_lang(seat)
-        if forced:
-            return seat.hears if forced == seat.lang else seat.lang
         if not seat.auto:
             return seat.hears
         spoken = seat.heard
@@ -524,7 +514,7 @@ class Hub:
         target = self.target(seat)
         if target is None:
             return "unknown" if seat.room is None else "alone"
-        spoken = self.forced_lang(seat) or (seat.lang if (seat.room is not None or not seat.auto or seat.heard is None) else seat.heard)
+        spoken = seat.lang if (seat.room is not None or not seat.auto or seat.heard is None) else seat.heard
         return "same" if target == spoken else None
 
     def state(self, seat: Seat) -> dict:
@@ -650,8 +640,7 @@ class Narrator(FrameProcessor):
                 return  # alone in a room: nothing is shown, kept or translated until the other person is in
             if (
                 isinstance(frame, TranscriptionFrame)
-                and (self.seat.room is not None or self.seat.auto or self.seat.alternate)  # one device hears itself too
-                and not self.seat.headphones  # with headphones nothing can be heard back
+                and not self.seat.headphones  # one device hears itself too, and so does a room with both devices together  # with headphones nothing can be heard back
                 and self.hub.clock() < self.seat.echo_until
                 and echo_overlap(frame.text, self.seat.echo_text) >= ECHO_MATCH
             ):
@@ -666,7 +655,7 @@ class Narrator(FrameProcessor):
                 if self.seat.room is None and self.seat.auto:
                     pair = tuple(code for code in (self.seat.lang, self.seat.hears) if code)
                     said = language_code(getattr(frame, "language", None))
-                    spoken = self.hub.forced_lang(self.seat) or (
+                    spoken = (
                         settle_language(said, text, pair) if len(pair) == 2 else None
                     ) or said or script_language(text) or self.seat.lang
                     self.seat.heard = spoken
@@ -703,16 +692,16 @@ class Narrator(FrameProcessor):
                     other = self.hub.partner(self.seat) if self.seat.room is not None else None
                     if other is not None:
                         other.echo_text, other.echo_until = text, self.hub.clock() + ECHO_WINDOW
-                    elif self.seat.room is None and (self.seat.auto or self.seat.alternate):
+                    elif self.seat.room is None:
                         self.seat.echo_text, self.seat.echo_until = text, self.hub.clock() + ECHO_WINDOW  # this speaker plays it
                     self.seat.said.clear()  # it was translated: nothing is waiting
-                    if self.seat.forced and self.seat.forced_until != float("inf"):
-                        self.seat.forced = None  # the card was let go of and its sentence is done: back to hands-free
                     self.seat.last_translation = text
                     logger.info(f"TRANSLATED: {text if self.show_text else str(len(text.split())) + ' words'}")
+                    note = {"voice": self.seat.voice_stats} if self.seat.voice_stats else {}
+                    self.seat.voice_stats = None
                     await self.hub.publish(
                         self.seat,
-                        {"type": "translation", "lang": self.seat.turn_target or self.hub.target(self.seat), "text": text},
+                        {"type": "translation", "lang": self.seat.turn_target or self.hub.target(self.seat), "text": text, **note},
                     )
             elif isinstance(frame, InterruptionFrame):
                 self._parts = []
@@ -1241,7 +1230,7 @@ class HalfDuplex(FrameProcessor):
                 if not self._closed and self._saved:
                     await self._replay(frame)
                     return
-            keeps = self.seat.room is None and (self.seat.auto or self.seat.alternate)  # one device: nothing said is lost
+            keeps = self.seat.room is None and (self.seat.auto or self.seat.alternate)  # one device, old two-language mode: nothing said is lost
             if (
                 (self.seat.room is None or self.seat.same_room)
                 and not self.seat.headphones
@@ -1249,8 +1238,8 @@ class HalfDuplex(FrameProcessor):
             ):
                 # One device (or one room): the microphone would hear the voice that is playing. It is closed; when the
                 # other person talks meanwhile, that speech is kept and translated as soon as the voice has finished.
-                if keeps:
-                    await self._save(frame, now)
+                if keeps or (not KEEP_SPEECH and self.seat.room is None):
+                    await self._save(frame, now)  # (without KEEP_SPEECH nothing is stored: the person is told once that it was not heard)
                 frame = self._silence(frame)
             elif keeps and self._saved:
                 await self._replay(frame)
