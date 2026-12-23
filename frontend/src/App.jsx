@@ -498,7 +498,7 @@ export default function App() {
   const live = conn === "connected";
   useEffect(() => { if (live && new URLSearchParams(window.location.search).get("debug") === "1") setDebugOpen(true); }, [live]);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 23 Dec 2026, update CL (speech to speech connection bug fixed; waiting counted from when you stop)";
+  const PAGE_STAMP = "Page version: 23 Dec 2026, update CM (translating bubble; mic comes back sooner after the voice)";
   useEffect(() => {
     if (!log.length || !pipeline) return undefined;
     const write = () => {
@@ -1243,7 +1243,7 @@ export default function App() {
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
-  }, [log, interim]);
+  }, [log, interim, finishing, phase]);
 
   useEffect(() => {
     const leave = () => { try { clientRef.current?.sendClientMessage("bye", {}); } catch { /* ignore */ } clientRef.current?.disconnect(); };
@@ -1422,7 +1422,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 23 Dec 2026, update CL (speech to speech connection bug fixed; waiting counted from when you stop)</p>
+          <p className="build-stamp">Page version: 23 Dec 2026, update CM (translating bubble; mic comes back sooner after the voice)</p>
     </details>
   );
   const settingsBlock = live ? (
@@ -1530,7 +1530,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={patience}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 23 Dec 2026, update CL (speech to speech connection bug fixed; waiting counted from when you stop)"
+          stamp="Page version: 23 Dec 2026, update CM (translating bubble; mic comes back sooner after the voice)"
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
           saved={savedReports}
@@ -1867,6 +1867,25 @@ export default function App() {
               <button type="button" onClick={() => setDropped((list) => list.filter((x) => x.id !== d.id))} aria-label={t("dismiss")} title={t("dismiss")}>×</button>
             </p>
           ))}
+          {!inRoom && live && finishing && (() => {
+            // One device: the translation is on its way. Like a chat app's "typing" bubble: the person sees that something is happening, into which
+            // language, and why the microphone is resting.
+            const [from, to] = speakingPair(langsRef.current);
+            const glyph = (c) => ({ en: "A", hi: "\u0905", te: "\u0C05" }[c] || (nativeOf(c) || c || "?").slice(0, 1));
+            const talking = phase === "speaking";
+            return (
+              <article className={`turn solo ghost${talking ? " talking" : ""}`} style={colorOf(to)} role="status" aria-live="polite">
+                <p className="ghost-line">
+                  {talking
+                    ? <span className="geq" aria-hidden="true"><i /><i /><i /><i /><i /></span>
+                    : <span className="gmorph" aria-hidden="true"><b>{glyph(from)}</b><b>{glyph(to)}</b></span>}
+                  <span lang={to}>{t(talking ? "ghostSpeaking" : "ghostTranslating", { lang: nativeOf(to) })}</span>
+                  {!talking && <span className="gdots" aria-hidden="true"><i /><i /><i /></span>}
+                </p>
+                <p className="ghost-hint">{t("ghostMic")}</p>
+              </article>
+            );
+          })()}
           {interim && <p className="interim">{interim}</p>}
         </div>
       </section>
@@ -1878,7 +1897,7 @@ export default function App() {
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      {!live && <p className="build-stamp">Page version: 23 Dec 2026, update CL (speech to speech connection bug fixed; waiting counted from when you stop)</p>}
+      {!live && <p className="build-stamp">Page version: 23 Dec 2026, update CM (translating bubble; mic comes back sooner after the voice)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (

@@ -124,6 +124,8 @@ class Segmenter:
 
     QUIET = 1.6  # seconds of nothing, at normal patience
     AFTER_TURN = 0.6  # when the model itself says it has finished
+    CLOSING_QUIET = 0.7  # one device, after the person tapped Stop: they have said they are done, so only the model's own pauses are left to wait out
+    CLOSING_AFTER_TURN = 0.35  # ...and the model has also said it finished
 
     def __init__(self, quiet: float = QUIET):
         self.quiet, self.scale = quiet, 1.0
@@ -137,6 +139,11 @@ class Segmenter:
         self.owner: str | None = None
         self.last: float | None = None
         self.turn_done = False
+        self.closing = False
+
+    def close_soon(self):
+        """The person tapped Stop: nothing more will be said, so the bubble does not wait the long normal time after the model's last sound."""
+        self.closing = True
 
     @property
     def busy(self) -> bool:
@@ -212,7 +219,11 @@ class Segmenter:
     def due(self, now: float, speaking: bool = False) -> Bubble | None:
         if self.last is None or speaking:
             return None
-        if now - self.last < (self.AFTER_TURN if self.turn_done else self.quiet * self.scale):
+        if self.closing:
+            wait = self.CLOSING_AFTER_TURN if self.turn_done else min(self.quiet * self.scale, self.CLOSING_QUIET)
+        else:
+            wait = self.AFTER_TURN if self.turn_done else self.quiet * self.scale
+        if now - self.last < wait:
             return None
         found = {t: (text, lang) for t, text, lang in self._candidates()}
         owner = self.owner
@@ -707,6 +718,7 @@ class DirectInterpreter(FrameProcessor):
             self._speech_stopped()  # the voice detector had not noticed yet
             await self.push_frame(UserStoppedSpeakingFrame())
         self._manual_wait = False
+        self.segmenter.close_soon()
         self._stopped_at = now
         self._release_at = now  # the person said they are done: the voice does not wait any more
         # The stream is NOT cut here: the model is a few seconds behind the speaker, and when its input stops it has been seen to

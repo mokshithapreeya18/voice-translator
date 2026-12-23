@@ -1310,3 +1310,21 @@ def test_the_real_google_session_opener_connects_with_and_without_a_preset_voice
     assert (config.speech_config is not None) == bool(voice)  # a preset voice only when asked for
     assert (config.input_audio_transcription.language_codes is not None) == hint  # the language hint only when asked for
     assert config.translation_config.target_language_code == "hi"
+
+
+def test_after_stop_the_bubble_closes_sooner_than_in_the_normal_case():
+    def closes_at(closing):
+        s = d.Segmenter()
+        s.add_input("hi", "Where is the pharmacy", 0.0, lang="en")
+        s.add_output("hi", "फार्मेसी कहाँ है", 0.1)
+        s.add_audio("hi", 0.2)
+        if closing:
+            s.close_soon()
+        t = 0.2
+        while s.due(t) is None:
+            t = round(t + 0.05, 2)
+            assert t < 5
+        return t
+
+    assert closes_at(False) >= 1.7  # 1.6 s of quiet
+    assert 0.85 <= closes_at(True) <= 1.0  # 0.7 s of quiet
