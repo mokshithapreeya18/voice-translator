@@ -858,3 +858,15 @@ Asked for: one device manual. "Whoever wants to speak taps the mic and speaks, t
 - Settings during a call: only "Copy the conversation" and a closed "Technical details" (engine, latency inspector, delays). Everything
   technical is folded away until opened.
 - Found and fixed: the Settings window was drawn UNDER the two cards on a phone, so text overlapped. It is now above them.
+
+## Update CF: one device is just two mics
+
+Asked for: "In one to one, keep two mics. Tap the mic, speak, tap to stop. Nothing else."
+- The one-device screen while in use: the conversation, two mics (each shows its language and "Tap to speak" / "Speaking... tap when done" /
+  "Translating..." / "Playing..."), and one End button. Removed from this screen: the Listening / Processing / Speaking strip, the "how to"
+  note, the Copy button (it is on the start screen after End), Settings, Network, and the language boxes under the mics (change a language on the
+  start screen). Two devices keep their own controls.
+- "Technical details" (engine, latency inspector, saved reports) now always sits, folded, on the start screen, so the developer reports can be
+  reached without Settings.
+- Speech-to-speech model: gemini-4-live-translate is real (released 2 Dec 2026, a drop-in upgrade of gemini-3.5-live-translate-preview).
+  The setting GEMINI_MODEL in the server's environment file switches back to the older model for comparison.

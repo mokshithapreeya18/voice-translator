@@ -1705,3 +1705,5 @@ html.big-text { font-size: 118%; }
 @media (prefers-reduced-motion: reduce) { .solo-live .talk.armed { animation: none; } }
 .tech > summary { cursor: pointer; }
 .app.is-live .all-settings[open] { z-index: 85; } /* above the cards and the call bar (80), below the alerts (90): the cards were drawn over the settings window */
+.dock .talk strong { display: block; font-size: 1.15rem; margin-top: 2px; }
+.app.is-live.solo-live .callbar { justify-content: center; }

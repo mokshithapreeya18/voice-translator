@@ -496,7 +496,7 @@ export default function App() {
   const live = conn === "connected";
   useEffect(() => { if (live && new URLSearchParams(window.location.search).get("debug") === "1") setDebugOpen(true); }, [live]);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 23 Dec 2026, update CE (simpler screens, one device is manual)";
+  const PAGE_STAMP = "Page version: 23 Dec 2026, update CF (one device: just two mics)";
   useEffect(() => {
     if (!log.length || !pipeline) return undefined;
     const write = () => {
@@ -1372,7 +1372,8 @@ export default function App() {
       {t("sameRoom")}
     </label>
   );
-  const techGroup = (live || med != null) && (
+  const techGroup = (
+
     <details className="tech">
       <summary className="group-label">{t("techDetails")}</summary>
           {live && (
@@ -1412,7 +1413,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 23 Dec 2026, update CE (simpler screens, one device is manual)</p>
+          <p className="build-stamp">Page version: 23 Dec 2026, update CF (one device: just two mics)</p>
     </details>
   );
   const settingsBlock = live ? (
@@ -1520,7 +1521,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={patience}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 23 Dec 2026, update CE (simpler screens, one device is manual)"
+          stamp="Page version: 23 Dec 2026, update CF (one device: just two mics)"
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
           saved={savedReports}
@@ -1677,7 +1678,7 @@ export default function App() {
       {!live && inRoom && !engineLocked && <p className="engine-lock" role="status">{t("engineCreator")}</p>}
       </>
       )}
-      {live && micOn && !hintSeen && (
+      {live && inRoom && micOn && !hintSeen && (
         <div className="auto-hint" role="note">
           <span>{t(inRoom ? "autoHint" : "autoHintSolo")}</span>
           <button type="button" onClick={dismissHint}>{t("hintGotIt")}</button>
@@ -1776,7 +1777,7 @@ export default function App() {
         })()}
         {!inRoom && (
           <>
-          {live && <ol className="phases" aria-live="polite">
+          {live && inRoom && <ol className="phases" aria-live="polite">
             {PHASES.map((p) => (
               <li key={p} className={live && phase === p ? "on" : ""} aria-current={live && phase === p ? "step" : undefined}>
                 <span className="ico" aria-hidden="true">{PHASE_ICON[p]}</span>
@@ -1787,7 +1788,7 @@ export default function App() {
           </>
         )}
 
-        {live && log.length > 0 && (
+        {live && inRoom && log.length > 0 && (
           <button type="button" className="copy-chat" onClick={() => copy("chat", chatText())}>
             {copied === "chat" ? t("copied") : t("copyChat")}
           </button>
@@ -1868,7 +1869,7 @@ export default function App() {
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      {!live && <p className="build-stamp">Page version: 23 Dec 2026, update CE (simpler screens, one device is manual)</p>}
+      {!live && <p className="build-stamp">Page version: 23 Dec 2026, update CF (one device: just two mics)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (
@@ -1929,9 +1930,9 @@ export default function App() {
                         onClick={() => chooseSide(i)}
                       >
                         {MIC}
+                        <strong lang={lang}>{nativeOf(lang)}</strong>
                         <span>{label}</span>
                       </button>
-                      <LangSelect label={i === 0 ? t("iSpeak") : t("theySpeak")} value={lang} onPick={i === 0 ? pickSource : pickTarget} />
                     </div>
                   );
                 })}
@@ -2013,21 +2014,7 @@ export default function App() {
                     </ul>
                   )}
                 </span>
-              ) : (
-              <button className="cb" onClick={openSettings} title={t("tipSettings")} aria-label={t("tipSettings")}>
-                <span className="disc">{ICONS.gear}</span>
-                <span className="cb-label">{t("settings")}</span>
-              </button>
-              )}
-              {!inRoom && (
-              <span className="cb-wrap">
-                <button className="cb cb-net" onClick={() => setSignalTip(true)} title={t(`signal_${quality}`)} aria-label={t(`signal_${quality}`)}>
-                  <span className="disc"><span className={`signal ${quality}`} aria-hidden="true"><i /><i /><i /><i /></span></span>
-                  <span className="cb-label">{t("cbNetwork")}</span>
-                </button>
-                {signalTip && <span className="signal-tip up" role="status">{t(`signal_${quality}`)}</span>}
-              </span>
-              )}
+              ) : null}
               <button className={`cb ${inRoom ? "cb-leave" : "cb-end"}`} onClick={() => (inRoom ? setConfirmLeave(true) : endCall())} title={inRoom ? t("tipLeave") : t("tipStop")} aria-label={inRoom ? t("tipLeave") : t("tipStop")}>
                 {inRoom ? (
                   <>
