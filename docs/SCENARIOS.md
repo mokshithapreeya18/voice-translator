@@ -945,3 +945,6 @@ Google's page for this model (last updated 2026-09-16) lists `input_audio_transc
 **Waits.** See `docs/WAIT_TIMES.md`. One device: the page waits 0.45 s after the tap (was 0.7 s) and the server now waits for words still being recognised, including a second piece of the same breath, instead of relying on a fixed timer.
 
 **CJ also adds `scripts/test_gemini_translate.py`:** a test of Google's live translation on its own (no app code), run on the server with `podman exec translator python scripts/test_gemini_translate.py`. It plays one spoken sentence to each model twice and prints whether Google answered, was "born mute" (wrote the words, returned nothing) or was dead, with timings. It separates "Google" from "our code".
+
+## Update CK: the pause wait is counted from when the voice stopped
+From a real two-device report: the "wait" (1.0 to 1.5 s) started again when the words arrived, after the recogniser's own 0.8 s (Telugu), so the person waited for both. Now the wait is the silence after the voice stopped, and time the recogniser already took counts. The silence the speaker gets before a sentence is closed is unchanged, so the chance of cutting a sentence in two is the same as designed. The learned extra wait also fades by 0.3 s after each clean turn.

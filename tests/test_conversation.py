@@ -1073,7 +1073,7 @@ def test_done_mode_still_sends_if_the_person_forgets_to_tap():
     seat.manual = True
     d = c.Dispatcher(seat, settle=0.0)
     delays = []
-    d._arm = lambda delay: delays.append(delay)
+    d._arm = lambda delay, credit=False: delays.append(delay)
     seat.spoken.append("hello")
     asyncio.run(d.process_frame(UserStoppedSpeakingFrame(), None))
     assert delays == [c.MANUAL_FALLBACK_SECS]
@@ -1273,3 +1273,49 @@ def test_a_normal_translation_passes_through_unchanged_even_when_it_starts_like_
     assert _clean(["Hello, ", "how are you?"])[0] == "Hello, how are you?"
     assert _clean(["Tran"])[0] == "Tran"  # a very short answer that was held is still released at the end
     assert _clean(["Translate into the new office, please."])[0] == "Translate into the new office, please."  # no line break: a real sentence
+
+
+def test_the_wait_after_a_pause_counts_the_time_the_recogniser_was_already_working():
+    """The silence after the voice stopped is what is being waited for. If the words arrive 0.5 s after the stop, that 0.5 s was silence."""
+    import time
+    from pipecat.frames.frames import UserStartedSpeakingFrame, UserStoppedSpeakingFrame
+
+    async def run(words_after):
+        seat = c.Seat(lang="en", hears="hi")
+        d = c.Dispatcher(seat, after_stop=0.2, fallback=5.0, patience=0.0, settle=0.4)  # a finished sentence waits 0.6 s after the stop
+        sent_at = []
+
+        async def cap(f, direction=None):
+            if hasattr(f, "context"):
+                sent_at.append(time.monotonic())
+
+        d.push_frame = cap
+        await d.process_frame(UserStartedSpeakingFrame(), None)
+        await d.process_frame(UserStoppedSpeakingFrame(), None)
+        stop = time.monotonic()
+        await asyncio.sleep(words_after)
+        seat.spoken.append("Where is the pharmacy.")
+        d._on_words()
+        await asyncio.sleep(1.2)
+        return sent_at[0] - stop if sent_at else None
+
+    early = asyncio.run(run(0.0))
+    late = asyncio.run(run(0.45))
+    assert early is not None and late is not None
+    assert 0.5 <= early <= 0.9  # 0.2 + 0.4 after the stop
+    assert late <= 0.75  # not 0.45 + 0.6: the 0.45 s counted
+
+
+def test_the_learned_extra_wait_fades_after_clean_turns():
+    from pipecat.frames.frames import UserStartedSpeakingFrame
+
+    async def run():
+        seat = c.Seat(lang="en", hears="hi")
+        d = c.Dispatcher(seat, settle=0.0)
+        d.push_frame = lambda f, direction=None: asyncio.sleep(0)
+        d.learned = 1.0
+        d._flushed_at = asyncio.get_running_loop().time() - 10.0  # the last sentence was sent long ago and nobody carried on
+        await d.process_frame(UserStartedSpeakingFrame(), None)
+        return d.learned
+
+    assert abs(asyncio.run(run()) - 0.7) < 1e-9

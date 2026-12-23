@@ -18,7 +18,7 @@ This page lists every wait in the app, what it is based on, and which numbers ar
 
 ## Every wait, with its number
 
-Two devices and Cascading (automatic turn end). After the voice stops: voice detector 0.2 s + `AFTER_STOP_SECS` 0.2 s + `FINISHED_WAIT` 0.6 s times the speed setting.
+Two devices and Cascading (automatic turn end). **Every wait below is counted from the moment the voice stopped** (update CK; before, the wait started again when the recogniser returned the words, so the person waited for the recogniser and then for the pause as well: Sarvam returns Telugu words about 0.8 s after the voice, so that cost almost a second for nothing). After the voice stops: voice detector 0.2 s + `AFTER_STOP_SECS` 0.2 s + `FINISHED_WAIT` 0.6 s times the speed setting.
 
 | Setting | Scale | English sentence that ends with a full stop | Hindi / Telugu (+0.45 s x scale) | Sentence that looks unfinished (extra wait, `INCOMPLETE_WAIT` 1.2 s x scale) |
 |---|---|---|---|---|
@@ -27,7 +27,8 @@ Two devices and Cascading (automatic turn end). After the voice stops: voice det
 | Slow | 1.8 | about 1.5 s | about 2.3 s | + 2.2 s |
 
 - A sentence that ends on a word it cannot end on ("and", "because", "is") waits a further 0.6 s x scale. Never more than 6 s in total.
-- If the speaker carries on right after a translation, the app adds up to 3 s to the wait for the rest of that call (`learned`). So a slow speaker is not cut again and again.
+- If the speaker carries on right after a translation, the app adds to the wait (`learned`, up to 3 s, half of it for a finished-looking sentence). So a slow speaker is not cut again and again. Since update CK it also fades by 0.3 s each time a sentence is NOT followed by more within 4 s, so a quick stretch of talk does not slow the rest of the call.
+- Your server shows "extra for non-English 0.2 s" in the report: that is `INDIC_EXTRA_WAIT` in your server env (the code's own default is 0.45 s).
 - Why this shape: about 0.2 s is the floor (humans), 0.5 to 1.3 s is where products land, and the longer values exist for the speakers the research says pause more. **The exact numbers are engineering choices inside that range, not results of a study.** The Developer report records the "why" of every wait, so they can be checked against real calls.
 
 One device (manual: you tap Stop). Nobody has to guess, because you said you were finished.
@@ -41,3 +42,7 @@ Speech-to-speech (Gemini). The model translates while you talk. Its voice is hel
 1. Technical details, Latency inspector, Saved: each sentence shows "Dispatcher wait" and the "why" line.
 2. If many sentences are split in two, raise `FINISHED_WAIT` (server env) or pick "Slow". If people wait too long, lower it.
 3. Only numbers from those reports go into `docs/PERFORMANCE.md`.
+
+## A real report (23 Dec, two devices, Normal speed)
+27 sentences, median 2.26 s, none within the 1.0 s goal. Per sentence: translation 0.1 s and voice 0.2 to 0.35 s, which are small. Recognition: 0.14 to 0.26 s for English (Deepgram), 0.65 to 1.12 s for Telugu (Sarvam Saaras). The wait was 1.0 to 1.5 s and was counted **after** the words arrived, on top of the recognition time. The rise from 1.0 to 1.5 s is the learned extra wait growing during the call.
+After CK the same sentences should take about the wait itself (about 1.0 to 1.25 s from the voice stopping) plus 0.35 s for translation and voice, so roughly 1.4 to 1.6 s, instead of 2 to 3 s. **That is a calculation from the report, not a measurement.** To reach about 1.0 s you need the Fast setting (about 0.6 to 0.8 s of waiting): the price is that a person who pauses for 0.7 s in the middle of a sentence gets two translations. That trade-off is the one in the research above and is not removable by code.

@@ -834,6 +834,7 @@ class Dispatcher(FrameProcessor):
         self.max_hold = max_hold  # longest to wait for words while the voice detector still says "speaking"
         self._timer = None
         self._voiced = False  # the person has spoken since the last sentence was sent
+        self._stopped_loop: float | None = None  # when the voice detector last said "stopped" (loop time); None while talking
         self._pending_words = False  # the voice detector heard the voice (start or stop) and no recognised words have arrived since
         self.scale = 1.0  # the person's own setting: how long to wait after a pause (short 0.7, normal 1, long 1.8)
         self.learned = 0.0  # extra wait learned in this call from a speaker who kept carrying on after a pause
@@ -875,7 +876,7 @@ class Dispatcher(FrameProcessor):
         if not self._speaking and self._finished():
             # The voice detector already heard the end and the recogniser's words end a sentence (Hindi and Telugu
             # words often arrive after the stop): no reason to wait the long "more words may come" time.
-            self._arm(self.finished_wait())
+            self._arm(self.finished_wait(), credit=True)
         else:
             self._arm(self.fallback)  # restart the "no more words" wait for every new piece
 
@@ -923,10 +924,13 @@ class Dispatcher(FrameProcessor):
         wait = self.patience * self.scale + self.learned + (0.6 * self.scale if self._ends_on_connector() else 0.0)
         return min(wait, self.MAX_INCOMPLETE_WAIT)
 
-    def _arm(self, delay: float):
+    def _arm(self, delay: float, credit: bool = False):
+        """`credit`: the wait is the silence after the voice stopped, and the recogniser needs time to return the words (Sarvam about
+        0.8 s). That time has already been silence, so it counts: waiting the full wait again from the moment the words arrive would
+        make the person wait for the recogniser and then again for the pause."""
         if self._timer:
             self._timer.cancel()
-        self._timer = asyncio.get_running_loop().create_task(self._flush_after(delay))
+        self._timer = asyncio.get_running_loop().create_task(self._flush_after(delay, credit))
 
     def _keep_floor(self, secs: float):
         """Two devices: while this sentence is deliberately being held back, the other person must not be able to take
@@ -935,8 +939,10 @@ class Dispatcher(FrameProcessor):
         if floor is not None:
             floor.claim(self.seat, self._now(), secs)
 
-    async def _flush_after(self, delay: float):
+    async def _flush_after(self, delay: float, credit: bool = False):
         try:
+            if credit and not self._speaking and self._stopped_loop is not None:
+                delay = max(0.0, delay - (asyncio.get_running_loop().time() - self._stopped_loop))
             self._keep_floor(delay + 1.0)
             await asyncio.sleep(delay)
             if self.seat.manual:
@@ -1045,6 +1051,7 @@ class Dispatcher(FrameProcessor):
             self._speaking = True
             self._voiced = True
             self._pending_words = True
+            self._stopped_loop = None
             since = asyncio.get_running_loop().time() - self._flushed_at
             if self._flushed_unfinished and since < 4.0:
                 # They carried on right after a translation of a sentence that was not finished: this speaker pauses
@@ -1052,6 +1059,10 @@ class Dispatcher(FrameProcessor):
                 self.learned = min(self.MAX_LEARNED, self.learned + 0.8)
                 self._flushed_unfinished = self._flushed_open = False
                 logger.info(f"The speaker carried on after a pause: waiting {self.learned:.1f} s longer from now on")
+            elif self.learned > 0 and since >= 4.0 and self._flushed_at > 0:
+                # A clean turn: the last sentence was not followed by "and another thing" within a few seconds. Back off a little, so a
+                # speaker who was quick for a while does not keep the extra wait for the rest of the call.
+                self.learned = max(0.0, self.learned - 0.3)
             elif self._flushed_at > 0 and not self._flushed_unfinished and since < 2.0 and self._flushed_open:
                 # Same after a sentence that looked finished (a full stop at the pause), a smaller step: people also
                 # really do start a new sentence a moment after finishing one.
@@ -1064,10 +1075,11 @@ class Dispatcher(FrameProcessor):
                 self._timer.cancel()  # the speaker is talking again: hold the translation back
         elif isinstance(frame, UserStoppedSpeakingFrame):
             self._speaking = False
+            self._stopped_loop = asyncio.get_running_loop().time()
             self._pending_words = self._pending_words or self._voiced
             if floor is not None:
                 floor.settle(self.seat, self._now() + FLOOR_AFTER_STOP)
-            self._arm(MANUAL_FALLBACK_SECS if self.seat.manual else self.finished_wait())
+            self._arm(MANUAL_FALLBACK_SECS if self.seat.manual else self.finished_wait(), credit=not self.seat.manual)
         elif isinstance(frame, (CancelFrame, EndFrame)) and self._timer:
             self._timer.cancel()
         await self.push_frame(frame, direction)

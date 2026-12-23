@@ -498,7 +498,7 @@ export default function App() {
   const live = conn === "connected";
   useEffect(() => { if (live && new URLSearchParams(window.location.search).get("debug") === "1") setDebugOpen(true); }, [live]);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 23 Dec 2026, update CJ (faster Stop; speech to speech back to its first settings, with a safety net)";
+  const PAGE_STAMP = "Page version: 23 Dec 2026, update CK (waiting counted from when you stop; extra wait fades; Google test script)";
   useEffect(() => {
     if (!log.length || !pipeline) return undefined;
     const write = () => {
@@ -1422,7 +1422,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 23 Dec 2026, update CJ (faster Stop; speech to speech back to its first settings, with a safety net)</p>
+          <p className="build-stamp">Page version: 23 Dec 2026, update CK (waiting counted from when you stop; extra wait fades; Google test script)</p>
     </details>
   );
   const settingsBlock = live ? (
@@ -1530,7 +1530,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={patience}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 23 Dec 2026, update CJ (faster Stop; speech to speech back to its first settings, with a safety net)"
+          stamp="Page version: 23 Dec 2026, update CK (waiting counted from when you stop; extra wait fades; Google test script)"
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
           saved={savedReports}
@@ -1878,7 +1878,7 @@ export default function App() {
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      {!live && <p className="build-stamp">Page version: 23 Dec 2026, update CJ (faster Stop; speech to speech back to its first settings, with a safety net)</p>}
+      {!live && <p className="build-stamp">Page version: 23 Dec 2026, update CK (waiting counted from when you stop; extra wait fades; Google test script)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (
