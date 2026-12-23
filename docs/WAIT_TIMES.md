@@ -64,3 +64,62 @@ Result, setting matched to the speaker (wait counted from the last word; a "spli
 - **Fast could go lower** (0.5 instead of 0.7 saved 0.1 to 0.2 s) but then even a normal speaker was split in 2 of 6 English cases, so 0.7 stays.
 - **Not changed:** Sarvam's own 500 ms silence is fixed (it cannot be changed during a call), so for Hindi and Telugu it is the floor in every setting.
 - One device is the same in all three settings: nothing is sent until the Stop tap.
+
+## Where each number comes from (24 Dec 2026, honest version)
+
+**No wait in this app was derived from an experiment on Hindi or Telugu speakers. I searched again for such a study (pause length in Hindi or Telugu conversation) and found none; what exists is about text-to-speech pause prediction.** The research supports the *shape* (a floor near 200 ms, silence alone cannot tell a pause from an end, slower speakers need more); the numbers below are my engineering choices.
+
+| Number | Value | Basis |
+|---|---|---|
+| Voice detector stop | 0.2 s | Pipecat's default and its documented recommendation. |
+| `AFTER_STOP_SECS` | 0.2 s | My choice, set at the human gap of about 200 ms (Stivers et al. 2009; Heldner and Edlund 2010). |
+| `FINISHED_WAIT` | 0.6 s x setting | My choice. Inside the 0.3 to 1.3 s range that voice products use (vendor defaults, not experiments). |
+| `INDIC_EXTRA_WAIT` | 0.45 s in the code, 0.2 s on the live server (23 Dec report) | My choice, from "Sarvam answers about 0.8 s late and punctuates less". Since update CK the lateness is already credited (the wait counts the time the recogniser took), so this extra is now only a safety margin with no study behind it. |
+| `INCOMPLETE_WAIT` | 1.2 s x setting | My choice. |
+| Settings Fast / Normal / Slow | 0.7 / 1.0 / 1.8 | My choice. Slow minimum 1.7 s from the simulation (update DA), whose pause lengths are assumptions. |
+
+What the pause research does say (for English and Swedish conversation, not Hindi or Telugu):
+- Heldner and Edlund 2010: in two map-task corpora a 500 ms silence threshold fell inside 56.0 to 59.6 % of a speaker's own pauses (and after only 47.5 to 51.1 % of between-speaker gaps). A short threshold therefore cuts people off often.
+- A 2026 study of 176 conversations (arXiv 2610.12802): median pause inside a turn 0.55 s.
+- Campione and Veronis 2002 (five languages, about 6000 pauses): pauses over 1000 ms occur only in spontaneous speech.
+- Mean pause inside a sentence: 411 ms (English), 444 ms (Korean) (arXiv 2112.08126).
+- Human interpreters lag 2 to 5 s behind the speaker (ear-voice span; Seeber 2011, in arXiv 2508.07964); that review also says extremely low latency lowers interpreting quality, and that interpreters should start speaking only when a unit of meaning is complete.
+
+What this means: about 1 s of silence after the voice stops protects most pauses inside a sentence; 0.5 s would cut about half of them in task-style talk. The extra for Hindi and Telugu has no research behind it. To lower it, test it: send Developer reports from 10 or more normal Hindi and Telugu sentences, look at "Dispatcher wait" and "why", and lower `INDIC_EXTRA_WAIT` only if none were split.
+
+## Every other time value, and what backs it (24 Dec 2026, update DC)
+
+Labels: **Source** = a document or study I read (listed under it); **Own data** = taken from this app's own code or tests; **My choice** = an engineering decision with no experiment behind it. Nothing here was measured on real Hindi or Telugu callers.
+
+### Changed in update DC (the evidence contradicted the old value)
+| Value | Before | Now | Why |
+|---|---|---|---|
+| Page reconnect after a dropped call (`MAX_RETRIES`, `retryDelayMs`) | 6 tries, 2/4/6/6/6/6 s = about 30 s in total | 10 tries, 1/2/4/8/16/30/30/30/30/30 s = 181 s | **Source:** the usual advice is to start at 0.5 to 1 s, double after each failure and stop doubling at 30 s (websocket.org reconnection guide; AWS backoff article). **Own data:** the server keeps a person's seat for `REJOIN_SECS` = 180 s, so giving up after 30 s threw away 150 s in which coming back was still possible. No random jitter on purpose (only helps with thousands of clients; this server takes at most 3 calls). |
+| Reading time of the page's alerts (`readMs`) | at most 9 s | at most 12 s | **Own data:** the longest Hindi alert (15 words) needs 9.8 s by the same formula and was being cut at 9 s. Guidance for messages that disappear by themselves: at least 4 to 6 s, more for long text, and WCAG 2.2.1 asks that a time limit can be extended; people who read slowly need longer (accessibility articles; not a lab study). |
+
+### Backed by a source
+| Value | Number | Basis |
+|---|---|---|
+| Gemini connection (S2S) | closes by itself around 10 min; idle about 120 s | **Source:** Google Live API docs: a connection lasts about 10 minutes, a GoAway notice comes about 60 s before; audio-only session 15 min without compression. A developer report shows an idle close at about 120 s. The code reopens on the next speech (`_retire`), and `IDLE_CLOSE_SECS` 90 s closes it first. |
+| "Finished? Tap here" nudge | 4 s of quiet | **Source:** phone-menu (VoiceXML) practice: no-input timeout 7 s by default, 3 to 7 s works (Nuance docs; ACIxD guideline). 4 s is inside that range. |
+| `ECHO_TAIL_SECS` | 0.35 s | **Source:** a typical room echo tail is 100 to 300 ms (AEC articles; Q-SYS says 200 ms typical, 400 ms for very echoey rooms). 0.35 s covers normal rooms; a very echoey room or a slow Bluetooth speaker can exceed it, and then the text check `ECHO_MATCH` is the second defence. |
+| Page notice stays 15 s | 15 s | **Source:** accessibility guidance asks for 10 s or more for text messages. |
+| Silent keep-alive frame while a mic is closed | every 0.3 s | **Own data:** the recogniser closes a connection with no audio after about a minute (Sarvam docs), so 0.3 s is far inside it. Chosen small to keep the speech detector fed. |
+| 8 to 10 s "nothing happened" limits (page `processing` falls back after 9 s; slow-link ping 3 s timeout, every 4 s) | 9 s, 3 s, 4 s | **Source (loose):** a person waiting for a computer loses attention at about 10 s (Nielsen's response-time limits, from memory of the classic article, not re-read today). Rest are My choice. |
+
+### My choice (no experiment; kept because they are safe and tested, not because they are proven)
+| Value | Number | Why it is what it is |
+|---|---|---|
+| `END_TURN_PAGE_MS` / `END_TURN_PAGE_SECS` | 0.45 s | Lets the last sound reach the server after the Stop tap. Measured in my local tests, not on real networks. |
+| `END_TURN_WAIT_SECS`, `END_TURN_MORE_SECS`, `END_TURN_SETTLE_SECS` | 3.0 / 2.0 / 0.3 s | Upper limits for waiting for the recogniser after Stop. Sarvam's final text normally comes within about 0.8 s (third-party test), so these only matter on a bad day. |
+| `MANUAL_FALLBACK_SECS` | 20 s | Send what was said if Stop is forgotten. |
+| Forgotten-mic limits | 60 s of silence, 5 min total | Chosen after the forgotten-mic question; no source. Both can be changed with `?recidle=` and `?recmax=` in testing. |
+| `IDLE_END_SECS` / `WAIT_ALONE_SECS` / `MAX_CALL_SECS` | 5 min / 30 min / 4 h | Protect the free servers from forgotten calls. |
+| `REJOIN_SECS` | 180 s | Like a meeting app. The page reconnect now matches it. |
+| `CUT_GAP_SECS`, `LINK_BAD_SECS`, `NOISY_AFTER`, `NOISY_PAUSE` | 2.5 / 4 / 4 / 15 s | Thresholds for a cut connection, a poor link and noise. |
+| Floor, seal and hold timers (`FLOOR_*`, `SEAL_*`, `SPEECH_LINGER`, `PASS_DELAY_SECS`, `HOLD_MAX_*`, `SAVE_MAX_SECS`) | 0.5 to 60 s | Turn-keeping rules of this app. |
+| Direct engine: `HANGOVER_SECS`, `TAIL_*`, `WAIT_MODEL_SECS`, `LEAD_*`, `HOLD_SECS`, `INTERIM_EVERY`, `MIC_GONE_SECS`, `UNANSWERED_SECS`, `PENDING_MAX_SECS`, `CONNECT_TIMEOUT` | 0.15 to 15 s | Tuned against the real browser and a scripted fake Google (update CZ), not against real Google. |
+| Page: tip 6 s, caption 4 s, hint 20 s, accidental tap 1.5 s, finishing timers 7 / 45 / 300 s, voice-ended 1.8 s | | Screen behaviour. |
+| Reading speed in `readMs` | 1.5 s + 2.5 words per second, x1.3 for Hindi and Telugu | 2.5 words per second is slower than common adult reading speed on purpose (a slow-reader margin); the x1.3 for Hindi and Telugu is a guess. |
+
+**Not checked by any source:** the pause behaviour of Hindi and Telugu speakers (see above), and how long real Google S2S takes for a long speech.

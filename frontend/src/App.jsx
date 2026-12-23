@@ -6,12 +6,14 @@ import { SmallWebRTCTransport, WavMediaManager } from "@pipecat-ai/small-webrtc-
 import DebugPanel, { debugReport, debugStats, metricStats, loadSaved, saveReport, deleteSaved, clearSaved } from "./DebugPanel.jsx";
 import { tr } from "./strings.js";
 import { LANGUAGES, colorOf, isLive, nameOf, nativeOf } from "./languages.js";
+import { MAX_RETRIES, retryDelayMs } from "./timing.js";
 const END_TURN_PAGE_MS = 450; // one device: how long after a Stop tap the page says "end of turn" (keep in step with END_TURN_PAGE_SECS in conversation.py)
 
 // Development only (npm run dev, ?media=wav): skips a browser-library download that the sandbox cannot reach.
 // Removed from the production build.
 const TEST_WAV = import.meta.env.DEV && new URLSearchParams(window.location.search).get("media") === "wav";
-const MAX_RETRIES = 6; // automatic reconnect attempts after a dropped call (each waits a little longer, up to 6 s)
+// Development only: ?retryscale=0.05 shortens the waits between reconnect attempts so the "all attempts failed" screen can be tested in seconds.
+const RETRY_SCALE = import.meta.env.DEV ? Number(new URLSearchParams(window.location.search).get("retryscale")) || 1 : 1;
 const BOT_URL = (import.meta.env.VITE_BOT_URL || "http://localhost:7860").replace(/\/$/, "");
 
 // One device: the language being spoken now and the language it is translated into. Two cards, and the person taps
@@ -81,7 +83,7 @@ const inviteLink = (code, from) =>
 // The language of the person's phone or computer, when it is one the app speaks: a Telugu phone starts on Telugu.
 // How long an alert stays: time to notice it (1.5 s) plus time to read it at a slow 2.5 words a second (about 150 words a minute,
 // slower than the average adult), a little longer for Hindi and Telugu. Never shorter than 4 s or longer than 9 s; the x closes it sooner.
-const readMs = (text, lang) => Math.round(Math.min(9000, Math.max(4000, (1500 + (String(text).trim().split(/\s+/).length / 2.5) * 1000) * (lang === "hi" || lang === "te" ? 1.3 : 1))));
+const readMs = (text, lang) => Math.round(Math.min(12000, Math.max(4000, (1500 + (String(text).trim().split(/\s+/).length / 2.5) * 1000) * (lang === "hi" || lang === "te" ? 1.3 : 1))));
 const browserLang = () => {
   try {
     for (const l of navigator.languages?.length ? navigator.languages : [navigator.language]) {
@@ -506,7 +508,7 @@ export default function App() {
   const live = conn === "connected";
   useEffect(() => { if (live && new URLSearchParams(window.location.search).get("debug") === "1") setDebugOpen(true); }, [live]);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 24 Dec 2026, update DA (Slow is equally patient in English; very long speeches kept)";
+  const PAGE_STAMP = "Page version: 24 Dec 2026, update DC (reconnect keeps trying 3 minutes; every wait labelled with its source)";
   useEffect(() => {
     if (!log.length || !pipeline) return undefined;
     const write = () => {
@@ -714,7 +716,7 @@ export default function App() {
             retryTimer.current = setTimeout(() => {
               if (navigator.onLine === false) return; // no network: the "online" event reconnects at once, no attempt is wasted
               connectRef.current?.(true);
-            }, Math.min(6000, 2000 * retries.current));
+            }, Math.round(retryDelayMs(retries.current) * RETRY_SCALE));
             return;
           }
           setRetrying(0);
@@ -900,7 +902,7 @@ export default function App() {
         retryTimer.current = setTimeout(() => {
           if (navigator.onLine === false) return; // no network: the "online" event reconnects at once
           connectRef.current?.(true);
-        }, Math.min(6000, 2000 * retries.current));
+        }, Math.round(retryDelayMs(retries.current) * RETRY_SCALE));
         return;
       }
       endedByUser.current = true; // show the real reason, not "connection lost"
@@ -948,9 +950,10 @@ export default function App() {
   const stopTappedAt = useRef(0); // one device: when the person last tapped Stop (a translation is only "late" counted from then, not from when the words first appeared)
   const voiceStartedAt = useRef(0), voiceStoppedAt = useRef(0); // when the server last heard the person start / stop making sound
   const [tapHint, setTapHint] = useState(false); // one device: the person has gone quiet but the mic is still open
-  const stopRecording = () => {
+  const stopRecording = (nothingToSend = false) => {
     // A mic tapped by accident (nothing heard, tapped off again at once): close it, and do not make the person wait for a translation.
-    const accidental = !interimRef.current && phaseRef.current === "listening" && Date.now() - recStart.current < 1500;
+    // `nothingToSend`: the page itself closes a microphone nobody spoke into for a minute.
+    const accidental = nothingToSend === true || (!interimRef.current && phaseRef.current === "listening" && Date.now() - recStart.current < 1500);
     // The microphone stays open for a moment more, so the last words reach the recogniser; then the turn is ended and the microphone closed.
     setRec(null);
     stopTappedAt.current = Date.now();
@@ -1000,6 +1003,30 @@ export default function App() {
       setTapHint(quiet && Date.now() - voiceStoppedAt.current >= 4000);
     }, 500);
     return () => { clearInterval(id); setTapHint(false); };
+  }, [rec, inRoom]);
+  // One device: a microphone nobody closed. Two limits, so a forgotten tap can never keep it open (and keep sending sound to the listening service,
+  // which is paid by the hour) for ever. (1) Nobody spoke for REC_IDLE_MS: it closes by itself, nothing to translate. (2) It has been open for
+  // REC_MAX_MS: a television or people talking in the room keep it "speaking" for ever, so what was said is sent and it closes. Both are my own
+  // choices, not research: 60 s is three times the 20 s the server waits before it sends a forgotten sentence; 5 minutes is the server's idle limit.
+  // `?recidle=` and `?recmax=` (seconds) change them for testing.
+  const lastActive = useRef(0);
+  useEffect(() => {
+    if (rec === null || inRoom) return undefined;
+    const q = new URLSearchParams(window.location.search);
+    const idleMs = (Number(q.get("recidle")) || 60) * 1000, maxMs = (Number(q.get("recmax")) || 300) * 1000;
+    lastActive.current = Date.now();
+    let seenInterim = interimRef.current;
+    const id = setInterval(() => {
+      const now = Date.now();
+      if (phaseRef.current !== "listening") lastActive.current = now; // a translation is being made or played: that is activity
+      if (interimRef.current !== seenInterim) { seenInterim = interimRef.current; lastActive.current = now; } // words are still being recognised
+      if (voiceStartedAt.current > voiceStoppedAt.current) lastActive.current = now; // the person is speaking right now
+      else lastActive.current = Math.max(lastActive.current, Math.min(voiceStoppedAt.current, now));
+      if (now - recStart.current >= maxMs) { stopRecording(); setNotice(tr(uiLang, "micMaxOff")); alertBeep(); }
+      else if (now - lastActive.current >= idleMs) { stopRecording(true); setNotice(tr(uiLang, "micIdleOff")); }
+    }, 1000);
+    return () => clearInterval(id);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rec, inRoom]);
   // After Stop, the cards wait until the translation has been played. If nothing came back, they are free again quickly.
   useEffect(() => {
@@ -1524,7 +1551,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 24 Dec 2026, update DA (Slow is equally patient in English; very long speeches kept)</p>
+          <p className="build-stamp">Page version: 24 Dec 2026, update DC (reconnect keeps trying 3 minutes; every wait labelled with its source)</p>
     </details>
   );
   const settingsBlock = live ? (
@@ -1632,7 +1659,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={patience}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 24 Dec 2026, update DA (Slow is equally patient in English; very long speeches kept)"
+          stamp="Page version: 24 Dec 2026, update DC (reconnect keeps trying 3 minutes; every wait labelled with its source)"
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
           saved={savedReports}
@@ -2001,7 +2028,7 @@ export default function App() {
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      {!live && <p className="build-stamp">Page version: 24 Dec 2026, update DA (Slow is equally patient in English; very long speeches kept)</p>}
+      {!live && <p className="build-stamp">Page version: 24 Dec 2026, update DC (reconnect keeps trying 3 minutes; every wait labelled with its source)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (

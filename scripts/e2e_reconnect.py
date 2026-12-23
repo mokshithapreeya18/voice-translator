@@ -1,8 +1,8 @@
 """Real-browser test of the reconnect screens (one device). Not part of the server image.
 
 What it does: starts the backend and a Chromium with a fake microphone, opens the page, starts a call, KILLS the backend, and prints what the
-page shows every 2 s (it must say "Reconnecting (try n of 6)", keep Start disabled, show no stale error), then restarts the backend and checks
-that the page is live again by itself. Second run: the backend stays down until all 6 attempts fail; the page must then show one clear error and
+page shows every 2 s (it must say "Reconnecting (try n of 10)", keep Start disabled, show no stale error), then restarts the backend and checks
+that the page is live again by itself. Second run: the backend stays down until all 10 attempts fail (the waits are shortened with ?retryscale=0.05, because the real ones add up to about 3 minutes); the page must then show one clear error and
 Start must work again.
 
 Needs: pip install playwright && playwright install chromium; the frontend running with `cd frontend && npx vite --port 5199`
@@ -14,6 +14,7 @@ import os, subprocess, sys, time
 from playwright.sync_api import sync_playwright
 
 PAGE = os.getenv("PAGE_URL", "http://127.0.0.1:5199/?media=wav")
+PAGE_FAST = PAGE + "&retryscale=0.05"
 ENV = dict(os.environ, GROQ_API_KEY="x", DEEPGRAM_API_KEY="x", SARVAM_API_KEY="x", GEMINI_API_KEY="x")
 ARGS = ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"]
 
@@ -46,7 +47,7 @@ def main():
             ctx = b.new_context(viewport={"width": 420, "height": 860}, permissions=["microphone"])
             pg = ctx.new_page()
             pg.add_init_script("localStorage.langChosen='1'")
-            pg.goto(PAGE); time.sleep(1.5)
+            pg.goto(PAGE_FAST if run == "long outage" else PAGE); time.sleep(1.5)
             pg.locator("button.start").first.click(); time.sleep(5)
             if not state(pg)["live"]:
                 failures.append(f"{run}: the call did not start"); ctx.close(); continue

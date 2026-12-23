@@ -1062,3 +1062,18 @@ Asked: optimise for all speaking speeds, at no extra cost. Nothing that costs cr
 1. **Found:** English in Slow waited 1.28 s after the voice stopped, Hindi and Telugu 2.09 s, so a slow English speaker who paused 1.7 s in the middle of a sentence was sent in two parts (3 of 6 simulated English cases in Normal with a slow speaker, 2 of 6 in Slow). **Fix:** `Dispatcher.SLOW_MIN_FINISHED` = 1.7 s for the Slow setting in every language. English Slow is now 1.90 s from the last word instead of 1.48 s; Hindi and Telugu Slow are unchanged (2.29 s). Test: `test_slow_setting_is_as_patient_in_english_as_in_hindi_and_the_other_settings_are_unchanged`.
 2. **Checked, no change:** Fast (0.7) is the lowest setting that still did not split a normal speaker; Normal is unchanged; a slower recogniser (Sarvam 1.3 s) only changes the wait through the credit rule.
 3. **Speech to speech:** its own waits (`DIRECT_HOLD_SECS` x setting, bubble close) were read, not simulated; the one-device mode ignores the setting.
+
+## DB. A one-device microphone nobody closes (24 Dec 2026)
+
+Asked: what if they never tap Stop? Cases, from the code and a real browser against the real server with a scripted stand-in for Google:
+1. **Spoke, then forgot to tap Stop.** Already handled: after 4 s of quiet the button says "Finished? Tap here to translate"; after 20 s the server sends what was said (`MANUAL_FALLBACK_SECS`). Unchanged.
+2. **Tapped the mic and nobody spoke.** Before: the mic stayed open (and kept streaming sound to the listening service, paid by the hour) until the server's idle limit of 300 s ended the whole session. Now: the page closes the microphone by itself after 60 s without any voice, words or translation, with a note ("The microphone turned off because nobody spoke for a minute. Tap to speak again."). Nothing is sent. Tested with the limit set to 10 s: the mic closed 10.0 s after the tap.
+3. **The mic stays "speaking" for ever** (television, people talking in the room): nothing would ever be sent, and what was heard piled up. Now: after 5 minutes open, the page does what a Stop tap does (everything said so far is translated) and closes the mic, with a note. Tested with the limit set to 15 s: the translation started at 15.0 s and the mic was back at 18.6 s.
+- 60 s and 5 minutes are my own choices, not research (60 s is three times the 20 s send wait; 5 minutes is the server's existing idle limit). `?recidle=` and `?recmax=` (seconds) change them for testing.
+- Not changed: two devices (the floor and the idle end already decide there). Hindi and Telugu texts of the two notes need a native check.
+
+## DC. Every time value checked (24 Dec 2026)
+- About 90 waits and limits were listed and sorted into: backed by a source, own data, or my choice (table in `docs/WAIT_TIMES.md`).
+- Two values were contradicted by the evidence and changed: the page now keeps trying to reconnect for about 3 minutes (1, 2, 4, 8, 16, then 30 s, ten tries), the same time the server keeps the person's seat; alerts may stay up to 12 s so the longest Hindi one is not cut.
+- Everything else is kept and honestly labelled. Nothing costs credit.
+- Tested: the schedule (unit test), and a real browser killing and restoring the backend (short outage comes back by itself; long outage ends with one clear error and a working Start).
