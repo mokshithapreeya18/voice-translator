@@ -1516,3 +1516,40 @@ def test_a_leftover_close_soon_does_not_hurry_the_next_sentence():
         return flag
 
     assert asyncio.run(run()) is False
+
+
+def test_telugu_written_in_kannada_script_is_put_back_into_telugu():
+    from languages import fix_sibling_script
+
+    telugu = "ఫార్మసీ ఎక్కడ ఉంది"
+    kannada = "".join(chr(ord(c) + 0x80) if 0x0C00 <= ord(c) <= 0x0C7F else c for c in telugu)
+    assert kannada != telugu
+    assert fix_sibling_script(kannada, "te") == telugu
+    assert fix_sibling_script(telugu, "te") == telugu  # already right: unchanged
+    assert fix_sibling_script("Where is the pharmacy", "te") == "Where is the pharmacy"  # other scripts are not touched
+    assert fix_sibling_script("फार्मेसी कहाँ है", "te") == "फार्मेसी कहाँ है"
+    assert fix_sibling_script(kannada, "hi") == kannada  # only Telugu/Kannada mix-ups are repaired
+    assert fix_sibling_script(kannada, None) == kannada
+
+
+def test_the_speech_to_speech_transcript_shows_telugu_even_when_the_model_writes_kannada():
+    world = World()
+    telugu = "ఫార్మసీ ఎక్కడ ఉంది"
+    kannada = "".join(chr(ord(c) + 0x80) if 0x0C00 <= ord(c) <= 0x0C7F else c for c in telugu)
+
+    async def run():
+        interp, seat, hub, pushed, *_ = build(world, seat=c.Seat(lang="en", hears="te"))
+        # the connection that translates into English hears the Telugu speaker; the model wrote what it heard in Kannada script
+        await interp._on_event("en", "input", text=kannada, lang="kn", interim=False)
+        return interp.segmenter.live_text(), interp.segmenter.langs.get("en")
+
+    shown, lang = asyncio.run(run())
+    assert shown == telugu
+    assert lang == "te"  # and the language is no longer "unknown"
+
+
+def test_the_language_hint_is_on_by_default():
+    import importlib
+    import bot
+
+    assert bot.GEMINI_HINT is True  # (GEMINI_HINT=0 in the environment turns it off)

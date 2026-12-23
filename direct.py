@@ -50,7 +50,7 @@ from pipecat.frames.frames import (
 from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
 
 import conversation as conv
-from languages import LANGUAGES
+from languages import LANGUAGES, fix_sibling_script
 
 INPUT_RATE = 16000  # what the model wants: 16-bit mono PCM at 16 kHz, sent in chunks of about 100 ms
 OUTPUT_RATE = 24000  # what it returns
@@ -492,8 +492,9 @@ def google_sessions(api_key: str, model: str, voice: str | None = None, hint: bo
     state: dict = {}
 
     def open_session(target: str, source: str | None = None):
-        # The language hint is off unless asked for (GEMINI_HINT=1): Google's page for this model lists `input_audio_transcription` as an
-        # empty setting and does not document `language_codes`, and the first version that worked did not send it.
+        # The language hint (`language_codes`) is on by default (GEMINI_HINT=0 turns it off): Google's own SDK describes it as hints about the languages in the
+        # audio, and without it the model writes Telugu speech in Kannada script. Google's page for this model does not document it, so a refusal at connect
+        # time opens the connection again without it (HintedConnect).
         return HintedConnect(lambda hinted, voiced=False: connect(target, source if hinted else None, voiced), bool(source and hint), state, voiced=bool(voice))
 
     def connect(target: str, source: str | None, voiced: bool = True):
@@ -760,7 +761,12 @@ class DirectInterpreter(FrameProcessor):
             self._sending_until = max(self._sending_until, min(now + TAIL_QUIET_SECS, self._stopped_at + TAIL_MAX_SECS))  # the model is still answering
         if kind == "input":
             self._m.setdefault("first_input", now)
-            seg.add_input(target, data["text"], now, data.get("lang"), data.get("interim", False))
+            spoken = self.source_for(target)
+            text, lang = data["text"], data.get("lang")
+            fixed = fix_sibling_script(text, spoken)
+            if fixed != text:  # the model wrote the speech in the neighbouring language's script (Telugu as Kannada): same letters, the right script
+                text, lang = fixed, spoken
+            seg.add_input(target, text, now, lang, data.get("interim", False))
             if now - self._last_interim >= INTERIM_EVERY:
                 text = seg.live_text()
                 if text:

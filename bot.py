@@ -86,7 +86,7 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-BACKEND_VERSION = "23 Dec 2026, update CU (no cut-off in long sentences, speech to speech frees the mic on time)"
+BACKEND_VERSION = "23 Dec 2026, update CV (speech to speech: Telugu is no longer written as Kannada)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 PATIENCE = {0: 0.7, 1: 1.0, 2: 1.8, 3: 1.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
 CONNECT_TIMEOUT_SECS = int(os.getenv("CONNECT_TIMEOUT_SECS", "60"))
@@ -107,9 +107,10 @@ GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-live-translate-preview")  #
 # By default the model copies each speaker's own voice ("instant voice replication"), as it did when speech to speech first worked. A preset voice
 # (GEMINI_VOICE=Kore) gives one steady voice instead; if the service refuses the voice name, the connection is opened again without it (see HintedConnect).
 GEMINI_VOICE = {"": None, "clone": None}.get((os.getenv("GEMINI_VOICE") or "").strip().lower(), (os.getenv("GEMINI_VOICE") or "").strip())
-# Tells the model which language the speaker uses, for its written transcript. Google does not document this setting for the live translate model and the
-# first version that worked did not send it, so it is off unless GEMINI_HINT=1.
-GEMINI_HINT = os.getenv("GEMINI_HINT", "0") == "1"
+# Tells the model which language the speaker uses (`language_codes`, "BCP-47 hints about the languages present in the audio" in Google's own SDK). Without it the
+# model guesses the language itself and Google's page for this model says it struggles with closely related languages: Telugu speech came out written in Kannada
+# script. On by default; if the service ever refuses the setting the connection is opened again without it (see HintedConnect). GEMINI_HINT=0 turns it off.
+GEMINI_HINT = os.getenv("GEMINI_HINT", "1") != "0"
 LOG_TRANSCRIPTS = os.getenv("LOG_TRANSCRIPTS", "0") == "1"  # spoken text can be personal, so it stays out of the logs unless you set 1 while testing
 LATENCY_LOG = Path("latency_log.csv")
 ACTIVE_SESSIONS = 0

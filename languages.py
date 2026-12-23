@@ -108,3 +108,22 @@ def script_of(text: str) -> str | None:
 def candidates(script: str | None) -> list[str]:
     """The offered languages written in that script, in the order of the list."""
     return [code for code, info in LANGUAGES.items() if info["script"] == script]
+
+
+# Telugu and Kannada are written in scripts laid out the same way in Unicode (each letter sits exactly 0x80 after the same letter of the other). A speech
+# recogniser that mistakes one language for the other writes the right sounds in the wrong script, so the letters can be moved back one for one.
+_TELUGU = (0x0C00, 0x0C7F)
+_KANNADA = (0x0C80, 0x0CFF)
+
+
+def fix_sibling_script(text: str, expected: str | None) -> str:
+    """When `expected` is Telugu and the text came out in Kannada script (or the other way round), the same text in the expected script. Anything else is unchanged."""
+    if not text or expected not in LANGUAGES:
+        return text
+    want = LANGUAGES[expected]["script"]
+    have = script_of(text)
+    if have == want or {have, want} != {"telugu", "kannada"}:
+        return text
+    shift = _TELUGU[0] - _KANNADA[0] if want == "telugu" else _KANNADA[0] - _TELUGU[0]
+    low, high = (_KANNADA if have == "kannada" else _TELUGU)
+    return "".join(chr(ord(ch) + shift) if low <= ord(ch) <= high else ch for ch in text)
