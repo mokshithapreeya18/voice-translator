@@ -212,6 +212,9 @@ export default function App() {
   const [patience, setPatience] = useState(() => {
     try { const v = localStorage.getItem("patience"); return v === "0" ? 0 : v === "2" ? 2 : 1; } catch { return 1; }
   }); // how long to wait when the speaker pauses: 0 short, 1 normal, 2 long. People speak at very different speeds.
+  const [talk, setTalk] = useState(() => {
+    try { return localStorage.getItem("talk") === "manual" ? "manual" : "auto"; } catch { return "auto"; }
+  }); // "auto": hands-free, it sends when you pause. "manual": tap to talk, tap again to send. Send now works in both.
   const [engine, setEngine] = useState(() => {
     if (import.meta.env.DEV && new URLSearchParams(window.location.search).get("engine") === "direct") return "direct"; // development preview only
     return "standard"; // never remembered: every visit starts with Cascading, and speech-to-speech only runs if it is tapped this time
@@ -474,7 +477,7 @@ export default function App() {
   endedInfoRef.current = { code: modeRef.current === "room" ? roomRef.current : "", mode: modeRef.current, who: modeRef.current === "room" ? peerName : "", partner: !!roomState?.partner };
   const peerWho = peerName || t("otherPerson");
   const myWho = myName.trim() ? t("youNamed", { name: myName.trim() }) : t("you");
-  langsRef.current = { source, target, side, sameRoom, patience };
+  langsRef.current = { source, target, side, sameRoom, patience, talk };
   modeRef.current = mode;
   engineRef.current = engine;
 
@@ -550,10 +553,10 @@ export default function App() {
   const settings = (withRoom) => {
     const l = langsRef.current;
     if (modeRef.current === "room") {
-      return { source: l.source, patience: l.patience, headphones: false, same_room: l.sameRoom, name: myNameRef.current.trim(), client_id: TAB_ID, since: lastN.current, ...(freshRef.current ? { fresh: true } : {}), ...(withRoom ? { room: roomRef.current, create: createRef.current, ...(engineFailed.current ? { engine_failed: true } : {}) } : {}) };
+      return { source: l.source, patience: l.patience, talk: l.talk, headphones: false, same_room: l.sameRoom, name: myNameRef.current.trim(), client_id: TAB_ID, since: lastN.current, ...(freshRef.current ? { fresh: true } : {}), ...(withRoom ? { room: roomRef.current, create: createRef.current, ...(engineFailed.current ? { engine_failed: true } : {}) } : {}) };
     }
     const [from, to] = speakingPair(l);
-    return { source: from, target: to, patience: l.patience, auto: false, headphones: false };
+    return { source: from, target: to, patience: l.patience, talk: l.talk, auto: false, headphones: false };
   };
 
   // Plays the translated voice. Browsers may refuse to start sound on their own; then the person gets a button,
@@ -894,8 +897,29 @@ export default function App() {
 
   const micOnRef = useRef(true);
   micOnRef.current = micOn;
+  useEffect(() => {
+    // Tap to talk: a new call starts with the microphone closed until the first tap.
+    if (!live || talkRef.current !== "manual") return undefined;
+    const id = setTimeout(() => { try { clientRef.current?.enableMic(false); } catch { /* not connected */ } setMicOn(false); }, 400);
+    return () => clearTimeout(id);
+  }, [live]);
 
+  // "Send now" / Done: the person has finished, translate right away (the server ends the turn; it works for both engines).
+  const talkRef = useRef(talk);
+  talkRef.current = talk;
+  const sendNow = () => { try { clientRef.current?.sendClientMessage("end-turn", {}); } catch { /* not connected */ } };
+  const muteTimerManual = useRef(null);
+  const doneThenMute = () => {
+    sendNow();
+    clearTimeout(muteTimerManual.current);
+    muteTimerManual.current = setTimeout(() => { // a moment later, so the last words are not cut off
+      try { clientRef.current?.enableMic(false); } catch { /* not connected */ }
+      setMicOn(false);
+    }, 500);
+  };
   const toggleMic = () => {
+    if (talkRef.current === "manual" && micOnRef.current) { doneThenMute(); return; } // tap to talk, tap again = send
+    clearTimeout(muteTimerManual.current);
     const next = !micOn;
     clientRef.current?.enableMic(next);
     setMicOn(next);
@@ -1044,7 +1068,7 @@ export default function App() {
           const limit = Math.max(0.012, noise * 3.5); // phones are quieter than laptops, so no fixed high limit
           if (rms < limit) noise = noise * 0.95 + rms * 0.05; // learns the room's quiet level
           loud = rms > limit ? loud + 100 : Math.max(0, loud - 30);
-          if (loud >= 300) { // speech (words with small gaps), not a cough or a door
+          if (loud >= 300 && talkRef.current !== "manual") { // speech (words with small gaps), not a cough or a door
             mutedHintAt.current = Date.now() + 12000; // not again for 12 seconds
             setMutedSpeech(true);
             setTimeout(() => setRearm((n) => n + 1), 12500);
@@ -1121,6 +1145,19 @@ export default function App() {
     langsRef.current = { ...langsRef.current, patience: level };
     setPatience(level);
     try { localStorage.setItem("patience", String(level)); } catch { /* private mode: it just is not remembered */ }
+    send();
+  };
+  const chooseTalk = (value) => {
+    langsRef.current = { ...langsRef.current, talk: value };
+    talkRef.current = value;
+    setTalk(value);
+    try { localStorage.setItem("talk", value); } catch { /* private mode */ }
+    if (live) {
+      clearTimeout(muteTimerManual.current);
+      // manual: the microphone waits for a tap. automatic: it listens again by itself.
+      try { clientRef.current?.enableMic(value === "auto"); } catch { /* not connected */ }
+      setMicOn(value === "auto");
+    }
     send();
   };
   const chooseEngine = (value) => {
@@ -1301,6 +1338,18 @@ export default function App() {
       </select>
     </label>
   );
+  const talkGroup = (
+    <div className="opt talk-mode" role="radiogroup" aria-label={t("talkLabel")}>
+      <span>{t("talkLabel")}</span>
+      <div className="talk-seg">
+        {["auto", "manual"].map((value) => (
+          <button key={value} type="button" role="radio" aria-checked={talk === value} className={talk === value ? "on" : ""} title={t(value === "auto" ? "talkAutoTip" : "talkManualTip")} onClick={() => chooseTalk(value)}>
+            {t(value === "auto" ? "talkAuto" : "talkManual")}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
   const sameRoomOption = inRoom && (
     <label className="check">
       <input type="checkbox" checked={sameRoom} onChange={(e) => toggleSameRoom(e.target.checked)} />
@@ -1347,7 +1396,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 23 Dec 2026, update BR (voice: Sarvam, then Piper; Speechify off)</p>
+          <p className="build-stamp">Page version: 23 Dec 2026, update BU (automatic or tap to talk, Send now)</p>
     </div>
   );
   const settingsBlock = live ? (
@@ -1358,6 +1407,7 @@ export default function App() {
           {copied === "chat" ? t("copied") : t("copyChat")}
         </button>
       )}
+      {talkGroup}
       {!inRoom && patienceGroup}
       {!inRoom && sameRoomOption}
       {techGroup}
@@ -1456,7 +1506,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={patience}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 23 Dec 2026, update BR (voice: Sarvam, then Piper; Speechify off)"
+          stamp="Page version: 23 Dec 2026, update BU (automatic or tap to talk, Send now)"
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
         />
@@ -1585,16 +1635,24 @@ export default function App() {
       )}
       <p className="mode-note">{inRoom ? t("roomNote") : directOn ? t("directSoloNote") : live && log.length === 0 ? t("tapFirst") : t("soloNote")}</p>
 
-      <div className="opts">
-        <label className="opt">
-          <span>{t("engineLabel")}</span>
-          <select value={engine} onChange={(e) => chooseEngine(e.target.value)} disabled={live || busy || engineLocked} aria-label={t("engineLabel")} title={t("engineLabel")}>
-            <option value="standard">{t("engineStandard")}</option>
-            <option value="direct">{t("engineDirect")}</option>
-          </select>
-        </label>
-        {patienceGroup}
+      <div className="engine-pick" role="radiogroup" aria-label={t("engineLabel")}>
+        {["standard", "direct"].map((value) => (
+          <button
+            key={value}
+            type="button"
+            role="radio"
+            aria-checked={engine === value}
+            className={`engine-card ${engine === value ? "on" : ""}`}
+            data-engine={value}
+            onClick={() => chooseEngine(value)}
+            disabled={live || busy || engineLocked}
+          >
+            <strong>{t(value === "direct" ? "engineDirect" : "engineStandard")}</strong>
+            <span>{t(value === "direct" ? "pipeDirect" : "pipeStandard")}</span>
+          </button>
+        ))}
       </div>
+      <div className="opts">{talkGroup}{patienceGroup}</div>
       {engineLocked && (
         <p className="engine-lock" role="status">{t("engineLocked", { engine: engine === "direct" ? t("engineDirect") : t("engineStandard") })}</p>
       )}
@@ -1797,7 +1855,7 @@ export default function App() {
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      {!live && <p className="build-stamp">Page version: 23 Dec 2026, update BR (voice: Sarvam, then Piper; Speechify off)</p>}
+      {!live && <p className="build-stamp">Page version: 23 Dec 2026, update BU (automatic or tap to talk, Send now)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (
@@ -1845,21 +1903,24 @@ export default function App() {
                   <div className="talk-col" key={i} data-lang={lang} style={colorOf(lang)}>
                     <button
                       type="button"
-                      className={`talk ${side === i && !micOn ? "paused" : ""}`}
+                      className={`talk ${side === i && !micOn ? (talk === "manual" ? "armed" : "paused") : ""}`}
                       style={colorOf(lang)}
                       aria-pressed={side === i}
-                      aria-label={`${nativeOf(lang)}: ${side === i ? (micOn ? turnLabel : t("pausedTap")) : t("tapToSpeak")}`}
-                      title={side === i ? t("tipPause") : undefined}
+                      aria-label={`${nativeOf(lang)}: ${side === i ? (micOn ? (talk === "manual" ? t("tapDone") : turnLabel) : t(talk === "manual" ? "tapToSpeak" : "pausedTap")) : t("tapToSpeak")}`}
+                      title={side === i ? t(talk === "manual" ? "talkManualTip" : "tipPause") : undefined}
                       disabled={busy}
                       onClick={() => chooseSide(i)}
                     >
                       {MIC}
-                      <span>{side === i ? (micOn ? turnLabel : t("pausedTap")) : t("tapToSpeak")}</span>
+                      <span>{side === i ? (micOn ? (talk === "manual" ? t("tapDone") : turnLabel) : t(talk === "manual" ? "tapToSpeak" : "pausedTap")) : t("tapToSpeak")}</span>
                     </button>
                     <LangSelect label={i === 0 ? t("iSpeak") : t("theySpeak")} value={lang} onPick={i === 0 ? pickSource : pickTarget} />
                   </div>
                 ))}
               </div>
+            )}
+            {talk === "auto" && micOn && !holding && (
+              <button type="button" className="send-now" onClick={sendNow} title={t("sendNowTip")}>{t("sendNow")}</button>
             )}
             <nav className="callbar" aria-label={t("callControls")}>
               {(inRoom || directOn) && (
@@ -1872,11 +1933,11 @@ export default function App() {
                 onPointerLeave={pttEnd}
                 onContextMenu={(e) => e.preventDefault()}
                 aria-pressed={!micOn}
-                aria-label={micOn ? t("tipMute") : t("tipUnmute")}
-                title={micOn ? t("tipMute") : t("tipUnmute")}
+                aria-label={talk === "manual" ? t("talkManualTip") : micOn ? t("tipMute") : t("tipUnmute")}
+                title={talk === "manual" ? t("talkManualTip") : micOn ? t("tipMute") : t("tipUnmute")}
               >
                 <span className="disc">{micOn ? ICONS.mic : ICONS.micOff}</span>
-                <span className="cb-label">{holding ? t("cbTalking") : micOn ? t("cbMute") : t("cbUnmute")}</span>
+                <span className="cb-label">{holding ? t("cbTalking") : talk === "manual" ? (micOn ? t("cbDone") : t("cbTalk")) : micOn ? t("cbMute") : t("cbUnmute")}</span>
               </button>
               )}
               {inRoom && (

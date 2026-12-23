@@ -139,7 +139,12 @@ class FakeSession:
     def __init__(self):
         self.q, self.sent, self.closed = asyncio.Queue(), [], False
 
-    async def send_realtime_input(self, audio=None):
+    async def send_realtime_input(self, audio=None, audio_stream_end=False):
+        if audio_stream_end:
+            if getattr(self, "refuse_end", False):
+                raise ValueError("audio_stream_end is not supported")
+            self.ends = getattr(self, "ends", 0) + 1
+            return
         self.sent.append(audio.data)
 
     async def receive(self):
@@ -794,3 +799,66 @@ def test_direct_parts_only_use_marks_that_were_seen():
     assert parts == {"hears_first_words": 1.0, "first_sound": 3.5, "you_talked": 2.0, "after_you_stopped": 1.5}
     d._m = {}
     assert d._direct_parts(10.0, 11.0) == {"first_sound": 1.0}
+
+
+def test_segmenter_finish_now_closes_the_bubble_sooner_than_the_long_pause():
+    s = d.Segmenter(quiet=1.6)
+    s.add_input("hi", "Where is the pharmacy", 0.0, lang="en")
+    s.add_output("hi", "फार्मेसी कहाँ है", 0.2)
+    assert s.due(1.0) is None  # the normal pause has not passed
+    s.finish_now()
+    assert s.due(0.5) is None  # still a moment after the last words from the model
+    bubble = s.due(0.2 + d.Segmenter.AFTER_TURN)
+    assert bubble is not None and bubble.translation == "फार्मेसी कहाँ है"
+
+
+def test_send_now_tells_the_model_the_person_has_finished_and_stops_sending_audio():
+    world = World()
+
+    async def run():
+        interp, seat, hub, pushed, *_ = build(world)
+        interp.segmenter.quiet = 5.0  # without Send now the bubble would wait this long
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)
+        for _ in range(3):
+            await interp.process_frame(pcm(100), None)
+        hi = world.current("hi")
+        hi.say(input_transcription=heard("Where is the pharmacy", "en"))
+        hi.say(model_turn=voice())
+        hi.say(output_transcription=heard("फार्मेसी कहाँ है"))
+        await settle(0.1)
+        await interp.end_turn()  # the person pressed Send now while still "speaking"
+        sent_before = world.sent("hi")
+        await interp.process_frame(pcm(100), None)  # sound after Send now is not sent on
+        await settle(1.6)
+        await interp.stop()
+        return pushed, world, sent_before
+
+    pushed, world, sent_before = asyncio.run(run())
+    assert getattr(world.current("hi"), "ends", 0) == 1 and getattr(world.current("en"), "ends", 0) == 1
+    assert world.sent("hi") <= sent_before + 3200  # at most the short tail
+    assert [f.text for f in pushed if isinstance(f, LLMTextFrame)] == ["फार्मेसी कहाँ है"]  # translated long before the 5 s pause
+
+
+def test_a_model_that_refuses_end_of_speech_is_not_asked_again_and_the_call_goes_on():
+    world = World()
+
+    async def run():
+        interp, seat, hub, pushed, *_ = build(world)
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        for link in interp.links.values():
+            world.current(link.target).refuse_end = True
+        await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)
+        await interp.process_frame(pcm(100), None)
+        await interp.end_turn()
+        await interp.end_turn()  # the second time it is not even tried
+        flags = {t: l._no_stream_end for t, l in interp.links.items()}
+        await interp.stop()
+        return flags
+
+    flags = asyncio.run(run())
+    assert all(flags.values())

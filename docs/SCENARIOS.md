@@ -736,3 +736,26 @@ Not measured yet: the new numbers with these changes.
 - Now: default `TTS_ORDER=sarvam,piper`. If Sarvam fails (no key, credit used up, error) Piper takes over, free and unlimited, but plainer. Speechify code is kept and returns only if `speechify` is added to `TTS_ORDER`; its keys and voice ids in the server file are then ignored.
 - Cost to know: Sarvam voice is paid per character (Bulbul v3: INR 3 per 1,000 characters, Sarvam pricing page, 23 Dec 2026), drawn from the same INR 100 credit as listening and translation.
 - Not measured yet: how Sarvam's voice and Piper sound in Telugu, Hindi and English on this app, and how fast each starts. The real report after this update will show it.
+
+## Update BS (23 Dec 2026): the Developer report now shows the text on screen
+- Why: Hindi (and Telugu) text looked messy on screen, and the report had only numbers, so the cause could not be told from the report. Nothing in the code that sends or draws the text splits words: the server sends each translated sentence whole, and the page loads Noto Sans Devanagari / Telugu.
+- Now: the report ends with "TEXT ON SCREEN": the last 8 sentences (heard and translated words) with a count of the scripts used (Devanagari, Telugu, Latin, digits, one-letter words, replacement mark, invisible characters). Broken letters, English letters inside Hindi, or split words show up in those counts.
+- Also: font weight 700 is now requested for the Hindi and Telugu fonts (the page used weight 700 but only 400, 600 and 800 were loaded).
+- Speed tuning needs no upload: FINISHED_WAIT, AFTER_STOP_SECS, INDIC_EXTRA_WAIT, PAUSE_SECS and SARVAM_SILENCE_MS are settings in the server file (see .env.example).
+
+## Update BT (23 Dec 2026): engine cards and true privacy text
+- Audit of speech-to-speech (`direct.py`): it already uses the newest model, covers one device (two connections, nothing to tap) and two devices (one connection), closes idle connections, replaces a connection on GoAway, drops to Cascading by itself when the key, region or free allowance fails, keeps the echo protection and shows the same transcript and Developer report as Cascading. What was out of date was on the page.
+- Fixed: the privacy line for Cascading still named Groq and Cartesia. It now names Sarvam and Deepgram for listening, Sarvam for translation and voice, and the server's own voice as the backup (English, Hindi and Telugu; Hindi and Telugu wording needs a native-speaker check).
+- Fixed: the README still described Speechify as the first voice and a 0.7 s pause.
+- New: the engine is chosen with two large cards (Cascading, Speech-to-speech), each with a one-line path, instead of a small dropdown.
+- Not measured: how fast and how good speech-to-speech is from India. Run one device and two devices on the Speech-to-speech engine and read the Developer report.
+
+## Update BU (23 Dec 2026): Automatic or Tap to talk, and Send now (both engines, one or two devices)
+- Why: the app only worked hands-free. Some people (slow speakers, noisy rooms, a pause in the middle of a thought) want to decide themselves when a sentence is finished, and speech-to-speech ignored the "end of turn" signal completely.
+- New setting "Talking": **Automatic** (default; it sends when you pause, as before) or **Tap to talk** (the microphone is closed until you tap; tap again to send; nothing is sent on a timer). It is remembered on this device and can be changed during a call. It is in the pre-call options, in Settings during a one-device call, and in the Speed menu in a two-device call.
+- New button **Send now** (Automatic only): shown while the microphone is open. It translates what you have said right now without waiting for the pause. In Tap to talk, the microphone button itself is the "Done" button (its label changes to Talk / Done). Holding the mic button or Space (push to talk) still works.
+- Speech-to-speech: "Send now" / Done now stops sending sound after a 0.3 s tail, tells the model the speech has ended (`audio_stream_end`) and closes the bubble as soon as the translation has come back. If the model ever refuses that signal, it is not asked again on that call and the normal pause decides (tested).
+- Cascading: "Send now" / Done ends the turn on the server at once. In Tap to talk the 20 s safety net stays (if someone forgets to tap Done, the sentence is still sent).
+- Defaults and waits are unchanged: nothing is cut off, interruptions stay off.
+- Also fixed: in the one-device screen the card that was waiting (paused) had dark text on a dark background; it is now readable.
+- Not yet measured with real people: how much time Send now saves in each engine (it should save roughly the pause, 0.8 to 1.6 s, but only a real report can show it). Hindi and Telugu wording of the new labels needs a native-speaker check.

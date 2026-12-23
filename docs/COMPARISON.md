@@ -107,3 +107,11 @@ Facts that were found:
 
 ## Voice backup decision (23 Dec 2026)
 Speechify removed from the default chain (US East only). Chain is Sarvam voice, then Piper. Independent listening test (Josh Talks, 44,000+ blind votes, 11 languages) compared Bulbul v3 with ElevenLabs and Cartesia only; Speechify and Piper were not in it, so their quality here rests on listening in this app.
+
+## Speech-to-speech options checked (23 Dec 2026)
+| Option | Hindi / Telugu | Free? | Verdict |
+|---|---|---|---|
+| Google Gemini 4 Live Translate (`gemini-4-live-translate`), used now | both listed in Google's language table (70+ languages) | Free tier: free of charge, but Google may use the audio to improve its products; paid tier about USD 0.0053 / min in plus 0.0315 / min out | Keep. Only free option found |
+| OpenAI `gpt-realtime-translate` | OpenAI quotes a customer (BolnaAI) testing Hindi, Tamil and Telugu; the list of its 13 output languages was not found | No free tier found: USD 0.034 per minute | Not free, not used |
+| Azure Speech translation / Live Interpreter | Hindi and Telugu not confirmed for speech output | Paid (about USD 1 per audio hour in plus output) | Not free, not used |
+Server location of Google's model for users in India was not found; the first-sound time must be measured with the Developer report. Google documents 60-minute sessions with a GoAway notice and a 120 s inactivity close; `direct.py` already handles both (idle connections are closed and reopened, and a GoAway replaces the connection before the next audio).

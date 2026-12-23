@@ -119,7 +119,20 @@ export function debugHints(st, pipeline, speed) {
   return out;
 }
 
-export function debugReport({ stats, metrics, pipeline, ping, quality, mode, speed, langs, stamp }) {
+// Which scripts a piece of text is written in. Shows at a glance whether Hindi or Telugu text really arrived in its own
+// script, mixed with Latin letters, or broken (stray spaces inside words, the replacement mark, invisible characters).
+export function scriptMix(text) {
+  const t = String(text || "");
+  const count = (re) => (t.match(re) || []).length;
+  const parts = [
+    ["Devanagari", count(/\p{Script=Devanagari}/gu)], ["Telugu", count(/\p{Script=Telugu}/gu)], ["Latin", count(/\p{Script=Latin}/gu)],
+    ["digits", count(/\p{Nd}/gu)], ["replacement-mark", count(/\uFFFD/g)], ["invisible", count(/[\u200B\u2060\uFEFF]/g)],
+    ["one-letter-words", t.split(/\s+/).filter((w) => [...w].length === 1 && /\p{L}/u.test(w)).length],
+  ].filter(([, n]) => n > 0);
+  return parts.length ? parts.map(([k, n]) => `${k} ${n}`).join(", ") : "empty";
+}
+
+export function debugReport({ stats, metrics, pipeline, ping, quality, mode, speed, langs, stamp, log }) {
   const L = [];
   const direct = pipeline?.engine === "direct";
   L.push("DEVELOPER REPORT");
@@ -155,6 +168,17 @@ export function debugReport({ stats, metrics, pipeline, ping, quality, mode, spe
     L.push("");
     L.push("PIPECAT'S OWN TIMINGS (per service)");
     metrics.forEach((m) => L.push(`${short(m.service)}${m.model ? " (" + m.model + ")" : ""} ${m.kind}: last ${fmt(m.last, 3)} | avg ${fmt(m.avg, 3)} | max ${fmt(m.max, 3)} | n ${m.n}`));
+  }
+  L.push("");
+  const shown = (log || []).slice(-8);
+  if (shown.length) {
+    L.push("");
+    L.push("TEXT ON SCREEN (last sentences; shows the words and which scripts they are written in)");
+    shown.forEach((x, i) => {
+      L.push(`#${i + 1} ${x.from || "?"} to ${x.to || "?"}`);
+      L.push(`  heard: ${x.original || ""}   [${scriptMix(x.original)}]`);
+      L.push(`  translated: ${x.translated || ""}   [${scriptMix(x.translated)}]`);
+    });
   }
   L.push("");
   L.push("FINDINGS");
@@ -250,7 +274,7 @@ export default function DebugPanel({ onClose, log, pipeline, svc, ping, quality,
   const otherLang = langs?.from && langs.from !== "en";
   const floor = waits ? waits.pause + waits.after_stop + waits.finished * (SPEED_SCALE[speed] ?? 1) + (otherLang ? waits.extra_other_languages * (SPEED_SCALE[speed] ?? 1) : 0) : null;
   const hints = debugHints(st, pipeline, speed);
-  const report = debugReport({ stats: st, metrics, pipeline, ping, quality, mode, speed, langs, stamp });
+  const report = debugReport({ stats: st, metrics, pipeline, ping, quality, mode, speed, langs, stamp, log });
 
   const list = direct ? st.direct : st.withParts;
   const sel = list.length ? (pick != null && list[pick] ? pick : list.length - 1) : -1;

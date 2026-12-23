@@ -165,6 +165,12 @@ class Segmenter:
         if self.last is not None and target == self.owner:
             self.turn_done = True
 
+    def finish_now(self):
+        """The person said "that is all" (Send now / tapped Done): the bubble closes as soon as the model goes quiet,
+        instead of after the longer pause that normally decides it."""
+        if self.last is not None:
+            self.turn_done = True
+
     def _heard_text(self, target: str) -> str:
         parts = list(self.finals.get(target, []))
         if self.interim.get(target):
@@ -237,6 +243,7 @@ class GeminiLink:
         self._sending = asyncio.Lock()
         self._gen = 0  # every opening is a new generation: news from an old connection must not touch a new one
         self._retire = False  # the model announced it will close this connection: replace it before the next audio
+        self._no_stream_end = False  # the model did not accept "end of speech": stop sending it
 
     async def feed(self, pcm: bytes):
         self.last_used = self._clock()
@@ -266,6 +273,21 @@ class GeminiLink:
                 )
             except Exception as e:  # the connection dropped
                 await self._lost(e, self._gen)
+
+    async def end_audio(self):
+        """Tells the model the person has stopped (so it finishes the translation now), after sending the last part of
+        a chunk. If the model refuses this, it is not tried again on this call: the pause then ends the turn as usual."""
+        rest, self._buffer = bytes(self._buffer), bytearray()
+        if rest:
+            await self._send(rest)
+        if self.state != "open" or self._no_stream_end:
+            return
+        async with self._sending:
+            try:
+                await self._session.send_realtime_input(audio_stream_end=True)
+            except Exception as e:
+                self._no_stream_end = True
+                logger.warning(f"DIRECT [{self.target}]: 'end of speech' was not accepted ({type(e).__name__}: {e}); the pause decides instead")
 
     def start(self):
         if self.state in ("connecting", "open"):
@@ -525,6 +547,18 @@ class DirectInterpreter(FrameProcessor):
         floor = self.hub.floor(seat)
         if floor is not None:
             floor.settle(seat, now + conv.FLOOR_AFTER_STOP)
+
+    async def end_turn(self):
+        """"Send now" / tapped Done: the person has finished, so nothing more is sent, the model is told so, and the
+        bubble closes as soon as the translation has come back."""
+        now = self._clock()
+        if self._speaking:
+            self._speech_stopped()  # the voice detector had not noticed yet
+        self._sending_until = min(self._sending_until, now + 0.3)  # only a moment of tail, so the last syllable is not cut
+        for link in list(self.links.values()):
+            if link.state == "open":
+                await link.end_audio()
+        self.segmenter.finish_now()
 
     # -- model -> bubbles and voice ---------------------------------------------------------------------------------
     async def _on_event(self, target: str, kind: str, **data):

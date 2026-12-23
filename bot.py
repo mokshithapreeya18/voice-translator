@@ -86,7 +86,7 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-BACKEND_VERSION = "23 Dec 2026, update BR (voice: Sarvam, then Piper; Speechify off)"
+BACKEND_VERSION = "23 Dec 2026, update BU (automatic or tap to talk, Send now)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 PATIENCE = {0: 0.7, 1: 1.0, 2: 1.8, 3: 1.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
 CONNECT_TIMEOUT_SECS = int(os.getenv("CONNECT_TIMEOUT_SECS", "60"))
@@ -999,7 +999,9 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             return
         if msg.type == "end-turn":
             # The person tapped Done: translate what they said so far, right now.
-            if not direct and hasattr(dispatcher, "end_turn"):
+            if direct:
+                await interpreter.end_turn()
+            elif hasattr(dispatcher, "end_turn"):
                 await dispatcher.end_turn()
             return
         if msg.type != "set-languages":
@@ -1040,7 +1042,11 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             seat.detect_until = 0.0
             if isinstance(data.get("patience"), int) and data["patience"] in PATIENCE:
                 pacer.scale = PATIENCE[data["patience"]]
-                seat.manual = data["patience"] == 3 and not direct  # the speech-to-speech model has no turns to end
+                seat.manual = data["patience"] == 3
+            if data.get("talk") in ("auto", "manual"):
+                # "manual": the person taps to talk and taps again to send, so nothing is sent on a timer (a safety net only).
+                # "auto": the app decides from the pauses. The person can still press Send now in both.
+                seat.manual = data["talk"] == "manual"
             seat.headphones = bool(data.get("headphones", False))
             seat.same_room = bool(data.get("same_room", False))
             seat.lang = source

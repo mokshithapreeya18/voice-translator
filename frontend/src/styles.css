@@ -1666,3 +1666,30 @@ html.big-text { font-size: 118%; }
 .app.is-live .turn.solo .orig { color: rgba(255,255,255,.74); }
 .app.is-live .turn.solo .trans { color: #fff; }
 .app.is-live .turn.solo small { color: color-mix(in srgb, var(--c, #fff) 45%, #fff); }
+
+
+/* Engine choice: two clear cards instead of a small dropdown, so the two ways of translating are easy to see and compare. */
+.engine-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 4px 0 10px; }
+.engine-card { display: grid; gap: 4px; align-content: start; text-align: left; padding: 12px 14px; border: 2px solid var(--rule); border-radius: 16px; background: var(--sheet); color: var(--ink); font: inherit; cursor: pointer; touch-action: manipulation; }
+.engine-card strong { font-family: var(--display); font-size: 1.05rem; font-weight: 800; }
+.engine-card span { font-size: 0.8rem; line-height: 1.3; color: var(--muted); }
+.engine-card.on { border-color: var(--brand, #6c63ff); background: color-mix(in srgb, var(--brand, #6c63ff) 14%, var(--sheet)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand, #6c63ff) 35%, transparent); }
+.engine-card[data-engine="direct"].on { border-color: #1a9c6e; background: color-mix(in srgb, #1a9c6e 14%, var(--sheet)); box-shadow: 0 0 0 2px color-mix(in srgb, #1a9c6e 35%, transparent); }
+.engine-card:disabled { cursor: not-allowed; opacity: 0.65; }
+.engine-card:focus-visible { outline: 3px solid var(--brand, #6c63ff); outline-offset: 2px; }
+@media (max-width: 380px) { .engine-pick { grid-template-columns: 1fr; } }
+
+/* Talking: automatic or tap to talk, and the Send now button */
+.talk-mode { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.talk-seg { display: inline-flex; flex-direction: row; border: 1px solid rgba(255,255,255,.28); border-radius: 999px; overflow: hidden; }
+.talk-seg button { border: 0; background: transparent; padding: 0 14px; font: inherit; font-size: .9rem; font-weight: 600; cursor: pointer; min-height: 40px; color: inherit; white-space: nowrap; width: auto; border-radius: 0; box-shadow: none; }
+.talk-seg button.on { background: var(--brand, #5b5bf0); color: #fff; }
+.talk-seg button:focus-visible { outline: 3px solid #fff; outline-offset: -3px; }
+.send-now { display: block; margin: 8px auto 0; padding: 0 24px; min-height: 44px; border-radius: 999px; border: 0; background: #fff; color: var(--brand, #5b5bf0); font: inherit; font-weight: 700; cursor: pointer; width: auto; }
+.send-now:focus-visible { outline: 3px solid var(--brand, #5b5bf0); outline-offset: 2px; }
+.solo-live .talk.paused, .solo-live .talk.armed { background: color-mix(in srgb, var(--c) 14%, rgba(255,255,255,.04)) !important; color: #fff !important; }
+.solo-live .talk.paused { border-style: dashed; }
+.solo-live .talk.armed { border-width: 2px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 30%, transparent); }
+.talk.armed svg { animation: none !important; }
+.solo-live .dock .talk.paused span, .solo-live .dock .talk.armed span { color: #fff !important; }
+.solo-live .dock .talk.paused svg, .solo-live .dock .talk.armed svg { color: var(--c); }
