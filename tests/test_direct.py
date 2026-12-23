@@ -1327,4 +1327,4 @@ def test_after_stop_the_bubble_closes_sooner_than_in_the_normal_case():
         return t
 
     assert closes_at(False) >= 1.7  # 1.6 s of quiet
-    assert 0.85 <= closes_at(True) <= 1.0  # 0.7 s of quiet
+    assert 0.6 <= closes_at(True) <= 0.75  # 0.45 s of quiet after the last sound at 0.2 s

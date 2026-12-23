@@ -124,8 +124,8 @@ class Segmenter:
 
     QUIET = 1.6  # seconds of nothing, at normal patience
     AFTER_TURN = 0.6  # when the model itself says it has finished
-    CLOSING_QUIET = 0.7  # one device, after the person tapped Stop: they have said they are done, so only the model's own pauses are left to wait out
-    CLOSING_AFTER_TURN = 0.35  # ...and the model has also said it finished
+    CLOSING_QUIET = 0.45  # one device, after the person tapped Stop: they said they are done, so the bubble (and the microphone) is released as soon as the voice has played and the model has been quiet this long
+    CLOSING_AFTER_TURN = 0.15  # ...and after this short moment when the model has also said it finished
 
     def __init__(self, quiet: float = QUIET):
         self.quiet, self.scale = quiet, 1.0
@@ -278,7 +278,7 @@ class GeminiLink:
 
     @staticmethod
     def _fresh_turn() -> dict:
-        return {"sent": 0.0, "heard": 0, "said": 0, "voice": 0.0}
+        return {"sent": 0.0, "heard": 0, "said": 0, "voice": 0.0, "done": 0}
 
     def reset_turn(self):
         self.turn = self._fresh_turn()
@@ -412,6 +412,7 @@ class GeminiLink:
                     self.turn["voice"] += len(data) / 2 / OUTPUT_RATE
                     await self._event(t, "audio", data=data)
         if getattr(content, "turn_complete", None):
+            self.turn["done"] += 1
             self._odd = b""
             await self._event(t, "turn_complete")
 
@@ -850,7 +851,7 @@ class DirectInterpreter(FrameProcessor):
             if t["sent"] <= 0 and not t["heard"] and not t["said"] and not t["voice"]:
                 continue
             age = f"{now - link.opened_at:.0f} s" if link.opened_at else "?"
-            parts.append(f"[{target}] sent {t['sent']:.1f} s of voice, heard {t['heard']} pieces of words, translated {t['said']} pieces of text, voice back {t['voice']:.1f} s, connection {link.state} for {age}")
+            parts.append(f"[{target}] sent {t['sent']:.1f} s of voice, heard {t['heard']} pieces of words, translated {t['said']} pieces of text, voice back {t['voice']:.1f} s, said \"finished\" {t['done']}x, connection {link.state} for {age}")
         return "; ".join(parts) or "no connection was used"
 
     async def _mute_check(self, bubble: Bubble):
