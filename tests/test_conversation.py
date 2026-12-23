@@ -1170,6 +1170,58 @@ def test_stop_waits_a_moment_for_the_last_recognised_words_instead_of_sending_no
     assert len(sent) == 1 and sent[0].context.messages[-1]["content"] == "Where is the pharmacy"
 
 
+def test_stop_waits_for_a_second_piece_that_is_still_being_recognised():
+    """Two pieces in one breath: the first has arrived, the voice went on, the second is still with the recogniser when Stop is tapped."""
+    from pipecat.frames.frames import UserStartedSpeakingFrame, UserStoppedSpeakingFrame
+
+    async def run():
+        seat = c.Seat(lang="en", hears="hi")
+        seat.manual = True
+        d = c.Dispatcher(seat, after_stop=0.01, fallback=0.01, patience=0.0, settle=0.0)
+        sent = []
+
+        async def cap(f, direction=None):
+            sent.append(f)
+
+        d.push_frame = cap
+        await d.process_frame(UserStartedSpeakingFrame(), None)
+        seat.spoken.append("Where is the pharmacy")
+        d._on_words()
+        await d.process_frame(UserStoppedSpeakingFrame(), None)
+        await d.process_frame(UserStartedSpeakingFrame(), None)  # the person went on talking
+        await d.process_frame(UserStoppedSpeakingFrame(), None)
+
+        def second():
+            seat.spoken.append("near the station")
+            d._on_words()
+
+        late = asyncio.get_running_loop().call_later(0.6, second)
+        await d.end_turn()
+        late.cancel()
+        return [f for f in sent if hasattr(f, "context")]
+
+    sent = asyncio.run(run())
+    assert len(sent) == 1 and sent[0].context.messages[-1]["content"] == "Where is the pharmacy near the station"
+
+
+def test_stop_does_not_wait_when_the_words_are_all_here():
+    import time
+
+    async def run():
+        seat = c.Seat(lang="en", hears="hi")
+        seat.manual = True
+        d = c.Dispatcher(seat, after_stop=0.01, fallback=0.01, patience=0.0, settle=0.0)
+        d.push_frame = lambda f, direction=None: asyncio.sleep(0)
+        seat.spoken.append("Where is the pharmacy")
+        d._on_words()
+        await asyncio.sleep(0.4)  # the words arrived a while ago and nothing is pending
+        t = time.monotonic()
+        await d.end_turn()
+        return time.monotonic() - t
+
+    assert asyncio.run(run()) < 0.3
+
+
 def test_stop_without_having_spoken_does_not_wait():
     import time
 
@@ -1182,3 +1234,42 @@ def test_stop_without_having_spoken_does_not_wait():
         return time.monotonic() - t
 
     assert asyncio.run(run()) < 0.5
+
+
+def _clean(pieces):
+    """Run the words a model produced (as separate pieces) through CleanTranslation and return what came out."""
+    from pipecat.frames.frames import LLMFullResponseStartFrame
+
+    async def run():
+        proc = c.CleanTranslation()
+        out = []
+
+        async def keep(frame, direction=None):
+            out.append(frame)
+
+        proc.push_frame = keep
+        await proc.process_frame(LLMFullResponseStartFrame(), None)
+        for piece in pieces:
+            await proc.process_frame(LLMTextFrame(piece), None)
+        await proc.process_frame(LLMFullResponseEndFrame(), None)
+        return "".join(f.text for f in out if isinstance(f, LLMTextFrame)), out
+
+    return asyncio.run(run())
+
+
+def test_an_echoed_instruction_line_is_dropped_before_the_page_and_the_voice_see_it():
+    text, out = _clean(["Translate into తెలుగు (తెలుగు లిపిలో):\n", "నమస్తే, ", "నా పేరు మోక్షిత."])
+    assert text == "నమస్తే, నా పేరు మోక్షిత."
+    assert isinstance(out[-1], LLMFullResponseEndFrame)
+
+
+def test_an_echo_split_into_many_small_pieces_is_still_dropped():
+    pieces = ["Trans", "late in", "to Telugu", " (Telugu script):", "\nనమస్తే", "."]
+    text, _ = _clean(pieces)
+    assert text == "నమస్తే."
+
+
+def test_a_normal_translation_passes_through_unchanged_even_when_it_starts_like_the_instruction():
+    assert _clean(["Hello, ", "how are you?"])[0] == "Hello, how are you?"
+    assert _clean(["Tran"])[0] == "Tran"  # a very short answer that was held is still released at the end
+    assert _clean(["Translate into the new office, please."])[0] == "Translate into the new office, please."  # no line break: a real sentence

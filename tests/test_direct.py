@@ -34,6 +34,7 @@ def test_codes_and_failures():
     assert d.failure_reason(RuntimeError("404 model not found")) == "model"
     assert d.failure_reason(RuntimeError("403 FAILED_PRECONDITION: User location is not supported for the API use")) == "region"
     assert d.failure_reason(ConnectionError("reset by peer")) == "network"
+    assert d.failure_reason(RuntimeError("the model heard but returned no translation twice in a row")) == "silent"
 
 
 def test_segmenter_closes_after_quiet_not_while_speaking():
@@ -1168,6 +1169,10 @@ def test_a_refused_preset_voice_is_dropped_and_the_hint_is_kept():
     assert calls == [(True, True), (True, False), (True, False)]  # the voice is not asked for again, the hint still is
 
 
+def voice_pcm(ms=100):
+    return InputAudioRawFrame(audio=b"\xd0\x07" * (16 * ms), sample_rate=16000, num_channels=1)  # amplitude 2000: real speech, not a closed microphone
+
+
 def test_one_device_the_tap_starts_the_speech_and_the_last_sound_after_stop_does_not_start_another():
     world = World()
 
@@ -1177,16 +1182,95 @@ def test_one_device_the_tap_starts_the_speech_and_the_last_sound_after_stop_does
         interp._ticker = asyncio.create_task(interp._tick())
         await interp.refresh()
         await settle(0.1)
-        await interp.process_frame(pcm(100), None)  # first sound after the tap, no voice detector involved
+        await interp.process_frame(voice_pcm(100), None)  # first sound after the tap, no voice detector involved
         started = interp._speaking
         await interp.end_turn()  # Stop
-        await interp.process_frame(pcm(100), None)  # the microphone had not closed yet: the tail of the last word
+        await interp.process_frame(voice_pcm(100), None)  # the microphone had not closed yet: the tail of the last word
         tail_started_new = interp._speaking
         await interp.process_frame(pcm(100, loud=False), None)  # microphone closed
-        await interp.process_frame(pcm(100), None)  # tapped again
+        await interp.process_frame(voice_pcm(100), None)  # tapped again
         second = interp._speaking
         await interp.stop()
         return started, tail_started_new, second
 
     started, tail_started_new, second = asyncio.run(run())
     assert started and not tail_started_new and second
+
+
+def test_one_device_a_closed_microphone_that_is_not_exactly_silent_does_not_start_speech():
+    world = World()
+
+    async def run():
+        interp, seat, hub, pushed, *_ = build(world)
+        seat.manual = True
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        hiss = InputAudioRawFrame(audio=b"\x03\x00\xfd\xff" * 800, sample_rate=16000, num_channels=1)  # +-3: a codec's noise floor
+        for _ in range(5):
+            await interp.process_frame(hiss, None)
+        idle = interp._speaking
+        await interp.process_frame(voice_pcm(100), None)
+        spoke = interp._speaking
+        await interp.stop()
+        return idle, spoke
+
+    idle, spoke = asyncio.run(run())
+    assert not idle and spoke
+
+
+def test_a_connection_that_hears_but_never_translates_is_replaced_and_after_two_in_a_row_the_page_is_told(monkeypatch):
+    """Reported fault of Google's live translation: the connection opens healthy, writes down what it heard, and returns nothing."""
+    monkeypatch.setattr(d, "WAIT_MODEL_SECS", 0.2)
+    world = World()
+
+    async def one_sentence(interp):
+        await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)
+        for _ in range(12):
+            await interp.process_frame(pcm(100), None)
+        await interp.process_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2), None)
+        await settle(0.1)
+        world.current("hi").say(input_transcription=heard("Where is the pharmacy", "en"))  # heard, never translated
+        await settle(0.8)
+
+    async def run():
+        interp, seat, hub, pushed, latencies, failures = build(world)
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        await one_sentence(interp)
+        first = (list(failures), len(world.sessions["hi"]))
+        await one_sentence(interp)
+        await interp.stop()
+        return first, failures, seat.marks.get("why", "")
+
+    first, failures, why = asyncio.run(run())
+    assert first[0] == []  # one mute sentence only replaces the connection
+    assert failures == ["silent"]  # the second one tells the page (it offers the standard engine)
+    assert "no translation" in why
+
+
+def test_a_sentence_that_was_translated_resets_the_mute_count(monkeypatch):
+    monkeypatch.setattr(d, "WAIT_MODEL_SECS", 0.2)
+    world = World()
+
+    async def run():
+        interp, seat, hub, pushed, latencies, failures = build(world)
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        for ok in (False, True, False):
+            await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)
+            for _ in range(12):
+                await interp.process_frame(pcm(100), None)
+            await interp.process_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2), None)
+            await settle(0.1)
+            hi = world.current("hi")
+            hi.say(input_transcription=heard("Where is the pharmacy", "en"))
+            if ok:
+                hi.say(model_turn=voice(), output_transcription=heard("फार्मेसी कहाँ है"))
+            await settle(0.9)
+        await interp.stop()
+        return failures
+
+    assert asyncio.run(run()) == []  # mute, fine, mute: never two in a row

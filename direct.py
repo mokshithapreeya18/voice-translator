@@ -55,6 +55,7 @@ from languages import LANGUAGES
 INPUT_RATE = 16000  # what the model wants: 16-bit mono PCM at 16 kHz, sent in chunks of about 100 ms
 OUTPUT_RATE = 24000  # what it returns
 CHUNK_BYTES = INPUT_RATE // 10 * 2
+QUIET_PEAK = 40  # (of 32767) one device: a frame whose loudest sample is below this is a closed microphone, not speech
 PREROLL_SECS = 0.5  # (a short burst: the model is known to garble the start of a sentence when it gets much audio at once) kept before the voice detector says "speech": its first word is not lost
 HANGOVER_SECS = 1.5  # still sent after speech stops, so the model sees the pause and finishes the sentence
 TAIL_QUIET_SECS = 1.2  # ...and while the model is still answering, the stream goes on (silence, in real time) until it has been quiet this long
@@ -78,6 +79,7 @@ FAILURES = (  # (words in the error, reason shown to the person)
     (("api key", "api_key", "permission", "unauthenticated", "403", "401"), "key"),
     (("429", "quota", "resource_exhausted", "rate"), "limit"),
     (("404", "not found", "not_found", "unsupported", "invalid argument", "400"), "model"),
+    (("heard but returned no translation",), "silent"),
 )
 
 
@@ -260,6 +262,15 @@ class GeminiLink:
         self._retire = False  # the model announced it will close this connection: replace it before the next audio
         self._odd = b""  # a half sample left over from the end of the last piece of voice
         self._no_stream_end = False  # the model did not accept "end of speech": stop sending it
+        self.opened_at = 0.0
+        self.turn = self._fresh_turn()  # what this connection sent and got back during the sentence in flight (for the logs)
+
+    @staticmethod
+    def _fresh_turn() -> dict:
+        return {"sent": 0.0, "heard": 0, "said": 0, "voice": 0.0}
+
+    def reset_turn(self):
+        self.turn = self._fresh_turn()
 
     async def feed(self, pcm: bytes):
         self.last_used = self._clock()
@@ -287,6 +298,7 @@ class GeminiLink:
                 await self._session.send_realtime_input(
                     audio=types.Blob(data=chunk, mime_type=f"audio/pcm;rate={INPUT_RATE}")
                 )
+                self.turn["sent"] += len(chunk) / 2 / INPUT_RATE
             except Exception as e:  # the connection dropped
                 await self._lost(e, self._gen)
 
@@ -332,6 +344,7 @@ class GeminiLink:
             await self._cleanup()
             return
         self.state, self.ever_opened = "open", True
+        self.opened_at = self._clock()
         logger.info(f"DIRECT [{self.target}]: connected")
         while self._pending:
             await self._send(self._pending.popleft())
@@ -368,9 +381,11 @@ class GeminiLink:
         for name, interim in (("input_transcription", False), ("interim_input_transcription", True)):
             got = getattr(content, name, None)
             if got is not None and isinstance(getattr(got, "text", None), str) and got.text:
+                self.turn["heard"] += 1
                 await self._event(t, "input", text=got.text, lang=getattr(got, "language_code", None), interim=interim)
         got = getattr(content, "output_transcription", None)
         if got is not None and isinstance(getattr(got, "text", None), str) and got.text:
+            self.turn["said"] += 1
             await self._event(t, "output", text=got.text)
         turn = getattr(content, "model_turn", None)
         for part in getattr(turn, "parts", None) or []:
@@ -383,6 +398,7 @@ class GeminiLink:
                 self._odd = data[len(data) // 2 * 2:]
                 data = data[: len(data) // 2 * 2]
                 if data:
+                    self.turn["voice"] += len(data) / 2 / OUTPUT_RATE
                     await self._event(t, "audio", data=data)
         if getattr(content, "turn_complete", None):
             self._odd = b""
@@ -444,7 +460,7 @@ class HintedConnect:
         return await self._cm.__aexit__(*exc) if self._cm is not None else False
 
 
-def google_sessions(api_key: str, model: str, voice: str | None = None):
+def google_sessions(api_key: str, model: str, voice: str | None = None, hint: bool = False):
     """The real `open_session`: a Google Live connection that translates everything it hears into `target`."""
     from google import genai
     from google.genai import types
@@ -453,12 +469,15 @@ def google_sessions(api_key: str, model: str, voice: str | None = None):
     state: dict = {}
 
     def open_session(target: str, source: str | None = None):
-        return HintedConnect(lambda hinted, voiced: connect(target, source if hinted else None, voiced), bool(source), state, voiced=bool(voice))
+        # The language hint is off unless asked for (GEMINI_HINT=1): Google's page for this model lists `input_audio_transcription` as an
+        # empty setting and does not document `language_codes`, and the first version that worked did not send it.
+        return HintedConnect(lambda hinted, voiced: connect(target, source if hinted else None, voiced), bool(source and hint), state, voiced=bool(voice))
 
     def connect(target: str, source: str | None, voiced: bool = True):
         speech = None
         if voice and voiced:  # without one, the model copies each speaker's own voice (the default of this model, "instant voice replication")
             speech = types.SpeechConfig(voice_config=types.VoiceConfig(prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=voice)))
+        logger.info(f"DIRECT [{target}]: opening ({model}, voice {voice if speech is not None else 'copied from the speaker'}, language hint {source if source else 'off'})")
         config = types.LiveConnectConfig(
             response_modalities=["AUDIO"],
             # Without a hint the model recognises any of 70+ languages and often picks a neighbouring one.
@@ -503,6 +522,7 @@ class DirectInterpreter(FrameProcessor):
         self._ticker: asyncio.Task | None = None
         self._failed = False
         self._last_sound_at = 0.0  # last frame that was not exact silence
+        self._mute_count = 0  # sentences in a row that the model heard (it wrote the words) but did not translate
         self._mic_was_shut = True  # one device: the microphone sent only silence since the last stretch, so the next sound is a new tap
 
     @property
@@ -564,7 +584,10 @@ class DirectInterpreter(FrameProcessor):
             return  # the audio goes to the model, not on through the pipeline
         await self.push_frame(frame, direction)
         if self._manual():
-            return  # one device is manual: the person's taps decide when speech starts and stops, not the voice detector
+            # One device is manual: the person's taps decide when speech ends. The voice detector may still say it started.
+            if isinstance(frame, VADUserStartedSpeakingFrame):
+                await self._manual_start()
+            return
         # The page's "listening / processing" indicator follows these two.
         if isinstance(frame, VADUserStartedSpeakingFrame):
             await self._speech_started()
@@ -592,6 +615,20 @@ class DirectInterpreter(FrameProcessor):
     def _manual(self) -> bool:
         return bool(self.seat.manual and self.seat.room is None)
 
+    @staticmethod
+    def _quiet(audio: bytes) -> bool:
+        """A closed microphone sends silence, but not always exact zeros (the browser's own gate, a codec). Anything this low is not speech."""
+        samples = array("h")
+        samples.frombytes(audio[: len(audio) // 2 * 2])
+        return not samples or max(max(samples), -min(samples)) < QUIET_PEAK
+
+    async def _manual_start(self):
+        """One device: the first sound after the microphone was shut is the start of the person's speech."""
+        if not self._speaking and not self._failed and self._mic_was_shut:
+            self._mic_was_shut = False
+            await self._speech_started()
+            await self.push_frame(UserStartedSpeakingFrame())
+
     async def _audio(self, frame: InputAudioRawFrame):
         self._last_audio_at = self._clock()
         if frame.sample_rate != INPUT_RATE or frame.num_channels != 1:
@@ -605,17 +642,14 @@ class DirectInterpreter(FrameProcessor):
             audio = samples.tobytes()
         else:
             audio = frame.audio
-        if self._silent(audio):
+        manual = self._manual()
+        if self._quiet(audio) if manual and not self._speaking else self._silent(audio):
             self._mic_was_shut = True
             return
         now = self._clock()
         self._last_sound_at = now
-        if self._manual() and not self._speaking and not self._failed and self._mic_was_shut:
-            self._mic_was_shut = False
-            # The microphone is only open while the person has tapped it: the first real sound is the start of their speech. Everything
-            # they say is sent (a voice detector must not decide what the model hears: it clips soft starts and quiet words).
-            await self._speech_started()
-            await self.push_frame(UserStartedSpeakingFrame())
+        if manual:
+            await self._manual_start()  # the microphone is only open while the person has tapped it; everything they say is then sent
         if self._speaking or now < self._sending_until:
             await self._send_all(audio)
         else:
@@ -647,7 +681,9 @@ class DirectInterpreter(FrameProcessor):
             floor.claim(seat, now, conv.FLOOR_SPEAKING)
         if not self._failed:
             for target in self.targets():
-                self._link(target).start()  # opens now if it was closed while nobody talked
+                link = self._link(target)
+                link.reset_turn()
+                link.start()  # opens now if it was closed while nobody talked
         while self._preroll:
             await self._send_all(self._preroll.popleft())
 
@@ -793,11 +829,39 @@ class DirectInterpreter(FrameProcessor):
             out["pace"] = round(v["secs"] / span, 2)
         return out
 
+    def _turn_summary(self) -> str:
+        """For the server log: what each connection sent and got back during this sentence."""
+        now = self._clock()
+        parts = []
+        for target, link in self.links.items():
+            t = link.turn
+            if t["sent"] <= 0 and not t["heard"] and not t["said"] and not t["voice"]:
+                continue
+            age = f"{now - link.opened_at:.0f} s" if link.opened_at else "?"
+            parts.append(f"[{target}] sent {t['sent']:.1f} s of voice, heard {t['heard']} pieces of words, translated {t['said']} pieces of text, voice back {t['voice']:.1f} s, connection {link.state} for {age}")
+        return "; ".join(parts) or "no connection was used"
+
+    async def _mute_check(self, bubble: Bubble):
+        """The model wrote down what it heard but gave nothing back (a connection that opens healthy and stays mute is a reported fault
+        of Google's live translation). The connection is replaced, because a new one is a new draw; if it happens twice in a row the
+        page is told so it can offer the standard engine."""
+        mute = [l for l in self.links.values() if l.turn["heard"] and not l.turn["said"] and not l.turn["voice"] and l.turn["sent"] >= 1.0]
+        if not mute:
+            return
+        self._mute_count += 1
+        logger.warning(f"DIRECT: the model heard words but returned no translation ({self._mute_count} in a row); opening a new connection")
+        self.seat.marks["why"] = f"speech to speech: Google heard the words but returned no translation ({self._mute_count} in a row)"
+        for link in mute:
+            await link.close()
+            link.state = "idle"
+        if self._mute_count >= 2 and not self._failed:
+            await self._failure(RuntimeError("the model heard but returned no translation twice in a row"), first=False)
+
     async def _failure(self, error, first: bool):
         reason = failure_reason(error)
         # A first connection that is refused, or a refusal for the key, the limit, the model or the region, will not get better by
         # trying again: tell the page so it can offer the standard engine. A dropped connection is just reopened.
-        if (first or reason in ("key", "limit", "model", "region")) and not self._failed:
+        if (first or reason in ("key", "limit", "model", "region", "silent")) and not self._failed:
             self._failed = True
             logger.warning(f"DIRECT: unavailable ({reason}): {error}")
             if self.on_failed:
@@ -849,10 +913,13 @@ class DirectInterpreter(FrameProcessor):
         if bubble.translation and not bubble.text and bubble.target is not None and bubble.silent_input:
             bubble.text = "\u2026"  # the model spoke a translation but gave no words for the original: still show it
         if not bubble.translation or not bubble.text or bubble.target is None:
-            logger.info("DIRECT: nothing to show for the last sound (no translation came back)")
+            logger.info(f"DIRECT: nothing to show for the last sound (no translation came back). {self._turn_summary()}")
             if voiced:
                 await self.push_frame(TTSStoppedFrame())
+            await self._mute_check(bubble)
             return
+        self._mute_count = 0
+        logger.info(f"DIRECT: sentence done. {self._turn_summary()}")
         if (
             seat.room is not None and not self.hub.may_speak(seat, now)
         ) or (

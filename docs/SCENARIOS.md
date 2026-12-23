@@ -887,7 +887,7 @@ interface? Where are Settings, the signal button?" CF removed too much. CG puts 
   call continues with the model's own voice. `GEMINI_VOICE=clone` restores the old behaviour.
 - Not tested: real phones, real microphones, the real Gemini service. Hindi and Telugu wording needs a native check.
 
-## Update CH: one device is face to face (research first, then built)
+## Update CH (replaced by CI): one device is face to face (research first, then built; she did not like it)
 
 Asked for: "It is not easy to understand. Look at how real translator apps look and do the same for one device. Think it through yourself."
 What the research found (Google, Apple, Microsoft, Samsung, Pocketalk, Timekettle, Microsoft Research, the Skype Translator team):
@@ -907,3 +907,41 @@ Built:
   screen only (the mic of each half now shows the same state; Copy is in Settings).
 - Messages from a language pair that was changed mid-call are not shown in the halves (they stay in "Copy the conversation").
 - Not tested: real phones, real microphones, the real Gemini service. Hindi and Telugu wording needs a native check.
+
+## Update CI: one chat again, a translation bug, speech to speech back to its first settings
+
+Asked for: cancel the face-to-face style ("two screens", "I like the whole one chat and one colour per language"), fix "not translating properly",
+look at the latency, and find out why speech to speech stopped working.
+- One device is again ONE conversation with a colour per language and, under it, the two mics with their language boxes, the phases strip, the
+  copy button, Settings, Network and Stop (the screen of update CG). Both mics idle until tapped.
+- Found in her Developer report (Telugu): the translation model repeated the instruction line ("Translate into తెలుగు (తెలుగు లిపిలో):") before the
+  translation. It was shown on the page and read out by the voice. New step `CleanTranslation` right after the translation model drops an echoed
+  instruction line (a real sentence that merely starts with those words is kept; tested), and the prompt now says never to repeat the first line.
+- Latency in that report: "wait 2.4-3.5 s" is mostly the time between the end of her voice and her tap on Stop, plus the 0.7 s the page waits for the
+  last words. The report counts from when the voice stopped, so it looks like our wait. The report line now says how long after the voice stopped
+  Stop was tapped. Recognition (Sarvam) 0.8 s, translation 0.15 s and voice 0.26 s are normal. Not changed: the 0.7 s (it protects the last words).
+- Speech to speech: since update CE three things were changed that she had not asked for; they are put back: the model is again
+  gemini-3.5-live-translate-preview and the voice is again the model's own (cloned) voice. gemini-4-live-translate and the preset voice stay
+  available with GEMINI_MODEL / GEMINI_VOICE in the server file. One device (both engines): the start of speech is the first real sound after a tap
+  (a codec's hiss of up to +-40 is not speech; tested), the voice detector may also start it, and only the tap ends it.
+- Not known: why speech to speech failed. The cause could not be reproduced here (no access to Google). If it still fails, the Developer report of a
+  speech-to-speech call and the server log line (`journalctl`/`podman logs translator | tail -50`) will show it.
+
+## Update CJ: faster Stop on one device, speech to speech back to its first settings
+
+**Why.** After update CI the person reported that speech to speech "was working fine, then suddenly stopped" with no limit used, and that waiting felt long.
+
+**Speech to speech: what was compared.** The Dec 21 `direct.py` (the version that worked) against the CI version.
+Changes made since it worked: (1) a language hint for the transcript (`language_codes`), (2) the model default `gemini-4-live-translate`, (3) a preset voice, (4) a different start of speech on one device (the tap), (5) a short 0.5 s pre-roll and a real-time silence tail, (6) one device sends audio only to the connection into the other language.
+Google's page for this model (last updated 2026-09-16) lists `input_audio_transcription` as an empty setting and does not document `language_codes`. Items (2) and (3) were already put back in CI. In CJ the language hint is also **off by default** (`GEMINI_HINT=1` turns it on). Config now matches the first working version.
+
+**What other people report** (Google developer forum, 2026): free-tier projects losing real-time behaviour since 25 Aug with no error, sessions that open healthy and return only silence, and quality that differs between sessions on the same audio ("reconnecting re-rolls it"); the gemini-4 model dropping first words after pauses. None of it is a limit being used up.
+**What we could not do:** reproduce it. We cannot reach Google from here, so the real cause is **not proven**.
+
+**Safety net added (so it can be diagnosed and survived):**
+- Server log now says per sentence how much voice was sent, how many pieces of words Google wrote, how many pieces of translation and how many seconds of voice came back, and how long the connection had been open.
+- If Google writes the words but returns no translation, that connection is replaced (a new draw). Twice in a row: the page switches to Cascading with a clear message (`directFailed_silent`) instead of failing silently.
+
+**Waits.** See `docs/WAIT_TIMES.md`. One device: the page waits 0.45 s after the tap (was 0.7 s) and the server now waits for words still being recognised, including a second piece of the same breath, instead of relying on a fixed timer.
+
+**CJ also adds `scripts/test_gemini_translate.py`:** a test of Google's live translation on its own (no app code), run on the server with `podman exec translator python scripts/test_gemini_translate.py`. It plays one spoken sentence to each model twice and prints whether Google answered, was "born mute" (wrote the words, returned nothing) or was dead, with timings. It separates "Google" from "our code".

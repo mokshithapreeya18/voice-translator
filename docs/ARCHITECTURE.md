@@ -169,8 +169,7 @@ and so the echo is transcribed in the same language as the translation that was 
 
 ## One device: manual, tap your card to speak and tap it again when done ("solo" mode, update CD)
 
-Real interpreters do not guess: Google Translate's conversation mode and Pocketalk have one button per language. The page shows two
-halves, one per person (**face to face**, the layout of Google Translate, Apple Translate, Microsoft Translator and Samsung Interpreter). Each half holds that person's language, only their language's text, their own microphone and their own state, written in their language. The top half can be turned around for the person sitting opposite (button "Face to face"; on a wide screen the halves sit side by side instead). **Tap your half's mic, speak, tap it again when done.** The translation plays; then the other person taps their
+Real interpreters do not guess: Google Translate's conversation mode and Pocketalk have one button per language. The page shows one conversation (one colour per language) and, under it, two mics, one per language, each with its own language box. **Tap a mic, speak, tap the same mic when done.** Both mics are idle until tapped; nothing is assumed about who speaks first. The translation plays; then the other person taps their
 card. There is no language detection, no automatic turn passing and no end-of-sentence guessing: a pause in the middle of a sentence
 never sends half of it (the server runs the seat in `manual` mode, `patience: 3`). The microphone is open only while a card is
 recording. After Stop the microphone stays open for about 0.7 s so the last words reach the recogniser, then the page sends `end-turn`
@@ -187,7 +186,7 @@ and closes it. (Two devices stay automatic, with the floor rules below.)
   for 1.2 s (at most 12 s): the model is a few seconds behind the speaker and has been reported to stop speaking in the middle of the
   translation when its input stops (Google forum reports on the same model family; a model-side truncation of the last words is also
   reported there and cannot be fixed from here). The 0.5 s of sound before the speech starts is sent as a short burst only. In manual mode the voice detector is not used for start or stop: the first real sound after a tap is the start, everything is sent, and Stop is the end (the last sound after Stop does not start a new stretch).
-  The translated voice is a preset one (`GEMINI_VOICE`, default `Kore`; `clone` restores the model's own voice copying) so it stays the same through a long call; a refused preset is dropped and the call goes on.
+  By default the model copies each speaker's own voice (as when speech to speech first worked). `GEMINI_VOICE=Kore` gives one steady preset voice instead; a refused preset is dropped and the call goes on. The model is `gemini-3.5-live-translate-preview` by default; `GEMINI_MODEL=gemini-4-live-translate` tries the newer one.
 - **A translation is never cut off, and the app never translates its own voice.** While the voice plays on this speaker (and for
   a short tail) the microphone is closed (`HalfDuplex`, `playing_until`, unless headphones are on). What is said meanwhile is not
   kept: the person is told once and says it again. Before the voice starts the microphone stays open.
@@ -221,7 +220,7 @@ and one flag, `live`. The page has the same list (`frontend/src/languages.js`); 
 ## Speech-to-speech: a second engine (speech to speech)
 
 The Cascading engine is a cascade: recognise, translate, speak. **Speech-to-speech** replaces the three steps with one
-speech-to-speech model, Google's `gemini-4-live-translate`, reached from `direct.py`. The page offers both as "Engine";
+speech-to-speech model, Google's live translate model (`gemini-3.5-live-translate-preview` by default), reached from `direct.py`. The page offers both as "Engine";
 the choice is made at the start of a call (a call never switches engine halfway, except the automatic fall back below).
 
 ```
@@ -266,3 +265,7 @@ What happens instead:
 - If someone speaks out of turn, it is not stored or translated later (late translations lose their context). They get a short notice and a tone, and say it again when the translation has finished.
 - One device: tapping the other card hands over the turn at once, and the turn also passes by itself after each translation.
 Pipecat supports barge-in (interruption strategies on the pipeline); it is switched off here on purpose. Turning it on would be a configuration change, but the floor and turn logic above would then need to decide what to do with the half-finished translation. If the interviewer would rather see barge-in, say so: it is a known trade-off, not something that was missed.
+
+
+### Waits and the speech-to-speech safety net
+Every wait in the app, with the research behind it, is in `docs/WAIT_TIMES.md`. The speech-to-speech engine logs, per sentence, what Google received and returned; a connection that writes down the words but returns no translation is replaced, and twice in a row switches the room to Cascading (`direct.py`, `_mute_check`).

@@ -55,11 +55,14 @@ ECHO_TAIL_SECS = 0.35  # keep the microphone closed a moment after the translate
 # closed until the first person's sentence has been translated and has finished playing.
 FLOOR_TENTATIVE = 0.8  # a run of loud audio claims the floor this long, renewed while the sound lasts
 FLOOR_SPEAKING = 2.0  # the voice detector confirms speech: keep the floor this long after the latest speech
+END_TURN_PAGE_SECS = 0.45  # the page waits this long after a tap before it says "end of turn" (the last sound is still on its way to the server); keep in step with App.jsx
 FLOOR_AFTER_STOP = 3.0  # after the person stops: time for late words to arrive and the translation to start
 SPEECH_LINGER = 0.7  # the page still says "speaking" this long after the last speech sound (short gaps between words)
 FLOOR_WAIT_VOICE = 6.0  # the sentence went to translation: how long to wait for its voice before giving up
 KEEPALIVE_SECS = 0.3  # a closed microphone still sends one silent frame this often, so speech recognition stays connected
-END_TURN_WAIT_SECS = 3.0  # Stop was tapped but the recogniser has not delivered the words yet: wait this long for them
+END_TURN_WAIT_SECS = 3.0  # Stop was tapped but the recogniser has not delivered ANY words yet: wait this long for them
+END_TURN_MORE_SECS = 2.0  # ...and when some words are here but the voice went on after them (a second piece is still being recognised): this long
+END_TURN_SETTLE_SECS = 0.3  # words that arrived this recently may be followed by more pieces of the same breath: wait for them to stop
 MANUAL_FALLBACK_SECS = 20.0  # "I will tap Done" mode: if they forget to tap, it is sent after this long
 CONTINUE_SECS = 12.0  # a piece that follows an unfinished one within this long is translated as its continuation
 CUT_GAP_SECS = 2.5  # no microphone audio for this long when a sentence is about to be sent: it was cut, not finished
@@ -709,6 +712,58 @@ class Narrator(FrameProcessor):
         await self.push_frame(frame, direction)
 
 
+ECHOED = "translate into"  # the first line of every request: some models repeat it before the translation
+
+
+class CleanTranslation(FrameProcessor):
+    """The translation model is told "Translate into <language> (<script>):" on the first line of each request. Some models
+    repeat that line before the translation (seen with Telugu: the page showed it and the voice read it out). Words that come out of the
+    model are held until the first line is known to be something else, then released; an echoed instruction line is dropped."""
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self._head = ""
+        self._first = None
+        self._decided = False
+
+    def _reset(self):
+        self._head, self._first, self._decided = "", None, False
+
+    async def _release(self, text: str, direction):
+        if text and self._first is not None:
+            self._first.text = text
+            frame, self._first = self._first, None
+            await self.push_frame(frame, direction)
+
+    async def process_frame(self, frame, direction):
+        await super().process_frame(frame, direction)
+        if isinstance(frame, LLMFullResponseStartFrame):
+            self._reset()
+        elif isinstance(frame, LLMTextFrame) and not self._decided:
+            if self._first is None:
+                self._first = frame
+            self._head += frame.text
+            low = self._head.lstrip().lower()
+            if len(low) < len(ECHOED) and ECHOED.startswith(low):
+                return  # could still turn out to be the echoed line: hold
+            if low.startswith(ECHOED):
+                if "\n" not in self._head:
+                    return  # the echoed line is not finished yet
+                self._decided = True
+                logger.info("CLEAN: the model repeated the instruction line; it was dropped")
+                await self._release(self._head.split("\n", 1)[1].lstrip("\n"), direction)
+                return
+            self._decided = True
+            await self._release(self._head, direction)
+            return
+        elif isinstance(frame, LLMFullResponseEndFrame) and not self._decided:
+            self._decided = True
+            if self._head:
+                await self._release(self._head, direction)  # a short answer that was held (no line break came: it is a real sentence)
+            self._reset()
+        await self.push_frame(frame, direction)
+
+
 class DropAudio(FrameProcessor):
     """Stops microphone audio after the turn detector, which is the last part that needs it. Without this, every
     20 ms of audio travels through all the later steps for nothing. On a very small free server that
@@ -779,6 +834,7 @@ class Dispatcher(FrameProcessor):
         self.max_hold = max_hold  # longest to wait for words while the voice detector still says "speaking"
         self._timer = None
         self._voiced = False  # the person has spoken since the last sentence was sent
+        self._pending_words = False  # the voice detector heard the voice (start or stop) and no recognised words have arrived since
         self.scale = 1.0  # the person's own setting: how long to wait after a pause (short 0.7, normal 1, long 1.8)
         self.learned = 0.0  # extra wait learned in this call from a speaker who kept carrying on after a pause
         self._flushed_at = -100.0
@@ -812,6 +868,7 @@ class Dispatcher(FrameProcessor):
         set_stage(self.seat, "translating", self._now())
         self.seat.marks["words"] = time.monotonic()
         self._last_words = asyncio.get_running_loop().time()
+        self._pending_words = False
         floor = self._floor()
         if floor is not None:
             floor.claim(self.seat, self._now(), FLOOR_AFTER_STOP)  # words are still arriving: keep the floor
@@ -906,13 +963,26 @@ class Dispatcher(FrameProcessor):
         moment behind the voice, so if they did speak but the words have not all arrived yet, wait a little for them."""
         if self._timer:
             self._timer.cancel()
+        vad = self.seat.marks.get("vad")
+        if vad is not None and time.monotonic() - vad < 60:
+            # The Developer report counts the delay from when the voice stopped. On one device the person taps Stop later: say so.
+            self.seat.marks["why"] = f"one device: Stop was tapped {time.monotonic() - vad:.1f} s after the voice stopped (the page then waits {END_TURN_PAGE_SECS:.2f} s for the last words, and the server waits for any words still being recognised)"
         loop = asyncio.get_running_loop()
-        deadline = loop.time() + END_TURN_WAIT_SECS
-        while self._voiced and not self.seat.spoken and loop.time() < deadline:
-            await asyncio.sleep(0.1)
+        began = loop.time()
+        while True:
+            now = loop.time()
+            spoken = bool(self.seat.spoken)
+            # Words are still on their way when the person's voice was heard and no words have come since (the recogniser is a moment
+            # behind the voice; Sarvam answers about 0.8 s after the voice stops), or when words just arrived and may be followed by more.
+            expecting = (self._voiced and not spoken) or self._pending_words
+            settling = spoken and now - self._last_words < END_TURN_SETTLE_SECS
+            if not (expecting or settling) or now - began >= (END_TURN_MORE_SECS if spoken else END_TURN_WAIT_SECS):
+                break
+            await asyncio.sleep(0.05)
         if self.seat.spoken:
             await self.flush()
         self._voiced = False
+        self._pending_words = False
 
     async def _cut(self, text: str):
         """The end of what this person was saying never arrived (their microphone audio stopped): do not translate half of it."""
@@ -974,6 +1044,7 @@ class Dispatcher(FrameProcessor):
         if isinstance(frame, UserStartedSpeakingFrame):
             self._speaking = True
             self._voiced = True
+            self._pending_words = True
             since = asyncio.get_running_loop().time() - self._flushed_at
             if self._flushed_unfinished and since < 4.0:
                 # They carried on right after a translation of a sentence that was not finished: this speaker pauses
@@ -993,6 +1064,7 @@ class Dispatcher(FrameProcessor):
                 self._timer.cancel()  # the speaker is talking again: hold the translation back
         elif isinstance(frame, UserStoppedSpeakingFrame):
             self._speaking = False
+            self._pending_words = self._pending_words or self._voiced
             if floor is not None:
                 floor.settle(self.seat, self._now() + FLOOR_AFTER_STOP)
             self._arm(MANUAL_FALLBACK_SECS if self.seat.manual else self.finished_wait())
