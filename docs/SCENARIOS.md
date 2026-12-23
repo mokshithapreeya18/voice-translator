@@ -16,7 +16,7 @@ Status: **built** (works as designed, still to be shown on the live site), **par
 | Network drop, phone locks its screen | Not covered | The call ends with a message; press Start again. A room has to be rejoined |
 | Noisy place, several people on one phone | Not covered | One microphone, no speaker separation |
 | More than two people | Not covered | A third person is refused |
-| Free quota used up | Partly | Groq's free plan lists 100 requests a day for this model; the page shows an error. Cartesia's voice falls back to Edge by itself |
+| Free quota used up | Partly | Groq's free plan lists 100 requests a day for this model; the page shows an error. the voice falls back from Speechify to Piper by itself |
 
 Not built, in order of value: automatic reconnect, spoken instructions, a screen that stays awake, more languages, more than two people.
 
@@ -672,3 +672,34 @@ Why: the only large latency we can calculate from the code is our own deliberate
 What changed: silence that ends a turn 0.7 to 0.5 s, first wait after stop 0.25 to 0.2 s, finished-sentence wait 0.9 to 0.6 s, extra wait for Hindi and Telugu 0.65 to 0.45 s, and that extra now follows the speed setting too (Fast shortens it, Slowly lengthens it). All are environment settings (PAUSE_SECS, AFTER_STOP_SECS, FINISHED_WAIT, INDIC_EXTRA_WAIT), so they can be put back without code changes. The "learned" wait still lengthens the wait for a speaker who carries on after a pause.
 Calculated, not measured: English at Normal speed about 0.7 s of built-in waiting after the voice detector (before about 1.15 s), Hindi and Telugu about 1.15 s (before about 1.8 s), assuming the turn timer and the Dispatcher timer add up. Real numbers need a call.
 Risk: a person who pauses 0.6 to 1 s in the middle of a thought may get two translations. Test with a slow speaker; if it happens, raise FINISHED_WAIT to 0.8.
+
+### Update BH: the first real report found the biggest delay
+A real two-device report showed every sentence of the other-language speaker waiting exactly 3.00 s in the Dispatcher (finished wait 1.0 s plus the 2.0 s "unfinished sentence" wait). The recogniser gave those sentences no full stop, so they all looked unfinished. Now: if a recogniser has returned no punctuation at all for this speaker in this call, a piece of three or more words that does not end on a connector counts as finished; the unfinished wait is 1.2 s (was 2.0) and the connector extra 0.6 s (was 1.0). The panel and the server log now say why the Dispatcher waited ("no full stop at the end" or "ends on a word a sentence cannot end on"). Not yet re-measured. Risk: a speaker who pauses mid-thought in such a language may get two translations; the "learned" wait still adapts.
+
+## Changing language during a call (update BI)
+
+| Situation | What happens |
+|---|---|
+| I change MY language while words I already said are waiting to be sent | Those words are translated right away as the old setting meant (like pressing Done), then the new language starts clean. Before: they could be joined to new-language words into a sentence nobody said. Test: `test_language_change_pending_only_with_waiting_words` |
+| One device: I change the OTHER language while words wait | Same: waiting words go first, with the old pair |
+| A translation is already being made or played when I change | It finishes in the language it started with (`turn_target` is fixed when the sentence leaves the Gate); the new choice applies from the next sentence |
+| Two devices, both pick the same language | Nothing is translated ("same language" notice on both pages); choosing a different one starts translating again |
+| One device, I pick the same language on both sides | The page swaps the sides; the server also refuses ("The two languages must be different") |
+| Change that needs the other speech recogniser | Server answers `restart_needed`; the page tells the person to start again (not silently broken) |
+| Deepgram reconnects for the new language | Microphone held closed up to 3 s with a "switching" notice, so no half-heard words |
+| Someone speaks another language without changing the selector | NOT solved in two-device mode (known limit, documented); one device with Auto detects per sentence |
+| Speech-to-speech engine | Gemini detects language itself; its docs warn it can struggle with very rapid switches. Untested by us |
+| Several changes in a row | Each is applied in order; the last one wins |
+
+Not yet tested on real calls: all rows above are checked by unit tests or code reading only.
+
+## Update BK (23 Dec 2026): voice is Speechify first, Piper second
+- Why: Cartesia's free allowance (20K characters a month) ran out in 2-3 days. Speechify's free plan shows 333K characters a month for Simba 3.5 (the model with Telugu and Hindi) and says it pauses instead of charging when used up.
+- Now: default `TTS_ORDER=speechify,piper`. Piper runs on the server itself (voices downloaded while the image is built), so it needs no key and has no limit; it sounds plainer. Edge is no longer added by default; it is used only if no other voice is set up, so the app is never silent.
+- Not tested from here: the real Speechify and Piper voices (the sandbox cannot reach them). Telugu quality needs a native-speaker listen. If the Piper download fails during the build, the build log shows a `PIPER:` line and the app skips Piper for that language.
+
+## Update BL (23 Dec 2026): Groq no longer needed once a Sarvam key is set
+- Now: with `SARVAM_API_KEY` set, translation is Sarvam (`sarvam-105b`, reasoning off), Telugu listening is Sarvam, one-device listening is Sarvam with language detection, English and Hindi listening stay on Deepgram. No Groq key is needed. Without a Sarvam key everything works as before on Groq.
+- Backup: Sarvam's credit is one pool for all its models, so a second Sarvam model cannot cover "no credit left". If `GROQ_API_KEY` is set, Groq takes over from Sarvam when Sarvam reports a limit or no credit, and the failed sentence is sent again; new calls start on Groq for 6 hours after a switch. `TRANSLATE_BACKUP_PROVIDER=off` disables it. Tested with a simulated error and an offline switch only.
+- Risk to check first: **one device now uses Sarvam instead of Whisper.** It is built for it (the sentence arrives tagged with its language) and tested with simulated audio, but never with the real service. The "tap a language to correct the guess" button does not apply to Sarvam. If one-device calls misbehave, set `STT_PAIR_PROVIDER=groq` in the server file and restart; nothing else changes.
+- Optional, off by default: `CLAUSE_VOICE=1` makes the voice start at the first comma of a translation (when at least 28 characters have gathered) instead of waiting for the first full stop. It should lower the wait on long sentences. The price: each piece is a separate voice request, so the join can sound less smooth, and Speechify limits requests to 1 a second. Try it with the Latency inspector open and listen; if it sounds worse, leave it off.

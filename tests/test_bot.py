@@ -75,12 +75,14 @@ def _run(factory):
 
 
 def test_edge_voice_only_without_cartesia_keys(monkeypatch):
+    monkeypatch.setenv("TTS_ORDER", "cartesia,sarvam,edge")
     monkeypatch.delenv("CARTESIA_API_KEY", raising=False)
     monkeypatch.delenv("CARTESIA_VOICE_ID", raising=False)
     assert type(bot.build_tts()).__name__ == "EdgeTTSService"
 
 
 def test_cartesia_with_edge_backup_when_keys_exist(monkeypatch):
+    monkeypatch.setenv("TTS_ORDER", "cartesia,sarvam,edge")
     monkeypatch.setenv("CARTESIA_API_KEY", "x")
     monkeypatch.setenv("CARTESIA_VOICE_ID", "y")
     assert type(bot.build_tts()).__name__ == "ServiceSwitcher"
@@ -93,7 +95,7 @@ def _voice_names(tts):
 def test_voice_order_cartesia_sarvam_edge(monkeypatch):
     for k, v in (("CARTESIA_API_KEY", "x"), ("CARTESIA_VOICE_ID", "y"), ("SARVAM_API_KEY", "z")):
         monkeypatch.setenv(k, v)
-    monkeypatch.delenv("TTS_ORDER", raising=False)
+    monkeypatch.setenv("TTS_ORDER", "cartesia,sarvam,edge")
     assert _voice_names(bot.build_tts()) == ["CartesiaTTSService", "SarvamTTSService", "EdgeTTSService"]
 
 
@@ -101,7 +103,7 @@ def test_sarvam_without_cartesia_still_has_edge_backup(monkeypatch):
     monkeypatch.delenv("CARTESIA_API_KEY", raising=False)
     monkeypatch.delenv("CARTESIA_VOICE_ID", raising=False)
     monkeypatch.setenv("SARVAM_API_KEY", "z")
-    monkeypatch.delenv("TTS_ORDER", raising=False)
+    monkeypatch.setenv("TTS_ORDER", "sarvam,edge")
     assert _voice_names(bot.build_tts()) == ["SarvamTTSService", "EdgeTTSService"]
 
 
@@ -596,3 +598,291 @@ def test_active_voice_names_the_service_in_use():
     class Strategy: active_service = CartesiaTTSService()
     class Switcher: strategy = Strategy()
     assert bot.active_voice(Switcher()) == "Cartesia"
+
+
+def test_language_change_pending_only_with_waiting_words():
+    from types import SimpleNamespace as NS
+    from bot import language_change_pending
+
+    seat = NS(spoken=[], lang="en", hears="hi", room=None)
+    assert not language_change_pending(seat, "te", {"target": "hi"})  # nothing waiting: nothing to send
+    seat.spoken = ["hello there"]
+    assert language_change_pending(seat, "te", {"target": "hi"})  # my language changed
+    assert language_change_pending(seat, "en", {"target": "te"})  # the other language changed (one device)
+    assert not language_change_pending(seat, "en", {"target": "hi"})  # same settings sent again
+    seat.room = "ABCD"
+    assert not language_change_pending(seat, "en", {"target": "te"})  # target is the partner's, not ours
+
+
+def test_telugu_goes_to_sarvam_only_when_it_is_set_up(monkeypatch):
+    import bot
+
+    monkeypatch.setattr(bot, "STT_PROVIDER", "deepgram")
+    monkeypatch.setattr(bot, "SARVAM_KEY", False)
+    monkeypatch.setattr(bot, "STT_TELUGU_PROVIDER", "sarvam")
+    assert bot.provider_for_language("te", "room") == "deepgram"  # no key: nothing changes
+    monkeypatch.setattr(bot, "SARVAM_KEY", True)
+    assert bot.provider_for_language("te", "room") == "sarvam"
+    assert bot.provider_for_language("hi", "room") == "deepgram"  # English and Hindi keep the main recogniser
+    assert bot.provider_for_language("en", "room") == "deepgram"
+    monkeypatch.setattr(bot, "STT_TELUGU_PROVIDER", "")
+    assert bot.provider_for_language("te", "room") != "sarvam"
+
+
+def test_sarvam_translation_settings_and_services_build_offline(monkeypatch):
+    import bot
+    from pipecat.services.sarvam.llm import SarvamLLMService
+    from pipecat.services.sarvam.stt import SarvamRealtimeSTTService
+    from pipecat.transcriptions.language import Language
+
+    monkeypatch.setattr(bot, "TRANSLATE_PROVIDER", "sarvam")
+    monkeypatch.setitem(bot.LLM_SWITCH, "at", None)  # an earlier test may have switched the model
+    model, backup = bot.current_model()
+    assert (model, backup) == (bot.SARVAM_LLM_MODEL, None)  # a second Sarvam model is off by default: it cannot help when the shared credit is gone
+    settings = bot.llm_settings(model)
+    assert settings.reasoning_effort == "none" and settings.system_instruction == bot.SYSTEM_PROMPT
+    SarvamLLMService(api_key="FAKE-TEST-VALUE", settings=settings)  # builds without calling the network
+    SarvamRealtimeSTTService(api_key="FAKE-TEST-VALUE", settings=SarvamRealtimeSTTService.Settings(language=Language.TE))
+    monkeypatch.setattr(bot, "TRANSLATE_PROVIDER", "groq")
+    assert bot.llm_settings("openai/gpt-oss-120b").reasoning_effort == "low"
+
+
+def test_pipeline_info_names_sarvam(monkeypatch):
+    import bot
+
+    monkeypatch.setattr(bot, "TRANSLATE_PROVIDER", "sarvam")
+    assert bot.STT_NAMES["sarvam"].startswith("Sarvam")
+
+
+def test_speechify_voice_is_in_the_chain_only_with_key_and_voice(monkeypatch):
+    import bot
+    from pipecat.services.speechify.tts import SpeechifyHttpTTSService
+
+    monkeypatch.setenv("TTS_ORDER", "speechify,edge")
+    monkeypatch.delenv("SPEECHIFY_API_KEY", raising=False)
+    monkeypatch.delenv("SPEECHIFY_VOICE", raising=False)
+    assert "Speechify" not in repr(bot.build_tts("te"))
+    monkeypatch.setenv("SPEECHIFY_API_KEY", "FAKE-TEST-VALUE")
+    monkeypatch.setenv("SPEECHIFY_VOICE", "test-voice")
+    import asyncio
+
+    async def build():
+        built = bot.build_tts("te")
+        services = getattr(built, "services", [built])
+        found = [x for x in services if isinstance(x, SpeechifyHttpTTSService)]
+        for x in found:
+            await x._session.close() if hasattr(x, "_session") else None
+        return found
+
+    assert asyncio.run(build())
+
+
+class _FakeVoice:
+    class config:
+        sample_rate = 22050
+
+    def __init__(self, name):
+        self.name = name
+
+    @classmethod
+    def load(cls, path, use_cuda=False):
+        return cls(Path(path).stem)
+
+
+def _fake_piper_voices(monkeypatch):
+    import pipecat.services.piper.tts as piper_module
+
+    monkeypatch.setattr(piper_module, "PiperVoice", _FakeVoice)
+
+
+def _piper_folder(tmp_path, *names):
+    for n in names:
+        (tmp_path / f"{n}.onnx").write_bytes(b"x")
+        (tmp_path / f"{n}.onnx.json").write_text("{}")
+    return tmp_path
+
+
+def test_piper_voice_is_found_only_when_its_files_are_on_disk(tmp_path, monkeypatch):
+    monkeypatch.setattr(bot, "PIPER_DIR", _piper_folder(tmp_path, "te_IN-maya-medium", "hi_IN-rohan-medium"))
+    monkeypatch.delenv("PIPER_VOICE_TE", raising=False)
+    assert bot.piper_voice_for("te") == "te_IN-maya-medium"
+    assert bot.piper_voice_for("hi") == "hi_IN-rohan-medium"
+    assert bot.piper_voice_for("en") is None  # no English file: Piper is skipped for English
+    monkeypatch.setattr(bot, "PIPER_DIR", tmp_path / "missing")
+    assert bot.piper_voice_for("te") is None
+
+
+def test_default_voice_order_is_speechify_then_piper_without_edge(tmp_path, monkeypatch):
+    _fake_piper_voices(monkeypatch)
+    monkeypatch.setattr(bot, "PIPER_DIR", _piper_folder(tmp_path, "te_IN-maya-medium"))
+    monkeypatch.delenv("TTS_ORDER", raising=False)
+    monkeypatch.setenv("SPEECHIFY_API_KEY", "FAKE-TEST-VALUE")
+    monkeypatch.setenv("SPEECHIFY_VOICE", "test-voice")
+
+    async def build():
+        return _voice_names(bot.build_tts("te"))
+
+    assert asyncio.run(build()) == ["SpeechifyHttpTTSService", "MultiVoicePiper"]
+
+
+def test_edge_is_used_only_when_no_other_voice_is_available(tmp_path, monkeypatch):
+    monkeypatch.setattr(bot, "PIPER_DIR", tmp_path / "missing")
+    monkeypatch.delenv("TTS_ORDER", raising=False)
+    monkeypatch.delenv("SPEECHIFY_API_KEY", raising=False)
+    monkeypatch.delenv("SPEECHIFY_VOICE", raising=False)
+    assert _voice_names(bot.build_tts("te")) == ["EdgeTTSService"]
+
+
+def test_speechify_can_use_a_different_voice_in_each_language(monkeypatch):
+    monkeypatch.setenv("TTS_ORDER", "speechify")
+    monkeypatch.setenv("SPEECHIFY_API_KEY", "FAKE-TEST-VALUE")
+    monkeypatch.setenv("SPEECHIFY_VOICE", "common")
+    monkeypatch.setenv("SPEECHIFY_VOICE_TE", "telugu-one")
+
+    async def voices():
+        return {
+            code: bot.build_tts(code)._settings.voice
+            for code in ("te", "hi")
+        }
+
+    assert asyncio.run(voices()) == {"te": "telugu-one", "hi": "common"}
+
+
+def test_sarvam_translation_switches_to_its_backup_model_when_limited(monkeypatch):
+    import bot
+    from pipecat.frames.frames import ErrorFrame, LLMUpdateSettingsFrame
+    from pipecat.services.sarvam.llm import SarvamLLMService
+
+    monkeypatch.setattr(bot, "TRANSLATE_PROVIDER", "sarvam")
+    monkeypatch.setitem(bot.LLM_SWITCH, "at", None)
+    pushed = []
+
+    async def run():
+        latest = bot.LatestOnly(bot.Seat(), backup="gemma4")
+        latest._last = object()
+
+        async def capture(frame, direction=None):
+            pushed.append(frame)
+
+        latest.push_frame = capture
+        return await latest._switch_to_backup(ErrorFrame(error="429 rate limit reached"))
+
+    assert asyncio.run(run()) is True
+    update = [f for f in pushed if isinstance(f, LLMUpdateSettingsFrame)][0]
+    assert isinstance(update.delta, SarvamLLMService.Settings) and update.delta.model == "gemma4"
+
+
+def test_groq_is_not_needed_once_a_sarvam_key_exists():
+    import importlib
+    import os
+
+    import bot
+
+    saved = dict(os.environ)
+    try:
+        for k in ("TRANSLATE_PROVIDER", "STT_PAIR_PROVIDER", "STT_PROVIDER", "GROQ_API_KEY"):
+            os.environ.pop(k, None)
+        os.environ["SARVAM_API_KEY"] = "FAKE-TEST-VALUE"
+        os.environ["DEEPGRAM_API_KEY"] = "FAKE-TEST-VALUE"
+        fresh = importlib.reload(bot)
+        assert fresh.TRANSLATE_PROVIDER == "sarvam" and fresh.PAIR_PROVIDER == "sarvam"
+        assert fresh.provider_for_language("te", "two") == "sarvam"
+        assert fresh.provider_for_language("hi", "two") == "deepgram" and fresh.provider_for_language("en", "two") == "deepgram"
+        del os.environ["SARVAM_API_KEY"]
+        fresh = importlib.reload(bot)
+        assert fresh.TRANSLATE_PROVIDER == "groq" and fresh.PAIR_PROVIDER == "groq"
+    finally:
+        os.environ.clear()
+        os.environ.update(saved)
+        importlib.reload(bot)
+
+
+def test_clause_aggregator_starts_at_a_comma_only_when_the_piece_is_long_enough():
+    import bot
+    from pipecat.utils.text.base_text_aggregator import TextType
+
+    async def pieces(text):
+        agg = bot.ClauseTextAggregator(aggregation_type=TextType.SENTENCE, language="en")
+        out = [a.text async for a in agg.aggregate(text)]
+        rest = await agg.flush()
+        return out + ([rest.text] if rest and rest.text else [])
+
+    got = asyncio.run(pieces("Please send me the signed document today, and then call me about the payment. Thanks, bye. "))
+    assert got[0] == "Please send me the signed document today,"  # long enough: voice starts here
+    assert "Thanks, bye." in got  # short comma piece: kept with the rest, no stutter
+    assert asyncio.run(pieces("The price is about 1,000 rupees for everything in the box, I think. ")) == [
+        "The price is about 1,000 rupees for everything in the box,",
+        "I think.",
+    ]
+
+
+def test_clause_voice_is_off_by_default_and_switches_a_service_when_on(monkeypatch):
+    import bot
+
+    service = bot.EdgeTTSService(settings=bot.EdgeTTSService.Settings(language="en-US"))
+    monkeypatch.setattr(bot, "CLAUSE_VOICE", False)
+    assert not isinstance(bot.with_clause_voice(service)._text_aggregator, bot.ClauseTextAggregator)
+    monkeypatch.setattr(bot, "CLAUSE_VOICE", True)
+    assert isinstance(bot.with_clause_voice(service)._text_aggregator, bot.ClauseTextAggregator)
+
+
+def test_piper_uses_the_voice_of_the_current_language_even_after_the_page_changes_it(tmp_path, monkeypatch):
+    from pipecat.frames.frames import TTSUpdateSettingsFrame  # noqa: F401  (the page changes language this way)
+
+    _fake_piper_voices(monkeypatch)
+    monkeypatch.setattr(bot, "PIPER_DIR", _piper_folder(tmp_path, "te_IN-maya-medium", "hi_IN-rohan-medium", "en_US-lessac-medium"))
+    seen = []
+
+    async def run():
+        piper = bot.make_piper({"te": "te_IN-maya-medium", "hi": "hi_IN-rohan-medium", "en": "en_US-lessac-medium"}, "te", bot.LANGUAGES["te"]["language"])
+        import pipecat.services.piper.tts as piper_module
+
+        async def fake_super(self, text, context_id):
+            seen.append(self._voice.name)
+            if False:
+                yield None
+
+        monkeypatch.setattr(piper_module.PiperTTSService, "run_tts", fake_super)
+        async for _ in piper.run_tts("x", "c"):
+            pass
+        piper._settings.language = bot.LANGUAGES["hi"]["language"]  # what a language change does
+        async for _ in piper.run_tts("x", "c"):
+            pass
+        piper._settings.language = bot.LANGUAGES["en"]["language"]
+        async for _ in piper.run_tts("x", "c"):
+            pass
+
+    asyncio.run(run())
+    assert seen == ["te_IN-maya-medium", "hi_IN-rohan-medium", "en_US-lessac-medium"]
+
+
+def test_groq_takes_over_from_sarvam_as_a_second_company(monkeypatch):
+    from pipecat.frames.frames import ErrorFrame, ManuallySwitchServiceFrame
+
+    monkeypatch.setattr(bot, "TRANSLATE_PROVIDER", "sarvam")
+    monkeypatch.setitem(bot.LLM_SWITCH, "at", None)
+    monkeypatch.setenv("GROQ_API_KEY", "FAKE-TEST-VALUE")
+    monkeypatch.delenv("TRANSLATE_BACKUP_PROVIDER", raising=False)
+    assert bot.backup_provider() == "groq"
+    monkeypatch.setenv("TRANSLATE_BACKUP_PROVIDER", "off")
+    assert bot.backup_provider() == ""
+    monkeypatch.delenv("TRANSLATE_BACKUP_PROVIDER")
+    monkeypatch.delenv("GROQ_API_KEY")
+    assert bot.backup_provider() == ""  # no Groq key: nothing to switch to
+
+    pushed, other_company = [], object()
+
+    async def run():
+        latest = bot.LatestOnly(bot.Seat(), backup_service=other_company)
+        latest._last = "the sentence"
+
+        async def capture(frame, direction=None):
+            pushed.append(frame)
+
+        latest.push_frame = capture
+        # Sarvam's own answer when the credit is gone is HTTP 402 insufficient_quota_error
+        return await latest._switch_to_backup(ErrorFrame(error="402 insufficient_quota_error: No credits available."))
+
+    assert asyncio.run(run()) is True
+    assert isinstance(pushed[0], ManuallySwitchServiceFrame) and pushed[0].service is other_company
+    assert pushed[1] == "the sentence"  # the failed sentence is sent again, to the new company

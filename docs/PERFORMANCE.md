@@ -70,7 +70,7 @@ Note meaning, naturalness, and errors with numbers and names. Ask a fluent speak
 | Two devices: listener talks over the translation | |
 | Wi-Fi switched off for 10 seconds, then on | |
 | Microphone permission denied | |
-| Cartesia unavailable (voice falls back to Edge) | |
+| Speechify unavailable (voice falls back to Piper) | |
 
 ## Assignment test scenarios
 
@@ -109,3 +109,19 @@ Every sentence is split into four measured parts, logged as `LATENCY BREAKDOWN`,
 - **Measured in the build sandbox (not on Render):** the audio path of one live microphone (frame handling plus the voice detector, no network, no speech recognition, no voice) used about 10.7% of one sandbox core. A closed microphone costs almost nothing because its frames are dropped. The sandbox core is not a Render core, so this shows the order of magnitude, not the real figure.
 - **Reasoned, not measured on Render:** with 0.1 CPU one live microphone already uses a large part of the share, and two sessions (two voice detectors, two web connections, one voice being generated and resampled) can push the server behind real time, so everything on the page arrives late. The server prints `LOAD: busiest delay ... ms, app used ...% of one processor` every 5 seconds; a busiest delay of several hundred milliseconds or more during a two-person test means the server is the bottleneck. This is what to check before changing anything else.
 - **Not the cause:** the fixed waits are the same for one device and for two, and one device uses Whisper for every language while a room uses streaming recognition for English, so the recogniser choice does not explain a gap in that direction.
+
+### Measured run, 23 Dec 2026 (two devices, cascading, Oracle server, copied from the developer panel report)
+Conditions: two devices (me speaking English, the other person speaking another language), speed "Normally", Deepgram Nova-3, Groq `openai/gpt-oss-120b`, Cartesia, 9 sentences, ping page to server 43 ms. Waits at that time: silence 0.5 s, after stop 0.2 s, finished-sentence wait 0.6 s. Small sample, one run, not a benchmark.
+
+| Measure | Result |
+|---|---|
+| Delay after the speaker stopped, median | 4.29 s (mean 3.31 s, fastest 1.85 s, slowest 4.66 s) |
+| English speaker, 4 sentences | 1.85 to 2.00 s each |
+| Other-language speaker, 5 sentences | 4.29 to 4.66 s each |
+| Speech recognition (Deepgram) | about 0.43 s on average |
+| Translation (Groq) | about 0.49 s on average |
+| Voice (Cartesia) | about 0.09 s on average |
+| Dispatcher wait (our code) | about 0.8 s for the English speaker, exactly 3.00 s for every sentence of the other speaker |
+| Server | busiest delay 5 ms, app used 19% of one processor, 2 cores |
+
+What it showed: the services are fast (recognition about 0.4 s, translation about 0.5 s, voice about 0.1 s). The large delay was our own Dispatcher waiting 3.0 s for every sentence of the other-language speaker: the recogniser returned those sentences without a full stop, so each looked unfinished and was held for the extra "unfinished sentence" wait (2.0 s then). Fix made afterwards (update BH): when a recogniser has not used sentence punctuation at all in a call, a missing full stop no longer counts as unfinished (the words are judged instead), and the unfinished wait default is 1.2 s. Not yet re-measured.

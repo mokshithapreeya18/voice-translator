@@ -149,7 +149,7 @@ export function debugReport({ stats, metrics, pipeline, ping, quality, mode, spe
       L.push("");
     }
     STAGES.forEach((s) => { const a = stats.stage[s.key]; L.push(`${s.label} [${stats.vendors?.[s.key] || "?"}]: last ${fmt(a.last)} | avg ${fmt(a.avg)} | max ${fmt(a.max)} | budget ${fmt(s.budget)}`); });
-    stats.std.slice(-30).forEach((r) => L.push(`#${r.n} ${r.who} ${fmt(r.total)}` + (r.parts && num(r.parts.recognise) != null ? ` = recognise ${fmt(r.parts.recognise)} + wait ${fmt(r.parts.wait)} + translate ${fmt(r.parts.translate)} + voice ${fmt(r.parts.voice)}` : " (no breakdown)")));
+    stats.std.slice(-30).forEach((r) => L.push(`#${r.n} ${r.who} ${fmt(r.total)}` + (r.parts && num(r.parts.recognise) != null ? `${r.parts.why ? " [dispatcher " + r.parts.why + "]" : ""} = recognise ${fmt(r.parts.recognise)} + wait ${fmt(r.parts.wait)} + translate ${fmt(r.parts.translate)} + voice ${fmt(r.parts.voice)}` : " (no breakdown)")));
   }
   if (metrics.length) {
     L.push("");
@@ -183,7 +183,7 @@ function waterfallStandard(parts, names) {
     { name: "Turn timer", who: "our code", detail: "silence that ends your turn", from: vadEnd, to: turnEnd, color: "#f59e0b" },
     { name: names.recognise || "Speech recognition", who: "service", detail: `final words arrived at +${fmtT(c.wordsAt)} (runs in parallel; only extra wait counts)`, from: 0, to: c.wordsAt, color: "#4c8dff", parallel: true },
     ...(c.stt > 0.005 ? [{ name: "Waiting for the last words", who: "service", detail: "after the turn timer had finished", from: turnEnd, to: ready, color: "#4c8dff" }] : []),
-    { name: "Dispatcher", who: "our code", detail: "extra wait to see if you go on", from: ready, to: ready + c.dispatch, color: "#fb923c" },
+    { name: "Dispatcher", who: "our code", detail: parts.why ? `${parts.why}` : "extra wait to see if you go on", from: ready, to: ready + c.dispatch, color: "#fb923c" },
     { name: names.translate || "Translation", who: "service", detail: "until the first translated words", from: t.sent, to: t.translated, color: "#c084fc" },
     { name: names.voice || "Voice", who: "service", detail: "until the first sound left the server", from: t.translated, to: t.audio, color: "#34d399" },
   ];

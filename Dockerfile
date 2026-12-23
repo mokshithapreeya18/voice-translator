@@ -17,5 +17,10 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY --chown=user *.py ./
 
+# The free backup voice (Piper) is downloaded now, so a call never waits for it and it needs no internet later.
+# A failed download does not stop the build; the app then skips Piper for that language.
+COPY --chown=user scripts/get_piper_voices.py ./scripts/get_piper_voices.py
+RUN python scripts/get_piper_voices.py /home/user/piper-voices || true
+
 EXPOSE 7860
 CMD ["python", "serve.py", "--host", "0.0.0.0", "--port", "7860"]

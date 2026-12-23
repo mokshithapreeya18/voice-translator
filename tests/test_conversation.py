@@ -1077,3 +1077,31 @@ def test_done_mode_still_sends_if_the_person_forgets_to_tap():
     seat.spoken.append("hello")
     asyncio.run(d.process_frame(UserStoppedSpeakingFrame(), None))
     assert delays == [c.MANUAL_FALLBACK_SECS]
+
+
+def test_a_recogniser_that_never_punctuates_does_not_make_every_sentence_look_unfinished():
+    async def go():
+        seat = c.Seat(lang="hi")
+        d = c.Dispatcher(seat, settle=0.0)
+        seat.spoken.append("मुझे कल सुबह दवा की दुकान जाना है")
+        seat.on_words()
+        assert d._finished_text("मुझे कल सुबह दवा की दुकान जाना है")  # no danda from the recogniser: judged by the words
+        assert not d._finished_text("मुझे कल सुबह दवा की दुकान में")  # ends on a word a sentence cannot end on
+        assert not d._finished_text("मुझे जाना")  # too short to trust
+        d._timer and d._timer.cancel()
+
+    asyncio.run(go())
+
+
+def test_a_recogniser_that_punctuates_still_waits_for_an_unpunctuated_piece():
+    async def go():
+        seat = c.Seat(lang="hi")
+        d = c.Dispatcher(seat, settle=0.0)
+        seat.spoken.append("मुझे दवा चाहिए।")
+        seat.on_words()
+        seat.spoken.append("और कल सुबह मैं वहाँ जाऊँगा")
+        seat.on_words()
+        assert not d._finished_text("और कल सुबह मैं वहाँ जाऊँगा")  # this recogniser does use full stops: a missing one means "not done"
+        d._timer and d._timer.cancel()
+
+    asyncio.run(go())

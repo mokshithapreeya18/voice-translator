@@ -44,7 +44,7 @@ The earlier free Render backend (`https://voice-translator-2505.onrender.com`) s
 After changing the env file: `bash ~/voice-translator/scripts/oracle_update.sh restart` (no download, no build).
 
 ## Free allowances that can run out during a demo (checked against the providers' pages, not measured here)
-- Groq: the translation model has a small daily allowance on the free plan; the app switches to a backup model by itself, which has its own allowance.
-- Cartesia (voice): a monthly character allowance; when it is used up the app speaks with the Edge voice, which sounds different.
+- Sarvam (translation, Telugu listening): a free credit that does not expire but is used up; when its main model reports a limit the app switches to `SARVAM_BACKUP_MODEL`. Without a Sarvam key the app uses Groq, which has a small daily allowance.
+- Speechify (voice): about 333,000 characters a month; when it is used up or fails the app speaks with Piper, which runs on this server and sounds plainer.
 - Deepgram (hearing) and Gemini (Speech-to-speech): free credits / limits; the page shows a message if one refuses.
 Look at each provider's usage page before a live demo.

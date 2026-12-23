@@ -1346,7 +1346,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 23 Dec 2026, update BG (developer panel)</p>
+          <p className="build-stamp">Page version: 23 Dec 2026, update BM (Groq backup, clause voice option)</p>
     </div>
   );
   const settingsBlock = live ? (
@@ -1455,7 +1455,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={patience}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 23 Dec 2026, update BG (developer panel)"
+          stamp="Page version: 23 Dec 2026, update BM (Groq backup, clause voice option)"
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
         />
@@ -1796,7 +1796,7 @@ export default function App() {
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      {!live && <p className="build-stamp">Page version: 23 Dec 2026, update BG (developer panel)</p>}
+      {!live && <p className="build-stamp">Page version: 23 Dec 2026, update BM (Groq backup, clause voice option)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (

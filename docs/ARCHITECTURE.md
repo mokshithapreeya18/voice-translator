@@ -28,7 +28,7 @@ flowchart LR
 
 ## One pipeline (per seat)
 
-`transport.input → HalfDuplex → STT (Deepgram Nova-3 streaming by default; Whisper on Groq or Soniox by setting) → Narrator(original) → user aggregator (Silero VAD, 0.7 s pause ends the turn) → DropAudio → Dispatcher → Gate → LatestOnly → Groq LLM → Narrator(translation) → voice → Handoff → injector → transport.output`
+`transport.input → HalfDuplex → STT (Deepgram Nova-3 for English and Hindi; Sarvam Saaras for Telugu and for one device when its key is set; Whisper on Groq or Soniox by setting) → Narrator(original) → user aggregator (Silero VAD, 0.7 s pause ends the turn) → DropAudio → Dispatcher → Gate → LatestOnly → translation LLM (Sarvam, or Groq without a Sarvam key) → Narrator(translation) → voice → Handoff → injector → transport.output`
 
 `Trace` processors (log only, they change nothing) sit between these steps and write one `TRACE` line per event, so a sentence can be followed through the log.
 
@@ -64,8 +64,8 @@ the first person's language.
 
 ## Voice fallback
 
-Cartesia and Edge TTS sit in a Pipecat `ServiceSwitcher` with the failover strategy. When one spoken sentence produces no audio
-(no key, wrong key, credits used up, network problem), the backup takes over for the rest of the session. That sentence is lost.
+The voices (Speechify, then Piper; Cartesia, Sarvam and Edge are optional) sit in a Pipecat `ServiceSwitcher` with the failover strategy. When one spoken sentence produces no audio
+(no key, wrong key, free allowance used up, network problem), the next voice takes over for the rest of the session. Piper runs on the server itself, so it cannot run out. That sentence is lost.
 Covered by an offline test.
 
 ## Delay measurement
@@ -86,9 +86,9 @@ listener's browser cannot know when the speaker stopped.
 |---|---|---|
 | Backend framework | Pipecat (Python) | Required by the assignment. Gives streaming audio, voice activity detection, interruption handling and service switching |
 | Audio transport | WebRTC (Pipecat SmallWebRTC) | Low-delay audio both ways, echo cancellation in the browser. A TURN relay (free, from Hugging Face) lets audio cross different networks |
-| Speech to text | Deepgram Nova-3 (default), Whisper on Groq or Soniox by setting | The assignment asks for streaming recognition, and Deepgram streams words while the person is still speaking, which keeps the delay low; it has a free credit and no card is needed. Its weakness is that one language is listened to at a time, so the direction comes from the selectors. Whisper on Groq is free and detects the language itself, which allows "detect who is speaking", but it sends each sentence after a pause (not streaming) and is slower. Soniox streams and handles all languages at once, but runs on free credits and failed to connect with our key, so it is untested here |
-| Translation | Groq, `gpt-oss-120b` | Fast; free without a card. Limit on the free plan, per Groq's rate-limits page (checked 2026-12-20): 10 requests a minute, 100 a day |
-| Voice | Cartesia Sonic, Edge TTS as backup | Cartesia is the voice the assignment suggests, streams audio and covers Hindi and Telugu; free plan without a card (20,000 characters a month). Edge TTS needs no key, so the app still speaks when Cartesia is unavailable |
+| Speech to text | Deepgram Nova-3 for English and Hindi; Sarvam Saaras for Telugu (and for one device, where the language must be detected) when `SARVAM_API_KEY` is set; Whisper on Groq or Soniox by setting | Deepgram streams words while the person is still speaking and has a free credit with no card; in Pipecat's own published table its time-to-final-transcript is among the lowest of the services compared (see COMPARISON.md). Deepgram listens in one language at a time, so the direction comes from the selectors. Sarvam is made for Indian languages and reports which language was spoken, which one device needs. Whisper on Groq is the fallback without a Sarvam key (sends each sentence after a pause, slower). Soniox was dropped because it asks for a card. The Sarvam paths are built and tested with simulated audio only |
+| Translation | Sarvam `sarvam-105b` with reasoning off (Groq `gpt-oss-120b` when there is no Sarvam key) | Sarvam is trained for Indian languages, which is where Telugu and Hindi quality matters most; the choice among models is compared in COMPARISON.md and scripts/benchmark_translation.py. Not yet measured against Groq on real calls. Sarvam's free credit is shared with Telugu listening |
+| Voice | Speechify Simba 3.5 first, then Piper (open source, runs on the server) | Cartesia's free allowance (20,000 characters a month) ran out in 2-3 days of testing. Speechify's free plan shows 333,000 characters a month for Simba 3.5, which lists Telugu, Hindi and English, and pauses instead of charging. Piper needs no key and has no limit, so the app can always speak; it sounds plainer. Edge TTS is used only if no other voice is set up. Voice quality in Telugu has not been judged by a native speaker |
 | Backend hosting | Oracle Cloud VM (E3.Flex, 1 OCPU, 4 GB, on the free-trial credit) running the Docker image with Podman, at a fixed free DuckDNS name with HTTPS from Caddy; Render free Web Service kept as a fallback | The free Render machine (0.1 CPU) was the measured bottleneck for two-person calls (see PERFORMANCE.md). Oracle's Always Free machines were out of capacity in the chosen region. The trial credit ends on a set date, and if the VM ever gets a new IP the DuckDNS entry must be updated: see docs/ORACLE.md |
 | Frontend hosting | Vercel (Vite and React) | Free, builds from GitHub. Netlify was dropped after its free credits ran out. The page holds no secrets, only the backend address |
 
@@ -99,7 +99,7 @@ backend would give a single URL, at the cost of a longer, riskier build, so it w
 
 - Delay is at least the 0.7 s pause plus recognition, translation and voice time; Hindi and Telugu wait a little longer after a pause. About 1 s is not reachable on a free setup.
 - Echo is handled by closing the microphone while the voice plays, so people take turns instead of talking over the translation.
-- Free tiers: Groq 100 requests a day for this model, Cartesia 20,000 characters a month, a small free server that sleeps when idle.
+- Free tiers: Speechify 333,000 characters a month (Simba 3.5), Sarvam free credit (size unconfirmed), Deepgram free credit, a free-trial server.
 - A conversation has exactly two people. A third person is refused.
 - Two phones side by side: each microphone can hear the other phone's speaker. Use headphones or sit apart.
 - The page and its messages are in English; language names are shown in their own script.

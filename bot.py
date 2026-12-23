@@ -1,8 +1,8 @@
 r"""Real-time voice translation agent, built with Pipecat.
 
     Standard engine:
-    your mic -> Deepgram (speech to text) -> Groq (translation) -> Cartesia (voice) -> the OTHER person's speaker
-                                                                   \-> Edge TTS takes over if Cartesia fails
+    your mic -> Deepgram or Sarvam (speech to text) -> Sarvam (translation) -> Speechify or Piper (voice) -> the OTHER person's speaker
+                                                                   \-> Piper (on the server) takes over if Speechify fails
     Direct voice (optional, needs GEMINI_API_KEY; see direct.py):
     your mic -> Gemini Live Translate (hears, translates and speaks in one model) -> the OTHER person's speaker
 
@@ -31,13 +31,16 @@ from pipecat.frames.frames import (
     LLMContextFrame,
     TranscriptionFrame,
     LLMUpdateSettingsFrame,
+    ManuallySwitchServiceFrame,
     STTUpdateSettingsFrame,
     TTSUpdateSettingsFrame,
 )
 from pipecat.pipeline.pipeline import Pipeline
-from pipecat.pipeline.service_switcher import ServiceSwitcher, ServiceSwitcherStrategyFailover
+from pipecat.pipeline.service_switcher import ServiceSwitcher, ServiceSwitcherStrategyFailover, ServiceSwitcherStrategyManual
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker
 from pipecat.processors.aggregators.llm_context import LLMContext
+from pipecat.utils.text.base_text_aggregator import Aggregation, TextType
+from pipecat.utils.text.simple_text_aggregator import SimpleTextAggregator
 from pipecat.processors.aggregators.llm_response_universal import (
     LLMContextAggregatorPair,
     LLMUserAggregatorParams,
@@ -83,7 +86,7 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-BACKEND_VERSION = "23 Dec 2026, update BF (sentence sealing, language-switch hold, Sarvam voice, developer panel)"
+BACKEND_VERSION = "23 Dec 2026, update BM (Groq backup, clause voice option)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 PATIENCE = {0: 0.7, 1: 1.0, 2: 1.8, 3: 1.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
 CONNECT_TIMEOUT_SECS = int(os.getenv("CONNECT_TIMEOUT_SECS", "60"))
@@ -94,7 +97,7 @@ GROQ_BACKUP_MODEL = os.getenv("GROQ_BACKUP_MODEL", "openai/gpt-oss-20b")
 BACKUP_HOURS = 6.0  # how long new calls keep using the backup model after the main one ran out
 LLM_SWITCH = {"at": None}
 INDIC_EXTRA_WAIT = float(os.getenv("INDIC_EXTRA_WAIT", "0.45"))  # extra wait after a pause for Hindi and Telugu speakers
-INCOMPLETE_WAIT = float(os.getenv("INCOMPLETE_WAIT", "2.0"))  # extra wait when the words stop in the middle of a sentence
+INCOMPLETE_WAIT = float(os.getenv("INCOMPLETE_WAIT", "1.2"))  # extra wait when the words stop in the middle of a sentence
 AFTER_STOP_SECS = float(os.getenv("AFTER_STOP_SECS", "0.2"))  # first short wait after the voice stops
 PAUSE_SECS = float(os.getenv("PAUSE_SECS", "0.5"))  # silence that ends a turn; longer = patient with pauses
 # Direct voice (optional second engine): the speech goes to Google's live translation model and the translated voice
@@ -112,11 +115,25 @@ ACTIVE_SESSIONS = 0
 STT_PROVIDER = os.getenv("STT_PROVIDER") or (
     "deepgram" if os.getenv("DEEPGRAM_API_KEY") else "soniox" if os.getenv("SONIOX_API_KEY") else "groq"
 )
-AUTO_PROVIDERS = ("soniox", "groq")  # these hear every language at once and can tell which one was spoken
+# Sarvam (made for Indian languages) can do Telugu speech recognition and translation. All of it is optional and off
+# unless its key exists: STT_TELUGU_PROVIDER=sarvam (default when SARVAM_API_KEY is set) sends Telugu speakers to Sarvam
+# while English and Hindi stay on the main recogniser; TRANSLATE_PROVIDER=sarvam translates with Sarvam instead of Groq.
+SARVAM_KEY = bool(os.getenv("SARVAM_API_KEY"))
+STT_TELUGU_PROVIDER = (os.getenv("STT_TELUGU_PROVIDER") or ("sarvam" if SARVAM_KEY else "")).lower()
+TRANSLATE_PROVIDER = (os.getenv("TRANSLATE_PROVIDER") or ("sarvam" if SARVAM_KEY else "groq")).lower()  # Groq only when there is no Sarvam key
+# Sarvam's free credit is one pool for every Sarvam model, so a second Sarvam model cannot help when the credit is used up
+# (the error is the same for all of them). The real backup is another company: Groq, if GROQ_API_KEY is set (free, no card,
+# its own allowance). SARVAM_BACKUP_MODEL names a second Sarvam model, which only helps against a per-model rate limit; off by default.
+SARVAM_BACKUP_MODEL = os.getenv("SARVAM_BACKUP_MODEL", "off")
+SARVAM_LLM_MODEL = os.getenv("SARVAM_LLM_MODEL", "sarvam-105b")
+AUTO_PROVIDERS = ("soniox", "groq", "sarvam")  # these hear every language at once and can tell which one was spoken
 AUTO_DETECT = STT_PROVIDER in AUTO_PROVIDERS
 # One device with two languages ("pair" mode) needs to know who is speaking without being told, so it uses a
-# recogniser that detects the language: Whisper on Groq (free, same key as the translation) unless Soniox is chosen.
-PAIR_PROVIDER = os.getenv("STT_PAIR_PROVIDER") or ("soniox" if STT_PROVIDER == "soniox" else "groq")
+# recogniser that detects the language: Sarvam Saaras when its key exists (no Groq needed), otherwise Whisper on Groq
+# or Soniox. STT_PAIR_PROVIDER=groq goes back to Whisper if the Sarvam path misbehaves in one-device calls.
+PAIR_PROVIDER = os.getenv("STT_PAIR_PROVIDER") or ("sarvam" if SARVAM_KEY else "soniox" if STT_PROVIDER == "soniox" else "groq")
+if os.getenv("STT_PAIR_PROVIDER", "").lower() not in ("", "groq", "soniox", "sarvam"):
+    PAIR_PROVIDER = "groq"
 HUB = Hub()  # who sits in which room (see conversation.py)
 # -------------------------------------------------------------------------------------------------------------
 
@@ -156,6 +173,8 @@ def provider_for_language(source: str, mode: str) -> str:
         # "solo": one device, the person taps the language they are about to speak. The direction changes with every
         # tap, so the recogniser must not reconnect when it does (Deepgram would): Whisper takes the language per sentence.
         return PAIR_PROVIDER
+    if source == "te" and STT_TELUGU_PROVIDER == "sarvam" and SARVAM_KEY:
+        return "sarvam"  # Telugu goes to the recogniser made for it; English and Hindi keep the main one
     if STT_PROVIDER == "deepgram" and not LANGUAGES[source]["live"]:
         return "groq"
     return STT_PROVIDER
@@ -347,8 +366,9 @@ class LatestOnly(FrameProcessor):
 
     LIMIT = re.compile(r"429|rate.?limit|quota|tokens per day|requests per day|limit reached", re.I)
 
-    def __init__(self, seat: Seat, backup: str | None = None, clock=time.monotonic, merge: bool = True):
+    def __init__(self, seat: Seat, backup: str | None = None, clock=time.monotonic, merge: bool = True, backup_service=None):
         super().__init__()
+        self.backup_service = backup_service  # another company's translator inside the same switcher: takes over when this one is out of allowance
         self.seat = seat
         self.merge = merge  # False (one device): a translation is never cut off, so every sentence is translated once, alone
         self.pending: list[str] = []
@@ -359,7 +379,7 @@ class LatestOnly(FrameProcessor):
     async def _switch_to_backup(self, error) -> bool:
         """The translation model refused because its free allowance is used up: change to the backup model and send
         the same request again, so the person does not lose the sentence."""
-        if not self.backup or self.on_backup or self._last is None:
+        if not (self.backup or self.backup_service) or self.on_backup or self._last is None:
             return False
         category = getattr(error, "category", None)
         limited = getattr(category, "name", "") in ("RATE_LIMIT", "QUOTA") or self.LIMIT.search(
@@ -369,8 +389,19 @@ class LatestOnly(FrameProcessor):
             return False
         self.on_backup = True
         LLM_SWITCH["at"] = self.clock()
+        if self.backup_service is not None:
+            logger.warning("The translation service reached its limit; switching to the backup company and trying again")
+            await self.push_frame(ManuallySwitchServiceFrame(service=self.backup_service))
+            await self.push_frame(self._last)
+            return True
         logger.warning(f"The translation model reached its limit; switching to {self.backup} and trying again")
-        await self.push_frame(LLMUpdateSettingsFrame(delta=GroqLLMService.Settings(model=self.backup)))
+        if TRANSLATE_PROVIDER == "sarvam":
+            from pipecat.services.sarvam.llm import SarvamLLMService
+
+            delta = SarvamLLMService.Settings(model=self.backup)
+        else:
+            delta = GroqLLMService.Settings(model=self.backup)
+        await self.push_frame(LLMUpdateSettingsFrame(delta=delta))
         await self.push_frame(self._last)
         return True
 
@@ -411,36 +442,157 @@ class LatestOnly(FrameProcessor):
         await self.push_frame(frame, direction)
 
 
+def backup_provider() -> str:
+    """"groq" when translation is Sarvam and a Groq key exists (the second company that takes over), otherwise "".
+    TRANSLATE_BACKUP_PROVIDER=off turns it off."""
+    if TRANSLATE_PROVIDER != "sarvam" or os.getenv("TRANSLATE_BACKUP_PROVIDER", "").lower() == "off":
+        return ""
+    return "groq" if os.getenv("GROQ_API_KEY") else ""
+
+
+def recently_switched() -> bool:
+    at = LLM_SWITCH["at"]
+    return at is not None and time.monotonic() - at < BACKUP_HOURS * 3600
+
+
 def current_model() -> tuple[str, str | None]:
     """The model a new call starts with: the main one, or the backup for a few hours after the main one ran out."""
-    backup = None if GROQ_BACKUP_MODEL in ("", "off") else GROQ_BACKUP_MODEL
-    at = LLM_SWITCH["at"]
-    if backup and at is not None and time.monotonic() - at < BACKUP_HOURS * 3600:
+    main, spare = (SARVAM_LLM_MODEL, SARVAM_BACKUP_MODEL) if TRANSLATE_PROVIDER == "sarvam" else (GROQ_MODEL, GROQ_BACKUP_MODEL)
+    backup = None if spare in ("", "off") else spare
+    if backup and recently_switched():
         return backup, backup
-    return GROQ_MODEL, backup
+    return main, backup
 
 
-def llm_settings(model: str):
+def llm_settings(model: str, provider: str | None = None):
     """Translation model settings. Only the reasoning models (gpt-oss) accept `reasoning_effort`; a plain model such
     as llama-3.3-70b-versatile rejects it, so it is left out for them. Set GROQ_MODEL to compare speed."""
+    if (provider or TRANSLATE_PROVIDER) == "sarvam":
+        from pipecat.services.sarvam.llm import SarvamLLMService
+
+        # Reasoning is switched off where the model allows it: an interpreter must answer at once, not think first.
+        extra = {"reasoning_effort": "none"} if model in SarvamLLMService._REASONING_MODELS and not model.startswith("glm") else {}
+        return SarvamLLMService.Settings(
+            model=model, system_instruction=SYSTEM_PROMPT, temperature=0.2, max_tokens=512, **extra
+        )
     extra = {"reasoning_effort": "low"} if "gpt-oss" in model else {}
     return GroqLLMService.Settings(
         model=model, system_instruction=SYSTEM_PROMPT, temperature=0.2, max_tokens=512, **extra
     )
 
 
+CLAUSE_VOICE = os.getenv("CLAUSE_VOICE", "0") == "1"  # 1 = the voice starts at the first clause of a translation, not its first sentence
+CLAUSE_MARKS = ",;:\u060c\u061b"  # comma, semicolon, colon and the Arabic comma and semicolon
+CLAUSE_MIN_CHARS = int(os.getenv("CLAUSE_MIN_CHARS", "28"))  # a piece shorter than this waits for more words, so the voice does not stutter
+
+
+class ClauseTextAggregator(SimpleTextAggregator):
+    """Hands text to the voice at a comma as well as at the end of a sentence, once the piece is long enough.
+
+    A normal voice waits for the whole first sentence of the translation. On a long sentence that is the biggest part of
+    the wait, so starting at the first clause gets sound out sooner. The price: the pieces are spoken as separate
+    requests, so the join can sound less smooth, and each piece is one more request to a service that limits requests per
+    second. That is why it is off unless CLAUSE_VOICE=1. A comma between digits ("1,000") never splits."""
+
+    async def aggregate(self, text: str):
+        if self._aggregation_type == TextType.TOKEN:
+            async for item in super().aggregate(text):
+                yield item
+            return
+        for char in text:
+            before = self._text[-1:] if self._text else ""
+            self._text += char
+            if char in CLAUSE_MARKS and not before.isdigit() and len(self._text.strip()) >= CLAUSE_MIN_CHARS:
+                piece = self._text.strip(" ")
+                self._text = ""
+                yield Aggregation(text=piece, type=TextType.SENTENCE)
+                continue
+            result = await self._check_sentence_with_lookahead(char)
+            if result:
+                yield result
+
+
+def with_clause_voice(service):
+    """Makes one voice service start speaking at the first clause (only when CLAUSE_VOICE=1). It replaces the text
+    grouping inside the voice service, which Pipecat 1.19 does not offer as a setting, so it is guarded: if the
+    internals ever differ, the voice simply keeps its normal sentence grouping."""
+    if not CLAUSE_VOICE:
+        return service
+    try:
+        old = service._text_aggregator
+        service._text_aggregator = ClauseTextAggregator(aggregation_type=old.aggregation_type, language=old.language)
+    except Exception as error:  # an unexpected Pipecat version: keep the normal grouping
+        logger.warning(f"CLAUSE_VOICE could not be switched on for {type(service).__name__}: {error}")
+    return service
+
+
+PIPER_DIR = Path(os.getenv("PIPER_DIR", str(Path.home() / "piper-voices")))
+PIPER_PREFIX = {"te": "te_IN", "hi": "hi_IN", "en": "en_US"}
+
+
+def piper_voice_for(language: str) -> str | None:
+    """The Piper voice already downloaded for this language, or None. It looks only at files on the disk, so a call never
+    waits for the internet. PIPER_VOICE_TE / _HI / _EN can name a voice; otherwise the first one found is used."""
+    prefix = PIPER_PREFIX.get(language)
+    if not prefix or not PIPER_DIR.is_dir():
+        return None
+    wanted = os.getenv(f"PIPER_VOICE_{language.upper()}")
+    found = sorted(f.stem for f in PIPER_DIR.glob(f"{prefix}-*.onnx") if (f.parent / (f.name + ".json")).exists())
+    if wanted and wanted in found:
+        return wanted
+    medium = [x for x in found if x.endswith("-medium")]
+    return (medium or found or [None])[0]
+
+
+def make_piper(voices: dict, first: str, lang):
+    """The Piper voice. The page can change the language of a call at any moment (one device flips the direction with
+    every tap), and one Piper voice speaks one language only, so every available voice is loaded and the one for the
+    current language is used for each sentence."""
+    from pipecat.services.piper.tts import PiperTTSService
+
+    class MultiVoicePiper(PiperTTSService):
+        def __init__(self):
+            super().__init__(download_dir=PIPER_DIR, settings=PiperTTSService.Settings(voice=voices[first], language=lang))
+            from pipecat.services.piper import tts as piper_module
+
+            self._by_language = {first: self._voice}
+            for code, name in voices.items():
+                if code not in self._by_language:
+                    self._by_language[code] = piper_module.PiperVoice.load(PIPER_DIR / f"{name}.onnx")
+
+        async def run_tts(self, text, context_id):
+            from conversation import language_code
+
+            wanted = language_code(self._settings.language)
+            if wanted in self._by_language:
+                self._voice = self._by_language[wanted]
+            async for frame in super().run_tts(text, context_id):
+                yield frame
+
+    return MultiVoicePiper()
+
+
 def build_tts(language: str = DEFAULT_TARGET):
     """The voice. Several services are tried in order; the first that works speaks, and if it fails (no key, wrong key,
-    free credits used up) the next one takes over automatically, so the app always speaks.
+    free credits used up) the next one takes over automatically, so the app keeps speaking.
 
-    Order (TTS_ORDER, default "cartesia,sarvam,edge"): Cartesia (natural, but a small monthly free allowance), then
-    Sarvam Bulbul (made for Indian languages, free credits that do not expire), then Edge TTS (free, no key).
-    A service without its key is left out. TTS_ORDER=edge uses only the free voice, to save credits while testing."""
+    Order (TTS_ORDER, default "speechify,piper"): Speechify (natural, free allowance each month, needs SPEECHIFY_API_KEY and
+    SPEECHIFY_VOICE, or SPEECHIFY_VOICE_TE / _HI / _EN for a different voice in each language), then Piper (runs on the server itself: free, no key, no limit, plainer sound). Also available:
+    "cartesia", "sarvam" (Indian-made, free credits) and "edge" (free, but an unofficial Microsoft endpoint).
+    A service without its key (or, for Piper, its voice file) is left out. If nothing at all is left, Edge TTS is used so
+    the app is never silent."""
     lang = LANGUAGES[language]["language"]
-    order = [x.strip().lower() for x in os.getenv("TTS_ORDER", "cartesia,sarvam,edge").split(",") if x.strip()]
+    order = [x.strip().lower() for x in os.getenv("TTS_ORDER", "speechify,piper").split(",") if x.strip()]
     services = []
     for name in order:
-        if name == "cartesia":
+        if name == "piper":
+            voices = {code: piper_voice_for(code) for code in PIPER_PREFIX}
+            voices = {code: voice for code, voice in voices.items() if voice}
+            if language in voices:
+                services.append(make_piper(voices, language, lang))
+            else:
+                logger.warning(f"Piper voice for '{language}' not found in {PIPER_DIR}; skipping it")
+        elif name == "cartesia":
             key, voice = os.getenv("CARTESIA_API_KEY"), os.getenv("CARTESIA_VOICE_ID")
             if key and voice:
                 services.append(CartesiaTTSService(
@@ -456,12 +608,25 @@ def build_tts(language: str = DEFAULT_TARGET):
                     api_key=key,
                     settings=SarvamTTSService.Settings(model=os.getenv("SARVAM_MODEL", "bulbul:v3"), voice=os.getenv("SARVAM_VOICE", "shubh"), language=lang),
                 ))
+        elif name == "speechify":
+            key = os.getenv("SPEECHIFY_API_KEY")
+            voice = os.getenv(f"SPEECHIFY_VOICE_{language.upper()}") or os.getenv("SPEECHIFY_VOICE")  # one voice per language, or one for all
+            if key and voice:
+                from pipecat.services.speechify.tts import SpeechifyHttpTTSService
+                import aiohttp  # this voice talks over plain HTTP and wants a session; it is made while the call runs
+
+                services.append(SpeechifyHttpTTSService(
+                    api_key=key,
+                    aiohttp_session=aiohttp.ClientSession(),
+                    settings=SpeechifyHttpTTSService.Settings(voice=voice, model=os.getenv("SPEECHIFY_MODEL", "simba-3.5"), language=lang),
+                ))
         elif name == "edge":
             services.append(EdgeTTSService(settings=EdgeTTSService.Settings(language=lang)))
-    if not any(isinstance(x, EdgeTTSService) for x in services):
-        services.append(EdgeTTSService(settings=EdgeTTSService.Settings(language=lang)))  # the last resort is always there
+    if not services:
+        logger.warning("No voice is set up: using Edge TTS so the app is not silent")
+        services.append(EdgeTTSService(settings=EdgeTTSService.Settings(language=lang)))
+    services = [with_clause_voice(x) for x in services]
     if len(services) == 1:
-        logger.warning("No paid voice key set: using Edge TTS only")
         return services[0]
     switcher = ServiceSwitcher(services=services, strategy_type=ServiceSwitcherStrategyFailover)
 
@@ -473,7 +638,7 @@ def build_tts(language: str = DEFAULT_TARGET):
     return switcher
 
 
-STT_NAMES = {"deepgram": "Deepgram Nova-3", "soniox": "Soniox", "groq": "Groq Whisper large-v3-turbo", "gemini": "Gemini"}
+STT_NAMES = {"deepgram": "Deepgram Nova-3", "soniox": "Soniox", "groq": "Groq Whisper large-v3-turbo", "sarvam": "Sarvam Saaras", "gemini": "Gemini"}
 
 
 def active_voice(tts) -> str:
@@ -490,16 +655,27 @@ def vendor_names(provider: str, model: str, tts) -> dict:
     return {
         "recognise": STT_NAMES.get(provider, provider),
         "wait": "our code (turn timer)",
-        "translate": f"Groq {model}",
+        "translate": f"{'Sarvam' if TRANSLATE_PROVIDER == 'sarvam' else 'Groq'} {model}",
         "voice": active_voice(tts) if tts is not None else "?",
     }
+
+
+
+def language_change_pending(seat, source: str, data: dict) -> bool:
+    """True when this request changes a language while words of the old language are still waiting to be sent."""
+    waiting = bool(seat.spoken)
+    if not waiting:
+        return False
+    if source != seat.lang:
+        return True
+    return seat.room is None and data.get("target") not in (None, "auto") and data.get("target") != seat.hears
 
 
 def pipeline_info(seat, provider: str, direct: bool, tts, model: str) -> dict:
     """What the developer panel shows: every component a sentence passes, in order, and who owns it. Only names, models
     and the built-in wait times; no keys and no personal data."""
     voices = [type(x).__name__.replace("TTSService", "") for x in getattr(tts, "services", [tts])] if tts is not None else []
-    stt_name = {"deepgram": "Deepgram Nova-3 (streaming)", "soniox": "Soniox (streaming)", "groq": "Whisper large-v3-turbo on Groq (after each pause)"}.get(provider, provider)
+    stt_name = {"deepgram": "Deepgram Nova-3 (streaming)", "soniox": "Soniox (streaming)", "groq": "Whisper large-v3-turbo on Groq (after each pause)", "sarvam": "Sarvam Saaras (streaming)"}.get(provider, provider)
     if direct:
         comps = [
             {"who": "browser", "name": "Microphone", "detail": "WebRTC audio"},
@@ -515,7 +691,7 @@ def pipeline_info(seat, provider: str, direct: bool, tts, model: str) -> dict:
             {"who": "model", "name": "Silero VAD", "detail": "hears when you start and stop making sound"},
             {"who": "service", "name": stt_name, "detail": "turns your voice into words", "stage": "recognise"},
             {"who": "our code", "name": "Turn timer", "detail": f"silence that ends a turn: {PAUSE_SECS:g} s, then the Dispatcher waits to see if you go on", "stage": "wait"},
-            {"who": "service", "name": f"Groq: {model}", "detail": "translates the sentence", "stage": "translate"},
+            {"who": "service", "name": f"{'Sarvam' if TRANSLATE_PROVIDER == 'sarvam' else 'Groq'}: {model}", "detail": "translates the sentence", "stage": "translate"},
             {"who": "service", "name": "Voice: " + " > ".join(voices), "detail": "first one that works speaks; the next takes over if it fails", "stage": "voice"},
             {"who": "our code", "name": "Handoff", "detail": "sends the voice to the other person's speaker"},
             {"who": "browser", "name": "Speaker", "detail": "WebRTC audio"},
@@ -537,10 +713,10 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     direct = body.get("engine") == "direct" and bool(os.getenv("GEMINI_API_KEY"))
     if body.get("engine") == "direct" and not direct:
         logger.warning("Direct voice was asked for but GEMINI_API_KEY is not set: using the standard engine")
-    needed = {"soniox": "SONIOX_API_KEY", "deepgram": "DEEPGRAM_API_KEY", "groq": "GROQ_API_KEY"}
+    needed = {"soniox": "SONIOX_API_KEY", "deepgram": "DEEPGRAM_API_KEY", "groq": "GROQ_API_KEY", "sarvam": "SARVAM_API_KEY"}
     provider = "gemini" if direct else provider_for(runner_args)
     if not direct:
-        for name in (needed.get(provider, "GROQ_API_KEY"), "GROQ_API_KEY"):
+        for name in (needed.get(provider, "GROQ_API_KEY"), "SARVAM_API_KEY" if TRANSLATE_PROVIDER == "sarvam" else "GROQ_API_KEY"):
             if not os.getenv(name):
                 raise RuntimeError(f"{name} is missing. Check your .env file or the Render environment.")
 
@@ -572,6 +748,17 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                     enable_language_identification=True,  # every sentence is tagged with the language that was spoken
                 ),
             )
+        elif provider == "sarvam":
+            from pipecat.services.sarvam.stt import SarvamRealtimeSTTService
+
+            # Two devices: this person's language is known. One device: language=None lets Sarvam tell which of the
+            # languages was spoken, and every sentence arrives tagged with it.
+            stt = SarvamRealtimeSTTService(
+                api_key=os.environ["SARVAM_API_KEY"],
+                settings=SarvamRealtimeSTTService.Settings(
+                    language=None if body_mode in ("pair", "solo") else LANGUAGES[first_source]["language"]
+                ),
+            )
         elif provider == "deepgram":
             stt = DeepgramSTTService(
                 api_key=os.environ["DEEPGRAM_API_KEY"],
@@ -589,15 +776,30 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             stt.fixed = None if body_mode == "pair" else first_source  # two devices: this person's language is known
             stt.pair = (first_source, first_target)
         first_model, backup_model = current_model()
-        llm = GroqLLMService(api_key=os.environ["GROQ_API_KEY"], settings=llm_settings(first_model))
+        backup_service = None
+        on_backup_now = first_model != (SARVAM_LLM_MODEL if TRANSLATE_PROVIDER == "sarvam" else GROQ_MODEL)
+        if TRANSLATE_PROVIDER == "sarvam":
+            from pipecat.services.sarvam.llm import SarvamLLMService
+
+            llm = SarvamLLMService(api_key=os.environ["SARVAM_API_KEY"], settings=llm_settings(first_model))
+            if backup_provider() == "groq":
+                # Two companies behind one switch. Normally Sarvam answers; if it reports a limit or no credit, the next
+                # sentence (and the one that failed) go to Groq. For a few hours after a switch, new calls start on Groq.
+                groq_llm = GroqLLMService(api_key=os.environ["GROQ_API_KEY"], settings=llm_settings(GROQ_MODEL, "groq"))
+                recent = recently_switched()
+                llm = ServiceSwitcher(services=[groq_llm, llm] if recent else [llm, groq_llm], strategy_type=ServiceSwitcherStrategyManual)
+                backup_service, backup_model = (None, None) if recent else (groq_llm, None)
+                on_backup_now = recent
+        else:
+            llm = GroqLLMService(api_key=os.environ["GROQ_API_KEY"], settings=llm_settings(first_model))
         tts = build_tts(first_target)
         if provider == "deepgram":
             @stt.event_handler("on_connected")
             async def _stt_connected(service):
                 if seat.switching_until > time.monotonic():
                     seat.switching_until = time.monotonic() + 0.3  # connected again: a moment for the stream to warm up
-        latest = LatestOnly(seat, backup=backup_model, merge=False)  # nothing is ever cut off: every sentence is translated once
-        latest.on_backup = first_model != GROQ_MODEL
+        latest = LatestOnly(seat, backup=backup_model, merge=False, backup_service=backup_service)  # nothing is ever cut off: every sentence is translated once
+        latest.on_backup = on_backup_now
 
         user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
             LLMContext(),
@@ -766,6 +968,10 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             source = validate_language(data.get("source"))
             if not direct and (data.get("room") is not None or seat.room is not None) and provider_for_language(source, "room") != seat.provider:
                 raise ValueError("restart_needed")  # this language needs the other speech recogniser, which was chosen at the start
+            if not direct and hasattr(dispatcher, "end_turn") and language_change_pending(seat, source, data):
+                # Words already heard in the old language are translated NOW, as the old setting meant, instead of
+                # being glued to words in the new language (a mixed sentence nobody said).
+                await dispatcher.end_turn()
             if data.get("room") is not None and seat.room is None:
                 code = clean_code(data["room"])
                 if code is None:

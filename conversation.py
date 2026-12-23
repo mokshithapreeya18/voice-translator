@@ -776,6 +776,8 @@ class Dispatcher(FrameProcessor):
         self._speaking = False  # the voice detector says the person is talking right now
         self._sent_unfinished = False  # the last thing sent looked unfinished (the next piece is probably its continuation)
         self._last_words = 0.0
+        self._pieces = 0  # recognised pieces seen in this call, and how many of them ended with sentence punctuation
+        self._punctuated = 0
         seat.on_words = self._on_words
         seat.on_gate = self._drop_pending
 
@@ -792,6 +794,10 @@ class Dispatcher(FrameProcessor):
         self.seat.spoken.clear()
 
     def _on_words(self):
+        if self.seat.spoken:
+            self._pieces += 1
+            if self.seat.spoken[-1].strip().endswith(self.ENDINGS):
+                self._punctuated += 1
         set_stage(self.seat, "translating", self._now())
         self.seat.marks["words"] = time.monotonic()
         self._last_words = asyncio.get_running_loop().time()
@@ -814,9 +820,21 @@ class Dispatcher(FrameProcessor):
             + (self.extra * self.scale if self.seat.lang != "en" else 0.0)  # the speed setting shortens or lengthens this too
         )
 
+    def _recogniser_punctuates(self) -> bool:
+        """Does the recogniser put full stops at all for this speaker? Some (Hindi and Telugu especially) often write a
+        whole sentence with none. If nothing it has returned in this call ever ended with one, a missing full stop
+        says nothing about whether the sentence is finished."""
+        return self._pieces == 0 or self._punctuated > 0 or (self.seat.lang == "en" and self._pieces < 2)
+
     def _finished_text(self, text: str) -> bool:
         text = text.strip()
-        return bool(text) and text.endswith(self.ENDINGS)
+        if not text:
+            return False
+        if text.endswith(self.ENDINGS):
+            return True
+        # No punctuation from this recogniser, so judge by the words: a few words that do not end on a word a
+        # sentence cannot end on count as finished (the person stopped, and the silence was already waited for).
+        return (not self._recogniser_punctuates()) and len(text.split()) >= 3 and not self._ends_on_connector_text(text)
 
     def _ends_on_connector_text(self, text: str) -> bool:
         text = text.strip().lower()
@@ -834,7 +852,7 @@ class Dispatcher(FrameProcessor):
     def mid_sentence_wait(self) -> float:
         """How long to keep waiting when the words stop in the middle of a sentence: the base wait, scaled by what the
         person chose, plus what this call has taught us about how long this speaker pauses."""
-        wait = self.patience * self.scale + self.learned + (1.0 * self.scale if self._ends_on_connector() else 0.0)
+        wait = self.patience * self.scale + self.learned + (0.6 * self.scale if self._ends_on_connector() else 0.0)
         return min(wait, self.MAX_INCOMPLETE_WAIT)
 
     def _arm(self, delay: float):
@@ -857,6 +875,9 @@ class Dispatcher(FrameProcessor):
                 pass  # the person decides when they are done (a tap); this is only the safety net
             elif not self._finished() or self._ends_on_connector():
                 wait = self.mid_sentence_wait()
+                why = "ends on a word a sentence cannot end on" if self._ends_on_connector() else "no full stop at the end"
+                self.seat.marks["why"] = f"waited {wait:.1f} s more: {why}"
+                logger.info(f"DISPATCHER: {self.seat.marks['why']}")
                 self._keep_floor(wait + 1.0)
                 await asyncio.sleep(wait)  # a sentence that stops mid-way: give the speaker time to go on
             loop = asyncio.get_running_loop()
@@ -1286,6 +1307,7 @@ class Handoff(FrameProcessor):
             "translate": round(translated - sent, 2),
             "voice": round(ended - translated, 2),
             "t": timeline,
+            **({"why": m["why"]} if isinstance(m.get("why"), str) else {}),
         }
 
     async def _report_metrics(self, frame):
