@@ -709,3 +709,30 @@ Not yet tested on real calls: all rows above are checked by unit tests or code r
 
 Found in the first real test: on one device the translated Hindi was spoken by the English voice, so it sounded like an English speaker reading Hindi. Cause: the Speechify voice was chosen once, when the call started (for the first target language); later language changes only changed the language label sent with the text, not the voice. Piper already switched voice per language; Speechify did not.
 Fix: every Speechify request now uses the voice of the language that is current at that moment (SPEECHIFY_VOICE_TE / _HI / _EN). A test changes the language three times through the app's own settings update and checks that the voice changes each time. Not yet confirmed by ear on the real service.
+
+
+## Update BO (23 Dec 2026): one-device screen and faster listening
+
+From the first real one-device report (4 sentences only, so a rough first look): median 2.38 s from stop to first sound; on average listening (Sarvam) about 1.0 s, built-in waits about 0.9 s, voice about 0.9 s, translation about 0.2 s.
+- Bubbles: on one device the server labels every sentence "me", and the page pushed every "me" bubble to the right in one colour. Bubbles now sit on the side of their language (left language left, right language right) in that language's colour.
+- After Stop on one device the page is simply ready again: no "Call ended" card and no duration (one device is not a call). If the server stops it on its own (nobody spoke, connection lost) a short "Translator stopped" card with the reason is shown.
+- The banner "It is automatic: just speak, nothing to press" is now only shown where it is true (two devices, speech-to-speech). On one device the tip says to tap the language of whoever speaks.
+- Listening speed: Sarvam finishes a sentence only after 1000 ms of silence by default (its documentation). The app now asks for 500 ms (SARVAM_SILENCE_MS, allowed 200 to 1500). This is a guess to be tuned by ear: lower is faster but can split a sentence when someone pauses to think.
+Not measured yet: the new report numbers after this change.
+
+
+## Update BP and BQ (23 Dec 2026): India first
+
+Measured on the real server (one device, 4 sentences): the Speechify voice took 0.88 s on average to the first sound, although Speechify's own documentation quotes 74 to 75 ms from US East. Speechify has no India or Asia region (streaming always runs in US East), so every sentence crosses from Hyderabad to the United States and back. Likely the main cause; not proven.
+Researched where each component runs (see docs/COMPARISON.md, "Where every component runs, seen from India"):
+- Listening, English and Hindi: Deepgram has an India endpoint (api.in.deepgram.com; same keys and prices; Nova-3 works; Whisper does not). The app was using the global (US) endpoint. Now the default is the India endpoint (DEEPGRAM_BASE_URL goes back to the global one).
+- Voice: the default order is now Sarvam (India, one persistent connection, language change without reconnecting), then Speechify, then Piper (on the server). Change it with TTS_ORDER.
+- Not confirmed: whether Groq (translation backup only) has an India location; whether Deepgram's text-to-speech speaks Hindi or Telugu (nothing found, not used).
+Not measured yet: the new numbers with these changes.
+
+
+## Update BR (23 Dec 2026): Speechify taken out of the default voice chain
+- Why: Speechify's streaming runs only in US East (its docs list no India or Asia region), so it is the slowest hop for users in India. Sarvam's voice runs in India and Piper runs on our own Hyderabad server.
+- Now: default `TTS_ORDER=sarvam,piper`. If Sarvam fails (no key, credit used up, error) Piper takes over, free and unlimited, but plainer. Speechify code is kept and returns only if `speechify` is added to `TTS_ORDER`; its keys and voice ids in the server file are then ignored.
+- Cost to know: Sarvam voice is paid per character (Bulbul v3: INR 3 per 1,000 characters, Sarvam pricing page, 23 Dec 2026), drawn from the same INR 100 credit as listening and translation.
+- Not measured yet: how Sarvam's voice and Piper sound in Telugu, Hindi and English on this app, and how fast each starts. The real report after this update will show it.

@@ -86,7 +86,7 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-BACKEND_VERSION = "23 Dec 2026, update BN (each language keeps its own voice)"
+BACKEND_VERSION = "23 Dec 2026, update BR (voice: Sarvam, then Piper; Speechify off)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 PATIENCE = {0: 0.7, 1: 1.0, 2: 1.8, 3: 1.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
 CONNECT_TIMEOUT_SECS = int(os.getenv("CONNECT_TIMEOUT_SECS", "60"))
@@ -572,6 +572,24 @@ def make_piper(voices: dict, first: str, lang):
     return MultiVoicePiper()
 
 
+def deepgram_base_url() -> str:
+    """Where Deepgram listens. Default: Deepgram's India endpoint (same keys, same price, Nova-3 supported; its documentation
+    says processing stays in India), because the server is in Hyderabad and the global endpoint runs in the United States.
+    DEEPGRAM_BASE_URL changes it without a new upload, for example wss://api.deepgram.com to go back to the global one."""
+    return (os.getenv("DEEPGRAM_BASE_URL") or "wss://api.in.deepgram.com").strip()
+
+
+def sarvam_silence_ms() -> int:
+    """How much silence Sarvam waits for before it finishes a sentence. Sarvam's own default is 1000 ms, which alone
+    makes every translation start about a second later. 500 ms is a guess to be tuned by ear and by the report:
+    lower is faster but may split a sentence when someone pauses to think (the Dispatcher joins pieces that end on a
+    word a sentence cannot end on). SARVAM_SILENCE_MS changes it without a new upload; allowed 200 to 1500."""
+    try:
+        return max(200, min(1500, int(os.getenv("SARVAM_SILENCE_MS", "500"))))
+    except ValueError:
+        return 500
+
+
 def speechify_voices() -> dict:
     """The Speechify voice for each language: SPEECHIFY_VOICE_TE / _HI / _EN, or SPEECHIFY_VOICE when one voice is meant
     for every language. A language without a voice is left out."""
@@ -606,13 +624,14 @@ def build_tts(language: str = DEFAULT_TARGET):
     """The voice. Several services are tried in order; the first that works speaks, and if it fails (no key, wrong key,
     free credits used up) the next one takes over automatically, so the app keeps speaking.
 
-    Order (TTS_ORDER, default "speechify,piper"): Speechify (natural, free allowance each month, needs SPEECHIFY_API_KEY and
-    SPEECHIFY_VOICE, or SPEECHIFY_VOICE_TE / _HI / _EN for a different voice in each language), then Piper (runs on the server itself: free, no key, no limit, plainer sound). Also available:
-    "cartesia", "sarvam" (Indian-made, free credits) and "edge" (free, but an unofficial Microsoft endpoint).
+    Order (TTS_ORDER, default "sarvam,piper"): Sarvam Bulbul first (runs in India, so the shortest trip; needs SARVAM_API_KEY),
+    then Piper (runs on the server itself in Hyderabad: free, no key, no limit, plainer sound). Speechify is OFF by default: its
+    streaming runs in US East, far from India (add "speechify" to TTS_ORDER to use it; needs SPEECHIFY_API_KEY and SPEECHIFY_VOICE, or
+    SPEECHIFY_VOICE_TE / _HI / _EN). Also available: "cartesia" and "edge" (free, but an unofficial Microsoft endpoint).
     A service without its key (or, for Piper, its voice file) is left out. If nothing at all is left, Edge TTS is used so
     the app is never silent."""
     lang = LANGUAGES[language]["language"]
-    order = [x.strip().lower() for x in os.getenv("TTS_ORDER", "speechify,piper").split(",") if x.strip()]
+    order = [x.strip().lower() for x in os.getenv("TTS_ORDER", "sarvam,piper").split(",") if x.strip()]
     services = []
     for name in order:
         if name == "piper":
@@ -779,12 +798,14 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             stt = SarvamRealtimeSTTService(
                 api_key=os.environ["SARVAM_API_KEY"],
                 settings=SarvamRealtimeSTTService.Settings(
-                    language=None if body_mode in ("pair", "solo") else LANGUAGES[first_source]["language"]
+                    language=None if body_mode in ("pair", "solo") else LANGUAGES[first_source]["language"],
+                    silence_duration_ms=sarvam_silence_ms(),
                 ),
             )
         elif provider == "deepgram":
             stt = DeepgramSTTService(
                 api_key=os.environ["DEEPGRAM_API_KEY"],
+                base_url=deepgram_base_url(),
                 settings=DeepgramSTTService.Settings(
                     model="nova-3", language=LANGUAGES[first_source]["language"], smart_format=True, punctuate=True
                 ),

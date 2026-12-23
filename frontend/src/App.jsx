@@ -435,7 +435,8 @@ export default function App() {
     const demoDirect = new URLSearchParams(window.location.search).get("demo") === "direct";
     if (demoDirect) { engineRef.current = "direct"; setEngine("direct"); if (modeRef.current !== "room") setRoomState({ type: "room", engine: "direct" }); }
     if (modeRef.current === "room") { setRoom("K7M2QX"); roomRef.current = "K7M2QX"; setRoomState({ type: "room", partner: true, partner_lang: "hi", partner_name: new URLSearchParams(window.location.search).get("peername") || "" }); const dn = new URLSearchParams(window.location.search).get("myname"); if (dn) changeName(dn); }
-    const say = (who, from, to, original, translated, delay) => {
+    const say = (whoGiven, from, to, original, translated, delay) => {
+      const who = modeRef.current === "room" ? whoGiven : "me"; // the real server labels every one-device sentence "me"
       const id = ++idRef.current;
       dispatch({ type: "original", who, id, text: original, lang: from, engine: engineRef.current });
       dispatch({ type: "translation", who, text: translated, lang: to });
@@ -865,7 +866,7 @@ export default function App() {
     const info = { secs, code: modeRef.current === "room" ? roomRef.current : "", mode: modeRef.current, who: modeRef.current === "room" ? peerName : "", partner: !!roomState?.partner };
     await disconnect();
     callStart.current = 0;
-    setEnded(info);
+    if (modeRef.current === "room") setEnded(info); // one device is not a call: after Stop the page is simply ready again
   };
 
   // One device: the person taps the card of whoever speaks next. Applies from the next sentence.
@@ -1346,7 +1347,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 23 Dec 2026, update BN (each language keeps its own voice)</p>
+          <p className="build-stamp">Page version: 23 Dec 2026, update BR (voice: Sarvam, then Piper; Speechify off)</p>
     </div>
   );
   const settingsBlock = live ? (
@@ -1433,9 +1434,9 @@ export default function App() {
       {ended && !live && !busy && createPortal(
         <section className="ended-card" role="status" aria-live="polite">
           <span className="ended-ico" aria-hidden="true">{ICONS.hangup}</span>
-          <strong>{t("endedTitle")}</strong>
+          <strong>{t(ended.mode === "room" ? "endedTitle" : "soloStoppedTitle")}</strong>
           {ended.why && <p className="ended-why">{t(ended.why)}</p>}
-          <p>{ended.who ? t("endedWith", { name: ended.who }) + " · " : ""}{t("endedFor", { time: `${Math.floor(ended.secs / 60)}:${String(ended.secs % 60).padStart(2, "0")}` })}</p>
+          {ended.mode === "room" && <p>{ended.who ? t("endedWith", { name: ended.who }) + " · " : ""}{t("endedFor", { time: `${Math.floor(ended.secs / 60)}:${String(ended.secs % 60).padStart(2, "0")}` })}</p>}
           <div className="ended-actions">
             {ended.code ? <button type="button" className="go" onClick={() => startRoom(ended.code)}>{t("endedRejoin")}</button> : <button type="button" className="go" onClick={() => { setEnded(null); connect(); }}>{t("endedAgain")}</button>}
             {log.length > 0 && <button type="button" className="stay" onClick={() => copy("chat", chatText())}>{copied === "chat" ? t("copied") : t("copyChat")}</button>}
@@ -1455,7 +1456,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={patience}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 23 Dec 2026, update BN (each language keeps its own voice)"
+          stamp="Page version: 23 Dec 2026, update BR (voice: Sarvam, then Piper; Speechify off)"
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
         />
@@ -1601,7 +1602,7 @@ export default function App() {
       {!live && <p className="engine-line">{t(engine === "direct" ? "engineLineDirect" : "engineLineStandard")}</p>}
       </>
       )}
-      {live && micOn && !hintSeen && (
+      {live && micOn && !hintSeen && (inRoom || directOn) && (
         <div className="auto-hint" role="note">
           <span>{t("autoHint")}</span>
           <button type="button" onClick={dismissHint}>{t("hintGotIt")}</button>
@@ -1750,7 +1751,7 @@ export default function App() {
           ) : (
             log.map((x) => (
               <article
-                className={`turn ${x.who}`}
+                className={`turn ${inRoom ? x.who : "solo"}`}
                 key={x.id}
                 data-lang={x.from || ""}
                 data-side={(inRoom ? x.who === "me" : x.from === source || !x.from) ? "a" : "b"}
@@ -1796,7 +1797,7 @@ export default function App() {
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      {!live && <p className="build-stamp">Page version: 23 Dec 2026, update BN (each language keeps its own voice)</p>}
+      {!live && <p className="build-stamp">Page version: 23 Dec 2026, update BR (voice: Sarvam, then Piper; Speechify off)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (

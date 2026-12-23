@@ -74,3 +74,36 @@ The question: if the main translation model stops (rate limit, or the free credi
 - **The backup is a different company.** With `GROQ_API_KEY` set, Groq (`gpt-oss-120b`) sits next to Sarvam in a Pipecat `ServiceSwitcher`. When Sarvam reports a limit or no credit, the failed sentence is sent again to Groq. For 6 hours after a switch, new calls start on Groq. Groq was already integrated and has a free plan without a card. Its limits are small (our earlier reading: 100 requests a day for this model), so it is a safety net, not a main model.
 - **Other free options checked:** Cerebras ended its no-card free tier on 21 July 2026 (a $5 credit now needs a payment method), so it is out under the no-card rule. Google's Gemini API free tier needs no card and lists newer Flash models, but its free quotas were cut more than once and model names change (one source says the 2.5 models shut down on 16 Oct 2026), so it is a candidate to benchmark, not wired in.
 - **Quality evidence:** no benchmark found that compares `sarvam-105b`, `gpt-oss-120b` and the Gemini models on English-Telugu and English-Hindi translation. Public Indic benchmarks found are for other tasks (text-to-SQL, safety, general translation of other models). Sarvam's own docs recommend `sarvam-105b`, or `sarvam-105b-conversations` for voice agents, for Indian languages (vendor guidance). So which is best for us is unmeasured: run `scripts/benchmark_translation.py` on the server (it now includes `sarvam-105b-conversations`) and have a native speaker read the sample answers.
+
+
+## Where every component runs, seen from India (checked 23 Dec 2026)
+
+The server is in Oracle India South (Hyderabad). Each sentence travels browser to server (India), then out to each service and back. A far service adds its round trip to every sentence. What the vendors' own documentation says (vendor statements, not measured by us):
+
+| Component | Where it runs | Source of the statement |
+|---|---|---|
+| Our server (WebRTC, pipeline) | Oracle India South (Hyderabad) | our deployment |
+| Web page | Vercel (static files, served from the nearest edge; not checked in detail) | not researched |
+| Listening, English and Hindi: Deepgram Nova-3 | India endpoint api.in.deepgram.com exists (same keys and prices; Whisper not available there). The app uses it by default from update BP; the global endpoint runs in the United States | Deepgram docs, Regional endpoints |
+| Listening, Telugu: Sarvam Saaras | Sarvam says its production runs on Azure Central India and its model inference on GPUs in India | Sarvam Trust Center |
+| Translation: Sarvam sarvam-105b | same: India | Sarvam Trust Center |
+| Translation backup: Groq | 13 data centres incl. an APAC region; an India location was not confirmed | press coverage, not Groq docs |
+| Voice 2: Speechify | United States East for streaming (the way the app uses it); Europe for some non-streaming calls; no India or Asia region | Speechify docs, Regions |
+| Voice 3: Piper | on our own server in Hyderabad, no network | our deployment |
+| Voice 1 (default from update BQ): Sarvam Bulbul | India (same statement as above) | Sarvam Trust Center |
+
+First measured on the real server (one device, 4 sentences): voice first sound 0.88 s average with Speechify, whose own documentation quotes 74 to 75 ms from US East. The difference is the likely cost of crossing from India to the US; not proven.
+Test from the server: `for h in api.deepgram.com api.in.deepgram.com api.sarvam.ai api.speechify.ai api.groq.com; do printf "%s  " $h; curl -s -o /dev/null -m 10 -w "tcp %{time_connect}s  tls %{time_appconnect}s\n" https://$h/; done`
+
+
+## Is Sarvam the best for translation? (researched 23 Dec 2026)
+
+Honest answer: not known. No independent benchmark was found that compares sarvam-105b with other models on English, Hindi and Telugu translation. What exists is vendor material (Sarvam's own "Indic vibe check" for the older Sarvam-M, which ranked it first for Telugu) and social-media posts, neither of which is proof.
+Facts that were found:
+- Sarvam has a dedicated translation service, POST /translate (built with AI4Bharat). Models: mayura:v1 (11 languages plus English; formal, classic-colloquial, modern-colloquial and code-mixed styles; optional speaker gender; up to 1000 characters) and sarvam-translate:v1 (22 languages, formal only, up to 2000 characters). It is not a chat model and does not stream, so using it would need a different step in the pipeline than the language-model step used now.
+- Measured on the real server (4 sentences, update BN): sarvam-105b first translated words after 0.19 s on average (max 0.27 s). Earlier, Groq gpt-oss-120b was 0.49 s on the same server (a different test, nine sentences).
+- scripts/benchmark_translation.py now also times Mayura (spoken and formal) and Sarvam-Translate, so the speed is measured on the server instead of guessed. Quality still needs a Hindi / Telugu speaker to read the answers side by side.
+
+
+## Voice backup decision (23 Dec 2026)
+Speechify removed from the default chain (US East only). Chain is Sarvam voice, then Piper. Independent listening test (Josh Talks, 44,000+ blind votes, 11 languages) compared Bulbul v3 with ElevenLabs and Cartesia only; Speechify and Piper were not in it, so their quality here rests on listening in this app.

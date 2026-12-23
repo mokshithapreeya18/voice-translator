@@ -38,12 +38,32 @@ CANDIDATES = [  # (label, key variable, url, model)
     ("Sarvam 105b-conversations", "SARVAM_API_KEY", "https://api.sarvam.ai/v2/chat/completions", "sarvam-105b-conversations"),
     ("Sarvam gemma4", "SARVAM_API_KEY", "https://api.sarvam.ai/v2/chat/completions", "gemma4"),
     ("Sarvam qwen38-27b", "SARVAM_API_KEY", "https://api.sarvam.ai/v2/chat/completions", "qwen38-27b"),
+    # Sarvam's own translation service (not a chat model): POST /translate. Built for translation, answers in one piece (no
+    # streaming), mayura also has a spoken style. "model|mode" below. Max 1000 characters (mayura) / 2000 (sarvam-translate).
+    ("Sarvam Mayura (spoken style)", "SARVAM_API_KEY", "https://api.sarvam.ai/translate", "mayura:v1|modern-colloquial"),
+    ("Sarvam Mayura (formal)", "SARVAM_API_KEY", "https://api.sarvam.ai/translate", "mayura:v1|formal"),
+    ("Sarvam-Translate (formal)", "SARVAM_API_KEY", "https://api.sarvam.ai/translate", "sarvam-translate:v1|formal"),
 ]
+SARVAM_CODES = {"English": "en-IN", "Hindi": "hi-IN", "Telugu": "te-IN"}
 JUDGE = os.getenv("BENCH_JUDGE") == "1" and bool(os.getenv("GEMINI_API_KEY"))
 JUDGE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
 
 
+def one_translate(client, url, key, model, src, dst, text):
+    """Sarvam's translation service: one request, one answer (so first text and whole answer are the same time)."""
+    name, mode = model.split("|")
+    body = {"input": text, "source_language_code": SARVAM_CODES[src], "target_language_code": SARVAM_CODES[dst], "model": name, "mode": mode}
+    began = time.perf_counter()
+    r = client.post(url, headers={"api-subscription-key": key}, json=body, timeout=30)
+    took = time.perf_counter() - began
+    if r.status_code != 200:
+        return None, None, f"HTTP {r.status_code}"
+    return took, took, str(r.json().get("translated_text", "")).strip()
+
+
 def one(client, url, key, model, src, dst, text):
+    if url.endswith("/translate"):
+        return one_translate(client, url, key, model, src, dst, text)
     body = {
         "model": model,
         "stream": True,

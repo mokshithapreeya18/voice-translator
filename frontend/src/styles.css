@@ -1655,3 +1655,14 @@ html.big-text { font-size: 118%; }
 .dev-btn { margin: 10px 0 4px; min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid rgba(21,24,46,.25); background: #15182e; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
 @media (max-width: 480px) { .dbg-kpis { grid-template-columns: repeat(2, 1fr); } .dbg-kv { grid-template-columns: repeat(2, 1fr); } }
 .dbg-t td:first-child { min-width: 150px; } .dbg-wf-axis span:last-child { transform: translateX(-100%); }
+
+
+/* One device: a bubble sits on the side of its language (left card = left, right card = right) and takes that language's colour.
+   The server calls every one-device sentence "me", so the side must come from the language, not from who. */
+.turn.solo { background: color-mix(in srgb, var(--c, var(--rule)) 10%, var(--sheet)); border-color: color-mix(in srgb, var(--c, var(--rule)) 70%, var(--rule)); }
+.turn.solo[data-side="a"] { margin-left: 0; margin-right: auto; border-radius: 20px 20px 20px 5px; }
+.turn.solo[data-side="b"] { margin-left: auto; margin-right: 0; border-radius: 20px 20px 5px 20px; }
+.app.is-live .turn.solo { background: color-mix(in srgb, var(--c, #6a6bff) 30%, #11142a); border: 2px solid var(--c, #6a6bff); color: #fff; box-shadow: none; }
+.app.is-live .turn.solo .orig { color: rgba(255,255,255,.74); }
+.app.is-live .turn.solo .trans { color: #fff; }
+.app.is-live .turn.solo small { color: color-mix(in srgb, var(--c, #fff) 45%, #fff); }

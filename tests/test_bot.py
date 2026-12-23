@@ -712,17 +712,18 @@ def test_piper_voice_is_found_only_when_its_files_are_on_disk(tmp_path, monkeypa
     assert bot.piper_voice_for("te") is None
 
 
-def test_default_voice_order_is_speechify_then_piper_without_edge(tmp_path, monkeypatch):
+def test_default_voice_order_is_sarvam_then_piper_and_speechify_stays_off_even_with_its_key(tmp_path, monkeypatch):
     _fake_piper_voices(monkeypatch)
     monkeypatch.setattr(bot, "PIPER_DIR", _piper_folder(tmp_path, "te_IN-maya-medium"))
     monkeypatch.delenv("TTS_ORDER", raising=False)
+    monkeypatch.setenv("SARVAM_API_KEY", "FAKE-TEST-VALUE")
     monkeypatch.setenv("SPEECHIFY_API_KEY", "FAKE-TEST-VALUE")
     monkeypatch.setenv("SPEECHIFY_VOICE", "test-voice")
 
     async def build():
         return _voice_names(bot.build_tts("te"))
 
-    assert asyncio.run(build()) == ["MultiVoiceSpeechify", "MultiVoicePiper"]
+    assert asyncio.run(build()) == ["SarvamTTSService", "MultiVoicePiper"]
 
 
 def test_edge_is_used_only_when_no_other_voice_is_available(tmp_path, monkeypatch):
@@ -908,3 +909,35 @@ def test_groq_takes_over_from_sarvam_as_a_second_company(monkeypatch):
     assert asyncio.run(run()) is True
     assert isinstance(pushed[0], ManuallySwitchServiceFrame) and pushed[0].service is other_company
     assert pushed[1] == "the sentence"  # the failed sentence is sent again, to the new company
+
+
+def test_sarvam_silence_is_shorter_than_sarvams_default_and_can_be_tuned(monkeypatch):
+    monkeypatch.delenv("SARVAM_SILENCE_MS", raising=False)
+    assert bot.sarvam_silence_ms() == 500  # Sarvam's own default is 1000 ms
+    monkeypatch.setenv("SARVAM_SILENCE_MS", "700")
+    assert bot.sarvam_silence_ms() == 700
+    monkeypatch.setenv("SARVAM_SILENCE_MS", "5")
+    assert bot.sarvam_silence_ms() == 200  # never so short that every breath splits a sentence
+    monkeypatch.setenv("SARVAM_SILENCE_MS", "banana")
+    assert bot.sarvam_silence_ms() == 500
+
+
+def test_sarvam_realtime_accepts_the_silence_setting():
+    from pipecat.services.sarvam.stt import SarvamRealtimeSTTService
+
+    service = SarvamRealtimeSTTService(
+        api_key="FAKE-TEST-VALUE",
+        settings=SarvamRealtimeSTTService.Settings(language=None, silence_duration_ms=bot.sarvam_silence_ms()),
+    )
+    assert service._settings.silence_duration_ms == 500
+
+
+def test_deepgram_listens_on_the_india_endpoint_unless_told_otherwise(monkeypatch):
+    from pipecat.services.deepgram.stt import DeepgramSTTService
+
+    monkeypatch.delenv("DEEPGRAM_BASE_URL", raising=False)
+    assert bot.deepgram_base_url() == "wss://api.in.deepgram.com"
+    service = DeepgramSTTService(api_key="FAKE-TEST-VALUE", base_url=bot.deepgram_base_url())
+    assert service._url == "wss://api.in.deepgram.com/v1/listen"
+    monkeypatch.setenv("DEEPGRAM_BASE_URL", "wss://api.deepgram.com")
+    assert bot.deepgram_base_url() == "wss://api.deepgram.com"
