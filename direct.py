@@ -471,7 +471,7 @@ def google_sessions(api_key: str, model: str, voice: str | None = None, hint: bo
     def open_session(target: str, source: str | None = None):
         # The language hint is off unless asked for (GEMINI_HINT=1): Google's page for this model lists `input_audio_transcription` as an
         # empty setting and does not document `language_codes`, and the first version that worked did not send it.
-        return HintedConnect(lambda hinted, voiced: connect(target, source if hinted else None, voiced), bool(source and hint), state, voiced=bool(voice))
+        return HintedConnect(lambda hinted, voiced=False: connect(target, source if hinted else None, voiced), bool(source and hint), state, voiced=bool(voice))
 
     def connect(target: str, source: str | None, voiced: bool = True):
         speech = None

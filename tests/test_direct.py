@@ -1,4 +1,5 @@
 """Offline tests for the direct voice engine (direct.py). A fake connection stands in for Google's live model."""
+import pytest
 import asyncio
 import contextlib
 import sys
@@ -1274,3 +1275,38 @@ def test_a_sentence_that_was_translated_resets_the_mute_count(monkeypatch):
         return failures
 
     assert asyncio.run(run()) == []  # mute, fine, mute: never two in a row
+
+
+@pytest.mark.parametrize("voice,hint", [(None, False), (None, True), ("Kore", False), ("Kore", True)])
+def test_the_real_google_session_opener_connects_with_and_without_a_preset_voice_or_hint(monkeypatch, voice, hint):
+    """The opener that talks to Google was never run by the other tests (they use a fake opener). Run it with Google's client replaced."""
+    import google.genai as genai
+
+    seen = {}
+
+    class Live:
+        def connect(self, model, config):
+            seen["model"], seen["config"] = model, config
+
+            @contextlib.asynccontextmanager
+            async def cm():
+                yield "session"
+
+            return cm()
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            self.aio = NS(live=Live())
+
+    monkeypatch.setattr(genai, "Client", FakeClient)
+    open_session = d.google_sessions("key", "some-model", voice, hint)
+
+    async def run():
+        async with open_session("hi", "en") as session:
+            return session
+
+    assert asyncio.run(run()) == "session"
+    config = seen["config"]
+    assert (config.speech_config is not None) == bool(voice)  # a preset voice only when asked for
+    assert (config.input_audio_transcription.language_codes is not None) == hint  # the language hint only when asked for
+    assert config.translation_config.target_language_code == "hi"

@@ -948,3 +948,6 @@ Google's page for this model (last updated 2026-09-16) lists `input_audio_transc
 
 ## Update CK: the pause wait is counted from when the voice stopped
 From a real two-device report: the "wait" (1.0 to 1.5 s) started again when the words arrived, after the recogniser's own 0.8 s (Telugu), so the person waited for both. Now the wait is the silence after the voice stopped, and time the recogniser already took counts. The silence the speaker gets before a sentence is closed is unchanged, so the chance of cutting a sentence in two is the same as designed. The learned extra wait also fades by 0.3 s after each clean turn.
+
+## Update CL: the speech-to-speech connection bug (found in the server log)
+Log line: `DIRECT [te]: could not connect: TypeError: ... missing 1 required positional argument: 'voiced'`. Cause: in update CI the model's own cloned voice became the default (no preset voice), and the function that opens the Google connection then was called with one argument instead of two. So from CI on, speech to speech could not connect at all, and the page said "network". Google was not involved. The tests missed it because they use a fake opener; a new test now runs the real opener (with Google's client replaced) for every combination of preset voice and language hint, and fails on the old code.
