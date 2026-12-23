@@ -86,7 +86,7 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-BACKEND_VERSION = "24 Dec 2026, update DC (reconnect keeps trying 3 minutes; every wait labelled with its source)"
+BACKEND_VERSION = "24 Dec 2026, update DF (two devices: share button in invite, clearer menus)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 PATIENCE = {0: 0.7, 1: 1.0, 2: 1.8, 3: 1.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
 CONNECT_TIMEOUT_SECS = int(os.getenv("CONNECT_TIMEOUT_SECS", "60"))
@@ -851,7 +851,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     seat.alternate = False  # the turn never passes by itself: the card stays selected until the person taps the other one
     seat.can_detect = direct or provider in AUTO_PROVIDERS
     seat.voice = first_target  # what the voice is built to speak
-    seat.manual = body_mode == "solo"  # one device is manual: the page sends "end-turn" when the person taps Stop
+    seat.manual = body_mode == "solo"  # until the page says otherwise (set-languages: patience 3 = "I tap Stop myself"; 0 to 2 = translate by itself after a pause, update DD)
     seat.stt_lang = first_source if provider in ("deepgram", "sarvam") and body_mode != "pair" else None  # what the recogniser is set to listen for
 
     stt = llm = tts = latest = user_aggregator = assistant_aggregator = None
@@ -1136,7 +1136,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             seat.detect_until = 0.0
             if isinstance(data.get("patience"), int) and data["patience"] in PATIENCE:
                 pacer.scale = PATIENCE[data["patience"]]
-                seat.manual = data["patience"] == 3  # one device: the person ends each turn by tapping the card again
+                seat.manual = data["patience"] == 3  # one device: 3 = the person ends each turn by tapping the card again; 0 to 2 = by itself after a pause (the mic stays on)
             seat.headphones = bool(data.get("headphones", False))
             seat.same_room = bool(data.get("same_room", False))
             seat.lang = source

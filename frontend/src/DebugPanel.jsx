@@ -132,7 +132,7 @@ export function scriptMix(text) {
   return parts.length ? parts.map(([k, n]) => `${k} ${n}`).join(", ") : "empty";
 }
 
-export function debugReport({ stats, metrics, pipeline, ping, quality, mode, speed, langs, stamp, log }) {
+export function debugReport({ stats, metrics, pipeline, ping, quality, mode, speed, langs, stamp, log, lastError }) {
   const L = [];
   const direct = pipeline?.engine === "direct";
   L.push("DEVELOPER REPORT");
@@ -141,6 +141,7 @@ export function debugReport({ stats, metrics, pipeline, ping, quality, mode, spe
   L.push(`call: ${mode} | speaking ${langs?.from || "?"} to ${langs?.to || "?"} | speed ${SPEED_NAME[speed] ?? speed}`);
   L.push(`connection: signal ${quality} | ping last ${ping?.last != null ? Math.round(ping.last) + " ms" : "n/a"}, median ${ping?.median != null ? Math.round(ping.median) + " ms" : "n/a"}`);
   L.push(`goal: first translated sound within ${fmt(GOAL, 1)} after you stop`);
+  if (lastError) L.push(`last error (exact text): ${lastError}`);
   L.push("");
   L.push("PIPELINE (in order)");
   (pipeline?.components || []).forEach((c, i) => L.push(`${i + 1}. [${c.who}] ${c.name}: ${c.detail}`));

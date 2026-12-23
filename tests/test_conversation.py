@@ -1405,3 +1405,33 @@ def test_slow_setting_is_as_patient_in_english_as_in_hindi_and_the_other_setting
     assert abs(wait("hi", 1.8) - (0.2 + 0.6 * 1.8 + 0.45 * 1.8)) < 1e-9  # Hindi and Telugu in Slow: not changed
     assert abs(wait("en", 1.0) - 0.8) < 1e-9 and abs(wait("en", 0.7) - 0.62) < 1e-9  # English Normal and Fast: not changed
     assert abs(wait("hi", 1.0) - 1.25) < 1e-9 and abs(wait("hi", 0.7) - 0.935) < 1e-9
+
+
+def test_one_device_automatic_mode_sends_by_itself_after_a_pause_and_the_next_speech_is_a_new_sentence():
+    """Update DD: with the mic on and no Stop tap, a pause sends the sentence (the same Dispatcher as two devices), and the person's next
+    sentence after the translation is translated too, in the same direction."""
+    from pipecat.frames.frames import UserStartedSpeakingFrame, UserStoppedSpeakingFrame
+
+    async def run():
+        seat = c.Seat(lang="en", hears="hi", auto=False)
+        assert seat.room is None and seat.manual is False
+        d = c.Dispatcher(seat, after_stop=0.01, fallback=0.01, patience=0.0, settle=0.0)
+        d.FINISHED_WAIT = 0.0
+        sent = []
+
+        async def cap(f, direction=None):
+            sent.append(f)
+
+        d.push_frame = cap
+        out = []
+        for text in ("My name is Mokshita.", "Where is the pharmacy?"):
+            seat.spoken.append(text)
+            await d.process_frame(UserStartedSpeakingFrame(), None)
+            await d.process_frame(UserStoppedSpeakingFrame(), None)
+            await asyncio.sleep(1.0)  # a pause, no Stop tap
+            out.append([f.context.messages[-1]["content"] for f in sent if hasattr(f, "context")][-1:])
+        return out
+
+    first, second = asyncio.run(run())
+    assert first == [["My name is Mokshita."]] or "My name is Mokshita." in str(first)
+    assert "Where is the pharmacy?" in str(second)

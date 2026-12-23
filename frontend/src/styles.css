@@ -1751,3 +1751,14 @@ html.big-text { font-size: 118%; }
 .talk.nudge { animation: tap-nudge 1.4s ease-in-out infinite; }
 @keyframes tap-nudge { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.0); } 50% { box-shadow: 0 0 0 8px rgba(255, 255, 255, 0.28); } }
 @media (prefers-reduced-motion: reduce) { .talk.nudge { animation: none; outline: 3px solid rgba(255, 255, 255, 0.5); } }
+
+.tb-menu .tb-head { padding: 6px 12px 8px; font-size: 0.85rem; font-weight: 700; color: var(--muted, #5a6080); }
+
+/* update DF: invite card shows a visible icon and a Share button; the locked-engine note is never hidden */
+.app.is-live .invite-card .ico { background: rgba(255,255,255,.16); color: #fff; }
+.invite-card .invite-btn { margin-top: 4px; min-height: 44px; padding: 8px 18px; border: 0; border-radius: 999px; background: #6c63ff; color: #fff; font-weight: 700; font-size: 1rem; cursor: pointer; }
+.invite-card .invite-btn:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+@media (min-width: 1000px) and (max-height: 780px) { .app:not(.is-live) .engine-lock.locked { display: block; } }
+
+.tb-menu li button.stack { flex-wrap: wrap; }
+.tb-menu li button.stack small { flex-basis: 100%; margin: 2px 0 0 28px; text-align: left; }

@@ -1592,3 +1592,31 @@ def test_the_language_hint_is_on_by_default():
     import bot
 
     assert bot.GEMINI_HINT is True  # (GEMINI_HINT=0 in the environment turns it off)
+
+
+def test_one_device_automatic_mode_translates_after_a_pause_without_stop_and_again_for_the_next_sentence():
+    """Update DD: a one-device seat that is not manual behaves like two devices: the pause ends the sentence, no Stop tap needed."""
+    world = World()
+
+    async def run():
+        interp, seat, hub, pushed, *_ = build(world)
+        assert seat.room is None and seat.manual is False
+        interp.hold_secs = 0.0
+        interp.segmenter.quiet = 0.3
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        results = []
+        for words, spoken in (("Where is the pharmacy", "फार्मेसी कहाँ है"), ("I need medicine", "मुझे दवा चाहिए")):
+            await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)
+            await interp.process_frame(pcm(100), None)
+            world.current("hi").say(input_transcription=heard(words, "en"), model_turn=voice(), output_transcription=heard(spoken))
+            await interp.process_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2), None)
+            await settle(2.2)  # a pause and nothing else: nobody taps Stop
+            results.append([f.text for f in pushed if isinstance(f, LLMTextFrame)])
+        await interp.stop()
+        return results
+
+    first, second = asyncio.run(run())
+    assert first == ["फार्मेसी कहाँ है"]
+    assert second == ["फार्मेसी कहाँ है", "मुझे दवा चाहिए"]

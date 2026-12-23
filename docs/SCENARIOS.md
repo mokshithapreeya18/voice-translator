@@ -1077,3 +1077,39 @@ Asked: what if they never tap Stop? Cases, from the code and a real browser agai
 - Two values were contradicted by the evidence and changed: the page now keeps trying to reconnect for about 3 minutes (1, 2, 4, 8, 16, then 30 s, ten tries), the same time the server keeps the person's seat; alerts may stay up to 12 s so the longest Hindi one is not cut.
 - Everything else is kept and honestly labelled. Nothing costs credit.
 - Tested: the schedule (unit test), and a real browser killing and restoring the backend (short outage comes back by itself; long outage ends with one clear error and a working Start).
+
+## DD. One device: translates by itself while the mic is on (24 Dec 2026)
+Asked for: "even if the mic is on, translation should happen; they switch the mic off when they are done."
+- **New default on one device ("Auto"):** tap a card, speak, pause. The translation starts after the pause (the same waiting rules as two devices: Fast / Normal / Slow, longer for Hindi and Telugu, longer if the sentence stops on a word like "and"). No Stop tap is needed.
+- **The mic stays on for the same person.** While the translated voice plays, the microphone is closed on the server so it cannot hear its own speaker (same as before); afterwards the same card says "Listening…" again, so the person can carry on or stop. Tap the card again = done (anything not yet translated is translated at once). Tap the other card to hand over.
+- **"I tap Stop myself"** stays as a choice (button next to Settings, "Auto" / "I tap Stop"): nothing is sent until the tap, so a long pause to think can never split a sentence. Both engines (Cascading and Speech-to-speech).
+- Stop with nothing waiting to be translated frees the cards at once (before: up to 7 s of "please wait").
+- The 5 minute microphone limit now restarts after every translation; the 60 s of silence limit still closes a forgotten mic.
+- **Known limits (said plainly):** (1) a pause longer than the wait splits one thought into two translations, and speech during the voice playing is not heard (the page says so); Slow or "I tap Stop myself" avoids that. (2) The mic is fixed to the tapped card's language: if the other person answers without tapping their card, their words are heard in the wrong language. (3) Not tried with real Sarvam or real Google; the page and server were run in a real browser against a scripted fake Google (Speech-to-speech), and the pause logic is the unit-tested two-device Dispatcher.
+- Help texts (tapFirst, soloStep2, autoHintSolo, halfEmpty) and new strings (recAuto, soloSendLabel, soloTapShort, soloAutoShort, soloTapOpt, soloTapTip) in Hindi and Telugu need a native-speaker check.
+
+## DE. Easier for every kind of user (24 Dec 2026)
+Asked for: think like every sort of user, find the flaws, fix them. What I looked at (real browser, 360 px phone, English / Hindi / Telugu) and changed:
+| Who / situation | Flaw found | Change |
+|---|---|---|
+| Someone who has never heard of "Cascading" or "Speech-to-speech" | Two jargon words are the first choice on the start screen | The cards are now **Standard** and **Live voice**; the technical name stays in the line under each ("Cascading: hears, writes, translates, then speaks." / "Speech-to-speech: ..."). |
+| First-time user on one device | Idle mics were drawn crossed out, which looks like "broken or muted" | Idle mics are a plain microphone. |
+| Anyone | My own new option "I tap Stop" clashed with the red **Stop** button, which ends the whole session | The option is now **"I tap the mic when I'm done"**, the button label says **Manual** (or **Auto**), and the menu has a heading "When should it translate?". |
+| The second person, impatient | Tapping their card while the first translation was still playing only gave "please wait" and they had to tap again | The tap is remembered: their card says "You're next: starts after this translation" and starts listening by itself. Tapping it again cancels. |
+| Anyone when something breaks | The page showed vendor text ("Error connecting to Sarvam TTS Websocket: ...") | The person sees one plain sentence ("Something went wrong. Press Start to try again. If it keeps happening, tell the person who gave you this link."). The exact text goes into the Developer report as "last error (exact text)". |
+| Someone who reads Hindi or Telugu | Same jargon and the same clashes | All of the above are also in Hindi and Telugu (need a native-speaker check). |
+- Not changed, on purpose: the red **Stop** button (it ends the one-device session) and the two-device screens (reviewed in earlier updates).
+- Still open (said plainly): a pop-up message can sit on top of the "how to use" hint for a few seconds; nobody has tried the page with a screen reader on a real phone.
+
+## Update DF: two devices, both engines (Standard and Live voice)
+
+Checked in two real browsers (two phones at 360 px wide) in one room, on both engines. Standard ran the real Cascading pipeline with fake vendors, Live voice ran against a fake Google session. Speech, translation, both transcripts and the turn indicators worked the same on both engines. Flaws found and fixed:
+
+| Who and where | Flaw | Fix |
+|---|---|---|
+| Person who starts a room, waiting alone | The invite card had an invisible icon (white on white) and no button. The only way to share was the small Share button in the bottom bar. | The card now has a clear "Share invite link" button and a visible icon. |
+| Person who joins a room (both engines) | The engine cards looked greyed out with no reason. The explanation was below the Join button area. | The "chosen by the person who started this" note now sits directly under the cards, and is never hidden on short desktop windows. |
+| Both people, My speed menu | Three words (Fast, Normally, Slowly) with no title. | Title "How I speak", same as one device and the setup screen. |
+| Both people, More menu | "We are in the same room" had no explanation. | Short line under it: turn on if both phones are close together. |
+
+Known limits: not tried with real Sarvam, Deepgram or Google; Hindi and Telugu wording needs a native speaker. On a short joiner screen the "waiting for you" bar can cover part of the engine note until you scroll.

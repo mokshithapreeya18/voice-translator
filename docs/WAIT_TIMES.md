@@ -123,3 +123,5 @@ Labels: **Source** = a document or study I read (listed under it); **Own data** 
 | Reading speed in `readMs` | 1.5 s + 2.5 words per second, x1.3 for Hindi and Telugu | 2.5 words per second is slower than common adult reading speed on purpose (a slow-reader margin); the x1.3 for Hindi and Telugu is a guess. |
 
 **Not checked by any source:** the pause behaviour of Hindi and Telugu speakers (see above), and how long real Google S2S takes for a long speech.
+
+**Update DD:** one device now uses these same waits (Fast 0.7 / Normal 1.0 / Slow 1.8 and the Hindi/Telugu extra) when it translates by itself after a pause; "I tap Stop myself" still waits for the tap (20 s safety wait). The 5 minute microphone limit restarts after every translation.
