@@ -1137,3 +1137,56 @@ def test_a_piece_of_voice_that_ends_in_the_middle_of_a_sample_does_not_shift_the
 
     asyncio.run(run())
     assert b"".join(got) == b"\x01\x02\x03\x04\x05\x06" and all(len(x) % 2 == 0 for x in got)
+
+
+def test_a_refused_preset_voice_is_dropped_and_the_hint_is_kept():
+    calls = []
+
+    class Refuses:
+        def __init__(self, hinted, voiced):
+            self.hinted, self.voiced = hinted, voiced
+
+        async def __aenter__(self):
+            calls.append((self.hinted, self.voiced))
+            if self.voiced:
+                raise ValueError("400 INVALID_ARGUMENT: voice_name Kore is not available for this model")
+            return "session"
+
+        async def __aexit__(self, *exc):
+            return False
+
+    state = {}
+
+    async def run():
+        out = []
+        for _ in range(2):
+            async with d.HintedConnect(lambda hinted, voiced: Refuses(hinted, voiced), True, state, voiced=True) as session:
+                out.append(session)
+        return out
+
+    assert asyncio.run(run()) == ["session", "session"]
+    assert calls == [(True, True), (True, False), (True, False)]  # the voice is not asked for again, the hint still is
+
+
+def test_one_device_the_tap_starts_the_speech_and_the_last_sound_after_stop_does_not_start_another():
+    world = World()
+
+    async def run():
+        interp, seat, hub, pushed, *_ = build(world)
+        seat.manual = True
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        await interp.process_frame(pcm(100), None)  # first sound after the tap, no voice detector involved
+        started = interp._speaking
+        await interp.end_turn()  # Stop
+        await interp.process_frame(pcm(100), None)  # the microphone had not closed yet: the tail of the last word
+        tail_started_new = interp._speaking
+        await interp.process_frame(pcm(100, loud=False), None)  # microphone closed
+        await interp.process_frame(pcm(100), None)  # tapped again
+        second = interp._speaking
+        await interp.stop()
+        return started, tail_started_new, second
+
+    started, tail_started_new, second = asyncio.run(run())
+    assert started and not tail_started_new and second

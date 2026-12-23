@@ -170,7 +170,7 @@ and so the echo is transcribed in the same language as the translation that was 
 ## One device: manual, tap your card to speak and tap it again when done ("solo" mode, update CD)
 
 Real interpreters do not guess: Google Translate's conversation mode and Pocketalk have one button per language. The page shows two
-cards, one per language. **Tap a card, speak, tap the same card when done.** The translation plays; then the other person taps their
+halves, one per person (**face to face**, the layout of Google Translate, Apple Translate, Microsoft Translator and Samsung Interpreter). Each half holds that person's language, only their language's text, their own microphone and their own state, written in their language. The top half can be turned around for the person sitting opposite (button "Face to face"; on a wide screen the halves sit side by side instead). **Tap your half's mic, speak, tap it again when done.** The translation plays; then the other person taps their
 card. There is no language detection, no automatic turn passing and no end-of-sentence guessing: a pause in the middle of a sentence
 never sends half of it (the server runs the seat in `manual` mode, `patience: 3`). The microphone is open only while a card is
 recording. After Stop the microphone stays open for about 0.7 s so the last words reach the recogniser, then the page sends `end-turn`
@@ -186,7 +186,8 @@ and closes it. (Two devices stay automatic, with the floor rules below.)
   trickle does not play as short pieces. After Stop the stream to the model goes on as real-time silence until the model has been quiet
   for 1.2 s (at most 12 s): the model is a few seconds behind the speaker and has been reported to stop speaking in the middle of the
   translation when its input stops (Google forum reports on the same model family; a model-side truncation of the last words is also
-  reported there and cannot be fixed from here). The 0.5 s of sound before the voice detector fires is sent as a short burst only.
+  reported there and cannot be fixed from here). The 0.5 s of sound before the speech starts is sent as a short burst only. In manual mode the voice detector is not used for start or stop: the first real sound after a tap is the start, everything is sent, and Stop is the end (the last sound after Stop does not start a new stretch).
+  The translated voice is a preset one (`GEMINI_VOICE`, default `Kore`; `clone` restores the model's own voice copying) so it stays the same through a long call; a refused preset is dropped and the call goes on.
 - **A translation is never cut off, and the app never translates its own voice.** While the voice plays on this speaker (and for
   a short tail) the microphone is closed (`HalfDuplex`, `playing_until`, unless headphones are on). What is said meanwhile is not
   kept: the person is told once and says it again. Before the voice starts the microphone stays open.

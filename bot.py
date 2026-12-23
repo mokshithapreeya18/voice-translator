@@ -86,7 +86,7 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-BACKEND_VERSION = "23 Dec 2026, update CF (one device: just two mics)"
+BACKEND_VERSION = "23 Dec 2026, update CH (one device: face to face, one half per person)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 PATIENCE = {0: 0.7, 1: 1.0, 2: 1.8, 3: 1.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
 CONNECT_TIMEOUT_SECS = int(os.getenv("CONNECT_TIMEOUT_SECS", "60"))
@@ -104,7 +104,10 @@ PAUSE_SECS = float(os.getenv("PAUSE_SECS", "0.5"))  # silence that ends a turn; 
 # comes back, with no separate recogniser, translator and voice. Needs GEMINI_API_KEY; without it the page falls back to
 # the standard engine. See direct.py.
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-4-live-translate")
-GEMINI_VOICE = os.getenv("GEMINI_VOICE") or None  # a preset voice name; empty = the model copies each speaker's own voice
+# A preset voice gives one steady voice. Without one the model copies each speaker's own voice ("instant voice replication"), which Google's
+# docs say "can be inconsistent" and which sounds robotic on a short or noisy sample. "clone" switches the preset off. If the service refuses the
+# voice name, the connection is opened again without it (see HintedConnect).
+GEMINI_VOICE = {"": "Kore", "clone": None}.get((os.getenv("GEMINI_VOICE") or "").strip().lower(), (os.getenv("GEMINI_VOICE") or "").strip())
 LOG_TRANSCRIPTS = os.getenv("LOG_TRANSCRIPTS", "0") == "1"  # spoken text can be personal, so it stays out of the logs unless you set 1 while testing
 LATENCY_LOG = Path("latency_log.csv")
 ACTIVE_SESSIONS = 0

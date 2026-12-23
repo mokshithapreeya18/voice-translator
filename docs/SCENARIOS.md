@@ -859,7 +859,7 @@ Asked for: one device manual. "Whoever wants to speak taps the mic and speaks, t
   technical is folded away until opened.
 - Found and fixed: the Settings window was drawn UNDER the two cards on a phone, so text overlapped. It is now above them.
 
-## Update CF: one device is just two mics
+## Update CF (replaced by CG): one device is just two mics (this went too far: see CG)
 
 Asked for: "In one to one, keep two mics. Tap the mic, speak, tap to stop. Nothing else."
 - The one-device screen while in use: the conversation, two mics (each shows its language and "Tap to speak" / "Speaking... tap when done" /
@@ -870,3 +870,40 @@ Asked for: "In one to one, keep two mics. Tap the mic, speak, tap to stop. Nothi
   reached without Settings.
 - Speech-to-speech model: gemini-4-live-translate is real (released 2 Dec 2026, a drop-in upgrade of gemini-3.5-live-translate-preview).
   The setting GEMINI_MODEL in the server's environment file switches back to the older model for comparison.
+
+## Update CG: one device is two mics you tap, with the whole screen back
+
+Asked for (after CF): "Keep two mics that do nothing unless I click them, like Zoom. Do not assume anyone speaks first. Why did you change the
+interface? Where are Settings, the signal button?" CF removed too much. CG puts back everything that was there and changes only the mics.
+- Back on the one-device screen: language boxes under the mics, the Listening / Processing / Speaking strip, the "how to" note, the Copy
+  button, **Settings**, **Network** (signal) and **Stop** (same words as before).
+- Mics: both idle (crossed-out mic, "Tap to speak") when the call starts. Press Start: no mic starts. Tap one: it records ("Speaking... tap
+  when done"). Tap it again: it stops and the translation is made. Tapping the OTHER mic while one records only stops the first one. While a
+  translation is made or played both mics wait; they are free again afterwards. A mic tapped by accident and tapped off at once (nothing
+  heard, under 1.5 s) is not made to wait for a translation.
+- Server (both engines): in one-device mode the first real sound after a tap is the start of speech and Stop is the end; the voice detector
+  no longer decides, and the last sound after Stop does not begin a new stretch (tested). The 20 s forgot-to-Stop net counts real sound only.
+- Speech-to-speech voice: a fixed preset voice ("Kore") instead of the model copying each speaker's voice; if the service refuses it, the
+  call continues with the model's own voice. `GEMINI_VOICE=clone` restores the old behaviour.
+- Not tested: real phones, real microphones, the real Gemini service. Hindi and Telugu wording needs a native check.
+
+## Update CH: one device is face to face (research first, then built)
+
+Asked for: "It is not easy to understand. Look at how real translator apps look and do the same for one device. Think it through yourself."
+What the research found (Google, Apple, Microsoft, Samsung, Pocketalk, Timekettle, Microsoft Research, the Skype Translator team):
+- Real apps do not put two microphones side by side. They split the screen into two halves, one per person; each half has its own mic and
+  shows the conversation in that person's language; the top half can be turned upside down for the person opposite.
+- Automatic hands-free mode is where the complaints are (cut off mid-sentence, wrong language, a no-button beta "not ready"), and
+  language detection is hardest for short, mixed Hindi/English speech. So manual stays; every real app keeps it as the safe mode.
+- The other person is usually a stranger who does not know the app, so each half speaks to its person in that person's own language.
+Built:
+- One half per person. The half shows: the language picker (small), messages in that language (the other person's words, translated, big;
+  what this person said, small and grey), the live words while speaking, and one big mic button.
+- Each mic says what is happening, in the half's own language: Tap to speak / Speaking... tap when done / Translating... / Playing... /
+  Please wait. While one person records, the other half says "Please wait" (tapping it still stops the first person, so nobody is locked out).
+- "Face to face" button in the bottom bar turns the top half around (remembered). On a wide screen (laptop) the halves are side by side
+  and the button is hidden.
+- Settings, Network and Stop stay. The Listening/Processing/Speaking strip and the "Copy the conversation" pill are hidden on this
+  screen only (the mic of each half now shows the same state; Copy is in Settings).
+- Messages from a language pair that was changed mid-call are not shown in the halves (they stay in "Copy the conversation").
+- Not tested: real phones, real microphones, the real Gemini service. Hindi and Telugu wording needs a native check.

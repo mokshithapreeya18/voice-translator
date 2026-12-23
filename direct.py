@@ -409,23 +409,32 @@ class GeminiLink:
 
 
 class HintedConnect:
-    """Opens a connection with the transcription language hint; if the server refuses the hint as an unknown or invalid setting, opens
-    it again without (once, and not tried again for the rest of the server's life), so a hint can never break the engine."""
+    """Opens a connection with the optional settings (the transcription language hint, and a preset voice); if the server refuses one
+    of them as an unknown or invalid setting, opens it again without that one (and does not try it again for the rest of the server's
+    life), so an optional setting can never break the engine."""
 
     BAD_CONFIG = ("language_codes", "languagecodes", "invalid argument", "invalid_argument", "unknown name", "unrecognized", "400")
+    VOICE_WORDS = ("voice", "speech_config", "speechconfig", "prebuilt")
 
-    def __init__(self, make, hinted: bool, state: dict):
-        self._make, self._hinted, self._state, self._cm = make, hinted, state, None
+    def __init__(self, make, hinted: bool, state: dict, voiced: bool = False):
+        self._make, self._hinted, self._voiced, self._state, self._cm = make, hinted, voiced, state, None
 
     async def __aenter__(self):
-        for hinted in ([True, False] if self._hinted and self._state.get("hints", True) else [False]):
-            cm = self._make(hinted)
+        for _ in range(3):
+            hinted = self._hinted and self._state.get("hints", True)
+            voiced = self._voiced and self._state.get("voice", True)
+            cm = self._make(hinted, voiced) if self._voiced else self._make(hinted)
             try:
                 session = await cm.__aenter__()
             except Exception as e:
-                if hinted and any(w in f"{type(e).__name__} {e}".lower() for w in self.BAD_CONFIG):
-                    self._state["hints"] = False
-                    logger.warning(f"DIRECT: the language hint was refused ({type(e).__name__}: {e}); connecting without it from now on")
+                text = f"{type(e).__name__} {e}".lower()
+                if (hinted or voiced) and any(w in text for w in self.BAD_CONFIG):
+                    if voiced and (not hinted or any(w in text for w in self.VOICE_WORDS)):
+                        self._state["voice"] = False
+                        logger.warning(f"DIRECT: the preset voice was refused ({type(e).__name__}: {e}); connecting without it from now on")
+                    else:
+                        self._state["hints"] = False
+                        logger.warning(f"DIRECT: the language hint was refused ({type(e).__name__}: {e}); connecting without it from now on")
                     continue
                 raise
             self._cm = cm
@@ -444,11 +453,11 @@ def google_sessions(api_key: str, model: str, voice: str | None = None):
     state: dict = {}
 
     def open_session(target: str, source: str | None = None):
-        return HintedConnect(lambda hinted: connect(target, source if hinted else None), bool(source), state)
+        return HintedConnect(lambda hinted, voiced: connect(target, source if hinted else None, voiced), bool(source), state, voiced=bool(voice))
 
-    def connect(target: str, source: str | None):
+    def connect(target: str, source: str | None, voiced: bool = True):
         speech = None
-        if voice:  # without one, the model copies each speaker's own voice
+        if voice and voiced:  # without one, the model copies each speaker's own voice (the default of this model, "instant voice replication")
             speech = types.SpeechConfig(voice_config=types.VoiceConfig(prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=voice)))
         config = types.LiveConnectConfig(
             response_modalities=["AUDIO"],
@@ -493,6 +502,8 @@ class DirectInterpreter(FrameProcessor):
         self._last_interim = 0.0
         self._ticker: asyncio.Task | None = None
         self._failed = False
+        self._last_sound_at = 0.0  # last frame that was not exact silence
+        self._mic_was_shut = True  # one device: the microphone sent only silence since the last stretch, so the next sound is a new tap
 
     @property
     def scale(self) -> float:
@@ -552,6 +563,8 @@ class DirectInterpreter(FrameProcessor):
             await self._audio(frame)
             return  # the audio goes to the model, not on through the pipeline
         await self.push_frame(frame, direction)
+        if self._manual():
+            return  # one device is manual: the person's taps decide when speech starts and stops, not the voice detector
         # The page's "listening / processing" indicator follows these two.
         if isinstance(frame, VADUserStartedSpeakingFrame):
             await self._speech_started()
@@ -576,6 +589,9 @@ class DirectInterpreter(FrameProcessor):
     def _silent(audio: bytes) -> bool:
         return not any(audio)  # the microphone gate sends frames of exact zeros while it is closed
 
+    def _manual(self) -> bool:
+        return bool(self.seat.manual and self.seat.room is None)
+
     async def _audio(self, frame: InputAudioRawFrame):
         self._last_audio_at = self._clock()
         if frame.sample_rate != INPUT_RATE or frame.num_channels != 1:
@@ -590,8 +606,16 @@ class DirectInterpreter(FrameProcessor):
         else:
             audio = frame.audio
         if self._silent(audio):
+            self._mic_was_shut = True
             return
         now = self._clock()
+        self._last_sound_at = now
+        if self._manual() and not self._speaking and not self._failed and self._mic_was_shut:
+            self._mic_was_shut = False
+            # The microphone is only open while the person has tapped it: the first real sound is the start of their speech. Everything
+            # they say is sent (a voice detector must not decide what the model hears: it clips soft starts and quiet words).
+            await self._speech_started()
+            await self.push_frame(UserStartedSpeakingFrame())
         if self._speaking or now < self._sending_until:
             await self._send_all(audio)
         else:
@@ -645,6 +669,7 @@ class DirectInterpreter(FrameProcessor):
         now = self._clock()
         if self._speaking:
             self._speech_stopped()  # the voice detector had not noticed yet
+            await self.push_frame(UserStoppedSpeakingFrame())
         self._manual_wait = False
         self._stopped_at = now
         self._release_at = now  # the person said they are done: the voice does not wait any more
@@ -785,13 +810,13 @@ class DirectInterpreter(FrameProcessor):
         while True:
             await asyncio.sleep(0.1)
             now = self._clock()
-            if self._speaking and now - self._last_audio_at > MIC_GONE_SECS:
+            if self._speaking and not self._manual() and now - self._last_audio_at > MIC_GONE_SECS:
                 # The microphone was muted or closed while the person was talking: no more sound arrives, so the voice
                 # detector never says "stopped". Without this the held translation would wait for ever.
                 self._speech_stopped()
                 await self.push_frame(UserStoppedSpeakingFrame())
-            if self._manual_wait and not self._speaking and now - self._stopped_at > MANUAL_FALLBACK_SECS:
-                await self.end_turn()  # they forgot to tap Stop
+            if self._manual_wait and now - max(self._last_sound_at, self._stopped_at) > MANUAL_FALLBACK_SECS:
+                await self.end_turn()  # they forgot to tap Stop (or the microphone went quiet for good)
             if not self._speaking and now < self._sending_until and self._stopped_at and now - self._stopped_at < TAIL_MAX_SECS:
                 gap = now - self._last_fed
                 if gap >= 0.12 and any(link.state in ("open", "connecting") for link in self.links.values()):
