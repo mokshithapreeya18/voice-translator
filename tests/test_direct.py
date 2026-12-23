@@ -1328,3 +1328,129 @@ def test_after_stop_the_bubble_closes_sooner_than_in_the_normal_case():
 
     assert closes_at(False) >= 1.7  # 1.6 s of quiet
     assert 0.6 <= closes_at(True) <= 0.75  # 0.45 s of quiet after the last sound at 0.2 s
+
+
+def test_one_device_the_page_is_released_when_the_voice_has_played_not_when_the_late_text_has_arrived():
+    """The model's written translation can arrive a good while after its voice. The microphones must not wait for it."""
+    world = World()
+
+    async def run():
+        interp, seat, hub, pushed, *_ = build(world)
+        seat.manual = True
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        for _ in range(5):
+            await interp.process_frame(voice_pcm(100), None)
+        await interp.end_turn()
+        hi = world.current("hi")
+        hi.say(input_transcription=heard("Where is the pharmacy", "en"))
+        hi.say(model_turn=voice())
+        hi.say(turn_complete=True)  # the model says it has finished
+        await settle(0.5)
+        early = kinds(pushed)
+        hi.say(output_transcription=heard("फार्मेसी कहाँ है"))  # the written translation comes late
+        await settle(1.4)
+        await interp.stop()
+        return early, [f.text for f in pushed if isinstance(f, LLMTextFrame)], kinds(pushed)
+
+    early, texts, names = asyncio.run(run())
+    assert "TTSStoppedFrame" in early and "LLMTextFrame" not in early  # released before the text
+    assert texts == ["फार्मेसी कहाँ है"]  # and the late text still reached its bubble
+    assert names.count("TTSStoppedFrame") == 1  # the page is not told twice
+
+
+def test_one_device_a_new_tap_closes_the_old_bubble_first_so_the_two_are_not_mixed():
+    world = World()
+
+    async def run():
+        interp, seat, hub, pushed, *_ = build(world)
+        seat.manual = True
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        for _ in range(5):
+            await interp.process_frame(voice_pcm(100), None)
+        await interp.end_turn()
+        hi = world.current("hi")
+        hi.say(input_transcription=heard("Where is the pharmacy", "en"))
+        hi.say(model_turn=voice(), output_transcription=heard("फार्मेसी कहाँ है"))
+        await settle(0.15)  # not closed yet
+        await interp.process_frame(pcm(100, loud=False), None)  # the microphone had closed
+        await interp.process_frame(voice_pcm(100), None)  # tapped again at once
+        old = [f.text for f in pushed if isinstance(f, LLMTextFrame)]
+        await interp.stop()
+        return old
+
+    assert asyncio.run(run()) == ["फार्मेसी कहाँ है"]
+
+
+def test_speaking_the_target_language_is_not_counted_as_a_mute_connection(monkeypatch):
+    """Tapped the wrong mic, or spoke the language it translates into: the model says nothing, and that is correct."""
+    monkeypatch.setattr(d, "WAIT_MODEL_SECS", 0.2)
+    world = World()
+
+    async def run():
+        interp, seat, hub, pushed, latencies, failures = build(world)
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        for _ in range(3):
+            await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)
+            for _ in range(12):
+                await interp.process_frame(pcm(100), None)
+            await interp.process_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2), None)
+            await settle(0.1)
+            world.current("hi").say(input_transcription=heard("सबसे नज़दीकी दवा की दुकान कहाँ है", None))  # Hindi into the Hindi connection
+            await settle(0.9)
+        await interp.stop()
+        return failures, interp._mute_count
+
+    failures, count = asyncio.run(run())
+    assert failures == [] and count == 0
+
+
+def test_two_devices_the_sentence_is_closed_soon_after_the_voice_so_the_other_person_can_answer():
+    world = World()
+    hub = c.Hub()
+    mine, theirs = c.Seat(lang="en"), c.Seat(lang="hi")
+    hub.join("ROOM1", mine)
+    hub.join("ROOM1", theirs)
+
+    async def run():
+        interp, seat, hub_, pushed, *_ = build(world, seat=mine, hub=hub)
+        interp.segmenter.quiet = 1.6  # the real value (the helper shortens it)
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)
+        for _ in range(5):
+            await interp.process_frame(pcm(100), None)
+        await interp.process_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2), None)
+        hi = world.current("hi")
+        hi.say(input_transcription=heard("Where is the pharmacy", "en"))
+        hi.say(model_turn=voice(), output_transcription=heard("फार्मेसी कहाँ है"))
+        hi.say(turn_complete=True)
+        await settle(0.7)
+        texts = [f.text for f in pushed if isinstance(f, LLMTextFrame)]
+        await interp.stop()
+        return texts
+
+    assert asyncio.run(run()) == ["फार्मेसी कहाँ है"]  # long before the normal 1.6 s of quiet
+
+
+def test_a_leftover_close_soon_does_not_hurry_the_next_sentence():
+    """Stop was tapped when nothing had come back yet (close_soon with no bubble open). The next speech must not inherit it: it would close in
+    0.45 s of quiet, while the person is only pausing."""
+    world = World()
+
+    async def run():
+        interp, seat, hub_, pushed, *_ = build(world)
+        interp.segmenter.close_soon()  # a Stop tap that found no bubble
+        assert interp.segmenter.closing
+        await interp._speech_started()
+        flag = interp.segmenter.closing
+        await interp.stop()
+        return flag
+
+    assert asyncio.run(run()) is False

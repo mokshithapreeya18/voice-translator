@@ -28,7 +28,7 @@ flowchart LR
 
 ## One pipeline (per seat)
 
-`transport.input → HalfDuplex → STT (Deepgram Nova-3 for English and Hindi; Sarvam Saaras for Telugu and for one device when its key is set; Whisper on Groq or Soniox by setting) → Narrator(original) → user aggregator (Silero VAD, 0.7 s pause ends the turn) → DropAudio → Dispatcher → Gate → LatestOnly → translation LLM (Sarvam, or Groq without a Sarvam key) → Narrator(translation) → voice → Handoff → injector → transport.output`
+`transport.input → HalfDuplex → STT (Deepgram Nova-3 for English and Hindi; Sarvam Saaras for Telugu and for one device when its key is set; Whisper on Groq or Soniox by setting) → Narrator(original) → user aggregator (Silero VAD, 0.5 s pause ends the turn) → DropAudio → Dispatcher → Gate → LatestOnly → translation LLM (Sarvam, or Groq without a Sarvam key) → Narrator(translation) → voice → Handoff → injector → transport.output`
 
 `Trace` processors (log only, they change nothing) sit between these steps and write one `TRACE` line per event, so a sentence can be followed through the log.
 
@@ -100,7 +100,7 @@ backend would give a single URL, at the cost of a longer, riskier build, so it w
 
 ## Known limitations
 
-- Delay is at least the 0.7 s pause plus recognition, translation and voice time; Hindi and Telugu wait a little longer after a pause. About 1 s is not reachable on a free setup.
+- Delay is at least the 0.5 s pause (plus the short waits in `docs/WAIT_TIMES.md`) plus recognition, translation and voice time; Hindi and Telugu wait a little longer after a pause. About 1 s is not reachable on a free setup.
 - Echo is handled by closing the microphone while the voice plays, so people take turns instead of talking over the translation.
 - Free tiers: Speechify 333,000 characters a month (Simba 3.5), Sarvam free credit (size unconfirmed), Deepgram free credit, a free-trial server.
 - A conversation has exactly two people. A third person is refused.
@@ -172,8 +172,7 @@ and so the echo is transcribed in the same language as the translation that was 
 Real interpreters do not guess: Google Translate's conversation mode and Pocketalk have one button per language. The page shows one conversation (one colour per language) and, under it, two mics, one per language, each with its own language box. **Tap a mic, speak, tap the same mic when done.** Both mics are idle until tapped; nothing is assumed about who speaks first. The translation plays; then the other person taps their
 card. There is no language detection, no automatic turn passing and no end-of-sentence guessing: a pause in the middle of a sentence
 never sends half of it (the server runs the seat in `manual` mode, `patience: 3`). The microphone is open only while a card is
-recording. After Stop the microphone stays open for about 0.7 s so the last words reach the recogniser, then the page sends `end-turn`
-and closes it. (Two devices stay automatic, with the floor rules below.)
+recording. After Stop the page sends `end-turn` 0.45 s later (so the last sound already on its way reaches the server; the server then waits for any words still being recognised) and closes the microphone 0.4 s after that. (Two devices stay automatic, with the floor rules below.)
 
 - **Direction.** Tapping a card sends `set-languages` with that language as `source`. It applies from the next sentence.
 - **Recogniser (Cascading).** One device uses Sarvam Saaras for all three languages when `SARVAM_API_KEY` is set (`PAIR_PROVIDER`;

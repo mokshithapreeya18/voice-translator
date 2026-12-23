@@ -65,6 +65,7 @@ You need Python 3.12 or 3.13 and Node.js 20+.
 pip install -r requirements-dev.txt
 python -m pytest -q
 ```
+A real-browser test of the reconnect screens (kills the backend mid-call, checks the page retries and recovers) is in `scripts/e2e_reconnect.py`; its header says how to run it.
 Offline tests (no keys or network needed): the landing page, health check, room status and "server busy" answer; language
 validation and prompt; closing the microphone while the voice plays; joining cut-off words and the wait before a
 translation is sent; the voice fallback (Cartesia unreachable, so the backup voice speaks); rooms (two seats, a third

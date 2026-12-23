@@ -57,6 +57,7 @@ OUTPUT_RATE = 24000  # what it returns
 CHUNK_BYTES = INPUT_RATE // 10 * 2
 QUIET_PEAK = 40  # (of 32767) one device: a frame whose loudest sample is below this is a closed microphone, not speech
 PREROLL_SECS = 0.5  # (a short burst: the model is known to garble the start of a sentence when it gets much audio at once) kept before the voice detector says "speech": its first word is not lost
+VOICE_DONE_SECS = 0.15  # one device, after Stop: the page is released this long after the translated voice has finished playing and no new voice came (0 s when the model says it finished)
 HANGOVER_SECS = 1.5  # still sent after speech stops, so the model sees the pause and finishes the sentence
 TAIL_QUIET_SECS = 1.2  # ...and while the model is still answering, the stream goes on (silence, in real time) until it has been quiet this long
 TAIL_MAX_SECS = 12.0  # ...but never longer than this after the speaker stopped
@@ -224,6 +225,12 @@ class Segmenter:
         else:
             wait = self.AFTER_TURN if self.turn_done else self.quiet * self.scale
         if now - self.last < wait:
+            return None
+        return self.take()
+
+    def take(self) -> Bubble | None:
+        """Close the bubble now, whatever the timers say (a new speech is starting: it must not be mixed into this one)."""
+        if self.last is None:
             return None
         found = {t: (text, lang) for t, text, lang in self._candidates()}
         owner = self.owner
@@ -411,6 +418,9 @@ class GeminiLink:
                 if data:
                     self.turn["voice"] += len(data) / 2 / OUTPUT_RATE
                     await self._event(t, "audio", data=data)
+        if getattr(content, "generation_complete", None):
+            self.turn["done"] += 1
+            await self._event(t, "turn_complete")  # the model has finished producing its answer
         if getattr(content, "turn_complete", None):
             self.turn["done"] += 1
             self._odd = b""
@@ -534,6 +544,7 @@ class DirectInterpreter(FrameProcessor):
         self._ticker: asyncio.Task | None = None
         self._failed = False
         self._last_sound_at = 0.0  # last frame that was not exact silence
+        self._last_voice_at = 0.0  # when the model's voice last arrived
         self._mute_count = 0  # sentences in a row that the model heard (it wrote the words) but did not translate
         self._mic_was_shut = True  # one device: the microphone sent only silence since the last stretch, so the next sound is a new tap
 
@@ -680,6 +691,12 @@ class DirectInterpreter(FrameProcessor):
     async def _speech_started(self):
         now = self._clock()
         seat = self.seat
+        if self._manual() and self.segmenter.busy and self.segmenter.closing:
+            # The page opened the microphone as soon as the last voice ended, before the text of that translation was closed: close it now.
+            old = self.segmenter.take()
+            if old is not None:
+                await self._emit(old, now)
+        self.segmenter.closing = False  # a new speech has started: "close soon" belonged to the sentence before it
         self._speaking, seat.talking = True, True
         self._manual_wait = bool(seat.manual and seat.room is None)
         self._release_at = float("inf")  # still talking: the translation of what was said so far waits
@@ -747,6 +764,7 @@ class DirectInterpreter(FrameProcessor):
             conv.set_stage(self.seat, "translating")
         elif kind == "audio":
             if seg.add_audio(target, now):
+                self._last_voice_at = now
                 conv.set_stage(self.seat, "speaking")
                 await self._voice(data["data"], now)
         elif kind == "turn_complete":
@@ -854,11 +872,26 @@ class DirectInterpreter(FrameProcessor):
             parts.append(f"[{target}] sent {t['sent']:.1f} s of voice, heard {t['heard']} pieces of words, translated {t['said']} pieces of text, voice back {t['voice']:.1f} s, said \"finished\" {t['done']}x, connection {link.state} for {age}")
         return "; ".join(parts) or "no connection was used"
 
+    def _spoke_target_language(self, link: "GeminiLink", bubble: Bubble) -> bool:
+        """The person spoke the language this connection translates INTO (tapped the wrong mic, or spoke the other language): the model is right to
+        say nothing, so this is not a fault."""
+        lang = bubble.heard or self.segmenter.langs.get(link.target)
+        if lang and base_code(lang) == link.target:
+            return True
+        ranges = {"hi": (0x0900, 0x097F), "te": (0x0C00, 0x0C7F)}.get(link.target)
+        letters = [ch for ch in (bubble.text or "") if ch.isalpha()]
+        if ranges and letters:
+            return sum(ranges[0] <= ord(ch) <= ranges[1] for ch in letters) / len(letters) > 0.6
+        return False
+
     async def _mute_check(self, bubble: Bubble):
         """The model wrote down what it heard but gave nothing back (a connection that opens healthy and stays mute is a reported fault
         of Google's live translation). The connection is replaced, because a new one is a new draw; if it happens twice in a row the
         page is told so it can offer the standard engine."""
-        mute = [l for l in self.links.values() if l.turn["heard"] and not l.turn["said"] and not l.turn["voice"] and l.turn["sent"] >= 1.0]
+        mute = [
+            l for l in self.links.values()
+            if l.turn["heard"] and not l.turn["said"] and not l.turn["voice"] and l.turn["sent"] >= 1.0 and not self._spoke_target_language(l, bubble)
+        ]
         if not mute:
             return
         self._mute_count += 1
@@ -900,6 +933,7 @@ class DirectInterpreter(FrameProcessor):
                     await self._send_all(bytes(int(min(gap, 0.3) * INPUT_RATE) * 2))  # silence, in real time: the model's clock keeps running
             if self._held and not self._holding(now):
                 await self._release(now)
+            await self._release_page(now)
             seg = self.segmenter
             waiting = (
                 self._manual_wait
@@ -915,6 +949,29 @@ class DirectInterpreter(FrameProcessor):
                     logger.info(f"DIRECT [{target}]: closing a connection nobody used for {IDLE_CLOSE_SECS:.0f}s")
                     await link.close()
                     link.state = "idle"
+
+    async def _release_page(self, now: float):
+        """The translated voice has finished playing and the model has nothing more to say. One device, after Stop: tell the page now (it opens the
+        microphones); the text of the bubble can close a moment later, it does not have to hold the microphone. Two devices: the bubble is closed
+        soon, because it is what gives the floor back to the other person (they could not answer before)."""
+        if not (self._tts_open and not self._held and not self._speaking):
+            return
+        seg = self.segmenter
+        manual = self._manual()
+        if manual and not seg.closing:
+            return  # the person has not tapped Stop yet
+        if now < self._v.get("play_end", 0.0) + 0.05:
+            return
+        if not (seg.turn_done or now - self._last_voice_at >= VOICE_DONE_SECS):
+            return
+        why = "the model said it finished" if seg.turn_done else f"{VOICE_DONE_SECS:.2f} s without new voice"
+        if manual:
+            self._tts_open = False
+            logger.info(f"DIRECT: the voice is done ({why}): the page is released")
+            await self.push_frame(TTSStoppedFrame())
+        elif not seg.closing:
+            seg.close_soon()
+            logger.info(f"DIRECT: the voice is done ({why}): the sentence is closed soon, so the other person can answer")
 
     async def _emit(self, bubble: Bubble, now: float):
         seat = self.seat

@@ -1733,3 +1733,16 @@ html.big-text { font-size: 118%; }
   @keyframes gdot { 0%, 100% { opacity: 0.3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-4px); } }
   @keyframes geq { 0%, 100% { transform: scaleY(0.35); } 50% { transform: scaleY(1); } }
 }
+
+/* One device (phones): the two mic buttons sit just above the call bar, exactly where these notes are drawn on two devices, so here they go to
+   the top instead and never cover a mic. Two of them at once stack one under the other. (Wider screens centre them: see v17 above.) */
+@media (max-width: 699px) {
+  .app.solo-live > .weak-warn, .app.solo-live > .muted-speech, .app.solo-live > .note.kept { bottom: auto; top: 58px; }
+  .app.solo-live > .weak-warn ~ .muted-speech, .app.solo-live > .weak-warn ~ .note.kept { bottom: auto; top: 150px; }
+  .app.solo-live > .muted-speech ~ .note.kept { bottom: auto; top: 150px; }
+  .app.solo-live > .weak-warn ~ .muted-speech ~ .note.kept { bottom: auto; top: 242px; }
+}
+@media (min-width: 700px) {
+  /* one device on a wide screen: keep the two mic buttons (just under the middle of the page) uncovered */
+  .app.solo-live > .weak-warn, .app.solo-live > .note.kept, .app.solo-live > .weak-warn ~ .note.kept { top: calc(50% + 48px) !important; }
+}

@@ -361,6 +361,7 @@ export default function App() {
   const wasLive = useRef(false);   // a call is (or was a moment ago) running: used to reconnect as soon as the network is back
   const forcing = useRef(false);   // we are closing a dead connection on purpose, so its disconnect must not start another retry
   const [retrying, setRetrying] = useState(0); // 0 = not reconnecting, otherwise the attempt number
+  const [restarting, setRestarting] = useState(false); // a planned restart (engine change) is about to reconnect: the start screen must not flash up
   const waitTimer = useRef(null);
   const idRef = useRef(0);
 
@@ -494,11 +495,18 @@ export default function App() {
   engineRef.current = engine;
 
   connRef.current = conn;
-  const busy = conn === "connecting";
+  // Also true in the pauses between automatic reconnect attempts: the page must not look like a fresh start screen then (a tap on
+  // Start or on a card would begin a NEW call, wipe the transcript, and leave the old retry running next to it).
+  // Safety net: whatever path ended the attempts (the call ended, or a failure that stops the retries), the page is never left "busy"
+  // with nothing running. A plain error while a retry is still waiting (the dropped line often reports one) does not count.
+  useEffect(() => {
+    if (conn !== "connecting" && retrying > 0 && (ended || (error && endedByUser.current))) setRetrying(0);
+  }, [error, ended, conn, retrying]);
+  const busy = conn === "connecting" || restarting || (retrying > 0 && conn !== "connected");
   const live = conn === "connected";
   useEffect(() => { if (live && new URLSearchParams(window.location.search).get("debug") === "1") setDebugOpen(true); }, [live]);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 23 Dec 2026, update CO (mic opens soon after the translated voice ends; translating bubble)";
+  const PAGE_STAMP = "Page version: 23 Dec 2026, update CT (full test pass: reconnect, notes layout, wait fixes)";
   useEffect(() => {
     if (!log.length || !pipeline) return undefined;
     const write = () => {
@@ -663,6 +671,7 @@ export default function App() {
       return;
     }
     setConn("connecting");
+    setRestarting(false);
     endedByUser.current = false;
     setEnded(null);
     noticed.current = false;
@@ -674,6 +683,7 @@ export default function App() {
     } catch (e) {
       setError(explain(e));
       setConn("disconnected");
+      setRetrying(0); // a failed attempt (microphone refused or busy) ends the automatic retries: the person decides what next
       return;
     }
 
@@ -728,6 +738,7 @@ export default function App() {
               alertBeep();
               setNotice(tr(uiLang, "engineSwitched", { engine: tr(uiLang, mismatch[1] === "direct" ? "engineDirect" : "engineStandard") }));
               endedByUser.current = true; // a planned restart, not a dropped connection
+              setRestarting(true);
               client.disconnect().catch(() => {});
               clearTimeout(retryTimer.current);
               retryTimer.current = setTimeout(() => connectRef.current?.(true), 600);
@@ -760,6 +771,7 @@ export default function App() {
             setEngine("standard");
             engineFailed.current = true;
             endedByUser.current = true; // this is a planned restart, not a dropped connection
+            setRestarting(true);
             client.disconnect().catch(() => {});
             clearTimeout(retryTimer.current);
             retryTimer.current = setTimeout(() => connectRef.current?.(true), 600);
@@ -871,9 +883,28 @@ export default function App() {
       callStart.current = Date.now();
     } catch (e) {
       console.error("Connect failed:", e);
+      // An automatic attempt that fails only because the network or the server is not back yet (a restart, a weak spot) is not the
+      // end: try again, up to MAX_RETRIES, the same as after a dropped line. Anything else (room gone, microphone, a real refusal) stops here.
+      const why = explain(e);
+      if (isRetry === true && !endedByUser.current && retries.current < MAX_RETRIES && (why === tr(uiLang, "errNetwork") || why === tr(uiLang, "errBusy"))) {
+        forcing.current = true; // closing this half-open client on purpose: its disconnect must not start a second retry
+        try { await client.disconnect(); } catch { /* already closed */ }
+        forcing.current = false;
+        setConn("disconnected");
+        cleanup();
+        retries.current += 1;
+        setRetrying(retries.current);
+        clearTimeout(retryTimer.current);
+        retryTimer.current = setTimeout(() => {
+          if (navigator.onLine === false) return; // no network: the "online" event reconnects at once
+          connectRef.current?.(true);
+        }, Math.min(6000, 2000 * retries.current));
+        return;
+      }
       endedByUser.current = true; // show the real reason, not "connection lost"
       try { await client.disconnect(); } catch { /* already closed */ }
       setConn("disconnected");
+      setRetrying(0);
       cleanup();
       setError(explain(e));
     }
@@ -886,6 +917,7 @@ export default function App() {
     clearTimeout(retryTimer.current);
     retries.current = 0;
     setRetrying(0);
+    setRestarting(false);
     // Tell the server this is on purpose, so the other person is told "left" and not "connection lost".
     try { clientRef.current?.sendClientMessage("bye", {}); await new Promise((ok) => setTimeout(ok, 250)); } catch { /* ignore */ }
     try { await clientRef.current?.disconnect(); } catch { /* ignore */ }
@@ -927,13 +959,24 @@ export default function App() {
   const chooseSide = (i) => {
     if (!live) {
       // Before the call: tapping a card starts the call, and that card is the first one speaking.
+      if (retrying > 0 && conn !== "connecting") { // reconnecting, between two attempts: a tap is "try now" (the transcript stays)
+        clearTimeout(retryTimer.current);
+        if (navigator.onLine === false) { setOffline(true); alertBeep(); return; } // still no network: the offline note says so
+        connectRef.current?.(true);
+        return;
+      }
       if (busy) return;
       langsRef.current = { ...langsRef.current, side: i };
       setSide(i);
       connect();
       return;
     }
-    if (finishing) return; // the translation is being made or played: wait
+    if (finishing) { // the translation is being made or played: say so, with a beep, instead of doing nothing
+      setWaitAlert("solo"); alertBeep();
+      clearTimeout(waitAlertTimer.current);
+      waitAlertTimer.current = setTimeout(() => setWaitAlert(null), readMs(t("waitSolo"), uiLang));
+      return;
+    }
     if (rec !== null) { stopRecording(); return; } // tapping a card while recording stops it (the same card or the other one)
     clearRecTimers();
     if (i !== side) { langsRef.current = { ...langsRef.current, side: i }; setSide(i); send(); }
@@ -1087,13 +1130,18 @@ export default function App() {
   // device: the sound is measured here and never sent anywhere. It uses its own short microphone stream (echo cancelled), because
   // the call's own stream is switched off while muted. iPhones and iPads are left out: a second stream can interrupt the call there.
   const mutedHintAt = useRef(0);
+  const voicePlaying = !inRoom && finishing && phase === "speaking"; // one device: the translated voice is coming out of this speaker
   const [rearm, setRearm] = useState(0); // the detector stops after it fires; this starts it again once the pause is over
   useEffect(() => {
     const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     let callTrack = null;
     try { callTrack = clientRef.current?.tracks?.()?.local?.audio || null; } catch { callTrack = null; }
     const copyOk = ios && !!callTrack && callTrack.readyState === "live" && typeof callTrack.clone === "function"; // iPhone: a 2nd microphone stream can cut the call, so listen through a copy
-    if (!live || modeRef.current !== "room" || micOn || holding || (ios && !copyOk) || (floor !== "free" && floor !== "you") || Date.now() < mutedHintAt.current) return undefined;
+    const solo = modeRef.current !== "room";
+    // One device: the mic is meant to be off between taps, so "speaking without a mic on" is the same slip as being muted in a call.
+    // While the translated voice plays out of this same speaker it would hear itself, so it rests then.
+    if (!live || micOn || holding || (ios && !copyOk) || Date.now() < mutedHintAt.current) return undefined;
+    if (solo ? (rec !== null || voicePlaying) : (floor !== "free" && floor !== "you")) return undefined;
     let stopped = false, stream = null, ctx = null, timer = null;
     (async () => {
       try {
@@ -1131,15 +1179,20 @@ export default function App() {
       try { stream?.getTracks().forEach((tk) => tk.stop()); } catch { /* already stopped */ }
       try { ctx?.close(); } catch { /* already closed */ }
     };
-  }, [live, micOn, holding, floor, rearm]);
-  useEffect(() => { if (!live || holding || (floor !== "free" && floor !== "you")) setMutedSpeech(false); }, [live, holding, floor]);
+  }, [live, micOn, holding, floor, rearm, rec, voicePlaying]);
+  useEffect(() => {
+    const solo = modeRef.current !== "room";
+    if (!live || holding || (solo ? (rec !== null || voicePlaying) : (floor !== "free" && floor !== "you"))) setMutedSpeech(false);
+  }, [live, holding, floor, rec, voicePlaying]);
+  useEffect(() => { if (!finishing) setWaitAlert((w) => (w === "solo" ? null : w)); }, [finishing]); // the mic is free again: the "please wait" goes
   useEffect(() => {
     if (!mutedSpeech) return undefined;
-    const id = setTimeout(() => setMutedSpeech(false), readMs(t("mutedSpeak"), uiLang));
+    const id = setTimeout(() => setMutedSpeech(false), readMs(t(inRoom ? "mutedSpeak" : finishing ? "waitSolo" : "soloSpeak"), uiLang));
     return () => clearTimeout(id);
   }, [mutedSpeech]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (micOn) setMutedSpeech(false); }, [micOn]);
   // One beep with each alert that appears on screen.
+  useEffect(() => { if (offline && live) alertBeep(); }, [offline]); // eslint-disable-line react-hooks/exhaustive-deps -- the network went while a call was running
   useEffect(() => { if (error) alertBeep(); }, [error]); // call ended, connection lost, microphone refused, bad code...
   useEffect(() => { if (mutedSpeech) alertBeep(); }, [mutedSpeech]); // "you are muted" while speaking
   const lastDrop = dropped[dropped.length - 1];
@@ -1422,7 +1475,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 23 Dec 2026, update CO (mic opens soon after the translated voice ends; translating bubble)</p>
+          <p className="build-stamp">Page version: 23 Dec 2026, update CT (full test pass: reconnect, notes layout, wait fixes)</p>
     </details>
   );
   const settingsBlock = live ? (
@@ -1484,15 +1537,15 @@ export default function App() {
           <i aria-hidden="true" />
           {t(conn)}
         </span>
-        {inRoom && live && (() => {
+        {live && (() => {
           const secs = callStart.current ? Math.max(0, Math.floor((nowMs - callStart.current) / 1000)) : 0;
           const mm = String(Math.floor(secs / 60)).padStart(2, "0"), ss = String(secs % 60).padStart(2, "0");
           const clock = new Date(nowMs).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
           return (
             <>
-              <span className="timechip" role="timer" aria-label={t("callTime", { clock, elapsed: `${mm}:${ss}` })} title={t("callTime", { clock, elapsed: `${mm}:${ss}` })}>
+              {inRoom && <span className="timechip" role="timer" aria-label={t("callTime", { clock, elapsed: `${mm}:${ss}` })} title={t("callTime", { clock, elapsed: `${mm}:${ss}` })}>
                 <b>{clock}</b><i aria-hidden="true">·</i><span>{mm}:{ss}</span>
-              </span>
+              </span>}
               <span className="cb-wrap sigwrap">
                 <button type="button" className={`sigbtn ${quality}`} onClick={() => setSignalTip(!signalTip)} aria-label={t(`signal_${quality}`)} title={t(`signal_${quality}`)}>
                   <span className={`signal hdr ${quality}`} aria-hidden="true"><i /><i /><i /><i /></span>
@@ -1530,7 +1583,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={patience}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 23 Dec 2026, update CO (mic opens soon after the translated voice ends; translating bubble)"
+          stamp="Page version: 23 Dec 2026, update CT (full test pass: reconnect, notes layout, wait fixes)"
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
           saved={savedReports}
@@ -1565,7 +1618,7 @@ export default function App() {
         {waitAlert && (
           <p className="pop wait" role="alert">
             <span className="ico" aria-hidden="true">{ICONS.pause}</span>
-            <span>{t(waitAlert === "you" ? "waitYou" : waitAlert === "play" ? "waitPlay" : "waitThem", { name: peerWho })}</span>
+            <span>{t(waitAlert === "solo" ? "waitSolo" : waitAlert === "you" ? "waitYou" : waitAlert === "play" ? "waitPlay" : "waitThem", { name: peerWho })}</span>
             <button className="x" onClick={() => setWaitAlert(null)} aria-label={t("dismiss")} title={t("dismiss")}>×</button>
           </p>
         )}
@@ -1588,7 +1641,7 @@ export default function App() {
       {!live && !offline && server === "waking" && <p className="warn-note" role="status">{t("waking")}</p>}
       {!live && !offline && server === "down" && <p className="error" role="alert">{t("serverDown")}</p>}
       {retrying > 0 && conn !== "connected" && <p className="warn-note" role="status">{t("reconnecting", { n: retrying, max: MAX_RETRIES })}</p>}
-      {error && (
+      {error && !(retrying > 0 && conn !== "connected") && ( // while it reconnects by itself, the "reconnecting" note says it; the error of the dropped line would only confuse
         <p className="error" role="alert">
           {error}
           <button onClick={() => setError(null)} aria-label={t("dismiss")} title={t("dismiss")}>×</button>
@@ -1706,8 +1759,8 @@ export default function App() {
       {live && mutedSpeech && !micOn && (
         <div className="muted-speech" role="alert">
           <span className="ico" aria-hidden="true">{ICONS.micOff}</span>
-          <strong>{t("mutedSpeak")}</strong>
-          <button type="button" onClick={() => { setMutedSpeech(false); toggleMic(); }}>{t("mutedUnmute")}</button>
+          <strong>{t(inRoom ? "mutedSpeak" : finishing ? "waitSolo" : "soloSpeak")}</strong>
+          {inRoom && <button type="button" onClick={() => { setMutedSpeech(false); toggleMic(); }}>{t("mutedUnmute")}</button>}
         </div>
       )}
       {live && saved && <p className="note kept" role="status" aria-live="polite">{saved === "full" ? t("keptFull", { s: savedMax }) : t(inRoom ? "keptSavingRoom" : "keptSavingSolo", { s: savedMax })}</p>}
@@ -1897,7 +1950,7 @@ export default function App() {
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      {!live && <p className="build-stamp">Page version: 23 Dec 2026, update CO (mic opens soon after the translated voice ends; translating bubble)</p>}
+      {!live && <p className="build-stamp">Page version: 23 Dec 2026, update CT (full test pass: reconnect, notes layout, wait fixes)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (
@@ -1953,7 +2006,8 @@ export default function App() {
                         style={colorOf(lang)}
                         aria-pressed={recording}
                         aria-label={`${nativeOf(lang)}: ${label}`}
-                        disabled={busy || finishing}
+                        disabled={busy}
+                        aria-disabled={finishing || undefined}
                         onClick={() => chooseSide(i)}
                       >
                         {recording ? MIC : ICONS.micOff}
