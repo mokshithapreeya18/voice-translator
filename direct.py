@@ -20,6 +20,7 @@ How it differs from the standard engine, and why it is built this way:
 """
 import asyncio
 import contextlib
+import os
 import time
 from array import array
 from collections import deque
@@ -61,6 +62,9 @@ CONNECT_TIMEOUT = 15.0  # a connection that is still not open after this long is
 UNANSWERED_SECS = 5.0  # speech that got no answer for this long is forgotten when the delay is measured
 PENDING_MAX_SECS = 12.0  # most audio kept for a connection that is still being opened
 INTERIM_EVERY = 0.3  # the live words of the speaker are shown this often at most
+HOLD_SECS = float(os.getenv("DIRECT_HOLD_SECS", "1.0"))  # the translated voice waits until the speaker has been quiet this long (times "My speed"): see `_voice`
+MIC_GONE_SECS = 1.5  # no microphone sound for this long while "talking" means the microphone went away
+HOLD_MAX_ROOM_SECS = 8.0  # two devices only: a very long speech is not held longer than this (nothing can be heard back there)
 # Codes the model uses that differ from the app's own
 GEMINI_CODES = {"zh": "zh-Hans"}
 FAILURES = (  # (words in the error, reason shown to the person)
@@ -419,6 +423,12 @@ class DirectInterpreter(FrameProcessor):
         self._sending_until = 0.0  # audio goes to the model while the person talks and for a moment after
         self._speaking = False
         self._tts_open = False
+        self.hold_secs = HOLD_SECS
+        self._announced = None  # the answering connection whose speaker was already shown on the page
+        self._last_audio_at = 0.0  # when the last microphone frame arrived (a muted page sends none)
+        self._held: list[bytes] = []  # the model's voice, kept back while the person is still talking (see `_voice`)
+        self._held_since = 0.0
+        self._release_at = 0.0  # the held voice may play from this moment on (inf: the person is talking)
         self._began = None  # when the person started talking: the delay to the first translated sound is measured from here
         self._m: dict = {}  # marks of the sentence in flight, for the developer panel: stopped / first_input / first_output
         self._last_interim = 0.0
@@ -487,6 +497,7 @@ class DirectInterpreter(FrameProcessor):
         for link in list(self.links.values()):
             await link.close()
         self.links.clear()
+        self._held = []
 
     # -- microphone -> model --------------------------------------------------------------------------------------
     @staticmethod
@@ -494,6 +505,7 @@ class DirectInterpreter(FrameProcessor):
         return not any(audio)  # the microphone gate sends frames of exact zeros while it is closed
 
     async def _audio(self, frame: InputAudioRawFrame):
+        self._last_audio_at = self._clock()
         if frame.sample_rate != INPUT_RATE or frame.num_channels != 1:
             samples = array("h")
             samples.frombytes(frame.audio[: len(frame.audio) // 2 * 2])
@@ -517,6 +529,9 @@ class DirectInterpreter(FrameProcessor):
         targets = self.targets()
         if not targets or self._failed:
             return
+        forced = self.hub.forced_lang(self.seat)
+        if forced and forced in targets and len(targets) > 1:
+            targets = [t for t in targets if t != forced]  # the person said which language this is: only the connection that translates it hears it
         for target in targets:
             await self._link(target).feed(audio)
 
@@ -524,6 +539,7 @@ class DirectInterpreter(FrameProcessor):
         now = self._clock()
         seat = self.seat
         self._speaking, seat.talking = True, True
+        self._release_at = float("inf")  # still talking: the translation of what was said so far waits
         if self._began is None or (
             not self.segmenter.busy and not self._tts_open and now - self._began > UNANSWERED_SECS
         ):
@@ -542,6 +558,7 @@ class DirectInterpreter(FrameProcessor):
         now = self._clock()
         seat = self.seat
         self._speaking, seat.talking = False, False
+        self._release_at = now + self.hold_secs * self.scale  # a short pause is not the end: the translation plays when it is
         self._sending_until = now + HANGOVER_SECS
         self._m["stopped"] = now
         floor = self.hub.floor(seat)
@@ -554,6 +571,7 @@ class DirectInterpreter(FrameProcessor):
         now = self._clock()
         if self._speaking:
             self._speech_stopped()  # the voice detector had not noticed yet
+        self._release_at = now  # the person said they are done: the voice does not wait any more
         self._sending_until = min(self._sending_until, now + 0.3)  # only a moment of tail, so the last syllable is not cut
         for link in list(self.links.values()):
             if link.state == "open":
@@ -575,6 +593,7 @@ class DirectInterpreter(FrameProcessor):
         elif kind == "output":
             self._m.setdefault("first_output", now)
             seg.add_output(target, data["text"], now)
+            await self._announce_speaker()
             conv.set_stage(self.seat, "translating")
         elif kind == "audio":
             if seg.add_audio(target, now):
@@ -586,6 +605,19 @@ class DirectInterpreter(FrameProcessor):
             await self._failure(data["error"], data.get("first", False))
         elif kind == "closed":
             pass  # opened again when someone next speaks
+
+    async def _announce_speaker(self):
+        """One device: tells the page which language was spoken (the one the answering connection does not translate into),
+        so the right card lights up without anyone tapping."""
+        seat, owner = self.seat, self.segmenter.owner
+        if seat.room is not None or owner is None or self._announced == owner or not seat.notify:
+            return
+        spoken = seat.hears if owner == seat.lang else seat.lang if owner == seat.hears else None
+        if spoken:
+            spoken = self.hub.forced_lang(seat) or spoken
+            self._announced = owner
+            seat.heard = spoken
+            await seat.notify({"type": "speaker", "lang": spoken})
 
     def _direct_parts(self, began: float, now: float) -> dict | None:
         """What Gemini did, in seconds from the moment the person started talking (it translates while they talk, so there
@@ -601,7 +633,36 @@ class DirectInterpreter(FrameProcessor):
             out["after_you_stopped"] = round(now - m["stopped"], 2)
         return out
 
+    def _holding(self, now: float) -> bool:
+        """True while the translated voice must wait. The model starts translating after the first words, while the person
+        is still talking. On one device that voice comes out of the same speaker as the person's microphone listens to, so
+        the microphone closes the moment it plays and the rest of the sentence is lost ("Hi," was translated and nothing
+        after it). The voice therefore waits until the person has paused; the model keeps translating meanwhile, so most of
+        it is ready when the pause comes and little time is added."""
+        if now >= self._release_at:
+            return False
+        if self.seat.room is not None and self._held and now - self._held_since >= HOLD_MAX_ROOM_SECS:
+            return False  # the other person's speaker: a long speech is played in parts instead of all at the end
+        return True
+
     async def _voice(self, audio: bytes, now: float):
+        if self._holding(now):
+            if not self._held:
+                self._held_since = now
+            self._held.append(audio)
+            return
+        await self._release(now)
+        await self._play(audio, now)
+
+    async def _release(self, now: float):
+        """Plays what was held back, in order."""
+        held, self._held = self._held, []
+        if held and self.segmenter.busy:
+            self.segmenter.last = max(self.segmenter.last, now)  # the bubble closes after the voice, not before it
+        for chunk in held:
+            await self._play(chunk, now)
+
+    async def _play(self, audio: bytes, now: float):
         if not self._tts_open:
             self._tts_open = True
             await self.push_frame(TTSStartedFrame())
@@ -630,9 +691,16 @@ class DirectInterpreter(FrameProcessor):
 
     async def _tick(self):
         while True:
-            await asyncio.sleep(0.2)
+            await asyncio.sleep(0.1)
             now = self._clock()
-            bubble = self.segmenter.due(now, self._speaking)
+            if self._speaking and now - self._last_audio_at > MIC_GONE_SECS:
+                # The microphone was muted or closed while the person was talking: no more sound arrives, so the voice
+                # detector never says "stopped". Without this the held translation would wait for ever.
+                self._speech_stopped()
+                await self.push_frame(UserStoppedSpeakingFrame())
+            if self._held and not self._holding(now):
+                await self._release(now)
+            bubble = self.segmenter.due(now, self._speaking or bool(self._held))
             if bubble is not None:
                 await self._emit(bubble, now)
             for target, link in list(self.links.items()):
@@ -646,6 +714,7 @@ class DirectInterpreter(FrameProcessor):
         voiced, self._tts_open = self._tts_open, False
         conv.set_stage(seat, "")
         self._began = None  # the next delay is measured from the next time they start talking
+        self._announced = None
         if bubble.translation and not bubble.text and bubble.target is not None and bubble.silent_input:
             bubble.text = "\u2026"  # the model spoke a translation but gave no words for the original: still show it
         if not bubble.translation or not bubble.text or bubble.target is None:
@@ -663,6 +732,8 @@ class DirectInterpreter(FrameProcessor):
                 await self.push_frame(TTSStoppedFrame())
             return
         seat.turn_target = bubble.target
+        if seat.forced and seat.forced_until != float("inf"):
+            seat.forced = None  # the card was let go of and its sentence is done: back to hands-free
         language = LANGUAGES[bubble.heard]["language"] if bubble.heard in LANGUAGES else None
         await self.push_frame(TranscriptionFrame(text=bubble.text, user_id="", timestamp=_stamp(), language=language))
         await self.push_frame(LLMFullResponseStartFrame())

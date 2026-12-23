@@ -1105,3 +1105,97 @@ def test_a_recogniser_that_punctuates_still_waits_for_an_unpunctuated_piece():
         d._timer and d._timer.cancel()
 
     asyncio.run(go())
+
+
+def test_one_device_the_language_of_each_sentence_decides_the_direction_not_whose_turn_it_is():
+    """The English speaker talks twice in a row: both times the answer goes into Hindi, and the page is told who spoke."""
+    seat = c.Seat(lang="en", hears="hi", auto=True)
+    hub = c.Hub()
+    told = []
+
+    async def notify(m):
+        told.append(m)
+
+    seat.notify = notify
+    n = c.Narrator(seat, hub, "original")
+
+    async def push(*a, **k):
+        pass
+
+    n.push_frame = push
+    targets = []
+
+    async def run():
+        for text in ("Where is the pharmacy", "And how far is it", "मुझे दवाई चाहिए"):
+            await n.process_frame(TranscriptionFrame(text=text, user_id="u", timestamp="t"), None)
+            targets.append(hub.target(seat))
+            seat.spoken.clear()
+
+    asyncio.run(run())
+    assert targets == ["hi", "hi", "en"]
+    assert [m["lang"] for m in told if m.get("type") == "speaker"] == ["en", "en", "hi"]
+
+
+def test_a_hindi_sentence_with_a_few_english_words_is_hindi_even_if_the_recogniser_said_english():
+    pair = ("en", "hi")
+    assert c.settle_language("en", "मुझे ek glass पानी चाहिए please", pair) == "hi"
+    assert c.settle_language("hi", "Where is the pharmacy", pair) == "hi"  # Latin letters: the recogniser's word stands (romanised Hindi)
+    assert c.settle_language(None, "Where is the pharmacy", pair) == "en"
+    assert c.settle_language("te", "మీ పేరు ఏమిటి", ("en", "te")) == "te"
+
+
+def test_holding_a_card_decides_the_language_and_is_released_after_the_sentence_is_translated():
+    seat = c.Seat(lang="en", hears="hi", auto=True)
+    hub = c.Hub()
+    seat.heard = "en"
+    assert hub.target(seat) == "hi"
+    seat.forced, seat.forced_until = "hi", float("inf")  # the Hindi card is held
+    assert hub.target(seat) == "en" and hub.blocked(seat) is None
+    seat.forced_until = hub.clock() - 1  # let go long ago and nothing was translated: it lapses by itself
+    assert hub.target(seat) == "hi"
+    seat.forced, seat.forced_until = "hi", hub.clock() + 5
+    told = []
+
+    async def notify(m):
+        told.append(m)
+
+    seat.notify = notify
+    n = c.Narrator(seat, hub, "original")
+
+    async def push(*a, **k):
+        pass
+
+    n.push_frame = push
+    asyncio.run(n.process_frame(TranscriptionFrame(text="ok", user_id="u", timestamp="t"), None))
+    assert seat.heard == "hi" and hub.target(seat) == "en"  # "ok" alone would have been taken as English
+    assert [m["lang"] for m in told if m.get("type") == "speaker"] == ["hi"]
+    out = c.Narrator(seat, hub, "translation")
+    out.push_frame = push
+    from pipecat.frames.frames import LLMFullResponseEndFrame, LLMTextFrame
+
+    async def finish():
+        await out.process_frame(LLMTextFrame("ठीक है"), None)
+        await out.process_frame(LLMFullResponseEndFrame(), None)
+
+    asyncio.run(finish())
+    assert seat.forced is None  # back to hands-free
+
+
+def test_a_held_card_that_is_still_down_stays_held_after_a_translation():
+    seat = c.Seat(lang="en", hears="hi", auto=True)
+    hub = c.Hub()
+    seat.forced, seat.forced_until = "en", float("inf")
+    out = c.Narrator(seat, hub, "translation")
+
+    async def push(*a, **k):
+        pass
+
+    out.push_frame = push
+    from pipecat.frames.frames import LLMFullResponseEndFrame, LLMTextFrame
+
+    async def finish():
+        await out.process_frame(LLMTextFrame("नमस्ते"), None)
+        await out.process_frame(LLMFullResponseEndFrame(), None)
+
+    asyncio.run(finish())
+    assert seat.forced == "en"  # the person is still holding it and may speak a second sentence

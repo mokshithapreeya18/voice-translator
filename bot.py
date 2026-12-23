@@ -86,7 +86,8 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-BACKEND_VERSION = "23 Dec 2026, update BU (automatic or tap to talk, Send now)"
+FORCED_RELEASE_SECS = 8.0  # after the card is let go of, its language holds for this long at most (until the sentence is translated)
+BACKEND_VERSION = "23 Dec 2026, update BW (hold a card to say who is speaking, better mixed-language detection)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 PATIENCE = {0: 0.7, 1: 1.0, 2: 1.8, 3: 1.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
 CONNECT_TIMEOUT_SECS = int(os.getenv("CONNECT_TIMEOUT_SECS", "60"))
@@ -769,13 +770,15 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     seat = Seat(
         lang=first_source,
         hears=first_target,
-        auto=(body_mode == "solo") if direct else (provider in AUTO_PROVIDERS and body_mode == "pair"),
+        # One device: the language of every sentence is detected, never assumed from "whose turn it is". Whoever speaks,
+        # in whichever order, is translated into the other language (the cards only show who was heard).
+        auto=(body_mode == "solo") if direct else (provider in AUTO_PROVIDERS and body_mode in ("pair", "solo")),
     )
     seat.provider = provider
     logger.info("BACKEND VERSION: " + BACKEND_VERSION)
     seat.engine = "direct" if direct else "standard"
     seat.replay_rate = 1.25 if direct else 2.0  # the speech-to-speech model expects audio at about live speed
-    seat.alternate = body_mode == "solo" and not direct  # one device, tap-to-speak: the turn passes to the other card after each translation
+    seat.alternate = body_mode == "solo" and not direct and provider not in AUTO_PROVIDERS  # turn passing only if the language cannot be detected
     seat.can_detect = direct or provider in AUTO_PROVIDERS
     seat.voice = first_target  # what the voice is built to speak
     seat.stt_lang = first_source if provider == "deepgram" else None  # what Deepgram is built to listen for
@@ -990,6 +993,16 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                 stt.force = wanted
                 logger.info(f"The next sentence is taken as {wanted}")
             return
+        if msg.type == "talk-as":
+            # One device: the person holds the card of a language (lang = that language) or lets go of it (lang = null). While it is
+            # held that language is the one being spoken, without detection; after letting go it stays for the sentence in flight.
+            wanted = (msg.data if isinstance(msg.data, dict) else {}).get("lang")
+            if seat.room is None and wanted in (seat.lang, seat.hears) and wanted:
+                seat.forced, seat.forced_until = wanted, float("inf")
+                seat.heard = wanted
+            elif seat.forced:
+                seat.forced_until = HUB.clock() + FORCED_RELEASE_SECS
+            return
         if msg.type == "bye":
             seat.bye = True  # End or a closed page: the other person is told "left", not "connection lost"
             # Tell them now. Waiting for the connection to close can take many seconds (or never be noticed).
@@ -1029,7 +1042,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             if seat.room is None:
                 # One device. The other language is a code, or "auto" (learn it from the first other-language speech).
                 other = data.get("target")
-                auto = direct or (seat.can_detect and bool(data.get("auto", False)))
+                auto = direct or (seat.can_detect and (bool(data.get("auto", False)) or body_mode == "solo"))
                 if other == "auto" and auto:
                     hears = None
                 else:
@@ -1042,11 +1055,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             seat.detect_until = 0.0
             if isinstance(data.get("patience"), int) and data["patience"] in PATIENCE:
                 pacer.scale = PATIENCE[data["patience"]]
-                seat.manual = data["patience"] == 3
-            if data.get("talk") in ("auto", "manual"):
-                # "manual": the person taps to talk and taps again to send, so nothing is sent on a timer (a safety net only).
-                # "auto": the app decides from the pauses. The person can still press Send now in both.
-                seat.manual = data["talk"] == "manual"
+                seat.manual = data["patience"] == 3  # not offered by the page any more; kept for older pages
             seat.headphones = bool(data.get("headphones", False))
             seat.same_room = bool(data.get("same_room", False))
             seat.lang = source

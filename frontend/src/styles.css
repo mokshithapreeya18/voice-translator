@@ -1679,12 +1679,7 @@ html.big-text { font-size: 118%; }
 .engine-card:focus-visible { outline: 3px solid var(--brand, #6c63ff); outline-offset: 2px; }
 @media (max-width: 380px) { .engine-pick { grid-template-columns: 1fr; } }
 
-/* Talking: automatic or tap to talk, and the Send now button */
-.talk-mode { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
-.talk-seg { display: inline-flex; flex-direction: row; border: 1px solid rgba(255,255,255,.28); border-radius: 999px; overflow: hidden; }
-.talk-seg button { border: 0; background: transparent; padding: 0 14px; font: inherit; font-size: .9rem; font-weight: 600; cursor: pointer; min-height: 40px; color: inherit; white-space: nowrap; width: auto; border-radius: 0; box-shadow: none; }
-.talk-seg button.on { background: var(--brand, #5b5bf0); color: #fff; }
-.talk-seg button:focus-visible { outline: 3px solid #fff; outline-offset: -3px; }
+/* Send now: only while a sentence is being said */
 .send-now { display: block; margin: 8px auto 0; padding: 0 24px; min-height: 44px; border-radius: 999px; border: 0; background: #fff; color: var(--brand, #5b5bf0); font: inherit; font-weight: 700; cursor: pointer; width: auto; }
 .send-now:focus-visible { outline: 3px solid var(--brand, #5b5bf0); outline-offset: 2px; }
 .solo-live .talk.paused, .solo-live .talk.armed { background: color-mix(in srgb, var(--c) 14%, rgba(255,255,255,.04)) !important; color: #fff !important; }
@@ -1693,3 +1688,6 @@ html.big-text { font-size: 118%; }
 .talk.armed svg { animation: none !important; }
 .solo-live .dock .talk.paused span, .solo-live .dock .talk.armed span { color: #fff !important; }
 .solo-live .dock .talk.paused svg, .solo-live .dock .talk.armed svg { color: var(--c); }
+.dock .talk { touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.solo-live .talk.held { background: var(--c) !important; color: #0d1030 !important; transform: scale(0.98); box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 40%, transparent); }
+.solo-live .dock .talk.held span, .solo-live .talk.held svg { color: #0d1030 !important; }

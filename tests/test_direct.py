@@ -192,6 +192,7 @@ def build(world, seat=None, hub=None, **kwargs):
 
     interp.push_frame = keep
     interp.segmenter.quiet = 0.15
+    interp.hold_secs = 0.05  # the real wait is 1 s; tests do not wait that long
     return interp, seat, hub, pushed, latencies, failures
 
 
@@ -518,6 +519,7 @@ def test_two_people_in_a_room_through_real_pipelines():
     for s in (a, b):
         interps[s] = d.DirectInterpreter(s, hub, world.open_session)
         interps[s].segmenter.quiet = 0.15
+        interps[s].hold_secs = 0.05
         tasks[s] = PipelineTask(
             Pipeline(
                 [
@@ -862,3 +864,105 @@ def test_a_model_that_refuses_end_of_speech_is_not_asked_again_and_the_call_goes
 
     flags = asyncio.run(run())
     assert all(flags.values())
+
+
+def test_the_voice_waits_while_the_person_is_still_talking_and_nothing_after_the_first_word_is_lost():
+    """"Hi," is translated by the model at once. The voice must not play (it would close the microphone and the rest of the
+    sentence would be lost): it plays after the person has paused, as ONE translation."""
+    world = World()
+
+    async def run():
+        interp, seat, hub, pushed, *_ = build(world)
+        interp.hold_secs = 0.4
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)
+        await interp.process_frame(pcm(100), None)
+        hi = world.current("hi")
+        hi.say(input_transcription=heard("Hi,", "en"), model_turn=voice(), output_transcription=heard("नमस्ते,"))
+        await settle(0.3)
+        played_early = sum(isinstance(f, TTSAudioRawFrame) for f in pushed)
+        for _ in range(4):  # the person carries on, nothing is gated, everything is sent
+            await interp.process_frame(pcm(100), None)
+        hi.say(input_transcription=heard(" where is the pharmacy", "en"), model_turn=voice(), output_transcription=heard(" फार्मेसी कहाँ है"))
+        await settle(0.1)
+        await interp.process_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2), None)
+        await settle(0.2)
+        played_in_pause = sum(isinstance(f, TTSAudioRawFrame) for f in pushed)
+        await settle(1.2)
+        await interp.stop()
+        return pushed, played_early, played_in_pause, world.sent("hi")
+
+    pushed, early, in_pause, sent = asyncio.run(run())
+    assert early == 0  # nothing played while the person was talking
+    assert in_pause == 0  # nor during the first part of the pause
+    assert sent == 5 * 3200  # all of the sentence reached the model
+    assert sum(isinstance(f, TTSAudioRawFrame) for f in pushed) == 2  # both parts, in order, after the pause
+    assert [f.text for f in pushed if isinstance(f, LLMTextFrame)] == ["नमस्ते, फार्मेसी कहाँ है"]
+    names = kinds(pushed)
+    assert names.index("TTSStartedFrame") < names.index("TTSAudioRawFrame") and names.count("TTSStartedFrame") == 1
+
+
+def test_a_muted_microphone_in_the_middle_of_a_sentence_does_not_hold_the_voice_for_ever(monkeypatch):
+    monkeypatch.setattr(d, "MIC_GONE_SECS", 0.3)
+    world = World()
+
+    async def run():
+        interp, seat, hub, pushed, *_ = build(world)
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)
+        await interp.process_frame(pcm(100), None)
+        world.current("hi").say(input_transcription=heard("Hi", "en"), model_turn=voice(), output_transcription=heard("नमस्ते"))
+        await settle(1.2)  # no more sound, and the voice detector never says "stopped" (the page muted the microphone)
+        await interp.stop()
+        return pushed
+
+    pushed = asyncio.run(run())
+    assert any(isinstance(f, TTSAudioRawFrame) for f in pushed)
+
+
+def test_send_now_plays_the_held_voice_at_once():
+    world = World()
+
+    async def run():
+        interp, seat, hub, pushed, *_ = build(world)
+        interp.hold_secs = 5.0
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)
+        await interp.process_frame(pcm(100), None)
+        world.current("hi").say(input_transcription=heard("Hi", "en"), model_turn=voice(), output_transcription=heard("नमस्ते"))
+        await settle(0.3)
+        before = sum(isinstance(f, TTSAudioRawFrame) for f in pushed)
+        await interp.end_turn()
+        await settle(0.3)
+        after = sum(isinstance(f, TTSAudioRawFrame) for f in pushed)
+        await interp.stop()
+        return before, after
+
+    before, after = asyncio.run(run())
+    assert before == 0 and after == 1
+
+
+def test_holding_a_card_sends_the_sound_only_to_the_connection_that_translates_it():
+    world = World()
+
+    async def run():
+        interp, seat, hub, pushed, *_ = build(world)
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        seat.forced, seat.forced_until = "en", float("inf")  # the English card is held: Hindi is the answer
+        await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)
+        for _ in range(3):
+            await interp.process_frame(pcm(100), None)
+        await settle(0.1)
+        await interp.stop()
+        return world.sent("hi"), world.sent("en")
+
+    to_hindi, to_english = asyncio.run(run())
+    assert to_hindi == 3 * 3200 and to_english == 0
