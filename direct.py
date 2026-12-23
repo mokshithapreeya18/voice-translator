@@ -55,6 +55,7 @@ from languages import LANGUAGES
 INPUT_RATE = 16000  # what the model wants: 16-bit mono PCM at 16 kHz, sent in chunks of about 100 ms
 OUTPUT_RATE = 24000  # what it returns
 CHUNK_BYTES = INPUT_RATE // 10 * 2
+AUDIBLE_PEAK = 150  # (of 32767) a piece of the model's voice whose loudest sample is below this is padding, not speech
 QUIET_PEAK = 40  # (of 32767) one device: a frame whose loudest sample is below this is a closed microphone, not speech
 PREROLL_SECS = 0.5  # (a short burst: the model is known to garble the start of a sentence when it gets much audio at once) kept before the voice detector says "speech": its first word is not lost
 VOICE_DONE_SECS = 0.15  # one device, after Stop: the page is released this long after the translated voice has finished playing and no new voice came (0 s when the model says it finished)
@@ -545,6 +546,8 @@ class DirectInterpreter(FrameProcessor):
         self._failed = False
         self._last_sound_at = 0.0  # last frame that was not exact silence
         self._last_voice_at = 0.0  # when the model's voice last arrived
+        self._padding: list[bytes] = []  # near-silent pieces held back: kept if more voice follows (a pause), thrown away if the voice is over
+        self._padding_secs = 0.0  # all the padding thrown away for this sentence (for the log)
         self._mute_count = 0  # sentences in a row that the model heard (it wrote the words) but did not translate
         self._mic_was_shut = True  # one device: the microphone sent only silence since the last stretch, so the next sound is a new tap
 
@@ -637,6 +640,12 @@ class DirectInterpreter(FrameProcessor):
 
     def _manual(self) -> bool:
         return bool(self.seat.manual and self.seat.room is None)
+
+    @staticmethod
+    def _peak(audio: bytes) -> int:
+        samples = array("h")
+        samples.frombytes(audio[: len(audio) // 2 * 2])
+        return max(max(samples), -min(samples)) if samples else 0
 
     @staticmethod
     def _quiet(audio: bytes) -> bool:
@@ -763,10 +772,23 @@ class DirectInterpreter(FrameProcessor):
 
             conv.set_stage(self.seat, "translating")
         elif kind == "audio":
+            audio = data["data"]
+            if self._peak(audio) < AUDIBLE_PEAK:
+                # Padding: Google may send quiet pieces after (or between) the words. They are not voice: they must not count as "the voice is still
+                # coming", and they must not sit in the speaker's queue in front of the "finished" signal. A pause inside a sentence is kept (played
+                # when more voice follows); padding at the end is thrown away.
+                if seg.owner in (None, target) and self._v.get("chunks"):
+                    self._padding.append(audio)
+                    if len(self._padding) > 80:  # ~8 s of pieces: never grow without limit
+                        self._padding_secs += len(self._padding.pop(0)) / 2 / OUTPUT_RATE
+                return
             if seg.add_audio(target, now):
                 self._last_voice_at = now
                 conv.set_stage(self.seat, "speaking")
-                await self._voice(data["data"], now)
+                pause, self._padding = self._padding, []
+                for piece in pause:
+                    await self._voice(piece, now)
+                await self._voice(audio, now)
         elif kind == "turn_complete":
             seg.turn_complete(target, now)
         elif kind == "failed":
@@ -950,6 +972,10 @@ class DirectInterpreter(FrameProcessor):
                     await link.close()
                     link.state = "idle"
 
+    def _drop_padding(self):
+        self._padding_secs += sum(len(c) for c in self._padding) / 2 / OUTPUT_RATE
+        self._padding = []
+
     async def _release_page(self, now: float):
         """The translated voice has finished playing and the model has nothing more to say. One device, after Stop: tell the page now (it opens the
         microphones); the text of the bubble can close a moment later, it does not have to hold the microphone. Two devices: the bubble is closed
@@ -965,9 +991,10 @@ class DirectInterpreter(FrameProcessor):
         if not (seg.turn_done or now - self._last_voice_at >= VOICE_DONE_SECS):
             return
         why = "the model said it finished" if seg.turn_done else f"{VOICE_DONE_SECS:.2f} s without new voice"
+        self._drop_padding()
         if manual:
             self._tts_open = False
-            logger.info(f"DIRECT: the voice is done ({why}): the page is released")
+            logger.info(f"DIRECT: the voice is done ({why}, {now - self._v.get('play_end', now):.2f} s after the last sound): the page is released")
             await self.push_frame(TTSStoppedFrame())
         elif not seg.closing:
             seg.close_soon()
@@ -976,7 +1003,12 @@ class DirectInterpreter(FrameProcessor):
     async def _emit(self, bubble: Bubble, now: float):
         seat = self.seat
         voiced, self._tts_open = self._tts_open, False
+        self._drop_padding()
         summary = self._voice_summary()
+        if summary is not None and self._padding_secs > 0.05:
+            summary["padding_dropped"] = round(self._padding_secs, 1)
+            logger.info(f"DIRECT: threw away {self._padding_secs:.1f} s of silent padding after/between the voice")
+        self._padding_secs = 0.0
         self._v = {}
         conv.set_stage(seat, "")
         self._began = None  # the next delay is measured from the next time they start talking

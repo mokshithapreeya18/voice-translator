@@ -506,7 +506,7 @@ export default function App() {
   const live = conn === "connected";
   useEffect(() => { if (live && new URLSearchParams(window.location.search).get("debug") === "1") setDebugOpen(true); }, [live]);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 23 Dec 2026, update CT (full test pass: reconnect, notes layout, wait fixes)";
+  const PAGE_STAMP = "Page version: 23 Dec 2026, update CU (no cut-off in long sentences, speech to speech frees the mic on time)";
   useEffect(() => {
     if (!log.length || !pipeline) return undefined;
     const write = () => {
@@ -994,6 +994,37 @@ export default function App() {
     const hard = setTimeout(() => setFinishing(false), 45000);
     return () => { clearTimeout(quick); clearTimeout(hard); };
   }, [finishing, phase]);
+  // Back-up for the cards: if the page's own events are late or lost, the sound itself decides. After Stop, once the translated voice has
+  // been heard coming out of this speaker and then 1.2 s of silence follow, the translation is over and the cards are free.
+  useEffect(() => {
+    if (!finishing || inRoom) return undefined;
+    const el = audioRef.current;
+    const stream = el?.srcObject;
+    if (!stream || typeof stream.getAudioTracks !== "function" || !stream.getAudioTracks().length) return undefined;
+    let ctx = null, timer = null;
+    try {
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const an = ctx.createAnalyser();
+      an.fftSize = 1024;
+      ctx.createMediaStreamSource(stream).connect(an); // listens only; the audio element keeps playing as before
+      const buf = new Float32Array(an.fftSize);
+      let heard = 0, quietSince = 0;
+      timer = setInterval(() => {
+        an.getFloatTimeDomainData(buf);
+        let sum = 0;
+        for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+        const rms = Math.sqrt(sum / buf.length), now = Date.now();
+        if (rms > 0.01) { heard += 50; quietSince = 0; return; }
+        if (heard < 300) return; // the voice has not really started yet
+        if (!quietSince) quietSince = now;
+        else if (now - quietSince >= 1200) { clearInterval(timer); setFinishing(false); }
+      }, 50);
+    } catch { /* no way to listen: the page's own events decide, as before */ }
+    return () => {
+      clearInterval(timer);
+      try { ctx?.close(); } catch { /* already closed */ }
+    };
+  }, [finishing, inRoom]);
   // One device: the microphone is open only while a card is recording (also after a reconnect).
   useEffect(() => {
     if (!live || inRoom || rec !== null || finishing) return;
@@ -1475,7 +1506,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 23 Dec 2026, update CT (full test pass: reconnect, notes layout, wait fixes)</p>
+          <p className="build-stamp">Page version: 23 Dec 2026, update CU (no cut-off in long sentences, speech to speech frees the mic on time)</p>
     </details>
   );
   const settingsBlock = live ? (
@@ -1583,7 +1614,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={patience}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 23 Dec 2026, update CT (full test pass: reconnect, notes layout, wait fixes)"
+          stamp="Page version: 23 Dec 2026, update CU (no cut-off in long sentences, speech to speech frees the mic on time)"
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
           saved={savedReports}
@@ -1950,7 +1981,7 @@ export default function App() {
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      {!live && <p className="build-stamp">Page version: 23 Dec 2026, update CT (full test pass: reconnect, notes layout, wait fixes)</p>}
+      {!live && <p className="build-stamp">Page version: 23 Dec 2026, update CU (no cut-off in long sentences, speech to speech frees the mic on time)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (

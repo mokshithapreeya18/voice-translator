@@ -873,6 +873,12 @@ class Dispatcher(FrameProcessor):
         floor = self._floor()
         if floor is not None:
             floor.claim(self.seat, self._now(), FLOOR_AFTER_STOP)  # words are still arriving: keep the floor
+        if self.seat.manual:
+            # "I tap when I am done": words arriving, however long the gaps between them, never start a translation. Only the person's
+            # Stop tap does (`end_turn`), or, as a safety net for a forgotten tap, the long wait armed when the voice stops. Before this
+            # check every recognised piece restarted a short timer, and a long sentence was sent in the middle of the person speaking:
+            # the translation then played, the microphone was closed for it, and the rest of the sentence was lost.
+            return
         if not self._speaking and self._finished():
             # The voice detector already heard the end and the recogniser's words end a sentence (Hindi and Telugu
             # words often arrive after the stop): no reason to wait the long "more words may come" time.
@@ -1014,9 +1020,11 @@ class Dispatcher(FrameProcessor):
         self._flushed_unfinished = not self._finished() or self._ends_on_connector()
         self._flushed_at = asyncio.get_running_loop().time()
         self._flushed_open = bool(text)
-        if text and self.hub is not None and self.seat.room is not None:
+        if text and self.hub is not None and self.seat.room is not None and not self._speaking:
             # The turn is decided: this sentence goes to be translated and nothing more is taken from the speaker until
             # its translation has finished playing (they are told "not heard, say it again" if they speak meanwhile).
+            # Not when the voice detector says they are still talking (a forced send after a long silence from the recogniser): what they
+            # say next must not be thrown away, it is simply the next sentence.
             self.seat.sealed, self.seat.sealed_at = True, self._now()
         self.seat.spoken.clear()
         if text:

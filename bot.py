@@ -86,7 +86,7 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-BACKEND_VERSION = "23 Dec 2026, update CT (full test pass: reconnect, notes layout, wait fixes)"
+BACKEND_VERSION = "23 Dec 2026, update CU (no cut-off in long sentences, speech to speech frees the mic on time)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 PATIENCE = {0: 0.7, 1: 1.0, 2: 1.8, 3: 1.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
 CONNECT_TIMEOUT_SECS = int(os.getenv("CONNECT_TIMEOUT_SECS", "60"))
@@ -914,7 +914,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         await HUB.publish(seat, {"type": "latency", "secs": round(secs, 2), "basis": basis, **({"parts": parts} if parts else {}), **extra})
 
     half = HalfDuplex(seat, hub=HUB)
-    dispatcher = Dispatcher(seat, hub=HUB, after_stop=AFTER_STOP_SECS, fallback=PAUSE_SECS + 0.4, patience=INCOMPLETE_WAIT, extra=INDIC_EXTRA_WAIT)
+    dispatcher = Dispatcher(seat, hub=HUB, after_stop=AFTER_STOP_SECS, fallback=PAUSE_SECS + 0.4, patience=INCOMPLETE_WAIT, extra=INDIC_EXTRA_WAIT, max_hold=15.0)  # 15 s: a long sentence whose words come late from the recogniser is not cut while the voice detector still hears the person
     began = time.monotonic()
 
     async def on_failed(reason):

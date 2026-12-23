@@ -1356,3 +1356,30 @@ def test_one_device_now_speech_before_the_voice_starts_is_taken_as_the_next_sent
 
     heard, told = asyncio.run(run())
     assert heard == 30 and told == []  # carrying on is not an interruption: nobody is told off
+
+
+def test_a_forced_send_while_the_person_is_still_talking_does_not_seal_the_seat():
+    """After a long silence from the recogniser the Dispatcher sends what it has. If the voice detector still hears the person, the rest of what
+    they say must not be thrown away (sealing closes their microphone until the translation has played)."""
+    async def go():
+        hub = c.Hub()
+        a, b = c.Seat(lang="en"), c.Seat(lang="hi")
+        hub.join("R1", a); hub.join("R1", b)
+        d = c.Dispatcher(a, hub=hub, settle=0.0)
+        sent = []
+
+        async def cap(f, direction=None):
+            sent.append(f)
+
+        d.push_frame = cap
+        a.spoken.append("A very long sentence that goes on.")
+        d._speaking = True
+        await d.flush()
+        still_talking = a.sealed
+        a.spoken.append("And the person has stopped now.")
+        d._speaking = False
+        await d.flush()
+        return still_talking, a.sealed
+
+    still_talking, after_stop = asyncio.run(go())
+    assert still_talking is False and after_stop is True

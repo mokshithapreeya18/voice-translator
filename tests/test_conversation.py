@@ -1319,3 +1319,39 @@ def test_the_learned_extra_wait_fades_after_clean_turns():
         return d.learned
 
     assert abs(asyncio.run(run()) - 0.7) < 1e-9
+
+
+def test_done_mode_never_sends_in_the_middle_of_a_long_sentence_however_the_words_arrive():
+    """One device, tap-to-speak. The recogniser returns pieces with gaps, and its words can lag far behind the voice. None of that may start a
+    translation while the person is still recording: a long sentence was cut in the middle (the translation played, the microphone was closed
+    for it, and the rest of what was said was lost)."""
+    from pipecat.frames.frames import UserStartedSpeakingFrame, UserStoppedSpeakingFrame
+
+    async def run():
+        seat = c.Seat(lang="en", hears="te")
+        seat.manual = True
+        d = c.Dispatcher(seat, after_stop=0.01, fallback=0.02, patience=0.0, max_hold=0.05, settle=0.0)
+        sent = []
+
+        async def cap(f, direction=None):
+            sent.append(f)
+
+        d.push_frame = cap
+        await d.process_frame(UserStartedSpeakingFrame(), None)
+        seat.spoken.append("Now let me test if this is very speedily translating or not.")  # a finished-looking piece arrives while the voice goes on
+        d._on_words()
+        await asyncio.sleep(0.3)  # no more words for far longer than every normal wait, the voice detector still says speaking
+        while_speaking = [f for f in sent if hasattr(f, "context")]
+        await d.process_frame(UserStoppedSpeakingFrame(), None)  # a short breath
+        seat.spoken.append("So hey, myself Mokshita.")
+        d._on_words()  # the second piece arrives after the breath, looks finished
+        await asyncio.sleep(0.3)
+        after_breath = [f for f in sent if hasattr(f, "context")]
+        await d.process_frame(UserStartedSpeakingFrame(), None)  # and the person carries on
+        await d.process_frame(UserStoppedSpeakingFrame(), None)
+        await d.end_turn()  # Stop
+        return while_speaking, after_breath, [f for f in sent if hasattr(f, "context")]
+
+    while_speaking, after_breath, final = asyncio.run(run())
+    assert while_speaking == [] and after_breath == []
+    assert len(final) == 1 and "Now let me test" in final[0].context.messages[-1]["content"] and "myself Mokshita" in final[0].context.messages[-1]["content"]

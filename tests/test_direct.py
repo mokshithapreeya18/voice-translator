@@ -169,7 +169,7 @@ def heard(text, lang=None):
 
 
 def voice(n=480):
-    return NS(parts=[NS(inline_data=NS(data=b"\x01\x00" * n))])
+    return NS(parts=[NS(inline_data=NS(data=b"\xd0\x07" * n))])
 
 
 def pcm(ms=100, loud=True):
@@ -1358,6 +1358,68 @@ def test_one_device_the_page_is_released_when_the_voice_has_played_not_when_the_
     assert "TTSStoppedFrame" in early and "LLMTextFrame" not in early  # released before the text
     assert texts == ["फार्मेसी कहाँ है"]  # and the late text still reached its bubble
     assert names.count("TTSStoppedFrame") == 1  # the page is not told twice
+
+
+def _padding(n=480):
+    return NS(parts=[NS(inline_data=NS(data=b"\x00\x00" * n))])  # silence, as a model may pad its voice
+
+
+def test_silent_padding_after_the_voice_does_not_hold_the_page_back():
+    """Real model voice can be followed by quiet pieces (and the "finished" signal can be late). They are not voice: the page is released
+    right after the last audible sound, and the padding never goes to the speaker."""
+    world = World()
+
+    async def run():
+        interp, seat, hub, pushed, *_ = build(world)
+        seat.manual = True
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        for _ in range(5):
+            await interp.process_frame(voice_pcm(100), None)
+        await interp.end_turn()
+        hi = world.current("hi")
+        hi.say(input_transcription=heard("Where is the pharmacy", "en"))
+        hi.say(model_turn=voice())
+        for _ in range(30):  # 1.8 s of silent pieces after the voice, one every 60 ms, and no "finished" at all
+            hi.say(model_turn=_padding())
+            await settle(0.06)
+        stopped_at = [i for i, k in enumerate(kinds(pushed)) if k == "TTSStoppedFrame"]
+        sizes = [len(f.audio) for f in pushed if isinstance(f, TTSAudioRawFrame)]
+        await interp.stop()
+        return stopped_at, sizes
+
+    stopped_at, sizes = asyncio.run(run())
+    assert stopped_at, "the page was not released while only padding kept arriving"
+    assert sizes == [960]  # only the real voice was played
+
+
+def test_a_pause_inside_the_voice_is_kept_but_padding_at_the_end_is_not():
+    world = World()
+
+    async def run():
+        interp, seat, hub, pushed, *_ = build(world)
+        seat.manual = True
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        for _ in range(5):
+            await interp.process_frame(voice_pcm(100), None)
+        await interp.end_turn()
+        hi = world.current("hi")
+        hi.say(input_transcription=heard("Where is the pharmacy", "en"))
+        hi.say(model_turn=voice())
+        hi.say(model_turn=_padding())
+        hi.say(model_turn=_padding())  # a pause between two words
+        hi.say(model_turn=voice())
+        hi.say(model_turn=_padding())  # padding at the end
+        hi.say(turn_complete=True)
+        await settle(0.6)
+        sizes = [len(f.audio) for f in pushed if isinstance(f, TTSAudioRawFrame)]
+        await interp.stop()
+        return sizes
+
+    assert asyncio.run(run()) == [960, 960, 960, 960]  # voice, the pause (2 pieces), voice; the last padding is gone
 
 
 def test_one_device_a_new_tap_closes_the_old_bubble_first_so_the_two_are_not_mixed():
