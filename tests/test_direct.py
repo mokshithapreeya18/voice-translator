@@ -177,7 +177,7 @@ def build(world, seat=None, hub=None, **kwargs):
         seat,
         hub,
         world.open_session,
-        on_latency=lambda secs, basis="stop": _later(latencies.append((secs, basis))),
+        on_latency=lambda secs, basis="stop", parts=None: _later(latencies.append((secs, basis))),
         on_failed=lambda reason: _later(failures.append(reason)),
         **kwargs,
     )
@@ -783,3 +783,14 @@ def test_changing_language_in_the_middle_of_a_call_moves_the_connections():
 
     opened, closed_hi = asyncio.run(run())
     assert opened == ["en", "hi", "te"] and closed_hi
+
+
+def test_direct_parts_only_use_marks_that_were_seen():
+    import direct
+
+    d = direct.DirectInterpreter.__new__(direct.DirectInterpreter)
+    d._m = {"first_input": 11.0, "stopped": 12.0}
+    parts = d._direct_parts(10.0, 13.5)
+    assert parts == {"hears_first_words": 1.0, "first_sound": 3.5, "you_talked": 2.0, "after_you_stopped": 1.5}
+    d._m = {}
+    assert d._direct_parts(10.0, 11.0) == {"first_sound": 1.0}

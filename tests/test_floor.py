@@ -1227,3 +1227,86 @@ def test_tap_mode_by_default_drops_what_is_said_during_a_translation_and_tells_o
     first, second, stored = asyncio.run(run())
     assert (first, second) == (1, 2)  # told once per stretch, and again for the next one
     assert stored == 0  # nothing is stored
+
+
+# --- a sentence that was sent to be translated closes its speaker's microphone until it has played ----------------
+def test_after_a_sentence_is_sent_the_speaker_is_not_taken_again_until_it_has_played():
+    async def run():
+        clock, hub, a, b = make_room()
+        told = []
+        a.notify = lambda m: _append(told, m)
+        ga = gate_for(a, hub, clock)
+        await speak(ga, clock, 10)  # A speaks: heard
+        heard_before = passed(ga)
+        a.sealed, a.sealed_at = True, clock()  # the Dispatcher sent the sentence to be translated
+        c.set_stage(a, "translating", clock())
+        n = len(ga.out)
+        await speak(ga, clock, 100)  # A speaks again while it is translated: not taken
+        closed = passed(ga) - heard_before
+        c.set_stage(a, "", clock())  # translation finished playing
+        clock.tick(5.0)
+        await speak(ga, clock, 3, loud=False)
+        reopened = not a.sealed
+        return heard_before, closed, reopened, told
+    heard_before, closed, reopened, told = asyncio.run(run())
+    assert heard_before > 0 and closed == 0
+    assert reopened
+    assert len([m for m in told if m.get("type") == "missed"]) == 1  # told once
+
+
+def test_a_sealed_sentence_never_blocks_for_more_than_the_limit():
+    async def run():
+        clock, hub, a, b = make_room()
+        ga = gate_for(a, hub, clock)
+        a.sealed, a.sealed_at = True, clock()
+        c.set_stage(a, "translating", clock())
+        clock.tick(c.SEAL_MAX_SECS + 1)
+        c.set_stage(a, "translating", clock())  # even a stuck stage does not keep it closed
+        await speak(ga, clock, 3, loud=False)
+        return a.sealed
+    assert asyncio.run(run()) is False
+
+
+def test_microphone_is_closed_while_the_recogniser_switches_language():
+    async def run():
+        clock, hub, a, b = make_room()
+        ga = gate_for(a, hub, clock)
+        a.switching_until = clock() + 1.0
+        await speak(ga, clock, 20)  # 0.4 s: closed
+        during = passed(ga)
+        clock.tick(2.0)
+        await speak(ga, clock, 10)
+        return during, passed(ga)
+    during, after = asyncio.run(run())
+    assert during == 0 and after > 0
+
+
+def test_flushing_a_sentence_seals_its_speaker_in_a_room():
+    async def run():
+        clock, hub, a, b = make_room()
+        d = c.Dispatcher(a, hub=hub, settle=0.0)
+        d.push_frame = lambda f, direction=None: asyncio.sleep(0)
+        a.spoken.append("where is the station.")
+        await d.flush()
+        return a.sealed
+    assert asyncio.run(run()) is True
+
+
+def test_handoff_reports_pipecat_metrics_by_service():
+    import asyncio
+    from types import SimpleNamespace
+    from pipecat.frames.frames import MetricsFrame
+    from pipecat.metrics.metrics import TTFBMetricsData, TTSUsageMetricsData
+    import conversation as conv
+
+    sent = []
+
+    class FakeHub:
+        async def publish(self, seat, msg):
+            sent.append(msg)
+
+    h = conv.Handoff.__new__(conv.Handoff)
+    h.seat, h.hub = SimpleNamespace(room=None), FakeHub()
+    frame = MetricsFrame(data=[TTFBMetricsData(processor="GroqLLMService#0", model="m", value=0.4), TTSUsageMetricsData(processor="x", value=12)])
+    asyncio.run(h._report_metrics(frame))
+    assert sent == [{"type": "metrics", "items": [{"service": "GroqLLMService#0", "model": "m", "kind": "first byte", "secs": 0.4}]}]

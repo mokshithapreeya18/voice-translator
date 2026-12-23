@@ -883,7 +883,10 @@ def test_the_delay_is_split_into_recognition_wait_translation_and_voice():
     (secs, parts), = got
     assert abs(parts["recognise"] - 0.1) < 0.08 and abs(parts["wait"] - 0.2) < 0.08
     assert abs(parts["translate"] - 0.15) < 0.08 and abs(parts["voice"] - 0.1) < 0.08
-    assert abs(sum(parts.values()) - secs) < 0.1  # the four parts add up to the whole delay
+    assert abs(sum(parts[k] for k in ("recognise", "wait", "translate", "voice")) - secs) < 0.1  # the four parts add up to the whole delay
+    t = parts["t"]  # the timeline of marks for the developer panel: in order, from the end of the speech
+    assert t["turn"] <= t["words"] + 0.05 and t["words"] <= t["sent"] <= t["translated"] <= t["audio"]
+    assert abs(t["audio"] - secs) < 0.1
     assert seat.marks == {}  # ready for the next sentence
 
 

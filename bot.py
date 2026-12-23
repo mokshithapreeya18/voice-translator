@@ -83,6 +83,8 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
+BACKEND_VERSION = "23 Dec 2026, update BF (sentence sealing, language-switch hold, Sarvam voice, developer panel)"
+SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 PATIENCE = {0: 0.7, 1: 1.0, 2: 1.8, 3: 1.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
 CONNECT_TIMEOUT_SECS = int(os.getenv("CONNECT_TIMEOUT_SECS", "60"))
 GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
@@ -427,25 +429,104 @@ def llm_settings(model: str):
 
 
 def build_tts(language: str = DEFAULT_TARGET):
-    """Cartesia is the main voice. Edge TTS (free, no key) is the backup, used automatically if Cartesia fails
-    (no key, wrong key, quota used up) so the app still speaks."""
-    edge = EdgeTTSService(settings=EdgeTTSService.Settings(language=LANGUAGES[language]["language"]))
-    key, voice = os.getenv("CARTESIA_API_KEY"), os.getenv("CARTESIA_VOICE_ID")
-    if not (key and voice):
-        logger.warning("CARTESIA_API_KEY / CARTESIA_VOICE_ID not set: using Edge TTS only")
-        return edge
-    cartesia = CartesiaTTSService(
-        api_key=key,
-        max_consecutive_zero_audio_contexts=1,  # one silent sentence is enough to move to the backup voice
-        settings=CartesiaTTSService.Settings(voice=voice, language=LANGUAGES[language]["language"]),
-    )
-    switcher = ServiceSwitcher(services=[cartesia, edge], strategy_type=ServiceSwitcherStrategyFailover)
+    """The voice. Several services are tried in order; the first that works speaks, and if it fails (no key, wrong key,
+    free credits used up) the next one takes over automatically, so the app always speaks.
+
+    Order (TTS_ORDER, default "cartesia,sarvam,edge"): Cartesia (natural, but a small monthly free allowance), then
+    Sarvam Bulbul (made for Indian languages, free credits that do not expire), then Edge TTS (free, no key).
+    A service without its key is left out. TTS_ORDER=edge uses only the free voice, to save credits while testing."""
+    lang = LANGUAGES[language]["language"]
+    order = [x.strip().lower() for x in os.getenv("TTS_ORDER", "cartesia,sarvam,edge").split(",") if x.strip()]
+    services = []
+    for name in order:
+        if name == "cartesia":
+            key, voice = os.getenv("CARTESIA_API_KEY"), os.getenv("CARTESIA_VOICE_ID")
+            if key and voice:
+                services.append(CartesiaTTSService(
+                    api_key=key,
+                    max_consecutive_zero_audio_contexts=1,  # one silent sentence is enough to move to the next voice
+                    settings=CartesiaTTSService.Settings(voice=voice, language=lang),
+                ))
+        elif name == "sarvam":
+            key = os.getenv("SARVAM_API_KEY")
+            if key:
+                from pipecat.services.sarvam.tts import SarvamTTSService
+                services.append(SarvamTTSService(
+                    api_key=key,
+                    settings=SarvamTTSService.Settings(model=os.getenv("SARVAM_MODEL", "bulbul:v3"), voice=os.getenv("SARVAM_VOICE", "shubh"), language=lang),
+                ))
+        elif name == "edge":
+            services.append(EdgeTTSService(settings=EdgeTTSService.Settings(language=lang)))
+    if not any(isinstance(x, EdgeTTSService) for x in services):
+        services.append(EdgeTTSService(settings=EdgeTTSService.Settings(language=lang)))  # the last resort is always there
+    if len(services) == 1:
+        logger.warning("No paid voice key set: using Edge TTS only")
+        return services[0]
+    switcher = ServiceSwitcher(services=services, strategy_type=ServiceSwitcherStrategyFailover)
 
     @switcher.strategy.event_handler("on_service_switched")
     async def switched(strategy, service):
         logger.warning(f"VOICE: switched to {type(service).__name__}")
 
+    logger.info("VOICE order: " + " > ".join(type(x).__name__ for x in services))
     return switcher
+
+
+STT_NAMES = {"deepgram": "Deepgram Nova-3", "soniox": "Soniox", "groq": "Groq Whisper large-v3-turbo", "gemini": "Gemini"}
+
+
+def active_voice(tts) -> str:
+    """The voice service that is speaking right now (the first one in the chain that has not failed)."""
+    try:
+        svc = tts.strategy.active_service
+    except Exception:
+        svc = tts
+    return type(svc).__name__.replace("TTSService", "") if svc is not None else "?"
+
+
+def vendor_names(provider: str, model: str, tts) -> dict:
+    """Who did each stage of the sentence just measured; shown next to every time in the developer panel."""
+    return {
+        "recognise": STT_NAMES.get(provider, provider),
+        "wait": "our code (turn timer)",
+        "translate": f"Groq {model}",
+        "voice": active_voice(tts) if tts is not None else "?",
+    }
+
+
+def pipeline_info(seat, provider: str, direct: bool, tts, model: str) -> dict:
+    """What the developer panel shows: every component a sentence passes, in order, and who owns it. Only names, models
+    and the built-in wait times; no keys and no personal data."""
+    voices = [type(x).__name__.replace("TTSService", "") for x in getattr(tts, "services", [tts])] if tts is not None else []
+    stt_name = {"deepgram": "Deepgram Nova-3 (streaming)", "soniox": "Soniox (streaming)", "groq": "Whisper large-v3-turbo on Groq (after each pause)"}.get(provider, provider)
+    if direct:
+        comps = [
+            {"who": "browser", "name": "Microphone", "detail": "WebRTC audio"},
+            {"who": "our code", "name": "Microphone gate", "detail": "closes the microphone while it must not be heard"},
+            {"who": "service", "name": "Gemini live translate", "detail": f"{GEMINI_MODEL}: hears, translates and speaks in one step (speech to speech)", "stage": "direct"},
+            {"who": "our code", "name": "Handoff", "detail": "sends the voice to the other person's speaker"},
+            {"who": "browser", "name": "Speaker", "detail": "WebRTC audio"},
+        ]
+    else:
+        comps = [
+            {"who": "browser", "name": "Microphone", "detail": "WebRTC audio, echo cancellation on"},
+            {"who": "our code", "name": "Microphone gate", "detail": "closes the microphone while a translation plays or it is not your turn"},
+            {"who": "model", "name": "Silero VAD", "detail": "hears when you start and stop making sound"},
+            {"who": "service", "name": stt_name, "detail": "turns your voice into words", "stage": "recognise"},
+            {"who": "our code", "name": "Turn timer", "detail": f"silence that ends a turn: {PAUSE_SECS:g} s, then the Dispatcher waits to see if you go on", "stage": "wait"},
+            {"who": "service", "name": f"Groq: {model}", "detail": "translates the sentence", "stage": "translate"},
+            {"who": "service", "name": "Voice: " + " > ".join(voices), "detail": "first one that works speaks; the next takes over if it fails", "stage": "voice"},
+            {"who": "our code", "name": "Handoff", "detail": "sends the voice to the other person's speaker"},
+            {"who": "browser", "name": "Speaker", "detail": "WebRTC audio"},
+        ]
+    return {
+        "version": BACKEND_VERSION,
+        "pipecat": __import__("pipecat").__version__ if hasattr(__import__("pipecat"), "__version__") else "",
+        "engine": "direct" if direct else "standard",
+        "provider": "gemini" if direct else provider,
+        "components": comps,
+        "waits": {"pause": PAUSE_SECS, "after_stop": 0.25, "finished": Dispatcher.FINISHED_WAIT, "extra_other_languages": INDIC_EXTRA_WAIT, "incomplete": INCOMPLETE_WAIT},
+    }
 
 
 async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
@@ -472,7 +553,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         auto=(body_mode == "solo") if direct else (provider in AUTO_PROVIDERS and body_mode == "pair"),
     )
     seat.provider = provider
-    logger.info("BACKEND VERSION: 22 Dec 2026, update AB (name asked first, new share icon)")
+    logger.info("BACKEND VERSION: " + BACKEND_VERSION)
     seat.engine = "direct" if direct else "standard"
     seat.replay_rate = 1.25 if direct else 2.0  # the speech-to-speech model expects audio at about live speed
     seat.alternate = body_mode == "solo" and not direct  # one device, tap-to-speak: the turn passes to the other card after each translation
@@ -509,6 +590,11 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         first_model, backup_model = current_model()
         llm = GroqLLMService(api_key=os.environ["GROQ_API_KEY"], settings=llm_settings(first_model))
         tts = build_tts(first_target)
+        if provider == "deepgram":
+            @stt.event_handler("on_connected")
+            async def _stt_connected(service):
+                if seat.switching_until > time.monotonic():
+                    seat.switching_until = time.monotonic() + 0.3  # connected again: a moment for the stream to warm up
         latest = LatestOnly(seat, backup=backup_model, merge=False)  # nothing is ever cut off: every sentence is translated once
         latest.on_backup = first_model != GROQ_MODEL
 
@@ -534,6 +620,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
 
     # Delay: from "the speaker stopped talking" to "the translated voice leaves the server".
     samples = []
+    health = {"worst": 0.0, "cpu": None}  # filled by load_watch: how busy the server is (shown in the developer panel)
 
     async def on_latency(secs, basis="stop", parts=None):
         """`basis` "stop": from the end of the sentence to the first translated sound (standard engine). "start": from
@@ -541,7 +628,9 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         samples.append(secs)
         target = seat.turn_target or seat.hears
         logger.info(f"LATENCY ({basis}): {secs:.2f}s | median of {len(samples)}: {statistics.median(samples):.2f}s")
-        if parts:
+        if parts and basis == "start":
+            logger.info("LATENCY BREAKDOWN (direct, from the start of your speech): " + " | ".join(f"{k} {v:.2f}s" for k, v in parts.items()))
+        elif parts:
             logger.info(
                 "LATENCY BREAKDOWN: speech recognition {recognise:.2f}s | waiting for you to finish (on purpose) {wait:.2f}s"
                 " | translation {translate:.2f}s | voice {voice:.2f}s".format(**parts)
@@ -555,7 +644,12 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             p = parts or {}
             w.writerow([time.strftime("%Y-%m-%d %H:%M:%S"), f"{secs:.3f}", seat.lang, target, seat.engine, basis,
                         *[p.get(k, "") for k in ("recognise", "wait", "translate", "voice")]])
-        await HUB.publish(seat, {"type": "latency", "secs": round(secs, 2), "basis": basis, **({"parts": parts} if parts else {})})
+        extra = {}
+        if parts and basis == "stop":
+            extra["vendors"] = vendor_names(seat.provider or provider, current_model()[0], tts)
+        extra["server"] = {"lag_ms": round(health["worst"] * 1000), "cpu_pct": health["cpu"], "cpus": os.cpu_count()}
+        health["worst"] = 0.0
+        await HUB.publish(seat, {"type": "latency", "secs": round(secs, 2), "basis": basis, **({"parts": parts} if parts else {}), **extra})
 
     half = HalfDuplex(seat, hub=HUB)
     dispatcher = Dispatcher(seat, hub=HUB, fallback=PAUSE_SECS + 0.4, patience=INCOMPLETE_WAIT, extra=INDIC_EXTRA_WAIT)
@@ -617,7 +711,18 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             stt.fixed = None if detecting else source
             stt.pair = (seat.lang, seat.hears) if detecting and seat.hears else ()
         if frames:  # nothing to change when the other person only joined or left
+            if any(isinstance(f, STTUpdateSettingsFrame) for f in frames):
+                # Deepgram reconnects for the new language and drops audio meanwhile. The microphone is closed until
+                # it is connected again (at most SWITCH_MAX_SECS), and the page is told, so nothing is half heard.
+                seat.switching_until = time.monotonic() + SWITCH_MAX_SECS
+                await notify({"type": "switching", "lang": source})
+                asyncio.create_task(switch_watch())
             await task.queue_frames(frames)
+
+    async def switch_watch():
+        while time.monotonic() < seat.switching_until:
+            await asyncio.sleep(0.1)
+        await notify({"type": "lang_ready"})
 
     last_active = [time.monotonic()]
 
@@ -717,6 +822,10 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     async def on_connected(transport, client):
         logger.info("Client connected")
         connected.set()
+        try:
+            await notify({"type": "pipeline", **pipeline_info(seat, provider, direct, tts, (current_model()[0]))})
+        except Exception as e:  # the panel is an extra: it must never break a call
+            logger.warning(f"Developer panel info not sent: {e}")
 
     @transport.event_handler("on_client_disconnected")
     async def on_disconnected(transport, client):
@@ -796,8 +905,10 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             t0 = time.monotonic()
             await asyncio.sleep(0.1)
             worst = max(worst, time.monotonic() - t0 - 0.1)
+            health["worst"] = max(health["worst"], time.monotonic() - t0 - 0.1)
             if time.monotonic() - last_wall >= 5:
                 wall, cpu = time.monotonic() - last_wall, time.process_time() - last_cpu
+                health["cpu"] = round(100 * cpu / wall)
                 logger.info(f"LOAD: busiest delay {worst * 1000:.0f} ms, app used {100 * cpu / wall:.0f}% of one processor")
                 last_cpu, last_wall, worst = time.process_time(), time.monotonic(), 0.0
 

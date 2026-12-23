@@ -86,6 +86,32 @@ def test_cartesia_with_edge_backup_when_keys_exist(monkeypatch):
     assert type(bot.build_tts()).__name__ == "ServiceSwitcher"
 
 
+def _voice_names(tts):
+    return [type(x).__name__ for x in tts.services] if hasattr(tts, "services") else [type(tts).__name__]
+
+
+def test_voice_order_cartesia_sarvam_edge(monkeypatch):
+    for k, v in (("CARTESIA_API_KEY", "x"), ("CARTESIA_VOICE_ID", "y"), ("SARVAM_API_KEY", "z")):
+        monkeypatch.setenv(k, v)
+    monkeypatch.delenv("TTS_ORDER", raising=False)
+    assert _voice_names(bot.build_tts()) == ["CartesiaTTSService", "SarvamTTSService", "EdgeTTSService"]
+
+
+def test_sarvam_without_cartesia_still_has_edge_backup(monkeypatch):
+    monkeypatch.delenv("CARTESIA_API_KEY", raising=False)
+    monkeypatch.delenv("CARTESIA_VOICE_ID", raising=False)
+    monkeypatch.setenv("SARVAM_API_KEY", "z")
+    monkeypatch.delenv("TTS_ORDER", raising=False)
+    assert _voice_names(bot.build_tts()) == ["SarvamTTSService", "EdgeTTSService"]
+
+
+def test_tts_order_edge_saves_credits(monkeypatch):
+    for k, v in (("CARTESIA_API_KEY", "x"), ("CARTESIA_VOICE_ID", "y"), ("SARVAM_API_KEY", "z")):
+        monkeypatch.setenv(k, v)
+    monkeypatch.setenv("TTS_ORDER", "edge")
+    assert _voice_names(bot.build_tts()) == ["EdgeTTSService"]
+
+
 def test_backup_voice_takes_over_when_cartesia_cannot_connect():
     from pipecat.frames.frames import EndFrame, TTSAudioRawFrame, TTSSpeakFrame
     from pipecat.pipeline.pipeline import Pipeline
@@ -535,3 +561,38 @@ def test_waiting_alone_in_a_room_is_not_cut_off_after_five_minutes():
     assert b.idle_limit(in_room=True, has_partner=False) >= 1800   # the other person may take a while to arrive
     assert b.idle_limit(in_room=True, has_partner=True) == b.IDLE_END_SECS
     assert b.idle_limit(in_room=False, has_partner=False) == b.IDLE_END_SECS  # one device keeps the normal rule
+
+
+def test_pipeline_info_lists_stages_in_order_without_secrets(monkeypatch):
+    import json
+
+    monkeypatch.setenv("GROQ_API_KEY", "FAKE-KEY-SECRET-SHOULD-NOT-APPEAR")
+    info = bot.pipeline_info(None, "deepgram", False, None, "openai/gpt-oss-120b")
+    text = json.dumps(info)
+    assert "SECRET" not in text
+    stages = [c.get("stage") for c in info["components"] if c.get("stage")]
+    assert stages == ["recognise", "wait", "translate", "voice"]
+    assert info["engine"] == "standard"
+    assert info["waits"]["pause"] > 0
+    assert all({"who", "name", "detail"} <= set(c) for c in info["components"])
+
+
+def test_pipeline_info_direct_engine_is_shorter():
+    std = bot.pipeline_info(None, "deepgram", False, None, "m")
+    direct = bot.pipeline_info(None, "deepgram", True, None, "m")
+    assert direct["engine"] == "direct"
+    assert len(direct["components"]) < len(std["components"])
+
+
+def test_vendor_names_say_who_did_each_stage():
+    names = bot.vendor_names("deepgram", "openai/gpt-oss-120b", None)
+    assert names["recognise"].startswith("Deepgram")
+    assert names["translate"] == "Groq openai/gpt-oss-120b"
+    assert set(names) == {"recognise", "wait", "translate", "voice"}
+
+
+def test_active_voice_names_the_service_in_use():
+    class CartesiaTTSService: ...
+    class Strategy: active_service = CartesiaTTSService()
+    class Switcher: strategy = Strategy()
+    assert bot.active_voice(Switcher()) == "Cartesia"

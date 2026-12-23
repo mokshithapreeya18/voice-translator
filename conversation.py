@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from loguru import logger
 
 from pipecat.frames.frames import (
+    MetricsFrame,
     InputAudioRawFrame,
     InterimTranscriptionFrame,
     InterruptionFrame,
@@ -236,6 +237,8 @@ class Injector(FrameProcessor):
         return True
 
 
+SEAL_MIN_SECS = 0.6  # a sentence is sealed at least this long (the translation may not have started yet)
+SEAL_MAX_SECS = 30.0  # and never longer than this, whatever happens to the translation
 STAGE_MAX_SECS = 25.0  # a stuck stage must never show "translating" for longer than this
 
 
@@ -317,6 +320,9 @@ class Seat:
     noisy_until: float = 0.0  # loud sound without speech: cannot claim the floor until then
     floor_sent: str | None = None  # the floor state the page was last told: "free", "you" or "them"
     stt_lang: str | None = None  # language the speech recognition is listening for (None: not known)
+    switching_until: float = 0.0  # the speech recogniser is being pointed at a new language: until then the microphone is closed
+    sealed: bool = False  # two devices: this person's sentence was sent to be translated; nothing more is taken from them until it has played
+    sealed_at: float = 0.0
     echo_text: str = ""  # the translation just played on this seat's speaker (to recognise it if the microphone hears it back)
     echo_until: float = 0.0
     said: list = field(default_factory=list)  # what was heard since the last translation (to keep it if the translation cannot happen)
@@ -894,6 +900,10 @@ class Dispatcher(FrameProcessor):
         self._flushed_unfinished = not self._finished() or self._ends_on_connector()
         self._flushed_at = asyncio.get_running_loop().time()
         self._flushed_open = bool(text)
+        if text and self.hub is not None and self.seat.room is not None:
+            # The turn is decided: this sentence goes to be translated and nothing more is taken from the speaker until
+            # its translation has finished playing (they are told "not heard, say it again" if they speak meanwhile).
+            self.seat.sealed, self.seat.sealed_at = True, self._now()
         self.seat.spoken.clear()
         if text:
             self.seat.marks["sent"] = time.monotonic()
@@ -1119,8 +1129,12 @@ class HalfDuplex(FrameProcessor):
             await hub.announce_floor(seat, now)
         floor, partner = hub.floor(seat), hub.partner(seat)
         closed = None
+        if seat.sealed and (now - seat.sealed_at > SEAL_MAX_SECS or (now - seat.sealed_at > SEAL_MIN_SECS and not hub._busy(seat, now))):
+            seat.sealed = False  # the translation has finished playing (or never came): the person may speak again
         if partner is None:
             closed = "alone"  # nobody to hear it: nothing is heard, kept, recognised or translated until the other person is in
+        elif seat.sealed:
+            closed = "sealed"  # my last sentence is still being translated or played: nothing more is taken from me
         elif not floor.allows(seat, now):
             closed = "floor"
         elif partner is not None and seat.same_room and not partner.headphones and now < partner.playing_until + ECHO_TAIL_SECS:
@@ -1148,7 +1162,7 @@ class HalfDuplex(FrameProcessor):
             if not KEEP_SPEECH:
                 self._told = False  # a new stretch of closed microphone may tell the person again
             return frame
-        if closed == "floor":
+        if closed in ("floor", "sealed"):
             await self._save(frame, now)
         if closed == "alone" and (self._saved or seat.spoken or seat.said or seat.stage):
             self._saved.clear()
@@ -1173,6 +1187,11 @@ class HalfDuplex(FrameProcessor):
         await super().process_frame(frame, direction)
         if isinstance(frame, InputAudioRawFrame):
             now = self._clock()
+            if now < self.seat.switching_until:
+                # The recogniser is switching to another language (it reconnects and drops audio meanwhile): nothing is
+                # heard for a moment, and the page says so, instead of half a sentence being misheard.
+                await self.push_frame(self._silence(frame), direction)
+                return
             self.seat.last_audio = now  # proof that this person's connection is delivering audio (see the link check)
             if self.hub is not None and self.seat.room is not None:
                 frame = await self._take_turns(frame, now)
@@ -1255,22 +1274,48 @@ class Handoff(FrameProcessor):
         if not began <= sent <= translated <= ended:
             return None
         reached = max(words, began)
+        # A timeline from the real end of the speech: when each part said "done". The recogniser works at the same time
+        # as the voice detector and the turn timer, so the panel uses these marks to show the path that was really waited on.
+        timeline = {"audio": round(ended - began, 2)}
+        for key, at in (("vad", m.get("vad")), ("turn", m.get("turn")), ("words", words), ("sent", sent), ("translated", translated)):
+            if at is not None and began - 0.05 <= at <= ended:
+                timeline[key] = round(max(0.0, at - began), 2)
         return {
             "recognise": round(max(0.0, reached - began), 2),
             "wait": round(max(0.0, sent - reached), 2),
             "translate": round(translated - sent, 2),
             "voice": round(ended - translated, 2),
+            "t": timeline,
         }
+
+    async def _report_metrics(self, frame):
+        """Pipecat times each service itself (time to first byte, processing time). Send them to the developer panel, named
+        by the service that measured them. A failure here must never cost the person their translation."""
+        items = []
+        for d in getattr(frame, "data", None) or []:
+            kind = {"TTFBMetricsData": "first byte", "ProcessingMetricsData": "processing"}.get(type(d).__name__)
+            value = getattr(d, "value", None)
+            if kind and isinstance(value, (int, float)):
+                items.append({"service": str(getattr(d, "processor", "") or "?"), "model": getattr(d, "model", None), "kind": kind, "secs": round(float(value), 3)})
+        if items:
+            try:
+                await self.hub.publish(self.seat, {"type": "metrics", "items": items})
+            except Exception as e:
+                logger.warning(f"METRICS: could not report: {type(e).__name__}: {e}")
 
     async def process_frame(self, frame, direction):
         await super().process_frame(frame, direction)
+        if isinstance(frame, MetricsFrame):
+            await self._report_metrics(frame)
         if isinstance(frame, UserStartedSpeakingFrame):
             self.seat.talking = True
         elif isinstance(frame, UserStoppedSpeakingFrame):
             self.seat.talking = False
             self._stopped_at = self._clock()
+            self.seat.marks["turn"] = time.monotonic()
         elif isinstance(frame, VADUserStoppedSpeakingFrame):
             self._vad_stopped_at = self._clock() - float(getattr(frame, "stop_secs", 0.0) or 0.0)
+            self.seat.marks["vad"] = time.monotonic()
 
         if self.seat.alternate:
             if isinstance(frame, (LLMFullResponseStartFrame, TTSStartedFrame)):

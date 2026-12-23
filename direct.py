@@ -398,6 +398,7 @@ class DirectInterpreter(FrameProcessor):
         self._speaking = False
         self._tts_open = False
         self._began = None  # when the person started talking: the delay to the first translated sound is measured from here
+        self._m: dict = {}  # marks of the sentence in flight, for the developer panel: stopped / first_input / first_output
         self._last_interim = 0.0
         self._ticker: asyncio.Task | None = None
         self._failed = False
@@ -505,6 +506,7 @@ class DirectInterpreter(FrameProcessor):
             not self.segmenter.busy and not self._tts_open and now - self._began > UNANSWERED_SECS
         ):
             self._began = now
+            self._m = {}
         floor = self.hub.floor(seat)
         if floor is not None:
             floor.claim(seat, now, conv.FLOOR_SPEAKING)
@@ -519,6 +521,7 @@ class DirectInterpreter(FrameProcessor):
         seat = self.seat
         self._speaking, seat.talking = False, False
         self._sending_until = now + HANGOVER_SECS
+        self._m["stopped"] = now
         floor = self.hub.floor(seat)
         if floor is not None:
             floor.settle(seat, now + conv.FLOOR_AFTER_STOP)
@@ -528,6 +531,7 @@ class DirectInterpreter(FrameProcessor):
         now = self._clock()
         seg = self.segmenter
         if kind == "input":
+            self._m.setdefault("first_input", now)
             seg.add_input(target, data["text"], now, data.get("lang"), data.get("interim", False))
             if now - self._last_interim >= INTERIM_EVERY:
                 text = seg.live_text()
@@ -535,6 +539,7 @@ class DirectInterpreter(FrameProcessor):
                     self._last_interim = now
                     await self.push_frame(InterimTranscriptionFrame(text=text, user_id="", timestamp=_stamp()))
         elif kind == "output":
+            self._m.setdefault("first_output", now)
             seg.add_output(target, data["text"], now)
             conv.set_stage(self.seat, "translating")
         elif kind == "audio":
@@ -548,15 +553,30 @@ class DirectInterpreter(FrameProcessor):
         elif kind == "closed":
             pass  # opened again when someone next speaks
 
+    def _direct_parts(self, began: float, now: float) -> dict | None:
+        """What Gemini did, in seconds from the moment the person started talking (it translates while they talk, so there
+        is no single end of sentence). Only marks that were really seen are given; nothing is guessed."""
+        m = self._m
+        out = {}
+        for key, name in (("first_input", "hears_first_words"), ("first_output", "first_translated_text")):
+            if key in m and m[key] >= began:
+                out[name] = round(m[key] - began, 2)
+        out["first_sound"] = round(now - began, 2)
+        if "stopped" in m and began <= m["stopped"] <= now:
+            out["you_talked"] = round(m["stopped"] - began, 2)
+            out["after_you_stopped"] = round(now - m["stopped"], 2)
+        return out
+
     async def _voice(self, audio: bytes, now: float):
         if not self._tts_open:
             self._tts_open = True
             await self.push_frame(TTSStartedFrame())
             if self._began is not None:
-                secs, self._began = now - self._began, None
+                began = self._began
+                secs, self._began = now - began, None
                 if self.on_latency:
                     try:
-                        await self.on_latency(secs, basis="start")
+                        await self.on_latency(secs, basis="start", parts=self._direct_parts(began, now))
                     except Exception as e:  # measuring the delay must never cost the person their translation
                         logger.warning(f"DIRECT: could not report the delay: {type(e).__name__}: {e}")
         await self.push_frame(TTSAudioRawFrame(audio=audio, sample_rate=OUTPUT_RATE, num_channels=1))

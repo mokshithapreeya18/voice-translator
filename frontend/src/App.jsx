@@ -3,6 +3,7 @@ import { alertBeep, unlockAlert } from "./alert.js";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { PipecatClient } from "@pipecat-ai/client-js";
 import { SmallWebRTCTransport, WavMediaManager } from "@pipecat-ai/small-webrtc-transport";
+import DebugPanel from "./DebugPanel.jsx";
 import { tr } from "./strings.js";
 import { LANGUAGES, colorOf, isLive, nameOf, nativeOf } from "./languages.js";
 
@@ -180,7 +181,7 @@ function turns(state, action) {
     }
     case "latency": {
       for (let i = state.length - 1; i >= 0; i--) {
-        if (state[i].who === action.who && state[i].delay == null) return patch(i, { delay: action.secs, basis: action.basis === "start" ? "start" : "stop", parts: action.parts || null });
+        if (state[i].who === action.who && state[i].delay == null) return patch(i, { delay: action.secs, basis: action.basis === "start" ? "start" : "stop", parts: action.parts || null, vendors: action.vendors || null, server: action.server || null });
       }
       return state;
     }
@@ -269,6 +270,12 @@ export default function App() {
   }, [bigText]);
   useEffect(() => { if (!signalTip) return undefined; const id = setTimeout(() => setSignalTip(false), 6000); return () => clearTimeout(id); }, [signalTip]);
   const [micLost, setMicLost] = useState(false); // the microphone itself stopped: headphones unplugged, another app took it
+  const [pipeline, setPipeline] = useState(null); // what the server says it is made of (developer panel)
+  const [ping, setPing] = useState(null); // my page to the server: last and median, in milliseconds
+  const [debugOpen, setDebugOpen] = useState(false);
+  const [svc, setSvc] = useState({}); // Pipecat's own timing of each service (developer panel)
+  const [switching, setSwitching] = useState(false); // the speech recogniser is changing language: the microphone is closed for a moment
+  const switchTimer = useRef(0);
   const [mutedSpeech, setMutedSpeech] = useState(false); // like Zoom: "you are speaking, but your mic is muted"
   const [hintSeen, setHintSeen] = useState(() => { try { return localStorage.getItem("hintSeen") === "1"; } catch { return false; } });
   const [confirmLeave, setConfirmLeave] = useState(false);
@@ -432,12 +439,20 @@ export default function App() {
       const id = ++idRef.current;
       dispatch({ type: "original", who, id, text: original, lang: from, engine: engineRef.current });
       dispatch({ type: "translation", who, text: translated, lang: to });
-      dispatch({ type: "latency", who, secs: delay, basis: new URLSearchParams(window.location.search).get("demo") === "direct" ? "start" : "stop" });
+      const dq = new URLSearchParams(window.location.search);
+      const isDirectDemo = dq.get("demo") === "direct";
+      const demoParts = dq.get("debug") !== "1" ? undefined : isDirectDemo // sample numbers, demo only
+        ? { hears_first_words: +(delay * 0.5).toFixed(2), first_translated_text: +(delay * 1.1).toFixed(2), first_sound: +(delay * 1.9).toFixed(2), you_talked: +(delay * 1.4).toFixed(2), after_you_stopped: +(delay * 0.5).toFixed(2) }
+        : { recognise: +(delay * 0.2).toFixed(2), wait: +(delay * 0.45).toFixed(2), translate: +(delay * 0.2).toFixed(2), voice: +(delay * 0.15).toFixed(2), t: { vad: 0.2, turn: +(delay * 0.42).toFixed(2), words: +(delay * 0.2).toFixed(2), sent: +(delay * 0.65).toFixed(2), translated: +(delay * 0.85).toFixed(2), audio: delay } };
+      const demoVendors = dq.get("debug") === "1" && !isDirectDemo ? { recognise: "Deepgram Nova-3", wait: "our code (turn timer)", translate: "Groq openai/gpt-oss-120b", voice: "Cartesia" } : undefined;
+      dispatch({ type: "latency", who, secs: delay, basis: isDirectDemo ? "start" : "stop", parts: demoParts, vendors: demoVendors, server: demoParts ? { lag_ms: 38, cpu_pct: 12, cpus: 4 } : undefined });
     };
     say("me", "en", "hi", "Where is the nearest pharmacy?", "सबसे नज़दीकी दवा की दुकान कहाँ है?", 1.9);
     say("peer", "hi", "en", "सीधे जाइए, फिर दाएँ मुड़िए।", "Go straight, then turn right.", 2.2);
     say("me", "en", "hi", "How far is it from here?", "यहाँ से यह कितनी दूर है?", 1.7);
     const q = new URLSearchParams(window.location.search);
+    if (q.get("debug") === "1") setSvc({ a: { service: "DeepgramSTTService#0", kind: "first byte", model: "nova-3", n: 3, sum: 0.62, max: 0.3, last: 0.21 }, b: { service: "GroqLLMService#0", kind: "first byte", model: "openai/gpt-oss-120b", n: 3, sum: 1.5, max: 0.7, last: 0.48 }, c: { service: "CartesiaTTSService#0", kind: "first byte", model: null, n: 3, sum: 0.6, max: 0.25, last: 0.19 } });
+    if (q.get("debug") === "1") setPipeline({ version: "SAMPLE (demo page)", pipecat: "1.19.0", engine: q.get("demo") === "direct" ? "direct" : "standard", provider: "deepgram", waits: { pause: 0.7, after_stop: 0.25, finished: 0.9, extra_other_languages: 0.65, incomplete: 2.0 }, components: [{ who: "browser", name: "Microphone", detail: "WebRTC audio, echo cancellation on" }, { who: "our code", name: "Microphone gate", detail: "closes the microphone while a translation plays or it is not your turn" }, { who: "model", name: "Silero VAD", detail: "hears when you start and stop making sound" }, { who: "service", name: "Deepgram Nova-3 (streaming)", detail: "turns your voice into words", stage: "recognise" }, { who: "our code", name: "Turn timer", detail: "silence that ends a turn: 0.7 s, then the Dispatcher waits to see if you go on", stage: "wait" }, { who: "service", name: "Groq: openai/gpt-oss-120b", detail: "translates the sentence", stage: "translate" }, { who: "service", name: "Voice: Cartesia > Sarvam > Edge", detail: "first one that works speaks; the next takes over if it fails", stage: "voice" }, { who: "our code", name: "Handoff", detail: "sends the voice to the other person's speaker" }, { who: "browser", name: "Speaker", detail: "WebRTC audio" }] });
     if (q.get("floor")) setFloor(q.get("floor"));
     if (q.get("alone")) setRoomState({ type: "room", partner: false });
     if (q.get("host")) createRef.current = true;
@@ -465,6 +480,7 @@ export default function App() {
   connRef.current = conn;
   const busy = conn === "connecting";
   const live = conn === "connected";
+  useEffect(() => { if (live && new URLSearchParams(window.location.search).get("debug") === "1") setDebugOpen(true); }, [live]);
   useEffect(() => {
     if (!live) return undefined;
     const id = setInterval(() => setNowMs(Date.now()), 1000);
@@ -709,6 +725,15 @@ export default function App() {
             client.disconnect().catch(() => {});
             clearTimeout(retryTimer.current);
             retryTimer.current = setTimeout(() => connectRef.current?.(true), 600);
+          } else if (m.type === "pipeline") {
+            const info = { ...m };
+            delete info.type;
+            setPipeline(info);
+          } else if (m.type === "switching") {
+            setSwitching(true);
+            clearTimeout(switchTimer.current);
+            switchTimer.current = setTimeout(() => setSwitching(false), 5000); // never stuck
+          } else if (m.type === "lang_ready") { setSwitching(false); clearTimeout(switchTimer.current);
           } else if (m.type === "speaker") {
             // One device: the server passed the turn to the other card after a translation was spoken.
             const l = langsRef.current;
@@ -750,7 +775,18 @@ export default function App() {
             dispatch({ type: "translation", who: m.who, text: m.text, lang: m.lang });
             // With two devices my own translation is played to the other person, so nothing is heard here.
             if (m.who === "me" && modeRef.current === "room") setPhase((p) => (p === "processing" ? "listening" : p));
-          } else if (m.type === "latency") dispatch({ type: "latency", who: m.who, secs: m.secs, basis: m.basis, parts: m.parts });
+          } else if (m.type === "latency") dispatch({ type: "latency", who: m.who, secs: m.secs, basis: m.basis, parts: m.parts, vendors: m.vendors, server: m.server });
+          else if (m.type === "metrics") {
+            setSvc((cur) => {
+              const next = { ...cur };
+              for (const it of m.items || []) {
+                const k = `${it.service}|${it.kind}`;
+                const o = next[k] || { service: it.service, model: it.model, kind: it.kind, n: 0, sum: 0, max: 0, last: null };
+                next[k] = { ...o, model: it.model || o.model, n: o.n + 1, sum: o.sum + it.secs, max: Math.max(o.max, it.secs), last: it.secs };
+              }
+              return next;
+            });
+          }
         },
         onTrackStarted: (track, participant) => {
           if (track.kind === "audio" && !participant?.local && audioRef.current) {
@@ -945,6 +981,7 @@ export default function App() {
       if (stopped) return;
       samples.push(ms);
       if (samples.length > 8) samples.shift();
+      { const okMs = samples.filter((x) => x !== null).sort((x, y) => x - y); setPing({ last: ms, median: okMs.length ? okMs[Math.floor(okMs.length / 2)] : null }); }
       const q = judge();
       setQuality(q);
       if (q === "weak" || q === "offline") {
@@ -1283,6 +1320,7 @@ export default function App() {
               {t("engineRunning")}: <b>{roomState.engine === "direct" ? t("engineDirect") : t("engineStandard")}</b> ({t("enginesYou")}) · <b>{roomState.partner_engine === "direct" ? t("engineDirect") : t("engineStandard")}</b> ({t("enginesThem")})
             </p>
           )}
+          <button type="button" className="dev-btn" onClick={() => setDebugOpen(true)}>Latency inspector (developer panel)</button>
           <label className="check">
             <input type="checkbox" checked={showDelays} onChange={(e) => setShowDelays(e.target.checked)} />
             {t("showDelays")}
@@ -1308,7 +1346,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 23 Dec 2026, update BE (copy conversation, alerts timed to reading speed)</p>
+          <p className="build-stamp">Page version: 23 Dec 2026, update BG (developer panel)</p>
     </div>
   );
   const settingsBlock = live ? (
@@ -1406,6 +1444,22 @@ export default function App() {
         </section>,
         document.body
       )}
+      {debugOpen && (
+        <DebugPanel
+          onClose={() => setDebugOpen(false)}
+          log={log}
+          pipeline={pipeline}
+          svc={svc}
+          ping={ping}
+          quality={quality}
+          mode={inRoom ? "two devices" : "one device"}
+          speed={patience}
+          langs={{ from: source, to: inRoom ? null : target }}
+          stamp="Page version: 23 Dec 2026, update BG (developer panel)"
+          onCopy={(text) => copy("debug", text)}
+          copied={copied === "debug"}
+        />
+      )}
       <div className="popups" aria-live="assertive">
         {inApp && (
           <p className="warn-note" role="status">
@@ -1413,6 +1467,7 @@ export default function App() {
             <button className="x" onClick={() => setInApp(false)} aria-label={t("dismiss")} title={t("dismiss")}>×</button>
           </p>
         )}
+        {live && switching && <p className="pop switching" role="status"><span className="spin" aria-hidden="true" />{t("switchingLang")}</p>}
         {roomState?.partner && peerLink === "bad" && <p className="warn pop" role="status">{t("peerLinkBad")}</p>}
         {peerEvent && (peerEvent.kind === "joined" || peerEvent.kind === "back") && (
           <p className={`pop peer ${peerEvent.kind}`} role={peerEvent.kind === "left" || peerEvent.kind === "lost" ? "alert" : "status"}>
@@ -1741,7 +1796,7 @@ export default function App() {
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      {!live && <p className="build-stamp">Page version: 23 Dec 2026, update BE (copy conversation, alerts timed to reading speed)</p>}
+      {!live && <p className="build-stamp">Page version: 23 Dec 2026, update BG (developer panel)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (
