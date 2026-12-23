@@ -1144,3 +1144,41 @@ def test_a_hindi_sentence_with_a_few_english_words_is_hindi_even_if_the_recognis
     assert c.settle_language("te", "మీ పేరు ఏమిటి", ("en", "te")) == "te"
 
 
+
+
+def test_stop_waits_a_moment_for_the_last_recognised_words_instead_of_sending_nothing():
+    from pipecat.frames.frames import UserStartedSpeakingFrame, UserStoppedSpeakingFrame
+
+    async def run():
+        seat = c.Seat(lang="en", hears="hi")
+        seat.manual = True
+        d = c.Dispatcher(seat, after_stop=0.01, fallback=0.01, patience=0.0, settle=0.0)
+        sent = []
+
+        async def cap(f, direction=None):
+            sent.append(f)
+
+        d.push_frame = cap
+        await d.process_frame(UserStartedSpeakingFrame(), None)
+        await d.process_frame(UserStoppedSpeakingFrame(), None)
+        late = asyncio.get_running_loop().call_later(0.4, seat.spoken.append, "Where is the pharmacy")  # the recogniser is behind
+        await d.end_turn()  # Stop: no words yet
+        late.cancel()
+        return [f for f in sent if hasattr(f, "context")]
+
+    sent = asyncio.run(run())
+    assert len(sent) == 1 and sent[0].context.messages[-1]["content"] == "Where is the pharmacy"
+
+
+def test_stop_without_having_spoken_does_not_wait():
+    import time
+
+    async def run():
+        seat = c.Seat(lang="en", hears="hi")
+        seat.manual = True
+        d = c.Dispatcher(seat, settle=0.0)
+        t = time.monotonic()
+        await d.end_turn()
+        return time.monotonic() - t
+
+    assert asyncio.run(run()) < 0.5

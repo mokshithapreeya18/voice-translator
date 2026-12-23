@@ -819,12 +819,14 @@ def test_segmenter_finish_now_closes_the_bubble_sooner_than_the_long_pause():
     assert bubble is not None and bubble.translation == "फार्मेसी कहाँ है"
 
 
-def test_send_now_tells_the_model_the_person_has_finished_and_stops_sending_audio():
+def test_stop_ends_the_turn_at_once_but_the_stream_to_the_model_goes_on_in_real_time_until_it_has_finished():
+    """The model is a few seconds behind the speaker. Cutting its input at Stop has been seen to make it stop speaking in the middle
+    of the translation, so after Stop silence keeps flowing (real time, never a burst) while the model is still answering."""
     world = World()
 
     async def run():
         interp, seat, hub, pushed, *_ = build(world)
-        interp.segmenter.quiet = 5.0  # without Send now the bubble would wait this long
+        interp.segmenter.quiet = 0.5
         interp._ticker = asyncio.create_task(interp._tick())
         await interp.refresh()
         await settle(0.1)
@@ -836,39 +838,74 @@ def test_send_now_tells_the_model_the_person_has_finished_and_stops_sending_audi
         hi.say(model_turn=voice())
         hi.say(output_transcription=heard("फार्मेसी कहाँ है"))
         await settle(0.1)
-        await interp.end_turn()  # the person pressed Send now while still "speaking"
+        await interp.end_turn()  # the person tapped Stop while the voice detector still said "speaking"
         sent_before = world.sent("hi")
-        await interp.process_frame(pcm(100), None)  # sound after Send now is not sent on
-        await settle(1.6)
+        await settle(0.6)
+        sent_after = world.sent("hi")
         await interp.stop()
-        return pushed, world, sent_before
+        return pushed, world, sent_before, sent_after
 
-    pushed, world, sent_before = asyncio.run(run())
-    assert getattr(world.current("hi"), "ends", 0) == 1 and getattr(world.current("en"), "ends", 0) == 1
-    assert world.sent("hi") <= sent_before + 3200  # at most the short tail
-    assert [f.text for f in pushed if isinstance(f, LLMTextFrame)] == ["फार्मेसी कहाँ है"]  # translated long before the 5 s pause
+    pushed, world, sent_before, sent_after = asyncio.run(run())
+    assert sent_after > sent_before  # silence went on (and only silence: nothing but the tail)
+    assert getattr(world.current("hi"), "ends", 0) == 0  # no "end of audio" signal: that is not what the model needs
+    assert [f.text for f in pushed if isinstance(f, LLMTextFrame)] == ["फार्मेसी कहाँ है"]
 
 
-def test_a_model_that_refuses_end_of_speech_is_not_asked_again_and_the_call_goes_on():
+def test_one_device_manual_nothing_is_played_or_closed_at_a_pause_only_at_stop():
     world = World()
 
     async def run():
         interp, seat, hub, pushed, *_ = build(world)
+        seat.manual = True
+        interp.hold_secs = 0.0
         interp._ticker = asyncio.create_task(interp._tick())
         await interp.refresh()
         await settle(0.1)
-        for link in interp.links.values():
-            world.current(link.target).refuse_end = True
         await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)
         await interp.process_frame(pcm(100), None)
-        await interp.end_turn()
-        await interp.end_turn()  # the second time it is not even tried
-        flags = {t: l._no_stream_end for t, l in interp.links.items()}
+        hi = world.current("hi")
+        hi.say(input_transcription=heard("Where is", "en"), model_turn=voice(), output_transcription=heard("कहाँ है"))
+        await interp.process_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2), None)  # a pause in the middle
+        await settle(2.4)  # longer than the model quiet time
+        during = (sum(isinstance(f, TTSAudioRawFrame) for f in pushed), sum(isinstance(f, LLMTextFrame) for f in pushed))
+        await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)  # carries on
+        hi.say(input_transcription=heard(" the pharmacy", "en"), model_turn=voice(), output_transcription=heard(" फार्मेसी"))
+        await interp.process_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2), None)
+        await interp.end_turn()  # Stop
+        await settle(1.5)
         await interp.stop()
-        return flags
+        return pushed, during
 
-    flags = asyncio.run(run())
-    assert all(flags.values())
+    pushed, during = asyncio.run(run())
+    assert during == (0, 0)  # the pause did not end the sentence, and nothing was played
+    assert [f.text for f in pushed if isinstance(f, LLMTextFrame)] == ["कहाँ है फार्मेसी"]  # ONE translation, after Stop
+    assert sum(isinstance(f, TTSAudioRawFrame) for f in pushed) == 2
+
+
+def test_a_translation_is_not_given_up_as_empty_while_the_model_is_still_working_on_it():
+    world = World()
+
+    async def run():
+        interp, seat, hub, pushed, *_ = build(world)
+        interp.segmenter.quiet = 0.3
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)
+        await interp.process_frame(pcm(100), None)
+        await interp.process_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2), None)
+        hi = world.current("hi")
+        hi.say(input_transcription=heard("Where is the pharmacy", "en"))  # the words are known, the translation is not here yet
+        await settle(1.0)  # much longer than the quiet time
+        early = [f.text for f in pushed if isinstance(f, LLMTextFrame)]
+        hi.say(model_turn=voice(), output_transcription=heard("फार्मेसी कहाँ है"))
+        await settle(1.5)
+        await interp.stop()
+        return early, [f.text for f in pushed if isinstance(f, LLMTextFrame)]
+
+    early, final = asyncio.run(run())
+    assert early == []  # not closed as "nothing came back"
+    assert final == ["फार्मेसी कहाँ है"]  # the late translation still belongs to the words that were heard
 
 
 def test_the_voice_waits_while_the_person_is_still_talking_and_nothing_after_the_first_word_is_lost():
@@ -902,7 +939,7 @@ def test_the_voice_waits_while_the_person_is_still_talking_and_nothing_after_the
     pushed, early, in_pause, sent = asyncio.run(run())
     assert early == 0  # nothing played while the person was talking
     assert in_pause == 0  # nor during the first part of the pause
-    assert sent == 5 * 3200  # all of the sentence reached the model
+    assert sent >= 5 * 3200  # all of the sentence reached the model (and then silence in real time, while the model answers)
     assert sum(isinstance(f, TTSAudioRawFrame) for f in pushed) == 2  # both parts, in order, after the pause
     assert [f.text for f in pushed if isinstance(f, LLMTextFrame)] == ["नमस्ते, फार्मेसी कहाँ है"]
     names = kinds(pushed)

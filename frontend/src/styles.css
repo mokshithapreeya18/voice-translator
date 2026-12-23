@@ -1700,3 +1700,8 @@ html.big-text { font-size: 118%; }
 .dbg-saved-text { margin: 0; padding: 10px 12px; max-height: 50vh; overflow: auto; border-top: 1px solid var(--line); font: .72rem/1.45 ui-monospace, Menlo, Consolas, monospace; color: var(--text); white-space: pre-wrap; word-break: break-word; }
 .dbg-del { min-height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--bad); background: transparent; color: #fecaca; font: inherit; font-weight: 600; cursor: pointer; }
 .dbg-del:hover { background: rgba(248,113,113,.14); }
+.solo-live .talk.armed { animation: recpulse 1.6s ease-in-out infinite; }
+@keyframes recpulse { 0%, 100% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 30%, transparent); } 50% { box-shadow: 0 0 0 9px color-mix(in srgb, var(--c) 12%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .solo-live .talk.armed { animation: none; } }
+.tech > summary { cursor: pointer; }
+.app.is-live .all-settings[open] { z-index: 85; } /* above the cards and the call bar (80), below the alerts (90): the cards were drawn over the settings window */

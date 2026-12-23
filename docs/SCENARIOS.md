@@ -834,3 +834,27 @@ Checked by reading the code and by tests (one device as it is now: tap-to-choose
 - Found and fixed: ARCHITECTURE.md still described the old modes (Whisper on Groq for one device, "the turn passes by itself", and "what
   is said meanwhile is kept" for two devices). It now describes what the code does.
 - Not tested for real: Bluetooth or headphone unplug, a phone call arriving mid-conversation, a locked screen, two real microphones.
+
+## Update CD: one device is manual; speech-to-speech keeps its input flowing
+
+Asked for: one device manual. "Whoever wants to speak taps the mic and speaks, then taps stop; then the other person." Done for both engines:
+- Tap a card: it records ("Speaking... tap when done"). Tap it again: Stop. The cards wait while the translation is made and played, then
+  the other person taps their card. The old "Send now" button is gone (Stop does its job). Two devices are unchanged (automatic).
+- The microphone is open only while recording; a pause never sends half a sentence; a forgotten Stop sends the sentence after 20 s.
+- After Stop the page waits 0.7 s (last words reach the recogniser), then ends the turn and closes the microphone at 1.1 s. Cascading waits up to 3 s for words
+  the recogniser has not delivered yet.
+- Speech-to-speech "stops in the middle": the likely cause found in Google's forum is model-side (last words of a translation cut off, first word
+  garbled at session start, worse when audio is sent in bursts). What we do ourselves: keep the input going in real time as silence until the
+  model has finished (before, the stream stopped 1.5 s after the speaker, or even sooner on Send now), send a shorter burst (0.5 s) at the start,
+  never close a sentence as "nothing came back" while the model is still working, never close it while its voice plays. Unverified until she
+  tests it on the real server; the Developer report's "voice:" lines (pieces, breaks, pace) tell slow model from our bug.
+- Not tested: a real phone, real microphones, the real Gemini service.
+
+## Update CE: simpler screens (asked: "as layman as possible")
+
+- One device: the "How I speak" speed menu is gone (it does nothing in manual mode). Two devices keep it.
+- Start screen: each engine card has one plain sentence ("Hears, writes, translates, then speaks." / "One model listens and speaks directly.");
+  the extra line below, and the repeated "Press Start, then speak.", were removed.
+- Settings during a call: only "Copy the conversation" and a closed "Technical details" (engine, latency inspector, delays). Everything
+  technical is folded away until opened.
+- Found and fixed: the Settings window was drawn UNDER the two cards on a phone, so text overlapped. It is now above them.

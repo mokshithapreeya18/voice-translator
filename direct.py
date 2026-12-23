@@ -55,8 +55,12 @@ from languages import LANGUAGES
 INPUT_RATE = 16000  # what the model wants: 16-bit mono PCM at 16 kHz, sent in chunks of about 100 ms
 OUTPUT_RATE = 24000  # what it returns
 CHUNK_BYTES = INPUT_RATE // 10 * 2
-PREROLL_SECS = 1.0  # kept before the voice detector says "speech": its first word is not lost
+PREROLL_SECS = 0.5  # (a short burst: the model is known to garble the start of a sentence when it gets much audio at once) kept before the voice detector says "speech": its first word is not lost
 HANGOVER_SECS = 1.5  # still sent after speech stops, so the model sees the pause and finishes the sentence
+TAIL_QUIET_SECS = 1.2  # ...and while the model is still answering, the stream goes on (silence, in real time) until it has been quiet this long
+TAIL_MAX_SECS = 12.0  # ...but never longer than this after the speaker stopped
+WAIT_MODEL_SECS = 6.0  # a sentence is not closed as "nothing came back" until this long after the speaker stopped
+MANUAL_FALLBACK_SECS = 20.0  # one device: the person forgot to tap Stop; the sentence is sent after this long
 IDLE_CLOSE_SECS = 90.0  # a connection nobody used for this long is closed (the model would do it at 120 s)
 CONNECT_TIMEOUT = 15.0  # a connection that is still not open after this long is given up (and reported)
 UNANSWERED_SECS = 5.0  # speech that got no answer for this long is forgotten when the delay is measured
@@ -135,6 +139,10 @@ class Segmenter:
     @property
     def busy(self) -> bool:
         return self.last is not None
+
+    @property
+    def has_output(self) -> bool:
+        return bool(self.out)
 
     def add_input(self, target: str, text: str, now: float, lang=None, interim: bool = False):
         if not text:
@@ -468,6 +476,9 @@ class DirectInterpreter(FrameProcessor):
         self.links: dict[str, GeminiLink] = {}
         self._preroll: deque = deque(maxlen=int(PREROLL_SECS / 0.02) + 1)
         self._sending_until = 0.0  # audio goes to the model while the person talks and for a moment after
+        self._last_fed = 0.0  # when sound (or silence) was last given to the model: the stream is kept real-time, never in bursts
+        self._stopped_at = 0.0  # when the person last stopped speaking
+        self._manual_wait = False  # one device: the person is speaking and will tap Stop; nothing is cut at a pause
         self._speaking = False
         self._tts_open = False
         self.hold_secs = HOLD_SECS
@@ -558,6 +569,7 @@ class DirectInterpreter(FrameProcessor):
         self.links.clear()
         self._held = []
         self._v = {}
+        self._manual_wait = False
 
     # -- microphone -> model --------------------------------------------------------------------------------------
     @staticmethod
@@ -591,6 +603,7 @@ class DirectInterpreter(FrameProcessor):
             return
         if self.seat.room is None and self.seat.hears in targets:
             targets = [self.seat.hears]  # one device: the person tapped who is speaking, so only the connection into the OTHER language hears it
+        self._last_fed = self._clock()
         for target in targets:
             await self._link(target).feed(audio)
 
@@ -598,6 +611,7 @@ class DirectInterpreter(FrameProcessor):
         now = self._clock()
         seat = self.seat
         self._speaking, seat.talking = True, True
+        self._manual_wait = bool(seat.manual and seat.room is None)
         self._release_at = float("inf")  # still talking: the translation of what was said so far waits
         if self._began is None or (
             not self.segmenter.busy and not self._tts_open and now - self._began > UNANSWERED_SECS
@@ -619,6 +633,7 @@ class DirectInterpreter(FrameProcessor):
         self._speaking, seat.talking = False, False
         self._release_at = now + self.hold_secs * self.scale  # a short pause is not the end: the translation plays when it is
         self._sending_until = now + HANGOVER_SECS
+        self._stopped_at = now
         self._m["stopped"] = now
         floor = self.hub.floor(seat)
         if floor is not None:
@@ -630,17 +645,19 @@ class DirectInterpreter(FrameProcessor):
         now = self._clock()
         if self._speaking:
             self._speech_stopped()  # the voice detector had not noticed yet
+        self._manual_wait = False
+        self._stopped_at = now
         self._release_at = now  # the person said they are done: the voice does not wait any more
-        self._sending_until = min(self._sending_until, now + 0.3)  # only a moment of tail, so the last syllable is not cut
-        for link in list(self.links.values()):
-            if link.state == "open":
-                await link.end_audio()
-        self.segmenter.finish_now()
+        # The stream is NOT cut here: the model is a few seconds behind the speaker, and when its input stops it has been seen to
+        # stop speaking in the middle of the translation. Real-time silence keeps going (see `_tick`) until the model has finished.
+        self._sending_until = max(self._sending_until, now + HANGOVER_SECS)
 
     # -- model -> bubbles and voice ---------------------------------------------------------------------------------
     async def _on_event(self, target: str, kind: str, **data):
         now = self._clock()
         seg = self.segmenter
+        if kind in ("audio", "output") and not self._speaking and self._stopped_at:
+            self._sending_until = max(self._sending_until, min(now + TAIL_QUIET_SECS, self._stopped_at + TAIL_MAX_SECS))  # the model is still answering
         if kind == "input":
             self._m.setdefault("first_input", now)
             seg.add_input(target, data["text"], now, data.get("lang"), data.get("interim", False))
@@ -685,6 +702,8 @@ class DirectInterpreter(FrameProcessor):
         the microphone closes the moment it plays and the rest of the sentence is lost ("Hi," was translated and nothing
         after it). The voice therefore waits until the person has paused; the model keeps translating meanwhile, so most of
         it is ready when the pause comes and little time is added."""
+        if self._manual_wait:
+            return True  # the person has not tapped Stop yet
         if now < self._release_at:
             if self.seat.room is not None and self._held and now - self._held_since >= HOLD_MAX_ROOM_SECS:
                 return False  # the other person's speaker: a long speech is played in parts instead of all at the end
@@ -771,9 +790,22 @@ class DirectInterpreter(FrameProcessor):
                 # detector never says "stopped". Without this the held translation would wait for ever.
                 self._speech_stopped()
                 await self.push_frame(UserStoppedSpeakingFrame())
+            if self._manual_wait and not self._speaking and now - self._stopped_at > MANUAL_FALLBACK_SECS:
+                await self.end_turn()  # they forgot to tap Stop
+            if not self._speaking and now < self._sending_until and self._stopped_at and now - self._stopped_at < TAIL_MAX_SECS:
+                gap = now - self._last_fed
+                if gap >= 0.12 and any(link.state in ("open", "connecting") for link in self.links.values()):
+                    await self._send_all(bytes(int(min(gap, 0.3) * INPUT_RATE) * 2))  # silence, in real time: the model's clock keeps running
             if self._held and not self._holding(now):
                 await self._release(now)
-            bubble = self.segmenter.due(now, self._speaking or bool(self._held))
+            seg = self.segmenter
+            waiting = (
+                self._manual_wait
+                or bool(self._held)
+                or now < self._v.get("play_end", 0.0)  # the bubble does not close while its voice is still playing
+                or (seg.busy and not seg.has_output and not seg.turn_done and self._stopped_at > 0 and now - self._stopped_at < WAIT_MODEL_SECS)
+            )
+            bubble = seg.due(now, self._speaking or waiting)
             if bubble is not None:
                 await self._emit(bubble, now)
             for target, link in list(self.links.items()):

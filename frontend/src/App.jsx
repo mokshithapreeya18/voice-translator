@@ -264,6 +264,11 @@ export default function App() {
   const phaseRef = useRef("listening");
   phaseRef.current = phase;
   const [micOn, setMicOn] = useState(true);
+  // One device is manual: tap a card to start speaking, tap it again to stop, then the other person taps theirs.
+  const [rec, setRec] = useState(null); // which card is recording now (0 or 1), or null
+  const [finishing, setFinishing] = useState(false); // after Stop: the translation is being made and played
+  const recTimers = useRef([]);
+  const sawBusy = useRef(false);
   const [quality, setQuality] = useState("good"); // my connection to the server: good | fair | weak | offline (two devices only)
   const [weakWarn, setWeakWarn] = useState(false);
   const [signalTip, setSignalTip] = useState(false);
@@ -491,7 +496,7 @@ export default function App() {
   const live = conn === "connected";
   useEffect(() => { if (live && new URLSearchParams(window.location.search).get("debug") === "1") setDebugOpen(true); }, [live]);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 23 Dec 2026, update CC (alerts and interruptions checked)";
+  const PAGE_STAMP = "Page version: 23 Dec 2026, update CE (simpler screens, one device is manual)";
   useEffect(() => {
     if (!log.length || !pipeline) return undefined;
     const write = () => {
@@ -583,7 +588,7 @@ export default function App() {
       return { source: l.source, patience: l.patience, headphones: false, same_room: l.sameRoom, name: myNameRef.current.trim(), client_id: TAB_ID, since: lastN.current, ...(freshRef.current ? { fresh: true } : {}), ...(withRoom ? { room: roomRef.current, create: createRef.current, ...(engineFailed.current ? { engine_failed: true } : {}) } : {}) };
     }
     const [from, to] = speakingPair(l);
-    return { source: from, target: to, patience: l.patience, auto: false, headphones: false };
+    return { source: from, target: to, patience: 3, auto: false, headphones: false }; // 3 = manual: the person ends each turn by tapping the card again
   };
 
   // Plays the translated voice. Browsers may refuse to start sound on their own; then the person gets a button,
@@ -860,6 +865,7 @@ export default function App() {
         },
       });
       setMicOn(true);
+      if (modeRef.current !== "room") setRec(langsRef.current.side ?? 0); // the card that was tapped to start is recording
       callStart.current = Date.now();
     } catch (e) {
       console.error("Connect failed:", e);
@@ -901,21 +907,48 @@ export default function App() {
 
   // One device: the person taps the card of whoever speaks. That card stays selected (the turn is never passed by itself, the app
   // does not guess who speaks) until the other card is tapped. Tapping the selected card pauses or resumes the microphone.
+  const clearRecTimers = () => { recTimers.current.forEach(clearTimeout); recTimers.current = []; };
+  const stopRecording = () => {
+    // The microphone stays open for a moment more, so the last words reach the recogniser; then the turn is ended and the microphone closed.
+    setRec(null);
+    setFinishing(true);
+    sawBusy.current = false;
+    clearRecTimers();
+    recTimers.current.push(setTimeout(() => { try { clientRef.current?.sendClientMessage("end-turn", {}); } catch { /* not connected */ } }, 700));
+    recTimers.current.push(setTimeout(() => { try { clientRef.current?.enableMic(false); } catch { /* not connected */ } setMicOn(false); }, 1100));
+  };
   const chooseSide = (i) => {
     if (!live) {
-      // Before the call: tapping a microphone starts it, with that side as the first speaker.
+      // Before the call: tapping a card starts the call, and that card is the first one speaking.
       if (busy) return;
       langsRef.current = { ...langsRef.current, side: i };
       setSide(i);
       connect();
       return;
     }
-    if (i === side) { toggleMic(); return; }
-    if (!micOn) { try { clientRef.current?.enableMic(true); } catch { /* not connected */ } setMicOn(true); }
-    langsRef.current = { ...langsRef.current, side: i };
-    setSide(i);
-    send();
+    if (finishing) return; // the translation is being made or played: wait
+    if (rec !== null) { stopRecording(); return; } // tapping a card while recording stops it (the same card or the other one)
+    clearRecTimers();
+    if (i !== side) { langsRef.current = { ...langsRef.current, side: i }; setSide(i); send(); }
+    try { clientRef.current?.enableMic(true); } catch { /* not connected */ }
+    setMicOn(true);
+    setRec(i);
   };
+  // After Stop, the cards wait until the translation has been played. If nothing came back, they are free again quickly.
+  useEffect(() => {
+    if (!finishing) return undefined;
+    if (phase !== "listening") sawBusy.current = true;
+    else if (sawBusy.current) { setFinishing(false); return undefined; }
+    const quick = setTimeout(() => { if (!sawBusy.current) setFinishing(false); }, 7000);
+    const hard = setTimeout(() => setFinishing(false), 45000);
+    return () => { clearTimeout(quick); clearTimeout(hard); };
+  }, [finishing, phase]);
+  // One device: the microphone is open only while a card is recording (also after a reconnect).
+  useEffect(() => {
+    if (!live || inRoom || rec !== null || finishing) return;
+    if (micOn) { try { clientRef.current?.enableMic(false); } catch { /* not connected */ } setMicOn(false); }
+  }, [live, inRoom, rec, finishing, micOn]);
+  useEffect(() => { if (!live) { setRec(null); setFinishing(false); clearRecTimers(); } }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const chatText = () =>
     log.map((x) => {
@@ -926,8 +959,6 @@ export default function App() {
   const micOnRef = useRef(true);
   micOnRef.current = micOn;
 
-  // "Send now": the person has finished, translate right away (the server ends the turn; it works for both engines).
-  const sendNow = () => { try { clientRef.current?.sendClientMessage("end-turn", {}); } catch { /* not connected */ } };
   const toggleMic = () => {
     const next = !micOn;
     clientRef.current?.enableMic(next);
@@ -940,7 +971,7 @@ export default function App() {
   const ptt = useRef({ on: false, timer: null, muteTimer: null, swallow: false });
   const pttStart = (delay) => {
     const r = ptt.current;
-    if (!live) return;
+    if (!live || modeRef.current !== "room") return; // one device is manual: cards start and stop it
     if (r.muteTimer) { clearTimeout(r.muteTimer); r.muteTimer = null; r.on = true; setHolding(true); return; } // pressed again at once
     if (micOnRef.current || r.on || r.timer) return;
     r.timer = setTimeout(() => {
@@ -1054,7 +1085,7 @@ export default function App() {
     let callTrack = null;
     try { callTrack = clientRef.current?.tracks?.()?.local?.audio || null; } catch { callTrack = null; }
     const copyOk = ios && !!callTrack && callTrack.readyState === "live" && typeof callTrack.clone === "function"; // iPhone: a 2nd microphone stream can cut the call, so listen through a copy
-    if (!live || micOn || holding || (ios && !copyOk) || (floor !== "free" && floor !== "you") || Date.now() < mutedHintAt.current) return undefined;
+    if (!live || modeRef.current !== "room" || micOn || holding || (ios && !copyOk) || (floor !== "free" && floor !== "you") || Date.now() < mutedHintAt.current) return undefined;
     let stopped = false, stream = null, ctx = null, timer = null;
     (async () => {
       try {
@@ -1342,8 +1373,8 @@ export default function App() {
     </label>
   );
   const techGroup = (live || med != null) && (
-    <div className="tech">
-      <strong className="group-label">{t("techDetails")}</strong>
+    <details className="tech">
+      <summary className="group-label">{t("techDetails")}</summary>
           {live && (
             <p className="engine-live" data-engine={directOn ? "direct" : "standard"}>
               <strong>{t("engineRunning")}: {directOn ? t("engineDirect") : t("engineStandard")}</strong>
@@ -1381,8 +1412,8 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 23 Dec 2026, update CC (alerts and interruptions checked)</p>
-    </div>
+          <p className="build-stamp">Page version: 23 Dec 2026, update CE (simpler screens, one device is manual)</p>
+    </details>
   );
   const settingsBlock = live ? (
     <details className="more all-settings" id="settings-panel">
@@ -1392,7 +1423,6 @@ export default function App() {
           {copied === "chat" ? t("copied") : t("copyChat")}
         </button>
       )}
-      {!inRoom && patienceGroup}
       {!inRoom && sameRoomOption}
       {techGroup}
       {live && <button type="button" className="sheet-close" onClick={() => { const el = document.getElementById("settings-panel"); if (el) el.open = false; }}>{t("closeSheet")}</button>}
@@ -1490,7 +1520,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={patience}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 23 Dec 2026, update CC (alerts and interruptions checked)"
+          stamp="Page version: 23 Dec 2026, update CE (simpler screens, one device is manual)"
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
           saved={savedReports}
@@ -1636,16 +1666,15 @@ export default function App() {
             disabled={live || busy || engineLocked}
           >
             <strong>{t(value === "direct" ? "engineDirect" : "engineStandard")}</strong>
-            <span>{t(value === "direct" ? "pipeDirect" : "pipeStandard")}</span>
+            <span>{t(value === "direct" ? "engineLineDirect" : "engineLineStandard")}</span>
           </button>
         ))}
       </div>
-      <div className="opts">{patienceGroup}</div>
+      {inRoom && <div className="opts">{patienceGroup}</div>}
       {engineLocked && (
         <p className="engine-lock" role="status">{t("engineLocked", { engine: engine === "direct" ? t("engineDirect") : t("engineStandard") })}</p>
       )}
       {!live && inRoom && !engineLocked && <p className="engine-lock" role="status">{t("engineCreator")}</p>}
-      {!live && <p className="engine-line">{t(engine === "direct" ? "engineLineDirect" : "engineLineStandard")}</p>}
       </>
       )}
       {live && micOn && !hintSeen && (
@@ -1766,9 +1795,11 @@ export default function App() {
         <div className="transcript" ref={listRef} role="log" aria-live="polite" aria-label="Transcript">
           {log.length === 0 && !interim ? (
             <div className="empty">
-              <p>
-                <strong>{inRoom ? t("emptyRoom") : t("emptySolo")}</strong>
-              </p>
+              {inRoom && (
+                <p>
+                  <strong>{t("emptyRoom")}</strong>
+                </p>
+              )}
               <details className="how">
               <summary>{t("howItWorks")}</summary>
               <ol>
@@ -1837,7 +1868,7 @@ export default function App() {
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      {!live && <p className="build-stamp">Page version: 23 Dec 2026, update CC (alerts and interruptions checked)</p>}
+      {!live && <p className="build-stamp">Page version: 23 Dec 2026, update CE (simpler screens, one device is manual)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (
@@ -1882,21 +1913,19 @@ export default function App() {
             {!inRoom && (
               <div className="dock" role="group" aria-label={t("callControls")}>
                 {[source, target].map((lang, i) => {
-                  const mine = side === i;
-                  // The card that was tapped is the language being spoken. The other card, once a translation has been played and
-                  // nothing is being said, gently invites the reply (an invitation: the app never switches by itself).
-                  const nudge = !mine && micOn && log.length > 0 && phase === "listening" && !interim;
-                  const label = mine ? (micOn ? turnLabel : t("pausedTap")) : t("tapToSpeak");
+                  const recording = rec === i;
+                  // One device is manual: tap a card, speak, tap it again to stop. The other card invites the reply once a translation is done.
+                  const nudge = !recording && rec === null && !finishing && i !== side && log.length > 0 && phase === "listening";
+                  const label = recording ? t("recTap") : finishing ? (phase === "speaking" ? t("playingNow") : t("translatingNow")) : t("tapToSpeak");
                   return (
                     <div className="talk-col" key={i} data-lang={lang} style={colorOf(lang)}>
                       <button
                         type="button"
-                        className={`talk ${mine && !micOn ? "paused" : ""} ${nudge ? "nudge" : ""}`}
+                        className={`talk ${recording ? "armed" : ""} ${nudge ? "nudge" : ""} ${finishing ? "paused" : ""}`}
                         style={colorOf(lang)}
-                        aria-pressed={mine}
+                        aria-pressed={recording}
                         aria-label={`${nativeOf(lang)}: ${label}`}
-                        title={mine ? t("tipPause") : undefined}
-                        disabled={busy}
+                        disabled={busy || finishing}
                         onClick={() => chooseSide(i)}
                       >
                         {MIC}
@@ -1907,9 +1936,6 @@ export default function App() {
                   );
                 })}
               </div>
-            )}
-            {micOn && !holding && !!interim && (
-              <button type="button" className="send-now" onClick={sendNow} title={t("sendNowTip")}>{t("sendNow")}</button>
             )}
             <nav className="callbar" aria-label={t("callControls")}>
               {inRoom && (

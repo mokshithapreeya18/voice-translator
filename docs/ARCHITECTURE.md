@@ -167,12 +167,14 @@ and so the echo is transcribed in the same language as the translation that was 
 - **Reconnect.** The page retries up to 3 times (after 2, 4 and 6 seconds) when a call drops. It does not retry after the server ended the call because nobody spoke (the page is told with a `call_end` message), so a forgotten tab cannot keep using the free allowances. A guest whose host has gone gets "conversation ended" instead of a retry loop.
 - **Per-address limit.** `SessionGate` counts new calls per address (the one the host's proxy added) and answers 429 `too_many_sessions` above `MAX_STARTS_PER_HOUR` (20).
 
-## One device: tap the card of the person who speaks ("solo" mode, rewritten in update BX)
+## One device: manual, tap your card to speak and tap it again when done ("solo" mode, update CD)
 
 Real interpreters do not guess: Google Translate's conversation mode and Pocketalk have one button per language. The page shows two
-cards, one per language. **Tapping a card says who speaks now, and it stays** until the other card is tapped; there is no language
-detection and no automatic turn passing (they mixed up Hindi and Telugu and sometimes reversed the direction). The microphone is open
-(hands free) once the call has started; tapping the selected card pauses or resumes it. A **Send now** button ends a sentence at once.
+cards, one per language. **Tap a card, speak, tap the same card when done.** The translation plays; then the other person taps their
+card. There is no language detection, no automatic turn passing and no end-of-sentence guessing: a pause in the middle of a sentence
+never sends half of it (the server runs the seat in `manual` mode, `patience: 3`). The microphone is open only while a card is
+recording. After Stop the microphone stays open for about 0.7 s so the last words reach the recogniser, then the page sends `end-turn`
+and closes it. (Two devices stay automatic, with the floor rules below.)
 
 - **Direction.** Tapping a card sends `set-languages` with that language as `source`. It applies from the next sentence.
 - **Recogniser (Cascading).** One device uses Sarvam Saaras for all three languages when `SARVAM_API_KEY` is set (`PAIR_PROVIDER`;
@@ -180,8 +182,11 @@ detection and no automatic turn passing (they mixed up Hindi and Telugu and some
   and no reconnect. (Two devices use Deepgram for English and Hindi and Sarvam for Telugu, see below.)
 - **Speech-to-speech.** Audio goes only to the connection translating into the other language, and that connection is told the
   spoken language as a transcription hint (if the service refuses the hint, it is retried without and remembered).
-  The translated voice is held back while the person is still talking (about 1 s after they stop, or at once on **Send now**).
-  Playback starts once about 0.6 s of it has arrived, so a slow trickle does not play as short pieces.
+  The translated voice is held back until the person taps Stop. Playback starts once about 0.6 s of it has arrived, so a slow
+  trickle does not play as short pieces. After Stop the stream to the model goes on as real-time silence until the model has been quiet
+  for 1.2 s (at most 12 s): the model is a few seconds behind the speaker and has been reported to stop speaking in the middle of the
+  translation when its input stops (Google forum reports on the same model family; a model-side truncation of the last words is also
+  reported there and cannot be fixed from here). The 0.5 s of sound before the voice detector fires is sent as a short burst only.
 - **A translation is never cut off, and the app never translates its own voice.** While the voice plays on this speaker (and for
   a short tail) the microphone is closed (`HalfDuplex`, `playing_until`, unless headphones are on). What is said meanwhile is not
   kept: the person is told once and says it again. Before the voice starts the microphone stays open.

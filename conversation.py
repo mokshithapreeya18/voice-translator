@@ -59,6 +59,7 @@ FLOOR_AFTER_STOP = 3.0  # after the person stops: time for late words to arrive 
 SPEECH_LINGER = 0.7  # the page still says "speaking" this long after the last speech sound (short gaps between words)
 FLOOR_WAIT_VOICE = 6.0  # the sentence went to translation: how long to wait for its voice before giving up
 KEEPALIVE_SECS = 0.3  # a closed microphone still sends one silent frame this often, so speech recognition stays connected
+END_TURN_WAIT_SECS = 3.0  # Stop was tapped but the recogniser has not delivered the words yet: wait this long for them
 MANUAL_FALLBACK_SECS = 20.0  # "I will tap Done" mode: if they forget to tap, it is sent after this long
 CONTINUE_SECS = 12.0  # a piece that follows an unfinished one within this long is translated as its continuation
 CUT_GAP_SECS = 2.5  # no microphone audio for this long when a sentence is about to be sent: it was cut, not finished
@@ -777,6 +778,7 @@ class Dispatcher(FrameProcessor):
         self.extra = extra  # added to the wait after a pause when the speaker is not speaking English
         self.max_hold = max_hold  # longest to wait for words while the voice detector still says "speaking"
         self._timer = None
+        self._voiced = False  # the person has spoken since the last sentence was sent
         self.scale = 1.0  # the person's own setting: how long to wait after a pause (short 0.7, normal 1, long 1.8)
         self.learned = 0.0  # extra wait learned in this call from a speaker who kept carrying on after a pause
         self._flushed_at = -100.0
@@ -900,11 +902,17 @@ class Dispatcher(FrameProcessor):
         await self.flush()
 
     async def end_turn(self):
-        """The person tapped Done: send what they said now, without waiting for any pause."""
+        """The person tapped Stop (or Done): send what they said now, without waiting for any pause. The recogniser can be a
+        moment behind the voice, so if they did speak but the words have not all arrived yet, wait a little for them."""
         if self._timer:
             self._timer.cancel()
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + END_TURN_WAIT_SECS
+        while self._voiced and not self.seat.spoken and loop.time() < deadline:
+            await asyncio.sleep(0.1)
         if self.seat.spoken:
             await self.flush()
+        self._voiced = False
 
     async def _cut(self, text: str):
         """The end of what this person was saying never arrived (their microphone audio stopped): do not translate half of it."""
@@ -965,6 +973,7 @@ class Dispatcher(FrameProcessor):
         floor = self._floor()
         if isinstance(frame, UserStartedSpeakingFrame):
             self._speaking = True
+            self._voiced = True
             since = asyncio.get_running_loop().time() - self._flushed_at
             if self._flushed_unfinished and since < 4.0:
                 # They carried on right after a translation of a sentence that was not finished: this speaker pauses
