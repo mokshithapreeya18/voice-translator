@@ -746,7 +746,7 @@ class Dispatcher(FrameProcessor):
     # Even a sentence that ends in a full stop may be only the first part of a longer thought: the recogniser puts a
     # full stop at every pause. So a finished-looking sentence also waits a little (scaled by the person's setting)
     # before it is sent, otherwise a speaker who pauses 1.5 s between two halves gets two translations.
-    FINISHED_WAIT = 0.9
+    FINISHED_WAIT = float(os.getenv("FINISHED_WAIT", "0.6"))
 
     def __init__(
         self,
@@ -811,7 +811,7 @@ class Dispatcher(FrameProcessor):
             self.after_stop
             + self.FINISHED_WAIT * self.scale
             + self.learned * 0.5
-            + (self.extra if self.seat.lang != "en" else 0.0)
+            + (self.extra * self.scale if self.seat.lang != "en" else 0.0)  # the speed setting shortens or lengthens this too
         )
 
     def _finished_text(self, text: str) -> bool:

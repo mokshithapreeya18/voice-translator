@@ -93,9 +93,10 @@ GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 GROQ_BACKUP_MODEL = os.getenv("GROQ_BACKUP_MODEL", "openai/gpt-oss-20b")
 BACKUP_HOURS = 6.0  # how long new calls keep using the backup model after the main one ran out
 LLM_SWITCH = {"at": None}
-INDIC_EXTRA_WAIT = float(os.getenv("INDIC_EXTRA_WAIT", "0.65"))  # extra wait after a pause for Hindi and Telugu speakers
+INDIC_EXTRA_WAIT = float(os.getenv("INDIC_EXTRA_WAIT", "0.45"))  # extra wait after a pause for Hindi and Telugu speakers
 INCOMPLETE_WAIT = float(os.getenv("INCOMPLETE_WAIT", "2.0"))  # extra wait when the words stop in the middle of a sentence
-PAUSE_SECS = float(os.getenv("PAUSE_SECS", "0.7"))  # silence that ends a turn; longer = patient with pauses
+AFTER_STOP_SECS = float(os.getenv("AFTER_STOP_SECS", "0.2"))  # first short wait after the voice stops
+PAUSE_SECS = float(os.getenv("PAUSE_SECS", "0.5"))  # silence that ends a turn; longer = patient with pauses
 # Direct voice (optional second engine): the speech goes to Google's live translation model and the translated voice
 # comes back, with no separate recogniser, translator and voice. Needs GEMINI_API_KEY; without it the page falls back to
 # the standard engine. See direct.py.
@@ -525,7 +526,7 @@ def pipeline_info(seat, provider: str, direct: bool, tts, model: str) -> dict:
         "engine": "direct" if direct else "standard",
         "provider": "gemini" if direct else provider,
         "components": comps,
-        "waits": {"pause": PAUSE_SECS, "after_stop": 0.25, "finished": Dispatcher.FINISHED_WAIT, "extra_other_languages": INDIC_EXTRA_WAIT, "incomplete": INCOMPLETE_WAIT},
+        "waits": {"pause": PAUSE_SECS, "after_stop": AFTER_STOP_SECS, "finished": Dispatcher.FINISHED_WAIT, "extra_other_languages": INDIC_EXTRA_WAIT, "incomplete": INCOMPLETE_WAIT},
     }
 
 
@@ -652,7 +653,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         await HUB.publish(seat, {"type": "latency", "secs": round(secs, 2), "basis": basis, **({"parts": parts} if parts else {}), **extra})
 
     half = HalfDuplex(seat, hub=HUB)
-    dispatcher = Dispatcher(seat, hub=HUB, fallback=PAUSE_SECS + 0.4, patience=INCOMPLETE_WAIT, extra=INDIC_EXTRA_WAIT)
+    dispatcher = Dispatcher(seat, hub=HUB, after_stop=AFTER_STOP_SECS, fallback=PAUSE_SECS + 0.4, patience=INCOMPLETE_WAIT, extra=INDIC_EXTRA_WAIT)
     began = time.monotonic()
 
     async def on_failed(reason):

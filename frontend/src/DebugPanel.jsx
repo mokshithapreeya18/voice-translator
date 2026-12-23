@@ -248,7 +248,7 @@ export default function DebugPanel({ onClose, log, pipeline, svc, ping, quality,
   const names = st.vendors || {};
   const waits = pipeline?.waits;
   const otherLang = langs?.from && langs.from !== "en";
-  const floor = waits ? waits.pause + waits.after_stop + waits.finished * (SPEED_SCALE[speed] ?? 1) + (otherLang ? waits.extra_other_languages : 0) : null;
+  const floor = waits ? waits.pause + waits.after_stop + waits.finished * (SPEED_SCALE[speed] ?? 1) + (otherLang ? waits.extra_other_languages * (SPEED_SCALE[speed] ?? 1) : 0) : null;
   const hints = debugHints(st, pipeline, speed);
   const report = debugReport({ stats: st, metrics, pipeline, ping, quality, mode, speed, langs, stamp });
 
@@ -310,7 +310,7 @@ export default function DebugPanel({ onClose, log, pipeline, svc, ping, quality,
                 <p className="dbg-empty">{st.std.length && !direct ? "This sentence has a total but no breakdown (the clock could not be matched)." : "Say a sentence and wait for its translation. Its waterfall appears here."}</p>
               )}
               {!direct && floor != null && (
-                <p className="dbg-note">Our own waiting (turn timer + dispatcher) is set in code to about <b>{fmtT(floor)}</b> at speed "{SPEED_NAME[speed] ?? speed}" ({waits.pause} s silence + {waits.after_stop} s + {(waits.finished * (SPEED_SCALE[speed] ?? 1)).toFixed(2)} s{otherLang ? ` + ${waits.extra_other_languages} s for this language` : ""}). This is calculated from the settings, not measured.</p>
+                <p className="dbg-note">Our own waiting (turn timer + dispatcher) is set in code to about <b>{fmtT(floor)}</b> at speed "{SPEED_NAME[speed] ?? speed}" ({waits.pause} s silence + {waits.after_stop} s + {(waits.finished * (SPEED_SCALE[speed] ?? 1)).toFixed(2)} s{otherLang ? ` + ${(waits.extra_other_languages * (SPEED_SCALE[speed] ?? 1)).toFixed(2)} s for this language` : ""}). This is calculated from the settings, not measured.</p>
               )}
               {direct && <p className="dbg-note">Gemini translates while you are still talking, so its times run from the start of your speech. Judge it by "after you stopped". It is one model, so there is no split inside it.</p>}
             </>
