@@ -614,6 +614,9 @@ class DirectInterpreter(FrameProcessor):
             # One device is manual: the person's taps decide when speech ends. The voice detector may still say it started.
             if isinstance(frame, VADUserStartedSpeakingFrame):
                 await self._manual_start()
+                await self._tell_page_voice("started")
+            elif isinstance(frame, VADUserStoppedSpeakingFrame):
+                await self._tell_page_voice("stopped")  # the page uses it to remind a person who forgot to tap Stop
             return
         # The page's "listening / processing" indicator follows these two.
         if isinstance(frame, VADUserStartedSpeakingFrame):
@@ -654,6 +657,15 @@ class DirectInterpreter(FrameProcessor):
         samples = array("h")
         samples.frombytes(audio[: len(audio) // 2 * 2])
         return not samples or max(max(samples), -min(samples)) < QUIET_PEAK
+
+    async def _tell_page_voice(self, state: str):
+        notify = getattr(self.seat, "notify", None)
+        if notify is None:
+            return
+        try:
+            await notify({"type": "voice", "state": state})
+        except Exception as e:  # a reminder must never cost the person their translation
+            logger.warning(f"DIRECT: could not tell the page the voice {state}: {type(e).__name__}: {e}")
 
     async def _manual_start(self):
         """One device: the first sound after the microphone was shut is the start of the person's speech."""

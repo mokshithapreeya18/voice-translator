@@ -886,14 +886,22 @@ class Dispatcher(FrameProcessor):
         else:
             self._arm(self.fallback)  # restart the "no more words" wait for every new piece
 
+    SLOW_FROM_SCALE = 1.5  # the "Slow" setting is 1.8
+    SLOW_MIN_FINISHED = 1.7  # in "Slow" a finished-looking sentence waits at least this long after the voice stopped, in every language
+
     def finished_wait(self) -> float:
         """How long to wait after the voice stopped and the words look like a finished sentence."""
-        return (
+        wait = (
             self.after_stop
             + self.FINISHED_WAIT * self.scale
             + self.learned * 0.5
             + (self.extra * self.scale if self.seat.lang != "en" else 0.0)  # the speed setting shortens or lengthens this too
         )
+        if self.scale >= self.SLOW_FROM_SCALE:
+            # Found by simulation (update DA): English in "Slow" waited only 1.28 s while Hindi and Telugu waited 2.09 s, so a slow English
+            # speaker who paused 1.7 s in the middle of a sentence was cut in two. "Slow" now means the same patience in every language.
+            wait = max(wait, self.SLOW_MIN_FINISHED)
+        return wait
 
     def _recogniser_punctuates(self) -> bool:
         """Does the recogniser put full stops at all for this speaker? Some (Hindi and Telugu especially) often write a
@@ -952,7 +960,8 @@ class Dispatcher(FrameProcessor):
             self._keep_floor(delay + 1.0)
             await asyncio.sleep(delay)
             if self.seat.manual:
-                pass  # the person decides when they are done (a tap); this is only the safety net
+                # the person decides when they are done (a tap); this is only the safety net
+                self.seat.marks["why"] = f"one device: no Stop tap came for {delay:.0f} s after the voice stopped, so the safety wait sent what was said"
             elif not self._finished() or self._ends_on_connector():
                 wait = self.mid_sentence_wait()
                 why = "ends on a word a sentence cannot end on" if self._ends_on_connector() else "no full stop at the end"
@@ -1153,6 +1162,7 @@ class HalfDuplex(FrameProcessor):
         self._saved = deque()  # what was said while closed; played into the pipeline once the floor is free
         self._saved_secs = 0.0
         self._saving = False
+        self._own_kept = False  # what is kept is this person's own next part, said while their previous part was being translated
         self._told = False
         self._credit = 0.0  # fractions of a frame owed to the replay speed
         self._kept_total = 0.0  # seconds kept during this stretch of closed microphone (for the log)
@@ -1178,7 +1188,7 @@ class HalfDuplex(FrameProcessor):
         if self.seat.notify:
             await self.seat.notify(message)
 
-    async def _save(self, frame, now: float):
+    async def _save(self, frame, now: float, own: bool = False):
         """Keeps what the person says while it is not their turn, to translate it afterwards. The browser's own echo
         cancellation keeps the translated voice out of the microphone. Two devices in one room cannot do this (each
         microphone also hears the other person talking), so there nothing is kept."""
@@ -1198,7 +1208,7 @@ class HalfDuplex(FrameProcessor):
         if seat.same_room:
             self._recent.clear()
             return
-        if not KEEP_SPEECH:
+        if not KEEP_SPEECH and not own:
             # Nothing is stored. The person is told once per stretch that they were not heard, so they can say it again.
             if speech and not self._told:
                 self._told = True
@@ -1241,7 +1251,7 @@ class HalfDuplex(FrameProcessor):
                 await self.push_frame(old)
         self._credit -= int(self._credit)
         if not self._saved:
-            self._saved_secs, self._saving = 0.0, False
+            self._saved_secs, self._saving, self._own_kept = 0.0, False, False
             if self._kept_total > 0.3:
                 logger.info(
                     f"KEPT: {self._kept_total:.1f}s of speech said while the microphone was paused, all played back"
@@ -1293,8 +1303,20 @@ class HalfDuplex(FrameProcessor):
             if not KEEP_SPEECH:
                 self._told = False  # a new stretch of closed microphone may tell the person again
             return frame
+        if closed == "floor" and self._own_kept:
+            # The other person took the floor while this person's own next part was being kept: it would arrive after the conversation moved on.
+            self._saved.clear()
+            self._saved_secs, self._saving, self._own_kept = 0.0, False, False
+            await self._tell({"type": "saved", "state": "done"})
+            await self._tell({"type": "missed"})
+            self._told = True
         if closed in ("floor", "sealed"):
-            await self._save(frame, now)
+            # Sealed = this person's own earlier part is being translated and played, and they are carrying on with the same speech (a long speech with a pause):
+            # that is kept and translated right after, never thrown away. (Two devices in one room cannot do this: each microphone hears the other.)
+            own = closed == "sealed" and not seat.same_room
+            if own:
+                self._own_kept = True
+            await self._save(frame, now, own=own)
         if closed == "alone" and (self._saved or seat.spoken or seat.said or seat.stage):
             self._saved.clear()
             self._saved_secs = 0.0

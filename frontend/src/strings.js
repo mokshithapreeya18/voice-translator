@@ -109,6 +109,7 @@ const en = {
   waitThem: "Not heard. {name} is speaking. Wait, then say it again.", waitYou: "Not heard. Your last sentence is still being translated. Wait, then say it again.",
   tapToSpeak: "Tap to speak",
   recTap: "Speaking… tap when done",
+  recDone: "Finished? Tap here to translate",
   listeningNow: "Listening…",
   theySpeak: "They speak",
   copyChat: "Copy the conversation",
@@ -234,6 +235,7 @@ const en = {
   techDetails: "Technical details",
   showDelays: "Show the delay on each sentence",
   pendingFailed: "No translation came through. Please say it again.",
+  waitTap: "Heard so far. Tap the mic when you are done and it will be translated.",
 };
 const hi = {
   engineLabel: "इंजन",
@@ -343,6 +345,7 @@ const hi = {
   waitThem: "सुना नहीं गया। {name} बोल रहे हैं। रुकिए, फिर दोबारा बोलिए।", waitYou: "सुना नहीं गया। आपका पिछला वाक्य अभी अनुवाद हो रहा है। रुकिए, फिर दोबारा बोलिए।",
   tapToSpeak: "बोलने के लिए दबाइए",
   recTap: "बोल रहे हैं… पूरा होने पर दबाइए",
+  recDone: "बोल चुके? अनुवाद के लिए यहाँ दबाइए",
   listeningNow: "सुन रहा है…",
   theySpeak: "वे बोलते हैं",
   copyChat: "बातचीत कॉपी करें",
@@ -468,6 +471,7 @@ const hi = {
   techDetails: "तकनीकी जानकारी",
   showDelays: "हर वाक्य पर देरी दिखाइए",
   pendingFailed: "अनुवाद नहीं आया। कृपया दोबारा बोलिए।",
+  waitTap: "अब तक सुना। पूरा होने पर माइक दबाइए, फिर अनुवाद होगा।",
 };
 const te = {
   engineLabel: "ఇంజిన్",
@@ -577,6 +581,7 @@ const te = {
   waitThem: "వినబడలేదు. {name} మాట్లాడుతున్నారు. ఆగి, మళ్ళీ చెప్పండి.", waitYou: "వినబడలేదు. మీ ముందు వాక్యం ఇంకా అనువదించబడుతోంది. ఆగి, మళ్ళీ చెప్పండి.",
   tapToSpeak: "మాట్లాడటానికి నొక్కండి",
   recTap: "మాట్లాడుతున్నారు… పూర్తయ్యాక నొక్కండి",
+  recDone: "అయిపోయిందా? అనువదించడానికి ఇక్కడ నొక్కండి",
   listeningNow: "వింటోంది…",
   theySpeak: "వారు మాట్లాడతారు",
   copyChat: "సంభాషణను కాపీ చేయండి",
@@ -702,6 +707,7 @@ const te = {
   techDetails: "సాంకేతిక వివరాలు",
   showDelays: "ప్రతి వాక్యంపై ఆలస్యం చూపండి",
   pendingFailed: "అనువాదం రాలేదు. దయచేసి మళ్లీ చెప్పండి.",
+  waitTap: "ఇప్పటివరకు విన్నాను. పూర్తయ్యాక మైక్ నొక్కండి, అప్పుడు అనువదిస్తాను.",
 };
 const TABLE = { en, hi, te };
 export function tr(lang, key, vars = {}) {

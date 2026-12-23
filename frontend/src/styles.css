@@ -1746,3 +1746,8 @@ html.big-text { font-size: 118%; }
   /* one device on a wide screen: keep the two mic buttons (just under the middle of the page) uncovered */
   .app.solo-live > .weak-warn, .app.solo-live > .note.kept, .app.solo-live > .weak-warn ~ .note.kept { top: calc(50% + 48px) !important; }
 }
+
+/* One device: the person went quiet but the mic is still open: the button asks them to tap it */
+.talk.nudge { animation: tap-nudge 1.4s ease-in-out infinite; }
+@keyframes tap-nudge { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.0); } 50% { box-shadow: 0 0 0 8px rgba(255, 255, 255, 0.28); } }
+@media (prefers-reduced-motion: reduce) { .talk.nudge { animation: none; outline: 3px solid rgba(255, 255, 255, 0.5); } }

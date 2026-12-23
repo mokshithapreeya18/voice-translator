@@ -911,6 +911,45 @@ def test_groq_takes_over_from_sarvam_as_a_second_company(monkeypatch):
     assert pushed[1] == "the sentence"  # the failed sentence is sent again, to the new company
 
 
+def test_gemini_translation_is_off_unless_asked_for_and_any_error_hands_the_sentence_to_sarvam(monkeypatch):
+    from pipecat.frames.frames import ErrorFrame
+
+    monkeypatch.setenv("GEMINI_API_KEY", "x")
+    monkeypatch.setattr(bot, "TRANSLATE_PROVIDER", "sarvam")
+    monkeypatch.setattr(bot, "TRANSLATE_FIRST", "")
+    assert bot.gemini_first_wanted() is False  # the default is unchanged
+    monkeypatch.setattr(bot, "TRANSLATE_FIRST", "gemini")
+    assert bot.gemini_first_wanted() is True
+    monkeypatch.delenv("GEMINI_API_KEY")
+    assert bot.gemini_first_wanted() is False  # no key: never
+
+    pushed, sarvam = [], object()
+
+    async def run(any_error):
+        latest = bot.LatestOnly(bot.Seat(), backup_service=sarvam, any_error=any_error)
+        latest._last = "the sentence"
+
+        async def capture(frame, direction=None):
+            pushed.append(frame)
+
+        latest.push_frame = capture
+        return await latest._switch_to_backup(ErrorFrame(error="503 the model is overloaded"))  # not an "out of allowance" error
+
+    assert asyncio.run(run(False)) is False  # Sarvam as the first translator: only a limit switches
+    assert asyncio.run(run(True)) is True  # Gemini first: any error does
+    assert pushed[0].service is sarvam and pushed[1] == "the sentence"
+
+
+def test_the_gemini_translator_can_be_built_with_the_apps_instructions():
+    from pipecat.services.google.llm import GoogleLLMService
+
+    service = GoogleLLMService(
+        api_key="x",
+        settings=GoogleLLMService.Settings(model=bot.GEMINI_TRANSLATE_MODEL, system_instruction=bot.SYSTEM_PROMPT, temperature=0.2, max_tokens=bot.MAX_TRANSLATION_TOKENS),
+    )
+    assert service._settings.model == "gemini-3.5-flash" and service._settings.system_instruction == bot.SYSTEM_PROMPT
+
+
 def test_sarvam_silence_is_shorter_than_sarvams_default_and_can_be_tuned(monkeypatch):
     monkeypatch.delenv("SARVAM_SILENCE_MS", raising=False)
     assert bot.sarvam_silence_ms() == 500  # Sarvam's own default is 1000 ms
@@ -941,3 +980,43 @@ def test_deepgram_listens_on_the_india_endpoint_unless_told_otherwise(monkeypatc
     assert service._url == "wss://api.in.deepgram.com/v1/listen"
     monkeypatch.setenv("DEEPGRAM_BASE_URL", "wss://api.deepgram.com")
     assert bot.deepgram_base_url() == "wss://api.deepgram.com"
+
+
+def test_a_very_long_speech_is_translated_in_pieces_and_nothing_is_dropped():
+    from pipecat.frames.frames import LLMContextFrame
+    from pipecat.processors.aggregators.llm_context import LLMContext
+
+    sentences = [f"This is sentence number {i} of a long speech, said by someone who did not stop." for i in range(60)]  # about 4800 characters
+    speech = " ".join(sentences)
+    out = []
+
+    async def run():
+        latest = bot.LatestOnly(bot.Seat(lang="en", hears="te"), merge=False)
+
+        async def capture(frame, direction=None):
+            out.append(frame)
+
+        latest.push_frame = capture
+        ctx = LLMContext()
+        ctx.add_message({"role": "user", "content": speech})
+        await latest.process_frame(LLMContextFrame(ctx), None)
+
+    asyncio.run(run())
+    sent = [f.context.messages[-1]["content"] for f in out]
+    assert len(sent) >= 5
+    inside = [m.split("<speech>", 1)[1].rsplit("</speech>", 1)[0] for m in sent]
+    assert all(len(x) <= bot.MAX_REQUEST_CHARS for x in inside)
+    assert " ".join(inside) == speech  # every word, in order (before the fix the first 1800 characters were silently cut off)
+    assert all(x.endswith(".") for x in inside)  # cut at the end of a sentence
+
+
+def test_split_for_translation_edge_cases():
+    assert bot.split_for_translation("") == [""]
+    assert bot.split_for_translation("Hello there.") == ["Hello there."]
+    run_on = "word " * 700  # no full stop at all
+    pieces = bot.split_for_translation(run_on)
+    assert all(len(p) <= bot.MAX_REQUEST_CHARS for p in pieces) and " ".join(pieces).split() == run_on.split()
+    hindi = " ".join(["मुझे कल सुबह डॉक्टर से मिलना है।"] * 80)
+    pieces = bot.split_for_translation(hindi)
+    assert len(pieces) > 1 and " ".join(pieces) == hindi and all(p.endswith("।") for p in pieces)  # the danda ends a sentence too
+    assert bot.split_for_translation("x" * 2500) and all(len(p) <= bot.MAX_REQUEST_CHARS for p in bot.split_for_translation("x" * 2500))

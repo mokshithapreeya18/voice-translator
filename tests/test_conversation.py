@@ -1079,6 +1079,43 @@ def test_done_mode_still_sends_if_the_person_forgets_to_tap():
     assert delays == [c.MANUAL_FALLBACK_SECS]
 
 
+def test_the_report_says_when_the_safety_wait_sent_it_because_no_stop_tap_came(monkeypatch):
+    from pipecat.frames.frames import UserStoppedSpeakingFrame
+
+    monkeypatch.setattr(c, "MANUAL_FALLBACK_SECS", 0.05)
+
+    async def run():
+        seat = c.Seat(lang="en", hears="hi", auto=True)
+        seat.manual = True
+        d = c.Dispatcher(seat, settle=0.0)
+
+        async def cap(f, direction=None):
+            pass
+
+        d.push_frame = cap
+        seat.spoken.append("hello there")
+        await d.process_frame(UserStoppedSpeakingFrame(), None)
+        await asyncio.sleep(0.3)
+        return seat.marks.get("why", "")
+
+    assert "no Stop tap came" in asyncio.run(run())
+
+
+def test_the_translation_has_room_for_a_long_speech():
+    import bot
+
+    assert bot.MAX_TRANSLATION_TOKENS >= 2048  # 512 tokens is less than a minute of Telugu
+    for provider in ("sarvam", "groq"):
+        assert bot.llm_settings("sarvam-105b" if provider == "sarvam" else "llama-3.3-70b-versatile", provider).max_tokens == bot.MAX_TRANSLATION_TOKENS
+
+
+def test_the_translation_prompt_leaves_out_fillers_and_keeps_everything_else():
+    import bot
+
+    low = bot.SYSTEM_PROMPT.lower()
+    assert "fillers" in low and "leave nothing out" in low and "never write the sound of a filler" in low
+
+
 def test_a_recogniser_that_never_punctuates_does_not_make_every_sentence_look_unfinished():
     async def go():
         seat = c.Seat(lang="hi")
@@ -1355,3 +1392,16 @@ def test_done_mode_never_sends_in_the_middle_of_a_long_sentence_however_the_word
     while_speaking, after_breath, final = asyncio.run(run())
     assert while_speaking == [] and after_breath == []
     assert len(final) == 1 and "Now let me test" in final[0].context.messages[-1]["content"] and "myself Mokshita" in final[0].context.messages[-1]["content"]
+
+
+def test_slow_setting_is_as_patient_in_english_as_in_hindi_and_the_other_settings_are_unchanged():
+    """Found by simulation: English in "Slow" waited 1.28 s, Hindi and Telugu 2.09 s, so a slow English speaker who paused 1.7 s was cut in two."""
+    def wait(lang, scale):
+        d = c.Dispatcher(c.Seat(lang=lang, hears="hi" if lang == "en" else "en"), after_stop=0.2, extra=0.45)
+        d.scale = scale
+        return d.finished_wait()
+
+    assert wait("en", 1.8) >= 1.7 and wait("hi", 1.8) >= 1.7 and wait("te", 1.8) >= 1.7
+    assert abs(wait("hi", 1.8) - (0.2 + 0.6 * 1.8 + 0.45 * 1.8)) < 1e-9  # Hindi and Telugu in Slow: not changed
+    assert abs(wait("en", 1.0) - 0.8) < 1e-9 and abs(wait("en", 0.7) - 0.62) < 1e-9  # English Normal and Fast: not changed
+    assert abs(wait("hi", 1.0) - 1.25) < 1e-9 and abs(wait("hi", 0.7) - 0.935) < 1e-9

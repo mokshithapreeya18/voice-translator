@@ -1501,6 +1501,45 @@ def test_two_devices_the_sentence_is_closed_soon_after_the_voice_so_the_other_pe
     assert asyncio.run(run()) == ["फार्मेसी कहाँ है"]  # long before the normal 1.6 s of quiet
 
 
+def test_two_devices_a_long_unbroken_speech_is_played_in_parts_not_all_at_the_end(monkeypatch):
+    """The other person must not wait for the whole speech: after HOLD_MAX_ROOM_SECS the voice plays while the speaker is still talking, and
+    the rest follows, with nothing lost."""
+    monkeypatch.setattr(d, "HOLD_MAX_ROOM_SECS", 0.5)
+    world = World()
+    hub = c.Hub()
+    mine, theirs = c.Seat(lang="en"), c.Seat(lang="hi")
+    hub.join("ROOM1", mine)
+    hub.join("ROOM1", theirs)
+
+    async def run():
+        interp, seat, hub_, pushed, *_ = build(world, seat=mine, hub=hub)
+        interp.hold_secs = 1.0  # the real wait (the helper shortens it)
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)
+        hi = world.current("hi")
+        first_voice_at, began = None, asyncio.get_running_loop().time()
+        for i in range(60):  # 1.8 s of unbroken speech, the model translating as it goes
+            await interp.process_frame(pcm(30), None)
+            if i % 6 == 0:
+                hi.say(model_turn=voice())
+            await settle(0.03)
+            if first_voice_at is None and any(isinstance(f, TTSAudioRawFrame) for f in pushed):
+                first_voice_at = asyncio.get_running_loop().time() - began
+        still_talking = interp._speaking
+        await interp.process_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2), None)
+        hi.say(turn_complete=True)
+        await settle(1.5)
+        pieces = sum(1 for f in pushed if isinstance(f, TTSAudioRawFrame))
+        await interp.stop()
+        return first_voice_at, still_talking, pieces
+
+    first, still_talking, pieces = asyncio.run(run())
+    assert still_talking and first is not None and first < 1.2  # the voice started while the speaker was still talking
+    assert pieces == 10  # and every piece the model sent was played
+
+
 def test_a_leftover_close_soon_does_not_hurry_the_next_sentence():
     """Stop was tapped when nothing had come back yet (close_soon with no bubble open). The next speech must not inherit it: it would close in
     0.45 s of quiet, while the person is only pausing."""

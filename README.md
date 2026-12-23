@@ -66,6 +66,8 @@ pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 A real-browser test of the reconnect screens (kills the backend mid-call, checks the page retries and recovers) is in `scripts/e2e_reconnect.py`; its header says how to run it.
+
+Translation models can be compared on the same sentences with `scripts/compare_translation.py` (its header says how to run it on the server); `TRANSLATE_FIRST=gemini` in the environment switches the first translator, off by default.
 Offline tests (no keys or network needed): the landing page, health check, room status and "server busy" answer; language
 validation and prompt; closing the microphone while the voice plays; joining cut-off words and the wait before a
 translation is sent; the voice fallback (Cartesia unreachable, so the backup voice speaks); rooms (two seats, a third

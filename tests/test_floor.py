@@ -1230,7 +1230,7 @@ def test_tap_mode_by_default_drops_what_is_said_during_a_translation_and_tells_o
 
 
 # --- a sentence that was sent to be translated closes its speaker's microphone until it has played ----------------
-def test_after_a_sentence_is_sent_the_speaker_is_not_taken_again_until_it_has_played():
+def test_after_a_sentence_is_sent_the_speaker_is_not_taken_again_until_it_has_played_what_they_say_meanwhile_is_kept():
     async def run():
         clock, hub, a, b = make_room()
         told = []
@@ -1251,7 +1251,10 @@ def test_after_a_sentence_is_sent_the_speaker_is_not_taken_again_until_it_has_pl
     heard_before, closed, reopened, told = asyncio.run(run())
     assert heard_before > 0 and closed == 0
     assert reopened
-    assert len([m for m in told if m.get("type") == "missed"]) == 1  # told once
+    # Speaking again while the first part is translated is the next part of the same speech: it is kept (and played back after), so
+    # the person is told "kept", not "not heard" (update CY; before, it was thrown away).
+    assert not [m for m in told if m.get("type") == "missed"]
+    assert len([m for m in told if m.get("type") == "saved" and m.get("state") == "saving"]) == 1
 
 
 def test_a_sealed_sentence_never_blocks_for_more_than_the_limit():
@@ -1383,3 +1386,34 @@ def test_a_forced_send_while_the_person_is_still_talking_does_not_seal_the_seat(
 
     still_talking, after_stop = asyncio.run(go())
     assert still_talking is False and after_stop is True
+
+
+def test_a_long_speech_with_a_pause_is_not_lost_while_its_first_part_is_being_translated():
+    """Two devices. A speaks a long speech; at a pause the first part is sent and A's microphone is sealed until its translation has played.
+    What A says meanwhile is the NEXT part of the same speech: it must be kept and translated after, not thrown away."""
+    async def run():
+        clock, hub, a, b = make_room()
+        told = []
+
+        async def notify(m):
+            told.append(m)
+
+        a.notify = notify
+        ga = gate_for(a, hub, clock)
+        await speak(ga, clock, 100)  # 2 s of the first part
+        quiet_before = passed(ga)
+        a.sealed, a.sealed_at = True, clock.t  # what Dispatcher.flush does at the pause
+        b.playing_until = clock.t + 3.0  # the translation of the first part is playing at B
+        await speak(ga, clock, 150)  # A carries on for 3 s: the second part
+        during = passed(ga) - quiet_before
+        # the translation has finished playing: A's microphone opens again and the kept speech is played into the pipeline
+        for _ in range(400):
+            await ga.process_frame(frame(False), None)
+            clock.tick()
+        return during, passed(ga) - quiet_before, told, a
+
+    during, after, told, a = asyncio.run(run())
+    assert during == 0  # the microphone is closed while the first part plays: nothing leaks to the recogniser at that moment
+    assert after >= 140, f"only {after} of the 150 frames spoken during the translation were kept and played back"  # (a few of the first frames may be pre-roll noise)
+    assert {"type": "missed"} not in told  # the person is not told "not heard"
+    assert any(m.get("type") == "saved" for m in told)  # they are told it is kept

@@ -506,7 +506,7 @@ export default function App() {
   const live = conn === "connected";
   useEffect(() => { if (live && new URLSearchParams(window.location.search).get("debug") === "1") setDebugOpen(true); }, [live]);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 23 Dec 2026, update CV (speech to speech: Telugu is no longer written as Kannada)";
+  const PAGE_STAMP = "Page version: 24 Dec 2026, update DA (Slow is equally patient in English; very long speeches kept)";
   useEffect(() => {
     if (!log.length || !pipeline) return undefined;
     const write = () => {
@@ -797,6 +797,7 @@ export default function App() {
             dispatch({ type: "dropHalf", who: "peer" });
             setDropped((d) => [...d.slice(-2), { id: ++idRef.current, text: "", kind: "peercut" }]);
           } else if (m.type === "peer_link") setPeerLink(m.state === "bad" ? "bad" : "good");
+          else if (m.type === "voice") { if (m.state === "started") voiceStartedAt.current = Date.now(); else if (m.state === "stopped") voiceStoppedAt.current = Date.now(); } // speech to speech: when the server hears the person start or stop
           else if (m.type === "dropped") { if (m.reason === "cut") dispatch({ type: "dropHalf", who: "me" }); if (typeof m.text === "string" && m.text) setDropped((d) => [...d.slice(-2), { id: ++idRef.current, text: m.text.slice(0, 300), kind: m.reason === "cut" ? "repeat" : "echo" }]); }
           else if (m.type === "missed") {
             // Spoke while it was not my turn: the server does not keep it. Say so (the microphone is closed, so a phrase is safe).
@@ -844,8 +845,9 @@ export default function App() {
             playVoice();
           }
         },
-        onUserStartedSpeaking: () => setPhase("listening"),
+        onUserStartedSpeaking: () => { voiceStartedAt.current = Date.now(); setPhase("listening"); },
         onUserStoppedSpeaking: () => {
+          voiceStoppedAt.current = Date.now();
           setPhase("processing");
           // If no translated voice ever comes (a failed translation, nothing to hear), do not stay on "Processing".
           clearTimeout(waitTimer.current);
@@ -943,11 +945,15 @@ export default function App() {
   // does not guess who speaks) until the other card is tapped. Tapping the selected card pauses or resumes the microphone.
   const clearRecTimers = () => { recTimers.current.forEach(clearTimeout); recTimers.current = []; };
   const recStart = useRef(0);
+  const stopTappedAt = useRef(0); // one device: when the person last tapped Stop (a translation is only "late" counted from then, not from when the words first appeared)
+  const voiceStartedAt = useRef(0), voiceStoppedAt = useRef(0); // when the server last heard the person start / stop making sound
+  const [tapHint, setTapHint] = useState(false); // one device: the person has gone quiet but the mic is still open
   const stopRecording = () => {
     // A mic tapped by accident (nothing heard, tapped off again at once): close it, and do not make the person wait for a translation.
     const accidental = !interimRef.current && phaseRef.current === "listening" && Date.now() - recStart.current < 1500;
     // The microphone stays open for a moment more, so the last words reach the recogniser; then the turn is ended and the microphone closed.
     setRec(null);
+    stopTappedAt.current = Date.now();
     setFinishing(!accidental);
     sawBusy.current = false;
     clearRecTimers();
@@ -985,17 +991,29 @@ export default function App() {
     recStart.current = Date.now();
     setRec(i);
   };
+  // One device: the person stopped talking but forgot to tap the mic again. After 4 s of quiet the button says so, instead of leaving them to wait
+  // (the server only sends by itself after a long safety wait).
+  useEffect(() => {
+    if (rec === null || inRoom) { setTapHint(false); return undefined; }
+    const id = setInterval(() => {
+      const quiet = voiceStoppedAt.current > voiceStartedAt.current && voiceStoppedAt.current > recStart.current;
+      setTapHint(quiet && Date.now() - voiceStoppedAt.current >= 4000);
+    }, 500);
+    return () => { clearInterval(id); setTapHint(false); };
+  }, [rec, inRoom]);
   // After Stop, the cards wait until the translation has been played. If nothing came back, they are free again quickly.
   useEffect(() => {
     if (!finishing) return undefined;
     if (phase !== "listening") sawBusy.current = true;
     else if (sawBusy.current) { setFinishing(false); return undefined; }
     const quick = setTimeout(() => { if (!sawBusy.current) setFinishing(false); }, 7000);
-    const hard = setTimeout(() => setFinishing(false), 45000);
+    // Never stuck forever: 45 s after the last change. While the translated voice is playing it is real work (a long speech is a long voice), so
+    // that wait is much longer; the microphone is closed on the server meanwhile in any case.
+    const hard = setTimeout(() => setFinishing(false), phase === "speaking" ? 300000 : 45000);
     return () => { clearTimeout(quick); clearTimeout(hard); };
   }, [finishing, phase]);
   // Back-up for the cards: if the page's own events are late or lost, the sound itself decides. After Stop, once the translated voice has
-  // been heard coming out of this speaker and then 1.2 s of silence follow, the translation is over and the cards are free.
+  // been heard coming out of this speaker and then 1.8 s of silence follow, the translation is over and the cards are free.
   useEffect(() => {
     if (!finishing || inRoom) return undefined;
     const el = audioRef.current;
@@ -1017,7 +1035,7 @@ export default function App() {
         if (rms > 0.01) { heard += 50; quietSince = 0; return; }
         if (heard < 300) return; // the voice has not really started yet
         if (!quietSince) quietSince = now;
-        else if (now - quietSince >= 1200) { clearInterval(timer); setFinishing(false); }
+        else if (now - quietSince >= 1800) { clearInterval(timer); setFinishing(false); } // longer than the gap between two sentences of a voice
       }, 50);
     } catch { /* no way to listen: the page's own events decide, as before */ }
     return () => {
@@ -1506,7 +1524,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 23 Dec 2026, update CV (speech to speech: Telugu is no longer written as Kannada)</p>
+          <p className="build-stamp">Page version: 24 Dec 2026, update DA (Slow is equally patient in English; very long speeches kept)</p>
     </details>
   );
   const settingsBlock = live ? (
@@ -1614,7 +1632,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={patience}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 23 Dec 2026, update CV (speech to speech: Telugu is no longer written as Kannada)"
+          stamp="Page version: 24 Dec 2026, update DA (Slow is equally patient in English; very long speeches kept)"
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
           saved={savedReports}
@@ -1926,7 +1944,9 @@ export default function App() {
                 <p className="orig" lang={x.from || undefined}><small lang="en">{name(x.from)}</small>{x.original}</p>
                 {x.translated ? (
                   <p className="trans" lang={x.to || undefined}><small lang="en">{name(x.to)}</small>{x.translated}</p>
-                ) : x.engine === "standard" && now - x.at > 30000 ? (
+                ) : !inRoom && x.engine === "standard" && rec !== null && x.id === log[log.length - 1]?.id ? (
+                  <p className="trans pending waiting" role="status">{t("waitTap")}</p>
+                ) : x.engine === "standard" && now - (!inRoom && x.id === log[log.length - 1]?.id ? Math.max(x.at, stopTappedAt.current) : x.at) > 30000 ? (
                   <p className="trans pending failed"><span className="ico" aria-hidden="true">{ICONS.warn}</span>{t("pendingFailed")}</p>
                 ) : (
                   <p className="trans pending"><span className="spin" aria-hidden="true" />{t("translatingNow")}</p>
@@ -1981,7 +2001,7 @@ export default function App() {
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      {!live && <p className="build-stamp">Page version: 23 Dec 2026, update CV (speech to speech: Telugu is no longer written as Kannada)</p>}
+      {!live && <p className="build-stamp">Page version: 24 Dec 2026, update DA (Slow is equally patient in English; very long speeches kept)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (
@@ -2028,12 +2048,12 @@ export default function App() {
                 {[source, target].map((lang, i) => {
                   const recording = rec === i;
                   // One device is manual: tap a mic, speak, tap it again to stop. Nothing is assumed about who speaks first.
-                  const label = recording ? t("recTap") : finishing ? (phase === "speaking" ? t("playingNow") : t("translatingNow")) : t("tapToSpeak");
+                  const label = recording ? t(tapHint ? "recDone" : "recTap") : finishing ? (phase === "speaking" ? t("playingNow") : t("translatingNow")) : t("tapToSpeak");
                   return (
                     <div className="talk-col" key={i} data-lang={lang} style={colorOf(lang)}>
                       <button
                         type="button"
-                        className={`talk ${recording ? "armed" : ""} ${finishing ? "paused" : ""}`}
+                        className={`talk ${recording ? "armed" : ""} ${recording && tapHint ? "nudge" : ""} ${finishing ? "paused" : ""}`}
                         style={colorOf(lang)}
                         aria-pressed={recording}
                         aria-label={`${nativeOf(lang)}: ${label}`}

@@ -46,3 +46,21 @@ Speech-to-speech (Gemini). The model translates while you talk. Its voice is hel
 ## A real report (23 Dec, two devices, Normal speed)
 27 sentences, median 2.26 s, none within the 1.0 s goal. Per sentence: translation 0.1 s and voice 0.2 to 0.35 s, which are small. Recognition: 0.14 to 0.26 s for English (Deepgram), 0.65 to 1.12 s for Telugu (Sarvam Saaras). The wait was 1.0 to 1.5 s and was counted **after** the words arrived, on top of the recognition time. The rise from 1.0 to 1.5 s is the learned extra wait growing during the call.
 After CK the same sentences should take about the wait itself (about 1.0 to 1.25 s from the voice stopping) plus 0.35 s for translation and voice, so roughly 1.4 to 1.6 s, instead of 2 to 3 s. **That is a calculation from the report, not a measurement.** To reach about 1.0 s you need the Fast setting (about 0.6 to 0.8 s of waiting): the price is that a person who pauses for 0.7 s in the middle of a sentence gets two translations. That trade-off is the one in the research above and is not removable by code.
+
+## Checked for Fast, Normal and Slow (update DA, 24 Dec 2026)
+
+`scripts/simulate_waits.py` drives the real Dispatcher with scripted speakers (fast: 0.25 to 0.35 s pauses inside a sentence, normal: 0.6 to 0.8 s, slow: 1.2 to 1.7 s) in English, Hindi and Telugu, for each of the three settings, with a recogniser that puts a full stop at every pause and one that puts it only at the end (and, for Hindi and Telugu, none at all). Recogniser delays: Deepgram 0.2 s and Sarvam 0.8 s after the words end (a second run: 0.5 s and 1.3 s). `scripts/simulate_waits_report.py` prints the table. **This is a simulation of the app's own logic with made-up speakers, not a measurement of real people or real recognisers.** The pause lengths are my assumptions (the research table above gives the shape, not these numbers).
+
+Result, setting matched to the speaker (wait counted from the last word; a "split" is a sentence sent in two):
+
+| Setting | English | Hindi / Telugu | Splits |
+|---|---|---|---|
+| Fast, fast speaker | 0.82 s | 1.14 s | none |
+| Normal, normal speaker | 1.00 s | 1.45 s | none |
+| Slow, slow speaker | 1.90 s (was 1.48 s) | 2.29 s | none (before the fix: English split a slow speaker who paused 1.7 s) |
+
+- **Fix:** in Slow, English waited 1.28 s after the voice stopped but Hindi and Telugu waited 2.09 s. `SLOW_MIN_FINISHED` = 1.7 s now makes Slow equally patient in every language. Normal and Fast are unchanged (a test checks the exact numbers).
+- A setting that does not match the speaker still splits (Fast with a slow speaker: about half of the English cases and all Hindi and Telugu cases in this simulation). That is the setting working as designed; the wait learned during a call (`learned`, up to 3 s) reduces it from the second sentence on, which this one-sentence simulation does not show.
+- **Fast could go lower** (0.5 instead of 0.7 saved 0.1 to 0.2 s) but then even a normal speaker was split in 2 of 6 English cases, so 0.7 stays.
+- **Not changed:** Sarvam's own 500 ms silence is fixed (it cannot be changed during a call), so for Hindi and Telugu it is the floor in every setting.
+- One device is the same in all three settings: nothing is sent until the Stop tap.
