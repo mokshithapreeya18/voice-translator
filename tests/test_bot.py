@@ -722,7 +722,7 @@ def test_default_voice_order_is_speechify_then_piper_without_edge(tmp_path, monk
     async def build():
         return _voice_names(bot.build_tts("te"))
 
-    assert asyncio.run(build()) == ["SpeechifyHttpTTSService", "MultiVoicePiper"]
+    assert asyncio.run(build()) == ["MultiVoiceSpeechify", "MultiVoicePiper"]
 
 
 def test_edge_is_used_only_when_no_other_voice_is_available(tmp_path, monkeypatch):
@@ -746,6 +746,28 @@ def test_speechify_can_use_a_different_voice_in_each_language(monkeypatch):
         }
 
     assert asyncio.run(voices()) == {"te": "telugu-one", "hi": "common"}
+
+
+def test_speechify_voice_follows_the_language_when_it_changes_mid_call(monkeypatch):
+    """One device flips direction with every tap: the voice must change with the language, not stay on the first one."""
+    monkeypatch.setenv("TTS_ORDER", "speechify")
+    monkeypatch.setenv("SPEECHIFY_API_KEY", "FAKE-TEST-VALUE")
+    monkeypatch.delenv("SPEECHIFY_VOICE", raising=False)
+    monkeypatch.setenv("SPEECHIFY_VOICE_TE", "telugu-voice")
+    monkeypatch.setenv("SPEECHIFY_VOICE_HI", "hindi-voice")
+    monkeypatch.setenv("SPEECHIFY_VOICE_EN", "english-voice")
+
+    async def run():
+        service = bot.build_tts("en")  # the call starts with English as the target
+        seen = {"en": service._build_payload("x")["voice_id"]}
+        for code in ("hi", "te", "en"):
+            frames = bot.language_frames("en", code, speaking=None)
+            await service._update_settings(frames[0].delta)
+            seen[code] = service._build_payload("x")["voice_id"]
+        await service._session.close()
+        return seen
+
+    assert asyncio.run(run()) == {"en": "english-voice", "hi": "hindi-voice", "te": "telugu-voice"}
 
 
 def test_sarvam_translation_switches_to_its_backup_model_when_limited(monkeypatch):

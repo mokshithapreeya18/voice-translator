@@ -86,7 +86,7 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-BACKEND_VERSION = "23 Dec 2026, update BM (Groq backup, clause voice option)"
+BACKEND_VERSION = "23 Dec 2026, update BN (each language keeps its own voice)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 PATIENCE = {0: 0.7, 1: 1.0, 2: 1.8, 3: 1.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
 CONNECT_TIMEOUT_SECS = int(os.getenv("CONNECT_TIMEOUT_SECS", "60"))
@@ -572,6 +572,36 @@ def make_piper(voices: dict, first: str, lang):
     return MultiVoicePiper()
 
 
+def speechify_voices() -> dict:
+    """The Speechify voice for each language: SPEECHIFY_VOICE_TE / _HI / _EN, or SPEECHIFY_VOICE when one voice is meant
+    for every language. A language without a voice is left out."""
+    found = {code: os.getenv(f"SPEECHIFY_VOICE_{code.upper()}") or os.getenv("SPEECHIFY_VOICE") for code in LANGUAGES}
+    return {code: voice for code, voice in found.items() if voice}
+
+
+def make_speechify(key: str, voices: dict, first: str, lang):
+    """The Speechify voice. One voice speaks one language well (an English voice reading Hindi sounds like an English
+    speaker reading Hindi), and the page can change the language of a call at any moment (one device flips the direction
+    with every tap). So every request uses the voice of the language that is current at that moment."""
+    from pipecat.services.speechify.tts import SpeechifyHttpTTSService
+    import aiohttp  # this voice talks over plain HTTP and wants a session; it is made while the call runs
+    from conversation import language_code
+
+    class MultiVoiceSpeechify(SpeechifyHttpTTSService):
+        def _build_payload(self, text):
+            payload = super()._build_payload(text)
+            voice = voices.get(language_code(self._settings.language))
+            if voice:
+                payload["voice_id"] = voice
+            return payload
+
+    return MultiVoiceSpeechify(
+        api_key=key,
+        aiohttp_session=aiohttp.ClientSession(),
+        settings=SpeechifyHttpTTSService.Settings(voice=voices[first], model=os.getenv("SPEECHIFY_MODEL", "simba-3.5"), language=lang),
+    )
+
+
 def build_tts(language: str = DEFAULT_TARGET):
     """The voice. Several services are tried in order; the first that works speaks, and if it fails (no key, wrong key,
     free credits used up) the next one takes over automatically, so the app keeps speaking.
@@ -610,16 +640,9 @@ def build_tts(language: str = DEFAULT_TARGET):
                 ))
         elif name == "speechify":
             key = os.getenv("SPEECHIFY_API_KEY")
-            voice = os.getenv(f"SPEECHIFY_VOICE_{language.upper()}") or os.getenv("SPEECHIFY_VOICE")  # one voice per language, or one for all
-            if key and voice:
-                from pipecat.services.speechify.tts import SpeechifyHttpTTSService
-                import aiohttp  # this voice talks over plain HTTP and wants a session; it is made while the call runs
-
-                services.append(SpeechifyHttpTTSService(
-                    api_key=key,
-                    aiohttp_session=aiohttp.ClientSession(),
-                    settings=SpeechifyHttpTTSService.Settings(voice=voice, model=os.getenv("SPEECHIFY_MODEL", "simba-3.5"), language=lang),
-                ))
+            voices = speechify_voices()
+            if key and language in voices:
+                services.append(make_speechify(key, voices, language, lang))
         elif name == "edge":
             services.append(EdgeTTSService(settings=EdgeTTSService.Settings(language=lang)))
     if not services:
@@ -647,7 +670,7 @@ def active_voice(tts) -> str:
         svc = tts.strategy.active_service
     except Exception:
         svc = tts
-    return type(svc).__name__.replace("TTSService", "") if svc is not None else "?"
+    return type(svc).__name__.replace("MultiVoice", "").replace("TTSService", "") if svc is not None else "?"
 
 
 def vendor_names(provider: str, model: str, tts) -> dict:
@@ -674,7 +697,7 @@ def language_change_pending(seat, source: str, data: dict) -> bool:
 def pipeline_info(seat, provider: str, direct: bool, tts, model: str) -> dict:
     """What the developer panel shows: every component a sentence passes, in order, and who owns it. Only names, models
     and the built-in wait times; no keys and no personal data."""
-    voices = [type(x).__name__.replace("TTSService", "") for x in getattr(tts, "services", [tts])] if tts is not None else []
+    voices = [type(x).__name__.replace("MultiVoice", "").replace("TTSService", "") for x in getattr(tts, "services", [tts])] if tts is not None else []
     stt_name = {"deepgram": "Deepgram Nova-3 (streaming)", "soniox": "Soniox (streaming)", "groq": "Whisper large-v3-turbo on Groq (after each pause)", "sarvam": "Sarvam Saaras (streaming)"}.get(provider, provider)
     if direct:
         comps = [
