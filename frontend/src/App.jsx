@@ -623,7 +623,7 @@ export default function App() {
     if (changed) setLatQ(left);
   }, [latQ, log]);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 24 Dec 2026, update EZ (one device: Deepgram hears English and Hindi)";
+  const PAGE_STAMP = "Page version: 24 Dec 2026, update FC (developer tab: Live voice finding fixed)";
   useEffect(() => {
     if (!log.length || !pipeline) return undefined;
     const write = () => {
@@ -1987,7 +1987,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 24 Dec 2026, update EZ (one device: Deepgram hears English and Hindi)</p>
+          <p className="build-stamp">Page version: 24 Dec 2026, update FC (developer tab: Live voice finding fixed)</p>
     </details>
   );
   // Every alert can be closed. A closed alert stays closed while its cause lasts and comes back if the cause goes away and happens again.
@@ -2122,7 +2122,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={debugSpeed}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 24 Dec 2026, update EZ (one device: Deepgram hears English and Hindi)"
+          stamp="Page version: 24 Dec 2026, update FC (developer tab: Live voice finding fixed)"
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
           saved={savedReports}
@@ -2512,7 +2512,7 @@ export default function App() {
         </button>
       )}
 
-      {!live && <p className="build-stamp">Page version: 24 Dec 2026, update EZ (one device: Deepgram hears English and Hindi)</p>}
+      {!live && <p className="build-stamp">Page version: 24 Dec 2026, update FC (developer tab: Live voice finding fixed)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (

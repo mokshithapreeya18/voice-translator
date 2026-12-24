@@ -89,7 +89,7 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-BACKEND_VERSION = "24 Dec 2026, update EZ (one device: Deepgram hears English and Hindi)"
+BACKEND_VERSION = "24 Dec 2026, update FC (developer tab: Live voice finding fixed)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 PATIENCE = {0: 0.7, 1: 1.0, 2: 1.8, 3: 1.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
 CONNECT_TIMEOUT_SECS = int(os.getenv("CONNECT_TIMEOUT_SECS", "60"))
@@ -1463,7 +1463,8 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             if changed_speaker and not direct and hasattr(dispatcher, "wait_until_turn_ended"):
                 await dispatcher.wait_until_turn_ended()  # the first person's last words are still being waited for: they go first, the old way round
             _was_pending = (not direct) and seat.room is None and language_change_pending(seat, source, data)
-            _mid_speech = (not direct) and (language_change_pending(seat, source, data) or bool(seat.talking))  # in the middle of a sentence (one or two devices)
+            _mid_speech = ((not direct) and language_change_pending(seat, source, data)) or bool(seat.talking) or (
+                direct and seat.room is None and not changed_speaker and interpreter._mid_sentence())  # Live voice has no repeat in the new language: a sentence on its way is told to be said again  # in the middle of a sentence (one or two devices)
             if not direct and hasattr(dispatcher, "end_turn") and language_change_pending(seat, source, data):
                 # Words already heard in the old language are translated NOW, as the old setting meant, instead of
                 # being glued to words in the new language (a mixed sentence nobody said).

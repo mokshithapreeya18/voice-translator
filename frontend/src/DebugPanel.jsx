@@ -118,7 +118,8 @@ export function debugHints(st, pipeline, speed) {
       if ((mw.avg || 0) > 0.8) out.push("Gemini's own time is the larger part. We cannot change it from our side: it depends on the model and the distance to Google's servers. The only choice is the Standard engine.");
     }
     const hear = st.dstage.hears_first_words.avg, text = st.dstage.first_translated_text.avg, sound = st.dstage.first_sound.avg, talked = st.dstage.you_talked.avg;
-    if (num(text) != null && num(sound) != null && sound - text > 0.8) out.push("Gemini's text came much earlier than its sound: the voice part of the model is the slow step.");
+    if (num(text) != null && num(sound) != null && sound - text > 0.8 && (num(mw?.avg) ?? 0) > 0.8 && (num(mw?.avg) ?? 0) > (num(hd?.avg) ?? 0)) out.push("Gemini's text came earlier than its voice, and Gemini's own voice time is the longer part of the wait.");
+    if (hd && hd.n && (num(hd.avg) ?? 0) > 0.4 && (num(hd.avg) ?? 0) >= (num(mw?.avg) ?? 0)) out.push("The longest part of the wait is our own hold, not Gemini.");
     // Those numbers start at the beginning of your speech, so they include how long you talked. Late means: its text of your words came long AFTER you stopped.
     if (num(hear) != null && num(talked) != null && hear - talked > 1.5) out.push(`Gemini's text of your words came ${fmt(hear - talked)} after you stopped talking (on average): check the connection.`);
     const cs = st.dstage.connection_set_up;

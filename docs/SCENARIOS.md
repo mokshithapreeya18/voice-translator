@@ -1440,3 +1440,11 @@ Before: on one device the Standard engine listened to all three languages throug
 Deepgram (its own free credit) and only Telugu by Sarvam. Each language has its own recogniser, kept ready behind a manual switcher; tapping the other
 card only changes which one gets the microphone, so nothing reconnects and the idle ones receive no audio (so are not billed).
 Switch back with `SOLO_DEEPGRAM=0`. Needs both keys. Unit-tested (provider choice, fallbacks); the real switch with live services is not proven yet.
+
+
+## Update FA: Live voice language changes
+
+Audit of Live voice against every language-change case. Fixed: changing language while you are in the middle of a sentence now shows the same "say it again" notice
+as Standard (it was only for Standard). Not possible: repeating a finished sentence in the new language (Live voice is audio in, audio out, there is no text step);
+the table in docs/LANGUAGE_CHANGE.md says so case by case. Seen in a real report (not changed): a 0.12 s noise after a language change was translated as "Uh, huh?".
+Unit-tested only; not proven with real devices.

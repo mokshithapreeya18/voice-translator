@@ -45,3 +45,24 @@ Status words: BUILT = in the code and covered by the unit tests of the rules; NO
 - A sentence that was said more than 45 s ago is not repeated (it would confuse a conversation that moved on).
 - Cases 6, 7, 9, 10 and 12 (TD) need two real devices and the real services to prove; only the rules are unit-tested. NOT TESTED LIVE.
 - The new notice text in Hindi and Telugu needs a native speaker's check.
+
+
+## Live voice (speech to speech) against every case above (update FA)
+
+Live voice has no text step: Gemini takes audio and gives audio, so a finished sentence cannot be translated again into a new language. That is the one
+real difference. Every other case is handled; this is what happens in each. BUILT = in the code. NOT TESTED LIVE = needs two real devices and Gemini.
+
+| Case | Live voice |
+|---|---|
+| 1 Nobody talking | New language from the next sentence (the connections are moved when quiet) |
+| 2, 23 Change in the middle of a sentence | The sentence goes on in the old setting and is spoken; a "say it again" notice is shown (added in FA, it was missing) |
+| 3, 4, 5 A sentence is on its way, one device | It finishes the old way, never cut off. It is NOT repeated in the new language (needs text). One device: the notice "Language changed. Say it again." is shown so the person can repeat it (update FB). The next sentence uses the new language |
+| 6, 7, 27 The other person's last sentence, two devices | NOT repeated in the new language (same reason). Their next sentence uses it |
+| 8, 18 Quick changes | Only the newest choice counts; changes are handled one after the other |
+| 9 Both change together | Each side moves when its sentence is spoken (at most 15 s) |
+| 10, 17 Telugu with English or Hindi | Not needed: Gemini hears all three |
+| 11, 20, 21 Same language / unknown language | Refused by the shared rule before the engine is involved |
+| 12, 25 Voice while a sentence is spoken | The old connection is kept until the sentence is spoken, then replaced |
+| 13 Change while the other person is speaking to me | Their sentence finishes in the old language; the next one uses the new one |
+| 14, 15 Partner absent / connection down | Same as Standard (shared code) |
+| 16 First sentence after a change | The connection is opened again, so that first sentence can be a little slower |
