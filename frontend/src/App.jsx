@@ -596,7 +596,7 @@ export default function App() {
     if (changed) setLatQ(left);
   }, [latQ, log]);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 24 Dec 2026, update DZ (noise cannot hold the turn, quicker indicators)";
+  const PAGE_STAMP = "Page version: 24 Dec 2026, update EA (new title, tools moved to the corner)";
   useEffect(() => {
     if (!log.length || !pipeline) return undefined;
     const write = () => {
@@ -1778,7 +1778,7 @@ export default function App() {
     const text = inviteMessage();
     try {
       if (navigator.share) {
-        await navigator.share({ title: "Voice Interpreter", text });
+        await navigator.share({ title: "Live Voice Translator", text });
         return;
       }
     } catch (e) {
@@ -1870,7 +1870,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 24 Dec 2026, update DZ (noise cannot hold the turn, quicker indicators)</p>
+          <p className="build-stamp">Page version: 24 Dec 2026, update EA (new title, tools moved to the corner)</p>
     </details>
   );
   const settingsBlock = live ? (
@@ -1933,6 +1933,9 @@ export default function App() {
         </span>
         {!live && (
           <span className="tech-wrap">
+            <button type="button" className="tech-btn health-btn" aria-label={t("devPanelLabel")} title={t("devPanelLabel")} onClick={() => setDebugOpen(true)}>
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4" /></svg>
+            </button>
             <button type="button" className="tech-btn" aria-haspopup="dialog" aria-expanded={techOpen} aria-label={t("techDetails")} title={t("techDetails")} onClick={() => setTechOpen(!techOpen)}>{ICONS.gear}</button>
             {techOpen && (
               <>
@@ -1993,7 +1996,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={debugSpeed}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 24 Dec 2026, update DZ (noise cannot hold the turn, quicker indicators)"
+          stamp="Page version: 24 Dec 2026, update EA (new title, tools moved to the corner)"
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
           saved={savedReports}
@@ -2380,7 +2383,7 @@ export default function App() {
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      {!live && <p className="build-stamp">Page version: 24 Dec 2026, update DZ (noise cannot hold the turn, quicker indicators)</p>}
+      {!live && <p className="build-stamp">Page version: 24 Dec 2026, update EA (new title, tools moved to the corner)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (

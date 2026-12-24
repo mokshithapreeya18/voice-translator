@@ -15,9 +15,9 @@ def landing_page(frontend_url: str = FRONTEND_URL) -> bytes:
     return (
         "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
         "<meta name='viewport' content='width=device-width, initial-scale=1'>"
-        "<title>Voice Interpreter server</title></head>"
+        "<title>Live Voice Translator server</title></head>"
         "<body style='font-family:system-ui,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem;line-height:1.5'>"
-        "<h1>Voice Interpreter server</h1>"
+        "<h1>Live Voice Translator server</h1>"
         "<p>This is the server behind the app. It is running.</p>"
         f"<p><a href='{link}'>Open the app</a></p>"
         "</body></html>"

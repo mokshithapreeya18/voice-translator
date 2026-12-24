@@ -1,4 +1,4 @@
-# Voice Interpreter
+# Live Voice Translator
 
 A real-time voice interpreter between two people, built with [Pipecat](https://github.com/pipecat-ai/pipecat).
 Each person speaks their own language and hears the other person's words translated, spoken aloud. Supports **English, Hindi and Telugu**

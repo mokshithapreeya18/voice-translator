@@ -1,4 +1,4 @@
-/* Voice Interpreter. One colour per language, used wherever that language appears: its card, its talk button, the bar
+/* Live Voice Translator. One colour per language, used wherever that language appears: its card, its talk button, the bar
    across the top (whose turn it is) and the edge of its lines in the conversation. Everything else stays quiet. */
 :root {
   --ink: #0d1330;
@@ -1807,4 +1807,9 @@ html.big-text { font-size: 118%; }
 .tech-pop button:not(.tech-x) { background: #f1f2fd; color: #15182e; border: 1px solid rgba(21,24,46,.18); }
 .tech-pop .build-stamp, .tech-pop .soft, .tech-pop .note { color: #5d6280; opacity: 1; }
 .tech-pop .engine-live { background: #f1f2fd; color: #15182e; }
-@media (min-width: 900px) { .tech-pop { right: auto; left: max(24px, calc((100vw - 1500px) / 2 + 24px)); top: 84px; } }
+@media (min-width: 900px) { .tech-pop { left: auto; right: max(24px, calc((100vw - 1500px) / 2 + 24px)); top: 84px; } }
+
+/* Update EA: the two small tools sit in the right-hand corner after the language button, never beside the title */
+.top .tech-wrap { order: 3; margin-left: 0; gap: 8px; align-items: center; }
+.tech-btn svg { width: 20px; height: 20px; }
+@media (max-width: 380px) { .top .tech-wrap { margin-left: auto; } }
