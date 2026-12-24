@@ -100,7 +100,7 @@ const inviteLink = (code, from) =>
 // The language of the person's phone or computer, when it is one the app speaks: a Telugu phone starts on Telugu.
 // How long an alert stays: time to notice it (1.5 s) plus time to read it at a slow 2.5 words a second (about 150 words a minute,
 // slower than the average adult), a little longer for Hindi and Telugu. Never shorter than 4 s or longer than 9 s; the x closes it sooner.
-const readMs = (text, lang) => Math.round(Math.min(12000, Math.max(4000, (1500 + (String(text).trim().split(/\s+/).length / 2.5) * 1000) * (lang === "hi" || lang === "te" ? 1.3 : 1))));
+const readMs = (text, lang) => Math.round(Math.min(16000, Math.max(9000, (4000 + (String(text).trim().split(/\s+/).length / 2.5) * 1000) * (lang === "hi" || lang === "te" ? 1.3 : 1)))); // long enough to read twice: never under 9 seconds
 const browserLang = () => {
   try {
     for (const l of navigator.languages?.length ? navigator.languages : [navigator.language]) {
@@ -286,8 +286,8 @@ export default function App() {
   const wordsRef = useRef(words);
   const peerNameRef = useRef("");
   // The browser's own noise filter on the microphone (off by default: speech-to-text vendors say it can clip the first words and names). Echo cancelling always stays on.
-  const [micFilter, setMicFilter] = useState(() => { try { return localStorage.getItem("micFilter") === "1"; } catch { return false; } });
-  const chooseMicFilter = (on) => { setMicFilter(on); try { localStorage.setItem("micFilter", on ? "1" : "0"); } catch { /* private mode */ } };
+  const [micFilter, setMicFilter] = useState(() => { try { return localStorage.getItem("micFilter2") !== "0"; } catch { return true; } }); // on unless the person turned it off
+  const chooseMicFilter = (on) => { setMicFilter(on); try { localStorage.setItem("micFilter2", on ? "1" : "0"); } catch { /* private mode */ } };
   const nameInput = useRef(null);
   const [langChosen, setLangChosen] = useState(() => {
     try { return localStorage.getItem("langChosen") === "1" || (import.meta.env.DEV && !!new URLSearchParams(window.location.search).get("demo")); } catch { return true; }
@@ -390,6 +390,7 @@ export default function App() {
   const [floor, setFloor] = useState("free"); // two devices: free | you | them
   const floorRef = useRef("free");
   floorRef.current = floor;
+  const missedAt = useRef(0); // when the "not heard" notice was last shown
   const [waitAlert, setWaitAlert] = useState(null); // spoke out of turn: "them" (they have the floor) or "you" (my last sentence is still being translated)
   const waitAlertTimer = useRef(null);
   const [invite, setInvite] = useState(null); // what the server says about the code in the link: {state, partner_lang}
@@ -615,7 +616,7 @@ export default function App() {
     if (changed) setLatQ(left);
   }, [latQ, log]);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 24 Dec 2026, update EM (language change, all cases built)";
+  const PAGE_STAMP = "Page version: 24 Dec 2026, update EO (seamless language switch)";
   useEffect(() => {
     if (!log.length || !pipeline) return undefined;
     const write = () => {
@@ -952,10 +953,22 @@ export default function App() {
             setSwitching(true);
             clearTimeout(switchTimer.current);
             switchTimer.current = setTimeout(() => setSwitching(false), 5000); // never stuck
+          } else if (m.type === "restart_language") {
+            // The new language needs the other speech recogniser: reconnect to the same room with it. Same steps as the engine change above.
+            if (!endedByUser.current) {
+              setNotice(tr(uiLang, "switchingLang"));
+              setTimeout(() => setNotice(""), 10000);
+              rememberUnfinished();
+              endedByUser.current = true; // a planned restart, not a dropped connection
+              setRestarting(true);
+              (clientRef.current || client).disconnect().catch(() => {});
+              clearTimeout(retryTimer.current);
+              retryTimer.current = setTimeout(() => connectRef.current?.(true), 600);
+            }
           } else if (m.type === "say_again") {
             setSayAgain(true);
             clearTimeout(sayAgainTimer.current);
-            sayAgainTimer.current = setTimeout(() => setSayAgain(false), 9000);
+            sayAgainTimer.current = setTimeout(() => setSayAgain(false), 10000);
           } else if (m.type === "lang_ready") { setSwitching(false); clearTimeout(switchTimer.current);
           } else if (m.type === "speaker") {
             // One device: the server passed the turn to the other card after a translation was spoken.
@@ -986,6 +999,9 @@ export default function App() {
           else if (m.type === "dropped") { if (m.reason === "cut") dispatch({ type: "dropHalf", who: "me" }); if (typeof m.text === "string" && m.text) setDropped((d) => [...d.slice(-2), { id: ++idRef.current, text: m.text.slice(0, 300), kind: m.reason === "cut" ? "repeat" : "echo" }]); }
           else if (m.type === "missed") {
             // Spoke while it was not my turn: the server does not keep it. Say so (the microphone is closed, so a phrase is safe).
+            // At most once every 20 seconds: a second notice about the same stretch is only noise.
+            if (Date.now() - missedAt.current < 20000) return;
+            missedAt.current = Date.now();
             setWaitAlert(modeRef.current !== "room" ? "play" : floorRef.current === "you_wait" || floorRef.current === "you" ? "you" : floorRef.current === "them_wait" ? "play" : "them");
             clearTimeout(waitAlertTimer.current);
             const kind = modeRef.current !== "room" ? "waitPlay" : floorRef.current === "you_wait" || floorRef.current === "you" ? "waitYou" : floorRef.current === "them_wait" ? "waitPlay" : "waitThem";
@@ -1639,7 +1655,7 @@ export default function App() {
       clientRef.current?.sendClientRequest("set-languages", settings(false), 10000).catch((e) => {
         // This language needs the other speech recogniser (Telugu <-> English/Hindi in a two-device call), which is chosen when the connection starts:
         // the page reconnects to the same room by itself with the new language. The person only sees a short "Switching language" note.
-        if (/restart_needed/i.test(String(e?.message || e)) && !endedByUser.current) { setNotice(tr(uiLang, "switchingLang")); recover("language"); setTimeout(() => setNotice(""), 8000); return; }
+        if (/restart_needed/i.test(String(e?.message ?? e?.data?.error ?? e?.data?.message ?? JSON.stringify(e ?? ""))) && !endedByUser.current) { setNotice(tr(uiLang, "switchingLang")); recover("language"); setTimeout(() => setNotice(""), 8000); return; }
         setError(explain(e));
       });
     }
@@ -1932,7 +1948,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 24 Dec 2026, update EM (language change, all cases built)</p>
+          <p className="build-stamp">Page version: 24 Dec 2026, update EO (seamless language switch)</p>
     </details>
   );
   // Every alert can be closed. A closed alert stays closed while its cause lasts and comes back if the cause goes away and happens again.
@@ -2066,7 +2082,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={debugSpeed}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 24 Dec 2026, update EM (language change, all cases built)"
+          stamp="Page version: 24 Dec 2026, update EO (seamless language switch)"
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
           saved={savedReports}
@@ -2456,7 +2472,7 @@ export default function App() {
         </button>
       )}
 
-      {!live && <p className="build-stamp">Page version: 24 Dec 2026, update EM (language change, all cases built)</p>}
+      {!live && <p className="build-stamp">Page version: 24 Dec 2026, update EO (seamless language switch)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (

@@ -1171,3 +1171,57 @@ def test_restart_wait_is_short_and_say_again_text_exists_in_every_language():
     assert 0 < bot.RESTART_WAIT_SECS <= 20
     src = open("frontend/src/strings.js", encoding="utf-8").read()
     assert len(re.findall(r"^\s+sayAgain:", src, re.M)) == 3
+
+
+def test_a_language_that_needs_another_recogniser_is_a_message_to_the_page_not_an_error():
+    src = open("bot.py", encoding="utf-8").read()
+    assert '"restart_language"' in src and 'raise ValueError("restart_needed")' not in src
+    page = open("frontend/src/App.jsx", encoding="utf-8").read()
+    assert 'm.type === "restart_language"' in page
+
+
+def test_a_manual_switch_sends_the_microphone_audio_to_the_other_recogniser_and_the_settings_follow_it():
+    """The seamless language change relies on this: audio and language updates reach only the active recogniser, and a switch frame changes which."""
+    import asyncio
+    from pipecat.frames.frames import EndFrame, InputAudioRawFrame, ManuallySwitchServiceFrame, STTUpdateSettingsFrame
+    from pipecat.pipeline.pipeline import Pipeline
+    from pipecat.pipeline.runner import PipelineRunner
+    from pipecat.pipeline.service_switcher import ServiceSwitcher, ServiceSwitcherStrategyManual
+    from pipecat.pipeline.task import PipelineTask
+    from pipecat.processors.frame_processor import FrameProcessor
+
+    class Fake(FrameProcessor):
+        def __init__(self, name):
+            super().__init__(name=name)
+            self.audio, self.updates = 0, 0
+
+        async def process_frame(self, frame, direction):
+            await super().process_frame(frame, direction)
+            if isinstance(frame, InputAudioRawFrame):
+                self.audio += 1
+            elif isinstance(frame, STTUpdateSettingsFrame):
+                self.updates += 1
+            await self.push_frame(frame, direction)
+
+    async def run():
+        deepgram, sarvam = Fake("deepgram"), Fake("sarvam")
+        switcher = ServiceSwitcher(services=[deepgram, sarvam], strategy_type=ServiceSwitcherStrategyManual)
+        task = PipelineTask(Pipeline([switcher]))
+        audio = lambda: InputAudioRawFrame(audio=b"\0\0" * 320, sample_rate=16000, num_channels=1)
+        runner = asyncio.create_task(PipelineRunner(handle_sigint=False).run(task))
+        await task.queue_frames([audio(), audio()])
+        await asyncio.sleep(0.3)
+        await task.queue_frames([ManuallySwitchServiceFrame(service=sarvam)])
+        await asyncio.sleep(0.3)
+        await task.queue_frames([audio(), EndFrame()])
+        await runner
+        return deepgram.audio, sarvam.audio
+
+    first, second = asyncio.run(run())
+    assert (first, second) == (2, 1)
+
+
+def test_the_seamless_switch_is_on_by_default_and_has_a_fallback_to_reconnecting():
+    src = open("bot.py", encoding="utf-8").read()
+    assert bot.SEAMLESS_STT is True
+    assert "switch_recogniser" in src and '"restart_language"' in src  # when the switch is not possible the page is asked to reconnect

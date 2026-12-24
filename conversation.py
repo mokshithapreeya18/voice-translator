@@ -54,6 +54,8 @@ ECHO_TAIL_SECS = 0.35  # keep the microphone closed a moment after the translate
 
 # Turn-taking with two devices: whoever starts speaking first "has the floor"; the other person's microphone stays
 # closed until the first person's sentence has been translated and has finished playing.
+MISSED_MIN_SECS = 0.8  # the "not heard" notice needs this much steady sound: a click, a cough or a tiny noise is not someone talking
+MISSED_EVERY_SECS = 20.0  # and it is shown at most this often
 FLOOR_TENTATIVE = 0.8  # a run of loud audio claims the floor this long, renewed while the sound lasts
 FLOOR_SPEAKING = 2.0  # the voice detector confirms speech: keep the floor this long after the latest speech
 END_TURN_PAGE_SECS = 0.45  # the page waits this long after a tap before it says "end of turn" (the last sound is still on its way to the server); keep in step with App.jsx
@@ -1398,6 +1400,7 @@ class HalfDuplex(FrameProcessor):
         self._saving = False
         self._own_kept = False  # what is kept is this person's own next part, said while their previous part was being translated
         self._told = False
+        self._told_at = -1e9  # when the "not heard" notice was last sent
         self._credit = 0.0  # fractions of a frame owed to the replay speed
         self._kept_total = 0.0  # seconds kept during this stretch of closed microphone (for the log)
         self._over_limit = 0.0  # seconds that did not fit in the limit
@@ -1449,8 +1452,9 @@ class HalfDuplex(FrameProcessor):
         if not KEEP_SPEECH and not own:
             self._recent.append(frame)  # only the last half second, so that a take-over of the floor does not lose the first word
             # Nothing is stored. The person is told once per stretch that they were not heard, so they can say it again.
-            if speech and not self._told:
+            if speech and not self._told and self._loud_since is not None and now - self._loud_since >= MISSED_MIN_SECS and now - self._told_at >= MISSED_EVERY_SECS:
                 self._told = True
+                self._told_at = now
                 logger.info("Speech while it was not this person's turn: not kept, the person is told")
                 await self._tell({"type": "missed"})
             return

@@ -18,3 +18,9 @@ Complaint: words heard wrongly ("autocorrect"), translation poorer than before. 
 - **Show the transcript beside the translation** so errors are visible (the usual industry practice according to a SYSTRAN paper). Already done here: each bubble shows what was heard.
 - **Not copied:** passing several recogniser candidates (n-best) to the translator needs a recogniser that returns them in the live stream; the ones used here return one.
 How to compare context on or off with the app's own sentences: `podman exec translator python scripts/compare_translation.py --models sarvam-105b` and again with `--context` (about 0.05 rupees of Sarvam credit each run).
+
+## 8. Noise: filter in the browser, or not (24 Dec 2026)
+- Studies of modern speech recognisers: removing noise before recognition tended to make recognition WORSE, not better (arXiv 2512.17562, India medical speech, "speech enhancement preprocessing degrades ASR performance across all noise conditions and models"; arXiv 2603.04710 with Whisper; a Deepgram article says the same from its customers). So a stronger filter is not a cure for misheard words.
+- What a filter DOES help with here is the app's own sound detector (who is speaking, "not heard" notices). That was the real problem in the test: tiny sounds triggered notices.
+- Decision: the browser's own filter is ON by default again (free, no CPU cost on the server), the "not heard" notice needs 0.8 s of steady sound, and it shows at most once per 20 s.
+- Not used: Daily's Krisp noise cancellation (per-minute billing after a free allowance through a Daily account; this app does not use a Daily account); RNNoise on the server (free, Apache 2.0, has an ARM wheel, but the studies above say it may lower accuracy). Both stay as possible later switches, to be tested on real speech before being turned on.

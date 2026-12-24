@@ -24,6 +24,13 @@ from pipecat.processors.aggregators.llm_context import LLMContext  # noqa: E402
 
 import conversation as c  # noqa: E402
 
+@pytest.fixture(autouse=True)
+def _notice_always(monkeypatch):
+    """The "not heard" notice normally needs steady sound and is rationed; the older tests below check the rest of the behaviour, so here it is immediate."""
+    monkeypatch.setattr(c, "MISSED_MIN_SECS", 0.0)
+    monkeypatch.setattr(c, "MISSED_EVERY_SECS", 0.0)
+
+
 @pytest.fixture
 def keep(monkeypatch):
     """The old behaviour (KEEP_SPEECH=1): what is said out of turn is kept and translated afterwards."""
@@ -1503,3 +1510,23 @@ def test_no_take_over_when_both_devices_are_in_one_room():
         return await both(ga, gb, clock, 150)
 
     assert not any(asyncio.run(run())[15:])
+
+
+def test_a_tiny_sound_does_not_give_a_not_heard_notice_but_steady_speech_does(monkeypatch):
+    monkeypatch.setattr(c, "MISSED_MIN_SECS", 0.8)
+    monkeypatch.setattr(c, "MISSED_EVERY_SECS", 20.0)
+
+    async def run(frames):
+        clock = Clock()
+        seat = c.Seat(lang="en", hears="hi", alternate=True)
+        told = []
+        seat.notify = lambda m: _append(told, m)
+        seat.tts_open = True
+        seat.hold_until = clock() + 30
+        gate = gate_for(seat, c.Hub(clock=clock), clock)
+        gate._clock = clock
+        await speak(gate, clock, frames=frames)
+        return len([m for m in told if m.get("type") == "missed"])
+
+    assert asyncio.run(run(12)) == 0  # about a quarter of a second: a cough, a click
+    assert asyncio.run(run(120)) == 1  # more than two seconds of steady sound: someone is talking

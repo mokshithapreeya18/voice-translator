@@ -1882,3 +1882,7 @@ def test_the_whole_thought_is_remembered_when_it_was_said_in_pieces_and_resend_t
 
     first, whole, fresh = asyncio.run(run())
     assert first == "Hi. My name is" and whole == "Hi. My name is Mokshita." and fresh == "It is nice to meet you."
+
+
+def test_the_not_heard_notice_needs_steady_sound_and_is_not_repeated_quickly():
+    assert c.MISSED_MIN_SECS >= 0.5 and c.MISSED_EVERY_SECS >= 10

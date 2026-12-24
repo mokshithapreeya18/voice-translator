@@ -89,7 +89,7 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-BACKEND_VERSION = "24 Dec 2026, update EM (language change, all cases built)"
+BACKEND_VERSION = "24 Dec 2026, update EO (seamless language switch)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 PATIENCE = {0: 0.7, 1: 1.0, 2: 1.8, 3: 1.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
 CONNECT_TIMEOUT_SECS = int(os.getenv("CONNECT_TIMEOUT_SECS", "60"))
@@ -776,6 +776,37 @@ def deepgram_base_url() -> str:
     return (os.getenv("DEEPGRAM_BASE_URL") or "wss://api.in.deepgram.com").strip()
 
 
+def build_listener(name: str, body_mode, first_source: str, terms):
+    """One speech recogniser service (Sarvam Saaras or Deepgram Nova-3), set to listen for `first_source`."""
+    if name == "sarvam":
+        from pipecat.services.sarvam.stt import SarvamRealtimeSTTService
+
+        # Two devices: this person's language is known. One device: language=None lets Sarvam tell which of the
+        # languages was spoken, and every sentence arrives tagged with it.
+        return SarvamRealtimeSTTService(
+            api_key=os.environ["SARVAM_API_KEY"],
+            settings=SarvamRealtimeSTTService.Settings(
+                # The language of the person who speaks is known (they tapped their card, or it is their own device): telling
+                # Saaras removes the Hindi/Telugu mix-ups that its own detection (language=None) made. It changes live, without
+                # reconnecting, when the other card is tapped. Only the old two-language "pair" mode still detects.
+                language=None if body_mode == "pair" else LANGUAGES[first_source]["language"],
+                silence_duration_ms=sarvam_silence_ms(),
+                keyterms=terms or None,  # names and words the person gave (saaras:v4, at most 50)
+            ),
+        )
+    return DeepgramSTTService(
+        api_key=os.environ["DEEPGRAM_API_KEY"],
+        base_url=deepgram_base_url(),
+        settings=DeepgramSTTService.Settings(
+            model="nova-3", language=deepgram_language(first_source), smart_format=True, punctuate=True,
+            **({"keyterm": list(terms)} if terms else {}),  # names and words the person gave (Nova-3 keyterm prompting)
+        ),
+    )
+
+
+SEAMLESS_STT = os.getenv("SEAMLESS_STT", "1") != "0"  # two devices: both recognisers are kept ready so a language change never needs a reconnect (SEAMLESS_STT=0 goes back to reconnecting)
+
+
 def sarvam_silence_ms() -> int:
     """How much silence Sarvam waits for before it finishes a sentence. Sarvam's own default is 1000 ms, which alone
     makes every translation start about a second later. 500 ms is a guess to be tuned by ear and by the report:
@@ -994,6 +1025,8 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     seat.stt_lang = first_source if provider in ("deepgram", "sarvam") and body_mode != "pair" else None  # what the recogniser is set to listen for
 
     stt = llm = tts = latest = user_aggregator = assistant_aggregator = None
+    stt_by_provider: dict = {}
+    stt_configured: dict = {}  # what each recogniser is set to listen for right now (an idle one keeps its old setting until it is switched on)
     if not direct:
         if provider == "soniox":
             stt = SonioxSTTService(
@@ -1003,31 +1036,8 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                     enable_language_identification=True,  # every sentence is tagged with the language that was spoken
                 ),
             )
-        elif provider == "sarvam":
-            from pipecat.services.sarvam.stt import SarvamRealtimeSTTService
-
-            # Two devices: this person's language is known. One device: language=None lets Sarvam tell which of the
-            # languages was spoken, and every sentence arrives tagged with it.
-            stt = SarvamRealtimeSTTService(
-                api_key=os.environ["SARVAM_API_KEY"],
-                settings=SarvamRealtimeSTTService.Settings(
-                    # The language of the person who speaks is known (they tapped their card, or it is their own device): telling
-                    # Saaras removes the Hindi/Telugu mix-ups that its own detection (language=None) made. It changes live, without
-                    # reconnecting, when the other card is tapped. Only the old two-language "pair" mode still detects.
-                    language=None if body_mode == "pair" else LANGUAGES[first_source]["language"],
-                    silence_duration_ms=sarvam_silence_ms(),
-                    keyterms=seat.terms or None,  # names and words the person gave (saaras:v4, at most 50)
-                ),
-            )
-        elif provider == "deepgram":
-            stt = DeepgramSTTService(
-                api_key=os.environ["DEEPGRAM_API_KEY"],
-                base_url=deepgram_base_url(),
-                settings=DeepgramSTTService.Settings(
-                    model="nova-3", language=deepgram_language(first_source), smart_format=True, punctuate=True,
-                    **({"keyterm": list(seat.terms)} if seat.terms else {}),  # names and words the person gave (Nova-3 keyterm prompting)
-                ),
-            )
+        elif provider in ("sarvam", "deepgram"):
+            stt = build_listener(provider, body_mode, first_source, seat.terms)
         else:
             # Whisper on Groq: free with the same key as the translation, and it works out the language by itself
             # (language=None). It transcribes after each pause instead of while you speak, so it is a little slower.
@@ -1037,6 +1047,16 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             )
             stt.fixed = None if body_mode == "pair" else first_source  # two devices: this person's language is known
             stt.pair = (first_source, first_target)
+        stt_by_provider = {provider: stt} if provider in ("sarvam", "deepgram") else {}
+        if SEAMLESS_STT and body_mode == "room" and provider in ("sarvam", "deepgram") and os.getenv("DEEPGRAM_API_KEY") and os.getenv("SARVAM_API_KEY"):
+            # Two devices: Telugu is heard by Sarvam, English and Hindi by Deepgram. Both are kept ready, one is active; changing language between
+            # the two groups only switches which one hears the microphone. Nothing reconnects and nothing is lost. (Neither is billed while idle:
+            # they are billed for the audio sent to them, and only the active one gets audio.)
+            _other = "deepgram" if provider == "sarvam" else "sarvam"
+            stt_by_provider[_other] = build_listener(_other, body_mode, first_source, seat.terms)
+            stt = ServiceSwitcher(services=[stt_by_provider[provider], stt_by_provider[_other]], strategy_type=ServiceSwitcherStrategyManual)
+            logger.info(f"SEAMLESS STT: {provider} is active, {_other} is ready")
+        stt_configured.update({p: first_source for p in stt_by_provider})
         first_model, backup_model = current_model()
         backup_service = None
         gemini_first = False
@@ -1072,8 +1092,8 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             llm = limit_wait(GroqLLMService(api_key=os.environ["GROQ_API_KEY"], settings=llm_settings(first_model)))
         logger.info(f"QUALITY CHECK: listening={provider} ({'Deepgram nova-3' if provider == 'deepgram' else 'Sarvam saaras' if provider == 'sarvam' else 'Groq whisper'}), translating={first_model} via {TRANSLATE_PROVIDER}, on backup now={on_backup_now}, Gemini first={gemini_first}, spare model={'yes' if (backup_model or backup_service) else 'no'}, names={len(seat.terms)}")
         tts = build_tts(first_target)
-        if provider == "deepgram":
-            @stt.event_handler("on_connected")
+        if stt_by_provider.get("deepgram") is not None:
+            @stt_by_provider["deepgram"].event_handler("on_connected")
             async def _stt_connected(service):
                 if seat.switching_until > time.monotonic():
                     seat.switching_until = time.monotonic() + 0.3  # connected again: a moment for the stream to warm up
@@ -1205,6 +1225,8 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             seat.stt_lang = source
         else:
             seat.stt_lang, seat.voice = source, target
+        if seat.provider in stt_by_provider:
+            stt_configured[seat.provider] = seat.stt_lang
         if isinstance(stt, AutoLanguageGroqSTT):
             detecting = seat.room is None and seat.auto  # one device with two languages: Whisper tells them apart
             stt.fixed = None if detecting else source
@@ -1236,6 +1258,23 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             raise
         except Exception as e:
             logger.warning(f"RETRANSLATE: could not translate again: {type(e).__name__}: {e}")
+
+    async def switch_recogniser(source) -> bool:
+        """Two devices: the new language is heard by the other recogniser. Make it the active one (no reconnect). False when that is not possible
+        here (only one recogniser was built, or it is not usable): the caller then asks the page to reconnect instead."""
+        new = provider_for_language(source, "room")
+        service = stt_by_provider.get(new)
+        if service is None or not isinstance(stt, ServiceSwitcher) or getattr(service, "is_usable", True) is False:
+            return False
+        if hasattr(dispatcher, "end_turn") and language_change_pending(seat, source, {}):
+            await dispatcher.end_turn()  # the words heard so far are sent now: what the old recogniser says later would no longer get through
+            await asyncio.sleep(0.3)
+        stt_configured[seat.provider] = seat.stt_lang  # remember what the one that goes idle was listening for
+        await task.queue_frames([ManuallySwitchServiceFrame(service=service)])
+        seat.provider = new
+        seat.stt_lang = stt_configured.get(new, seat.stt_lang)  # apply() then sends the new language to it (only if it differs)
+        logger.info(f"SEAMLESS STT: {new} now listens; the language is changed without a reconnect")
+        return True
 
     async def settle_before_restart(source, data):
         """The language needs the other speech recogniser, so the page will reconnect. First: words of this person that are still waiting are sent
@@ -1356,9 +1395,16 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         logger.info(f"set-languages received (speaker {data.get('source')})")
         try:
             source = validate_language(data.get("source"))
-            if not direct and (data.get("room") is not None or seat.room is not None) and provider_for_language(source, "room") != seat.provider:
+            if not direct and (data.get("room") is not None or seat.room is not None) and provider_for_language(source, "room") != seat.provider and await switch_recogniser(source):
+                pass  # the other recogniser took over: nothing to reconnect
+            elif not direct and (data.get("room") is not None or seat.room is not None) and provider_for_language(source, "room") != seat.provider:
                 await settle_before_restart(source, data)  # words already heard go first and a sentence on its way is finished: the reconnect must not lose them
-                raise ValueError("restart_needed")  # this language needs the other speech recogniser, which was chosen at the start
+                # This language needs the other speech recogniser, which was chosen when the call started. The page is TOLD to reconnect to the same
+                # room with the new language (a message, not an error: an error could be shown to the person as "start a new call").
+                logger.info(f"LANGUAGE: {source} needs the {provider_for_language(source, 'room')} recogniser: the page is asked to reconnect")
+                await notify({"type": "restart_language", "lang": source})
+                await rtvi.send_server_response(msg, HUB.state(seat))
+                return
             changed_speaker = seat.room is None and source != seat.lang  # one device: the other card was tapped
             if changed_speaker and not direct and hasattr(dispatcher, "wait_until_turn_ended"):
                 await dispatcher.wait_until_turn_ended()  # the first person's last words are still being waited for: they go first, the old way round

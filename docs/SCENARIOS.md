@@ -1380,3 +1380,13 @@ Language requests are handled one at a time; a reconnect for a new language also
 
 ## Update EM: the three known limits of the language change are built
 Live voice connections wait for the sentence being spoken before they move to the new language (`DirectInterpreter.refresh`, up to 15 s); a thought said in pieces is repeated as a whole; a person who reconnects gets the other person's last sentence in their current language. Unit-tested; not proven live.
+
+## Update EN: reconnect for a language is a message; noise filter back on; plainer notices
+- Real test (two devices, change to Telugu) showed "start a new call". The server now sends a message (`restart_language`) and the page reconnects to the same room by itself; the old error path is kept only as a fallback for an old server.
+- The browser's noise filter on the microphone is back ON by default (switch in Settings; a person's own choice is kept).
+- "Not heard" notice: needs 0.8 s of steady sound and shows at most once every 20 s (tiny sounds no longer trigger it), page and server.
+- Notices: shorter plain wording (English, Hindi, Telugu; native check needed), shown at least 9 s.
+- Research on noise: see docs/QUALITY_RESEARCH.md item 8.
+
+## Update EO: seamless language change between Telugu and English/Hindi
+Two-device calls build both speech recognisers (Sarvam for Telugu, Deepgram for English and Hindi) behind a Pipecat service switcher. A change between the two groups sends the words heard so far, switches which recogniser hears the microphone, and sends it the new language; no reconnect. Only the active one receives audio (so only it is billed). Fallback: the reconnect of update EN (also used when a key is missing, a recogniser is unusable, or `SEAMLESS_STT=0`). Unit-tested: that a switch frame moves the audio to the other service. NOT tested with the real services: whether the idle recogniser's connection survives a long idle time (Deepgram sends keep-alive messages itself; Sarvam's connection may be closed by the server while idle, in which case the switch falls back or reconnects on first audio, costing about a second).
