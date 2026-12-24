@@ -19,7 +19,7 @@ Every browser that connects gets a **seat** with its own pipeline (microphone â†
 It runs in two ways: **Standard** (recognise, translate, speak: three services, readable text in between) and **Live voice** (one Google model that hears and speaks the translation).
 The hard part of an interpreter is not the AI services; it is **deciding when a person has finished** without cutting sentences or making the listener wait, so I researched pause behaviour,
 built two-level waits, let the person choose how they speak, made the app learn inside the call, and added a counter for cut sentences so real calls can correct my numbers.
-Everything is free-tier by design, keys never reach the browser, and the whole thing is tested (352 automated tests), with the honest gaps written down.
+Everything is free-tier by design, keys never reach the browser, and the whole thing is tested (398 automated tests), with the honest gaps written down.
 
 ---
 

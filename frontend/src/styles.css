@@ -1784,3 +1784,10 @@ html.big-text { font-size: 118%; }
 .sigbtn::after { content: ""; position: absolute; inset: -8px -4px; } /* taller invisible tap area */
 .hint-ok, .hint button { min-height: 44px; }
 .auto-hint button, .copy-chat { min-height: 44px; }
+
+/* Developer panel icon: always present, small, out of the way (update DW) */
+.dev-fab { position: fixed; left: max(8px, env(safe-area-inset-left)); bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 40; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border-radius: 50%; border: 1px solid rgba(21,24,46,.25); background: rgba(255,255,255,.92); color: #15182e; opacity: .6; cursor: pointer; box-shadow: 0 2px 8px rgba(20,22,60,.18); }
+.dev-fab:hover, .dev-fab:focus-visible { opacity: 1; }
+
+/* Update DX: same language on both sides (one device) */
+.same-note { margin: 0 0 8px; }

@@ -309,6 +309,7 @@ export default function App() {
   const phaseRef = useRef("listening");
   phaseRef.current = phase;
   const [micOn, setMicOn] = useState(true);
+  const lastOk = useRef({ source: startSource(), target: startTarget() }); // the last pair with two different languages: the only one the server ever gets
   // One device is manual: tap a card to start speaking, tap it again to stop, then the other person taps theirs.
   const [rec, setRec] = useState(null); // which card is recording now (0 or 1), or null
   const recRef = useRef(null); // a copy of `rec`, for code that runs later (what was recording when the connection dropped)
@@ -549,7 +550,9 @@ export default function App() {
   endedInfoRef.current = { code: modeRef.current === "room" ? roomRef.current : "", mode: modeRef.current, who: modeRef.current === "room" ? peerName : "", partner: !!roomState?.partner };
   const peerWho = peerName || t("otherPerson");
   const myWho = myName.trim() ? t("youNamed", { name: myName.trim() }) : t("you");
-  langsRef.current = { source, target, side, sameRoom, patience, soloTap };
+  const sameSolo = !inRoom && source === target; // one device: both sides picked the same language (a draft, see commit)
+  if (!sameSolo) lastOk.current = { source, target };
+  langsRef.current = { source: lastOk.current.source, target: lastOk.current.target, side, sameRoom, patience, soloTap };
   modeRef.current = mode;
   engineRef.current = engine;
 
@@ -586,7 +589,7 @@ export default function App() {
     if (changed) setLatQ(left);
   }, [latQ, log]);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 24 Dec 2026, update DV (restart reminder, uptime guide)";
+  const PAGE_STAMP = "Page version: 24 Dec 2026, update DX (same language: warn and wait, no swap)";
   useEffect(() => {
     if (!log.length || !pipeline) return undefined;
     const write = () => {
@@ -1180,6 +1183,7 @@ export default function App() {
     recTimers.current.push(setTimeout(() => { try { clientRef.current?.enableMic(false); } catch { /* not connected */ } setMicOn(false); }, END_TURN_PAGE_MS + 400));
   };
   const chooseSide = (i) => {
+    if (sameSolo && rec !== i) return; // same language on both sides: nothing starts (a turn already being recorded can still be ended)
     if (!live) {
       // Before the call: tapping a card starts the call, and that card is the first one speaking.
       if (retrying > 0 && conn !== "connecting") { // reconnecting, between two attempts: a tap is "try now" (the transcript stays)
@@ -1586,8 +1590,12 @@ export default function App() {
     send();
   };
   // Never the same language on both sides: choosing the other side's language trades places with it.
-  const pickSource = (code) => apply(code, code === target ? source : target);
-  const pickTarget = (code) => apply(code === source ? target : source, code);
+  // The same language on both sides is allowed while choosing (so a language can be changed at any time, even in the middle of a
+  // conversation, one side after the other) but it is never USED: the pair is kept as a draft, a warning explains it, nothing is sent
+  // to the server and nothing can be started or spoken until the two sides differ (`sameSolo`, `lastOk`).
+  const commit = (s, t) => { if (inRoom || s !== t) apply(s, t); else { setSource(s); setTarget(t); } };
+  const pickSource = (code) => commit(code, target);
+  const pickTarget = (code) => commit(source, code);
   const choosePatience = (level) => {
     langsRef.current = { ...langsRef.current, patience: level };
     setPatience(level);
@@ -1830,7 +1838,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 24 Dec 2026, update DV (restart reminder, uptime guide)</p>
+          <p className="build-stamp">Page version: 24 Dec 2026, update DX (same language: warn and wait, no swap)</p>
     </details>
   );
   const settingsBlock = live ? (
@@ -1927,6 +1935,11 @@ export default function App() {
         </section>,
         document.body
       )}
+      {!debugOpen && (
+        <button type="button" className="dev-fab" aria-label="Open the developer panel (latency inspector)" title="Developer panel" onClick={() => setDebugOpen(true)}>
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4" /></svg>
+        </button>
+      )}
       {debugOpen && (
         <DebugPanel
           onClose={() => setDebugOpen(false)}
@@ -1940,7 +1953,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={debugSpeed}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 24 Dec 2026, update DV (restart reminder, uptime guide)"
+          stamp="Page version: 24 Dec 2026, update DX (same language: warn and wait, no swap)"
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
           saved={savedReports}
@@ -2180,6 +2193,7 @@ export default function App() {
           </>
         )}
       </section>
+      {sameSolo && !live && <p className="warn same-note" role="alert">{t("sameSolo", { lang: nameOf(source) })}</p>}
 
       {settingsBlock}
 
@@ -2324,7 +2338,7 @@ export default function App() {
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      {!live && <p className="build-stamp">Page version: 24 Dec 2026, update DV (restart reminder, uptime guide)</p>}
+      {!live && <p className="build-stamp">Page version: 24 Dec 2026, update DX (same language: warn and wait, no swap)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (
@@ -2360,12 +2374,13 @@ export default function App() {
               </button>
             </>
           ) : (
-            <button className="start" onClick={connect} disabled={busy}>
+            <button className="start" onClick={connect} disabled={busy || sameSolo}>
               {busy ? t("connectingLong") : t("startSolo")}
             </button>
           )
         ) : (
           <>
+            {!inRoom && sameSolo && <p className="warn same-note" role="alert">{t("sameSolo", { lang: nameOf(source) })}</p>}
             {!inRoom && (
               <div className="dock" role="group" aria-label={t("callControls")}>
                 {[source, target].map((lang, i) => {
@@ -2380,7 +2395,7 @@ export default function App() {
                         style={colorOf(lang)}
                         aria-pressed={recording}
                         aria-label={`${nativeOf(lang)}: ${label}`}
-                        disabled={busy}
+                        disabled={busy || (sameSolo && rec !== i)}
                         aria-disabled={finishing || undefined}
                         onClick={() => chooseSide(i)}
                       >
