@@ -1813,3 +1813,92 @@ html.big-text { font-size: 118%; }
 .top .tech-wrap { order: 3; margin-left: 0; gap: 8px; align-items: center; }
 .tech-btn svg { width: 20px; height: 20px; }
 @media (max-width: 380px) { .top .tech-wrap { margin-left: auto; } }
+
+/* update EB: names and special words field */
+.words-field { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; }
+.words-field input { min-height: 44px; padding: 8px 12px; font: inherit; border-radius: 10px; border: 1px solid #8a8f98; background: #fff; color: #1a1d21; }
+.words-note { font-size: 0.8rem; opacity: 0.8; line-height: 1.35; }
+.is-live .words-field { padding: 4px 0; }
+
+/* update EB: every alert has a clear close button: a round outlined circle with a bold cross, never faded, 44px to tap */
+.popups > * button.x, .popups > .error > button:not(.sound), .warn-note .x {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; min-width: 44px; min-height: 44px; margin-left: auto; padding: 0;
+  border: 2px solid currentColor; border-radius: 50%; background: rgba(255, 255, 255, 0.14);
+  color: inherit; font-size: 1.6rem; font-weight: 700; line-height: 1; opacity: 1; cursor: pointer;
+}
+.popups > * button.x:hover, .popups > .error > button:not(.sound):hover { background: rgba(255, 255, 255, 0.3); }
+.popups > * button.x:focus-visible { outline: 3px solid #ffd54a; outline-offset: 2px; }
+.pop.wait .x, .popups > .warn .x { background: rgba(0, 0, 0, 0.06); color: #5c3b00; }
+.popups > .warn-note .x { color: #fff; }
+.popups > .error .x { color: #fff; }
+.popups > .error { padding-right: 8px; }
+.warn-note .x { color: #1a1d21; background: rgba(0,0,0,0.06); }
+.popups > .pop.wait .x, .popups > .warn .x, .popups > .pop.wait button.x { color: #2b1a00; background: rgba(255, 255, 255, 0.45); border-color: #2b1a00; }
+
+/* update EB (2): the close button of every alert is a red box that says Close (people may not know what a cross means) */
+button.x, .popups > * button.x, .popups > .error > button.x, .popups > .pop.wait button.x, .popups > .warn button.x, .warn-note .x, .weak-warn .x, .warn-note button.x {
+  width: auto; min-width: 76px; height: 44px; min-height: 44px; padding: 0 14px; margin-left: auto; flex: none;
+  border: 2px solid #fff; border-radius: 8px; background: #d32f2f; color: #fff;
+  font-size: 0.95rem; font-weight: 700; line-height: 1; opacity: 1; cursor: pointer;
+}
+.popups > * button.x:hover, .warn-note .x:hover { background: #b71c1c; }
+.popups > * button.x:focus-visible, .warn-note .x:focus-visible { outline: 3px solid #ffd54a; outline-offset: 2px; }
+
+/* update ED: less text. The version stamp stays (it shows which update is on the page) but is tiny and quiet */
+.build-stamp { font-size: 0.65rem; opacity: 0.45; margin: 8px 0 90px; text-align: center; }
+.how .privacy { margin: 10px 0 0; font-size: 0.8rem; opacity: 0.85; }
+
+/* ======== update EE: designer pass. Icons carry the meaning; words only where a word is needed ======== */
+.status:not(.connected):not(.connecting) .st { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.status:not(.connected):not(.connecting) { gap: 0; }
+
+/* One device / Two devices: an icon and a short word */
+.modes button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.mode-ico svg { width: 20px; height: 20px; display: block; }
+
+/* Language pickers: no captions, a mic or speaker icon says who is who, a swap button sits between them (one device) */
+.sides .picker-label, .app .dock .picker-label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.pk-ico { display: inline-flex; flex: none; opacity: 0.85; }
+.pk-ico svg { width: 18px; height: 18px; }
+.select:has(.pk-ico) { display: flex; align-items: center; gap: 8px; }
+.sides.solo { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: center; }
+.swap-btn { width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.28); background: rgba(255, 255, 255, 0.1); color: inherit; cursor: pointer; padding: 0; }
+.swap-btn svg { width: 22px; height: 22px; }
+.swap-btn:hover { background: rgba(255, 255, 255, 0.2); }
+.swap-btn:focus-visible { outline: 3px solid #ffd54a; outline-offset: 2px; }
+.swap-btn:disabled { opacity: 0.4; cursor: default; }
+
+/* Engine cards: icon and name side by side, one slim row */
+.engine-card { display: flex; align-items: center; gap: 10px; padding: 12px 14px; }
+.engine-card .eng-ico { display: inline-flex; flex: none; font-size: 1rem; color: inherit; line-height: 1; }
+.engine-card .eng-ico svg { width: 22px; height: 22px; }
+
+/* Names and special words: one quiet row that opens when needed */
+.words-more { margin: 4px 0; }
+.words-more summary { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; border-radius: 14px; border: 1px dashed rgba(255, 255, 255, 0.3); cursor: pointer; list-style: none; font-weight: 600; font-size: 0.95rem; color: inherit; opacity: 0.9; }
+.words-more summary::-webkit-details-marker { display: none; }
+.words-more summary:focus-visible { outline: 3px solid #ffd54a; outline-offset: 2px; }
+.wm-ico svg { width: 20px; height: 20px; display: block; }
+.wm-count { margin-left: auto; min-width: 22px; padding: 2px 8px; border-radius: 999px; background: #6c63ff; color: #fff; font-size: 0.8rem; text-align: center; }
+.words-more[open] summary { border-style: solid; }
+.words-more .words-field { margin: 8px 0 0; }
+.is-live .words-more summary { border-color: rgba(0, 0, 0, 0.25); }
+
+/* The copy button over the conversation is an icon */
+.copy-chat { width: 40px !important; min-width: 40px; height: 40px; min-height: 40px !important; padding: 0 !important; display: inline-flex; align-items: center; justify-content: center; border-radius: 50% !important; }
+.copy-chat svg { width: 20px; height: 20px; }
+
+/* The talk buttons: the mic icon alone when idle */
+.talk svg { width: 34px; height: 34px; }
+
+/* The name box: its title says everything, the caption above the field goes */
+.name-dialog label:first-of-type > .picker-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.how > summary { display: flex; align-items: center; gap: 10px; }
+.how-ico svg { width: 20px; height: 20px; display: block; }
+.opt { display: flex; align-items: center; gap: 10px; }
+.opt .opt-ico svg { width: 22px; height: 22px; display: block; }
+.opt select { flex: 1; }
+.name-field .picker-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+label.opt { display: flex !important; flex-direction: row !important; align-items: center; gap: 10px; }
+.select:has(.pk-ico) .chosen { flex: 1; min-width: 0; }

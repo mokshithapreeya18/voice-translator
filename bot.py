@@ -14,6 +14,8 @@ and can send it again at any time to change languages. A translation is never cu
 Use headphones when testing, otherwise the microphone hears the translated voice.
 """
 import asyncio
+import collections
+import unicodedata
 from array import array
 import csv
 import os
@@ -87,7 +89,7 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-BACKEND_VERSION = "24 Dec 2026, update EA (new title, tools moved to the corner)"
+BACKEND_VERSION = "24 Dec 2026, update EH (names rule, optional context)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 PATIENCE = {0: 0.7, 1: 1.0, 2: 1.8, 3: 1.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
 CONNECT_TIMEOUT_SECS = int(os.getenv("CONNECT_TIMEOUT_SECS", "60"))
@@ -136,7 +138,7 @@ SARVAM_LLM_MODEL = os.getenv("SARVAM_LLM_MODEL", "sarvam-105b")
 # TRANSLATE_FIRST=gemini: Google's Gemini translates (free tier) and Sarvam takes over on ANY error. Off by default: it has not been tried against the real
 # service from here, so run scripts/compare_translation.py on the server first and switch it on only if it is better and fast enough.
 TRANSLATE_FIRST = (os.getenv("TRANSLATE_FIRST") or "").strip().lower()
-GEMINI_TRANSLATE_MODEL = os.getenv("GEMINI_TRANSLATE_MODEL", "gemini-3.5-flash")  # free of charge on Google's free tier (checked on its pricing page)
+GEMINI_TRANSLATE_MODEL = os.getenv("GEMINI_TRANSLATE_MODEL", "gemini-3.8-flash")  # free of charge on Google's free tier (pricing page, 24 Dec 2026, lists 3.8, 3.6 and 3-flash-preview); the model the third-party test used
 AUTO_PROVIDERS = ("soniox", "groq", "sarvam")  # these hear every language at once and can tell which one was spoken
 AUTO_DETECT = STT_PROVIDER in AUTO_PROVIDERS
 # One device with two languages ("pair" mode) needs to know who is speaking without being told, so it uses a
@@ -167,7 +169,8 @@ Rules:
 - Words everyday speakers keep in English (phone, bus, TV, bank, office, email) may stay, written in the target script. Use the native word when it is just as common.
 - Keep names, numbers and places correct. Names are written in the target script by sound, not translated. Write numbers as digits.
 - If the speaker's gender is not clear, choose wording that does not depend on it where the language allows.
-- The text comes from speech recognition and may mix two languages: translate all of it. Fix an obvious recognition slip only if the intended meaning is clear.
+- The text comes from speech recognition and may mix two languages: translate all of it. Never swap a word for a similar-sounding or more common one, and never correct what was said: translate the words exactly as written. A name stays that name, written by sound. The one exception: a word that clearly sounds like a name from the list on the first line is that name.
+- A <context> block may come before the speech: it holds what the same person said just before, for meaning only. Never translate, repeat or mention it.
 """
 
 
@@ -210,8 +213,47 @@ def split_for_translation(text: str, limit: int = MAX_REQUEST_CHARS) -> list[str
     return pieces
 
 
-def directive(target: str) -> str:
-    return f"Translate into {LANGUAGES[target]['name']} ({LANGUAGES[target]['write']}):"
+MAX_TERMS = 20  # names and special words one person may give (Deepgram accepts 100 and Sarvam 50: this is plenty for a conversation)
+
+
+def clean_terms(raw) -> list[str]:
+    """Names and special words the person typed ("Radhika, Hyderabad, Dr. Rao"), made safe: a comma, semicolon or line break separates
+    them; only letters of any script (with their vowel signs), digits, spaces and . ' - are kept, so nothing typed here can act as an
+    instruction or break the request; at most 40 characters each and MAX_TERMS in all, no repeats."""
+    if isinstance(raw, str):
+        raw = re.split(r"[,;\n]", raw)
+    if not isinstance(raw, (list, tuple)):
+        return []
+    out, seen = [], set()
+    for item in raw:
+        text = "".join(ch for ch in str(item) if unicodedata.category(ch)[0] in "LMN" or ch in " .'-")
+        text = " ".join(text.split())[:40].strip(" .'-")
+        if len(text) < 2 or text.lower() in seen:
+            continue
+        seen.add(text.lower())
+        out.append(text)
+        if len(out) >= MAX_TERMS:
+            break
+    return out
+
+
+def directive(target: str, terms=None) -> str:
+    """The first line of every translation request. Names and words the person gave stay on this one line: a model that repeats the line
+    is cleaned by CleanTranslation, which drops everything up to the first line break."""
+    keep = f" [names and special words that may be spoken, written by sound in that script; a word that sounds like one of them is that name: {', '.join(terms)}]" if terms else ""
+    return f"Translate into {LANGUAGES[target]['name']} ({LANGUAGES[target]['write']}){keep}:"
+
+
+TRANSLATE_CONTEXT = int(os.getenv("TRANSLATE_CONTEXT", "0") or 0)  # how many of this person's earlier sentences go along as context (0 = off). Off until compared on real sentences.
+
+
+def make_prompt(target: str, terms, text: str, earlier=None) -> str:
+    """One translation request: the instruction line, optionally the person's earlier sentences as context, then the speech."""
+    context = ""
+    if earlier and TRANSLATE_CONTEXT > 0:
+        recent = " | ".join(list(earlier)[-TRANSLATE_CONTEXT:])[-600:]
+        context = f"\n<context>{recent}</context>"
+    return f"{directive(target, terms)}{context}\n<speech>{text}</speech>"
 
 
 def validate_language(code) -> str:
@@ -241,6 +283,21 @@ def provider_for(runner_args) -> str:
     return provider_for_language(requested_languages(runner_args)[0], body.get("mode") if body.get("mode") in ("pair", "solo") else "room")
 
 
+DEEPGRAM_ENGLISH = os.getenv("DEEPGRAM_ENGLISH", "en-IN")  # Nova-3 lists en-IN (English, India) as its own monolingual option; "en" is the general one. Set DEEPGRAM_ENGLISH=en to go back.
+
+
+def deepgram_language(code: str):
+    """The language Deepgram is told to listen for. English is Indian English by default (the speakers of this app); everything else as the table says."""
+    if code == "en" and DEEPGRAM_ENGLISH:
+        from pipecat.transcriptions.language import Language as _L
+
+        try:
+            return _L(DEEPGRAM_ENGLISH)
+        except ValueError:
+            return LANGUAGES["en"]["language"]
+    return LANGUAGES[code]["language"]
+
+
 def language_frames(
     source: str, target: str, listening: str | None = None, speaking: str | None = None, provider: str | None = None
 ):
@@ -260,7 +317,7 @@ def language_frames(
             )
         )
     if (provider or STT_PROVIDER) == "deepgram" and listening != source:
-        frames.insert(0, STTUpdateSettingsFrame(delta=DeepgramSTTService.Settings(language=LANGUAGES[source]["language"])))
+        frames.insert(0, STTUpdateSettingsFrame(delta=DeepgramSTTService.Settings(language=deepgram_language(source))))
     if provider == "sarvam" and listening is not None and listening != source:
         from pipecat.services.sarvam.stt import SarvamRealtimeSTTService  # Saaras takes a new language live, without reconnecting
 
@@ -434,6 +491,7 @@ class LatestOnly(FrameProcessor):
         self.seat = seat
         self.merge = merge  # False (one device): a translation is never cut off, so every sentence is translated once, alone
         self.pending: list[str] = []
+        self.earlier: collections.deque = collections.deque(maxlen=5)  # this person's last sentences, for the optional context block
         self.backup, self.clock = (None if backup in (None, "", "off") else backup), clock
         self.on_backup = False
         self.on_problem = None  # async callable(stage, backup): tells the page that a service failed (at most once every PROBLEM_EVERY seconds)
@@ -520,15 +578,16 @@ class LatestOnly(FrameProcessor):
                     # A very long speech (one device: said before the Stop tap) is translated in pieces, one after the other, so nothing is dropped and no
                     # translation runs into the model's output limit. The pieces are played in order.
                     ctx = LLMContext()
-                    ctx.add_message({"role": "user", "content": f"{directive(target)}\n<speech>{earlier}</speech>"})
+                    ctx.add_message({"role": "user", "content": f"{directive(target, self.seat.terms)}\n<speech>{earlier}</speech>"})
                     await self.push_frame(LLMContextFrame(ctx), direction)
                 text = parts[-1]
-                request = [{"role": "user", "content": f"{directive(target)}\n<speech>{text}</speech>"}]
+                request = [{"role": "user", "content": make_prompt(target, self.seat.terms, text, self.earlier)}]
+                self.earlier.append(text)
                 if history and history[0] and history[1] and not self.merge and text == newest and len(parts) == 1:
                     request = [
-                        {"role": "user", "content": f"{directive(target)}\n<speech>{history[0]}</speech>"},
+                        {"role": "user", "content": f"{directive(target, self.seat.terms)}\n<speech>{history[0]}</speech>"},
                         {"role": "assistant", "content": history[1]},
-                        {"role": "user", "content": f"{directive(target)}\n<speech>{text}</speech>"},
+                        {"role": "user", "content": f"{directive(target, self.seat.terms)}\n<speech>{text}</speech>"},
                     ]
                 frame.context.set_messages(request)
                 if LOG_TRANSCRIPTS:
@@ -912,6 +971,9 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         auto=(provider in AUTO_PROVIDERS and body_mode == "pair"),
     )
     seat.provider = provider
+    seat.terms = clean_terms(body.get("terms"))
+    if seat.terms:
+        logger.info(f"TERMS: {len(seat.terms)} name(s)/word(s) given for listening and translation")
     logger.info("BACKEND VERSION: " + BACKEND_VERSION)
     seat.engine = "direct" if direct else "standard"
     seat.replay_rate = 1.25 if direct else 2.0  # the speech-to-speech model expects audio at about live speed
@@ -944,6 +1006,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                     # reconnecting, when the other card is tapped. Only the old two-language "pair" mode still detects.
                     language=None if body_mode == "pair" else LANGUAGES[first_source]["language"],
                     silence_duration_ms=sarvam_silence_ms(),
+                    keyterms=seat.terms or None,  # names and words the person gave (saaras:v4, at most 50)
                 ),
             )
         elif provider == "deepgram":
@@ -951,7 +1014,8 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                 api_key=os.environ["DEEPGRAM_API_KEY"],
                 base_url=deepgram_base_url(),
                 settings=DeepgramSTTService.Settings(
-                    model="nova-3", language=LANGUAGES[first_source]["language"], smart_format=True, punctuate=True
+                    model="nova-3", language=deepgram_language(first_source), smart_format=True, punctuate=True,
+                    **({"keyterm": list(seat.terms)} if seat.terms else {}),  # names and words the person gave (Nova-3 keyterm prompting)
                 ),
             )
         else:
@@ -996,6 +1060,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                 on_backup_now = recent
         else:
             llm = limit_wait(GroqLLMService(api_key=os.environ["GROQ_API_KEY"], settings=llm_settings(first_model)))
+        logger.info(f"QUALITY CHECK: listening={provider} ({'Deepgram nova-3' if provider == 'deepgram' else 'Sarvam saaras' if provider == 'sarvam' else 'Groq whisper'}), translating={first_model} via {TRANSLATE_PROVIDER}, on backup now={on_backup_now}, Gemini first={gemini_first}, spare model={'yes' if (backup_model or backup_service) else 'no'}, names={len(seat.terms)}")
         tts = build_tts(first_target)
         if provider == "deepgram":
             @stt.event_handler("on_connected")
@@ -1141,6 +1206,18 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                 asyncio.create_task(switch_watch())
             await task.queue_frames(frames)
 
+    async def apply_terms(new_terms):
+        """The person changed the names and words. The translation uses them from the next sentence. Sarvam takes them live; Deepgram would
+        reconnect (seconds of lost audio) for a new list, so it keeps the list it started with until the next call."""
+        if new_terms == seat.terms:
+            return
+        seat.terms = new_terms
+        logger.info(f"TERMS: now {len(new_terms)} name(s)/word(s)" + (" (Deepgram keeps the list it started with until the next call)" if seat.provider == "deepgram" else ""))
+        if not direct and seat.provider == "sarvam":
+            from pipecat.services.sarvam.stt import SarvamRealtimeSTTService
+
+            await task.queue_frames([STTUpdateSettingsFrame(delta=SarvamRealtimeSTTService.Settings(keyterms=new_terms or None))])
+
     async def switch_watch():
         while time.monotonic() < seat.switching_until:
             await asyncio.sleep(0.1)
@@ -1244,6 +1321,8 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                 _now = time.monotonic()
                 seat.keep_early = sentence_in_flight(seat, _now) or _now < seat.playing_until + ECHO_TAIL_SECS or seat.tts_open or seat.llm_open
             seat.lang = source
+            if "terms" in data:
+                await apply_terms(clean_terms(data.get("terms")))
         except RoomFull:
             await rtvi.send_error_response(msg, "room_full")
             return

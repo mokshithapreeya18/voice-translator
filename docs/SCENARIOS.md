@@ -1335,3 +1335,33 @@ Slow indicators: `SPEECH_LINGER` 0.7 s -> 0.35 s (the detector's own 0.5 s hang 
 ## Update EA (24 Dec 2026): new name and header tools
 
 The product is now called **Live Voice Translator** (page heading, browser tab, share text, server landing page, README; Hindi and Telugu headings are transliterations and need a native speaker's look). The web address is unchanged. The two small tool buttons (developer panel / health check, and technical details) moved out of the middle of the page: they sit in the right-hand corner of the header after the language button, never beside the title (before a call; during a call both are in Settings). Checked at four screen sizes, axe 0 violations.
+
+## Update EB: names and special words, clear close buttons
+- Problem: a name such as "Radhika" was heard as another word and the translation changed it. A speech recogniser guesses words it has not been told about.
+- New field "Names and special words" (before the call and in Settings during it; comma separated, remembered on the device). In two-device calls the two typed names are added by themselves.
+- What it does: Sarvam listening gets them as `keyterms` (changed live), Deepgram as `keyterm` (set when the call starts, because changing it reconnects), and the translation request carries them on its first line so names are kept as spoken. Cleaned on the server: letters, digits, space . ' - only, 40 characters each, 20 words.
+- Not measured here: how much it improves recognition (vendor feature, needs a real call). It adds no extra paid calls.
+- Every alert now has a round, bold close button (44 px); a closed alert stays closed while its cause lasts.
+
+## Update EC: red Close buttons, language change inside a two-device call, quality check
+- Every alert has a red box that says Close (in the page language), not a cross.
+- Two devices: changing between Telugu and English/Hindi in the middle of a call used to say "start a new call" (these use different speech recognisers, chosen when the connection starts). Now the page reconnects to the same room by itself with the new language (a few seconds; the other person may see a short "back" note). Changes among English and Hindi and all changes in one-device mode stay instant. Same language on both sides is still refused with a warning.
+- Log line `QUALITY CHECK` at the start of each call names the listening service, the translation model, and whether the backup is in use, so a bad-quality call can be traced to its cause.
+- Not tested with two real devices.
+
+## Update ED: less text
+Removed the explanation lines that repeated what the screen already shows: "Pick both languages, then press Start", "Each person uses their own phone...", the two engine card descriptions (now a hover/long-press tip), "The other person will use this engine too", the note under the names box (now a tip), "The other person will see your name...", "Talk with someone who speaks another language", and the weak-connection second line. The privacy sentence moved inside "How it works". The version stamp stays, small.
+
+## Update EE: designer pass (icons instead of captions)
+- Start screen: mode tabs with phone icons; language pickers without captions (mic = I speak, speaker = they speak) and a swap button between them (one device); engine cards are icon plus name; "Names and special words" is one quiet row that opens on tap and shows a count when filled; code, name and speed fields lost their captions; connection state is a dot (word kept for screen readers).
+- In a call: the talk buttons show only a mic until something is happening; the copy button is an icon; the first-use tip shows only in two-device calls.
+- Checked: 6 screen sizes, axe 0 problems, no sideways scrolling. Not checked on real phones.
+
+## Update EF: translation quality research and fixes
+See docs/QUALITY_RESEARCH.md. Changed: Deepgram English listens as Indian English (en-IN); the translation instruction no longer invites the model to correct words; the Gemini translation default is gemini-3.8-flash (free list); the compare script lists the current free Gemini models. Not changed (needs a decision): Gemini as first translator; Sarvam for English and Hindi listening in two-device calls.
+
+## Update EG: microphone filter switch
+Technical details has "Noise filter on my microphone", off by default, with the browser's own report next to it (on/off). Not tested with a real Daily microphone; if the report does not change when the switch is flipped, the setting could not be applied on that browser.
+
+## Update EH: names rule and optional context
+The line sent with every sentence now says that a word that sounds like a listed name is that name. `TRANSLATE_CONTEXT=N` (default 0, off) sends the speaker's last N sentences as a context block. The compare script has `--context` to test it. Not measured.

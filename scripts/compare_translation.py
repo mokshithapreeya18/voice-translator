@@ -5,9 +5,9 @@ Nothing in the app changes; this only reads. Run it inside the running container
 
 Models (only ones whose free tier was checked on Google's pricing page, so nothing here can cost money):
     sarvam-105b         what the app uses now (Sarvam credit, about 0.002 rupees per sentence)
-    gemini-3.5-flash    Google, free of charge on the free tier
-    gemini-3.1-flash-lite   Google, free of charge on the free tier
-Options:  --models sarvam-105b,gemini-3.5-flash   --tries 2
+    gemini-3.8-flash    Google, free of charge on the free tier (the model the third-party test used)
+    gemini-3.6-flash    Google, free of charge on the free tier
+Options:  --models sarvam-105b,gemini-3.8-flash   --tries 2
 
 Send the whole output back: the sentences are the same for every model, so the writing quality and the time can be compared fairly.
 """
@@ -35,7 +35,7 @@ SAMPLES = [
     ("hi", "te", "मुझे कल सुबह दवा की दुकान जाना है, क्या आप मेरे साथ आएँगे?"),
     ("te", "hi", "నాకు రేపు ఉదయం ఎనిమిది గంటలకు రైలు ఉంది, దయచేసి టికెట్ బుక్ చేయండి."),
 ]
-NEEDS = {"sarvam-105b": "SARVAM_API_KEY", "gemini-3.5-flash": "GEMINI_API_KEY", "gemini-3.1-flash-lite": "GEMINI_API_KEY"}
+NEEDS = {"sarvam-105b": "SARVAM_API_KEY", "gemini-3.8-flash": "GEMINI_API_KEY", "gemini-3.6-flash": "GEMINI_API_KEY"}
 
 
 def hide(text: str) -> str:
@@ -74,6 +74,7 @@ async def ask_gemini(model: str, prompt: str, system: str) -> str:
 async def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--models", default=",".join(NEEDS))
+    parser.add_argument("--context", action="store_true", help="also send the earlier sentence of the same speaker as context (what TRANSLATE_CONTEXT=1 does in the app)")
     parser.add_argument("--tries", type=int, default=2, help="each sentence this many times per model (the first call of a model is slower)")
     args = parser.parse_args()
     from bot import SYSTEM_PROMPT, directive
@@ -89,9 +90,15 @@ async def main():
             print(f"(skipping {model}: {NEEDS[model]} is not set on this server)")
             continue
     print(f"Instructions: the app's own ({len(SYSTEM_PROMPT)} characters). Each sentence is tried {args.tries}x per model; the SECOND try's time is the fair one.\n")
+    import bot as _bot
+
+    if args.context:
+        _bot.TRANSLATE_CONTEXT = 1
+    previous: dict[str, str] = {}
     for src, dst, text in SAMPLES:
         print(f"=== {src} -> {dst}: {text}")
-        prompt = f"{directive(dst)}\n<speech>{text}</speech>"
+        prompt = _bot.make_prompt(dst, None, text, [previous[src]] if args.context and src in previous else None)
+        previous[src] = text
         for model in models:
             if model not in NEEDS or not os.environ.get(NEEDS[model]):
                 continue

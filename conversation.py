@@ -353,6 +353,7 @@ class Seat:
     cut_text: str = ""  # the half sentence that was not translated because the connection went in the middle of it
     link: str = "good"  # "bad" while the audio has stopped arriving for a few seconds (the other person is told)
     rejoined: bool = False  # this seat replaced someone who had just dropped (it may be sent what it missed)
+    terms: list = field(default_factory=list)  # names and words the speech recogniser should listen for and the translation must keep (see clean_terms in bot.py)
     name: str = ""  # what this person typed as their name (two devices): shown to the other person, may be empty
     client_id: str = ""  # random per browser tab: lets a person who reconnects replace their own stale seat
     same_room: bool = False  # two devices in one room: each microphone also hears the other person, so nothing is kept out of turn

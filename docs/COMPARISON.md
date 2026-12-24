@@ -47,7 +47,7 @@ One setting file change moves the call to this setup, and one line moves it back
 - Voice: Sarvam Bulbul, then the free Edge voice (`TTS_ORDER=sarvam,edge`). Cartesia was dropped because its free allowance ran out within a few days of testing.
 - Costs (Sarvam list prices, estimates for a 10-minute call): translation about Rs 5, voice about Rs 5-7, Telugu listening up to Rs 5.
 - NOT yet measured on our server: Sarvam translation speed and quality, Sarvam Telugu listening speed. Run `scripts/benchmark_translation.py` and press Copy report after real calls.
-- Known limits: no automatic backup translator while on Sarvam (switch back with `TRANSLATE_PROVIDER=groq`); a two-device speaker who switches between Telugu and another language mid-call is asked to start again (the listener differs).
+- Known limits: translation backup is automatic (Sarvam, then Groq, if a Groq key is on the server; `TRANSLATE_BACKUP_PROVIDER=off` turns it off), but there is no automatic backup for listening (speech recognition); a two-device speaker who switches between Telugu and another language mid-call is asked to start again (the listener differs).
 
 ## Voice (text to speech): what was compared for a free, fast Telugu/Hindi/English voice (Dec 2026)
 

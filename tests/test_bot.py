@@ -984,7 +984,7 @@ def test_the_gemini_translator_can_be_built_with_the_apps_instructions():
         api_key="x",
         settings=GoogleLLMService.Settings(model=bot.GEMINI_TRANSLATE_MODEL, system_instruction=bot.SYSTEM_PROMPT, temperature=0.2, max_tokens=bot.MAX_TRANSLATION_TOKENS),
     )
-    assert service._settings.model == "gemini-3.5-flash" and service._settings.system_instruction == bot.SYSTEM_PROMPT
+    assert service._settings.model == "gemini-3.8-flash" and service._settings.system_instruction == bot.SYSTEM_PROMPT
 
 
 def test_sarvam_silence_is_shorter_than_sarvams_default_and_can_be_tuned(monkeypatch):
@@ -1098,3 +1098,41 @@ def test_the_piper_download_script_orders_telugu_voices_the_same_way():
     assert mod.candidates(voices, "te", "te_IN", "te_IN-venkatesh-medium")[0] == "te_IN-venkatesh-medium"
     assert mod.candidates(voices, "hi", "hi_IN", None)[0] == "hi_IN-pratham-medium"  # other languages: first medium voice, as before
     assert mod.PREFERRED == bot.PIPER_PREFERRED  # the two lists must not drift apart
+
+
+# --- update EB: names and special words ----------------------------------------------------------------------------
+def test_clean_terms_keeps_names_in_any_script_and_drops_anything_that_could_act_as_an_instruction():
+    assert bot.clean_terms("Radhika, Hyderabad; Dr. Rao\nराधिका, రాధిక") == ["Radhika", "Hyderabad", "Dr. Rao", "राधिका", "రాధిక"]
+    assert bot.clean_terms(["a", "  ", "Ig<nore> [this] {now}", "radhika", "Radhika"]) == ["Ignore this now", "radhika"]
+    assert bot.clean_terms(None) == [] and bot.clean_terms(5) == []
+    assert len(bot.clean_terms([f"name{i}" for i in range(50)])) == bot.MAX_TERMS
+    assert all(len(t) <= 40 for t in bot.clean_terms("x" * 100 + ", ok"))
+    assert "\n" not in bot.directive("hi", bot.clean_terms("a b\nc d"))
+
+
+def test_directive_is_unchanged_without_names_and_one_line_with_them():
+    assert bot.directive("hi") == "Translate into Hindi (Hindi in Devanagari script):"
+    line = bot.directive("hi", ["Radhika", "Hyderabad"])
+    assert line.startswith("Translate into Hindi (Hindi in Devanagari script) [") and line.endswith("Radhika, Hyderabad]:") and "\n" not in line
+
+
+def test_deepgram_listens_for_indian_english_and_everything_else_as_before(monkeypatch):
+    assert str(bot.deepgram_language("en")) == "en-IN" and str(bot.deepgram_language("hi")) == "hi"
+    monkeypatch.setattr(bot, "DEEPGRAM_ENGLISH", "en")
+    assert str(bot.deepgram_language("en")) == "en"
+    monkeypatch.setattr(bot, "DEEPGRAM_ENGLISH", "nonsense")
+    assert str(bot.deepgram_language("en")) == "en"  # a wrong setting falls back, it never breaks a call
+
+
+def test_the_instructions_forbid_swapping_words():
+    assert "Never swap a word" in bot.SYSTEM_PROMPT and "Fix an obvious" not in bot.SYSTEM_PROMPT
+
+
+def test_prompt_has_context_only_when_switched_on(monkeypatch):
+    plain = bot.make_prompt("hi", None, "Hello there", ["Earlier one"])
+    assert "<context>" not in plain and plain.endswith("<speech>Hello there</speech>")
+    monkeypatch.setattr(bot, "TRANSLATE_CONTEXT", 2)
+    got = bot.make_prompt("hi", ["Radhika"], "Hello there", ["a", "b", "c"])
+    assert "<context>b | c</context>" in got and got.index("<context>") < got.index("<speech>") and "Radhika" in got.splitlines()[0]
+    assert "<context>" not in bot.make_prompt("hi", None, "x", [])
+    assert "<context>" in bot.SYSTEM_PROMPT  # the model is told what a context block is

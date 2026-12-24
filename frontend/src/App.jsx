@@ -30,12 +30,13 @@ const speakingPair = (l) => (l.side === 1 ? [l.target, l.source] : [l.source, l.
 
 // One language list for every picker (see languages.js). A dropdown scales to any number of languages, and the
 // phone's own list opens for it. Each language has its own colour, used again on the speaker buttons and the bubbles.
-function LangSelect({ label, value, onPick, allow }) {
+function LangSelect({ label, value, onPick, allow, glyph }) {
   const list = LANGUAGES.filter((l) => !allow || allow(l) || l.code === value);
   return (
     <label className="pick" data-lang={value} style={colorOf(value)}>
       <span className="picker-label">{label}</span>
       <span className="select">
+        {glyph && <span className="pk-ico" aria-hidden="true">{glyph}</span>}
         <span className="chosen" lang={value}>{nativeOf(value)}{nativeOf(value) !== nameOf(value) && <small lang="en">{nameOf(value)}</small>}</span>
         <select value={value} onChange={(e) => onPick(e.target.value)} aria-label={label} title={label}>
           {list.map((l) => (
@@ -77,6 +78,14 @@ const ICONS = {
   invite: icon("M16 5l-1.42 1.42-1.59-1.59V16h-1.98V4.83L9.42 6.42 8 5l4-4 4 4zm4 5v11c0 1.1-.9 2-2 2H6c-1.11 0-2-.9-2-2V10c0-1.11.89-2 2-2h3v2H6v11h12V10h-3V8h3c1.1 0 2 .89 2 2z"),
   gear: icon("M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"),
   hangup: icon("M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08a.956.956 0 0 1-.29-.7c0-.28.11-.53.29-.71C3.34 8.78 7.46 7 12 7s8.66 1.78 11.71 4.67c.18.18.29.43.29.71 0 .28-.11.53-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28a11.27 11.27 0 0 0-2.67-1.85.996.996 0 0 1-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z"),
+  phone: icon("M17 1H7a2 2 0 0 0-2 2v18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2zm0 17H7V5h10v13zm-5 4a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"),
+  phones: icon("M9 3H3a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4a1 1 0 0 0-1-1zM8 16H4V5h4v11zm13-9h-6a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1zm-1 11h-4V9h4v9z"),
+  bolt: icon("M7 2v11h3v9l7-12h-4l4-8z"),
+  lines: icon("M3 18h6v-2H3v2zM3 6v2h18V6H3zm0 7h12v-2H3v2z"),
+  copy: icon("M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z"),
+  check: icon("M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"),
+  tag: icon("M21.41 11.58l-9-9A2 2 0 0 0 11 2H4a2 2 0 0 0-2 2v7c0 .55.22 1.05.59 1.41l9 9c.36.36.86.59 1.41.59s1.05-.23 1.41-.59l7-7c.37-.36.59-.86.59-1.41s-.23-1.06-.59-1.42zM5.5 7C4.67 7 4 6.33 4 5.5S4.67 4 5.5 4 7 4.67 7 5.5 6.33 7 5.5 7z"),
+  info: icon("M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"),
   globe: icon("M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zm6.93 6h-2.95a15.65 15.65 0 0 0-1.38-3.56A8.03 8.03 0 0 1 18.92 8zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.26 14C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2s.06 1.34.14 2H4.26zm.82 2h2.95c.32 1.25.78 2.45 1.38 3.56A7.987 7.987 0 0 1 5.08 16zm2.95-8H5.08a7.987 7.987 0 0 1 4.33-3.56A15.65 15.65 0 0 0 8.03 8zM12 19.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43-1.08 2.76-1.91 3.96zM14.34 14H9.66c-.09-.66-.16-1.32-.16-2s.07-1.35.16-2h4.68c.09.65.16 1.32.16 2s-.07 1.34-.16 2zm.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95a8.03 8.03 0 0 1-4.33 3.56zM16.36 14c.08-.66.14-1.32.14-2s-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2h-3.38z"),
 };
 
@@ -272,6 +281,15 @@ export default function App() {
   const [side, setSide] = useState(0); // one device: which card is speaking now. 0 = left ("I speak"), 1 = right ("They speak")
   const [myName, setMyName] = useState(() => { try { return (localStorage.getItem("myName") || "").slice(0, 24); } catch { return ""; } }); // two devices: shown to the other person
   const myNameRef = useRef(myName);
+  // Names and special words the speech recogniser should listen for ("Radhika, Hyderabad"). Remembered on this device; sent with the start and with every language change.
+  const [words, setWords] = useState(() => { try { return (localStorage.getItem("words") || "").slice(0, 300); } catch { return ""; } });
+  const wordsRef = useRef(words);
+  const changeWords = (v) => { const w = v.slice(0, 300); setWords(w); wordsRef.current = w; try { localStorage.setItem("words", w); } catch { /* private mode */ } };
+  const peerNameRef = useRef("");
+  // The browser's own noise filter on the microphone (off by default: speech-to-text vendors say it can clip the first words and names). Echo cancelling always stays on.
+  const [micFilter, setMicFilter] = useState(() => { try { return localStorage.getItem("micFilter") === "1"; } catch { return false; } });
+  const chooseMicFilter = (on) => { setMicFilter(on); try { localStorage.setItem("micFilter", on ? "1" : "0"); } catch { /* private mode */ } };
+  const [wordsOpen, setWordsOpen] = useState(() => { try { return !!(localStorage.getItem("words") || "").trim(); } catch { return false; } });
   const nameInput = useRef(null);
   const [langChosen, setLangChosen] = useState(() => {
     try { return localStorage.getItem("langChosen") === "1" || (import.meta.env.DEV && !!new URLSearchParams(window.location.search).get("demo")); } catch { return true; }
@@ -554,6 +572,7 @@ export default function App() {
   const [rememberedPeer, setRememberedPeer] = useState({ room: null, name: "" }); // keeps the name for "Ravi left the call", when the server no longer lists them
   useEffect(() => { if (liveName) setRememberedPeer({ room, name: liveName }); }, [liveName, room]);
   const peerName = liveName || (rememberedPeer.room === room ? rememberedPeer.name : "");
+  peerNameRef.current = roomState?.partner ? peerName : "";
   endedInfoRef.current = { code: modeRef.current === "room" ? roomRef.current : "", mode: modeRef.current, who: modeRef.current === "room" ? peerName : "", partner: !!roomState?.partner };
   const peerWho = peerName || t("otherPerson");
   const myWho = myName.trim() ? t("youNamed", { name: myName.trim() }) : t("you");
@@ -596,7 +615,7 @@ export default function App() {
     if (changed) setLatQ(left);
   }, [latQ, log]);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 24 Dec 2026, update EA (new title, tools moved to the corner)";
+  const PAGE_STAMP = "Page version: 24 Dec 2026, update EH (names rule, optional context)";
   useEffect(() => {
     if (!log.length || !pipeline) return undefined;
     const write = () => {
@@ -674,13 +693,14 @@ export default function App() {
   const turnLabel = phase === "processing" ? t("translatingNow") : phase === "speaking" ? t("playingNow") : t("listeningNow");
 
   // What the server needs to know about the languages (and, once, the room).
+  const termsList = () => [...wordsRef.current.split(/[,;\n]/), ...(modeRef.current === "room" ? [myNameRef.current, peerNameRef.current] : [])].map((x) => x.trim()).filter(Boolean).slice(0, 30);
   const settings = (withRoom) => {
     const l = langsRef.current;
     if (modeRef.current === "room") {
-      return { source: l.source, patience: l.patience, headphones: false, same_room: l.sameRoom, name: myNameRef.current.trim(), client_id: TAB_ID, since: lastN.current, ...(freshRef.current ? { fresh: true } : {}), ...(withRoom ? { room: roomRef.current, create: createRef.current, ...(engineFailed.current ? { engine_failed: true } : {}) } : {}) };
+      return { source: l.source, terms: termsList(), patience: l.patience, headphones: false, same_room: l.sameRoom, name: myNameRef.current.trim(), client_id: TAB_ID, since: lastN.current, ...(freshRef.current ? { fresh: true } : {}), ...(withRoom ? { room: roomRef.current, create: createRef.current, ...(engineFailed.current ? { engine_failed: true } : {}) } : {}) };
     }
     const [from, to] = speakingPair(l);
-    return { source: from, target: to, patience: l.soloTap ? 3 : l.patience, auto: false, headphones: false }; // 3 = manual: the person ends each turn by tapping the card again; 0 to 2 = by itself after a pause
+    return { source: from, target: to, terms: termsList(), patience: l.soloTap ? 3 : l.patience, auto: false, headphones: false }; // 3 = manual: the person ends each turn by tapping the card again; 0 to 2 = by itself after a pause
   };
 
   // Plays the translated voice. Browsers may refuse to start sound on their own; then the person gets a button,
@@ -1041,6 +1061,7 @@ export default function App() {
             source: modeRef.current === "room" ? langsRef.current.source : speakingPair(langsRef.current)[0],
             mode: modeRef.current === "room" ? "room" : "solo",
             engine: engineRef.current === "direct" ? "direct" : "standard",
+            terms: termsList(),
             target: modeRef.current === "room" ? roomTarget(langsRef.current.source) : speakingPair(langsRef.current)[1],
           },
         },
@@ -1611,9 +1632,42 @@ export default function App() {
   // Language changes during a conversation apply from the next sentence.
   const send = () => {
     if (conn === "connected") {
-      clientRef.current?.sendClientRequest("set-languages", settings(false), 10000).catch((e) => setError(explain(e)));
+      clientRef.current?.sendClientRequest("set-languages", settings(false), 10000).catch((e) => {
+        // This language needs the other speech recogniser (Telugu <-> English/Hindi in a two-device call), which is chosen when the connection starts:
+        // the page reconnects to the same room by itself with the new language. The person only sees a short "Switching language" note.
+        if (/restart_needed/i.test(String(e?.message || e)) && !endedByUser.current) { setNotice(tr(uiLang, "switchingLang")); recover("language"); setTimeout(() => setNotice(""), 8000); return; }
+        setError(explain(e));
+      });
     }
   };
+  // The list of names changed (typed, or the other person joined with a name): the server gets it a moment later, once typing has paused.
+  // Chrome ignores a change of these filters on a microphone that is already open, so the microphone is asked again through Daily (the library that opens it), with the filter set.
+  const [micFilterSeen, setMicFilterSeen] = useState("");
+  useEffect(() => {
+    if (!live) return undefined;
+    let stopped = false;
+    const read = () => { try { const tr = clientRef.current?.tracks?.()?.local?.audio; const v = tr?.getSettings?.().noiseSuppression; if (!stopped) setMicFilterSeen(v === undefined ? "" : v ? "on" : "off"); return v; } catch { return undefined; } };
+    const apply = async () => {
+      try {
+        const daily = clientRef.current?.transport?.mediaManager?._daily;
+        if (!daily || typeof daily.updateInputSettings !== "function") { read(); return; }
+        if (read() === micFilter || read() === undefined) return;
+        await daily.updateInputSettings({ audio: { settings: { echoCancellation: true, noiseSuppression: micFilter, autoGainControl: true } } });
+        await new Promise((ok) => setTimeout(ok, 600));
+        console.info("Microphone filter is now", read());
+      } catch (e) { console.warn("Could not change the microphone filter:", e); }
+    };
+    const first = setTimeout(apply, 1500);
+    const check = setInterval(read, 4000);
+    return () => { stopped = true; clearTimeout(first); clearInterval(check); };
+  }, [live, micFilter]);
+  const termsKey = termsList().join("|");
+  useEffect(() => {
+    if (conn !== "connected") return undefined;
+    const id = setTimeout(() => send(), 800);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [termsKey]);
   const apply = (s, t) => {
     langsRef.current = { ...langsRef.current, source: s, target: t };
     setSource(s);
@@ -1817,7 +1871,7 @@ export default function App() {
   // conversation gets the screen: nobody needs the wait time or the engine details while they are talking.
   const patienceGroup = (
     <label className="opt">
-      <span>{t("patienceLabel")}</span>
+      <span className="opt-ico" aria-hidden="true">{ICONS.timer}</span><span className="sr">{t("patienceLabel")}</span>
       <select value={patience} onChange={(e) => choosePatience(Number(e.target.value))} aria-label={t("patienceLabel")} title={t("patienceLabel")}>
         {[0, 1, 2].map((level) => <option key={level} value={level}>{t(`patience${level}`)}</option>)}
       </select>
@@ -1828,6 +1882,28 @@ export default function App() {
       <input type="checkbox" checked={sameRoom} onChange={(e) => toggleSameRoom(e.target.checked)} />
       {t("sameRoom")}
     </label>
+  );
+  const wordsField = (
+    <details className="words-more" open={wordsOpen} onToggle={(e) => setWordsOpen(e.currentTarget.open)}>
+      <summary><span className="wm-ico" aria-hidden="true">{ICONS.tag}</span>{t("wordsLabel")}{words.trim() && <b className="wm-count">{words.split(/[,;\n]/).filter((x) => x.trim()).length}</b>}</summary>
+    <label className="words-field">
+      <span className="sr">{t("wordsLabel")}</span>
+      <input
+        type="text"
+        value={words}
+        onChange={(e) => changeWords(e.target.value)}
+        maxLength={300}
+        autoComplete="off"
+        autoCorrect="off"
+        autoCapitalize="off"
+        spellCheck={false}
+        enterKeyHint="done"
+        placeholder={t("wordsHint")}
+        title={t("wordsNote")}
+        aria-label={t("wordsLabel")}
+      />
+    </label>
+    </details>
   );
   const techGroup = (popup) => (
 
@@ -1845,6 +1921,10 @@ export default function App() {
             </p>
           )}
           <button type="button" className="dev-btn" onClick={() => { setTechOpen(false); setDebugOpen(true); }}>Latency inspector (developer panel)</button>
+          <label className="check">
+            <input type="checkbox" checked={micFilter} onChange={(e) => chooseMicFilter(e.target.checked)} />
+            {t("micFilter")}{micFilterSeen && <small className="mf-seen"> ({micFilterSeen})</small>}
+          </label>
           <label className="check">
             <input type="checkbox" checked={showDelays} onChange={(e) => setShowDelays(e.target.checked)} />
             {t("showDelays")}
@@ -1870,9 +1950,17 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 24 Dec 2026, update EA (new title, tools moved to the corner)</p>
+          <p className="build-stamp">Page version: 24 Dec 2026, update EH (names rule, optional context)</p>
     </details>
   );
+  // Every alert can be closed. A closed alert stays closed while its cause lasts and comes back if the cause goes away and happens again.
+  const [gone, setGone] = useState({});
+  const alertOn = { switching: live && switching, link: !!roomState?.partner && peerLink === "bad", same: roomState?.problem === "same", sound: soundBlocked && live, offline, waking: !live && !offline && server === "waking", slow: conn === "connecting" && !offline && slowFor === "connecting", down: !live && !offline && server === "down", retry: retrying > 0 && conn !== "connected" };
+  const alertKey = Object.keys(alertOn).filter((k) => gone[k] && !alertOn[k]).join(",");
+  useEffect(() => {
+    if (alertKey) setGone((g) => { const n = { ...g }; alertKey.split(",").forEach((k) => { delete n[k]; }); return n; });
+  }, [alertKey]);
+  const closeBtn = (key) => <button type="button" className="x" onClick={() => setGone((g) => ({ ...g, [key]: true }))} aria-label={t("dismiss")} title={t("dismiss")}>{t("closeSheet")}</button>;
   const settingsBlock = live ? (
     <details className="more all-settings" id="settings-panel">
       <summary>{t("settings")}</summary>
@@ -1882,6 +1970,7 @@ export default function App() {
         </button>
       )}
       {!inRoom && sameRoomOption}
+      {wordsField}
       {techGroup()}
       {live && <button type="button" className="sheet-close" onClick={() => { const el = document.getElementById("settings-panel"); if (el) el.open = false; }}>{t("closeSheet")}</button>}
     </details>
@@ -1929,7 +2018,7 @@ export default function App() {
         </label>
         <span className={`status ${conn}`} role="status" aria-live="polite">
           <i aria-hidden="true" />
-          {t(conn)}
+          <span className="st">{t(conn)}</span>
         </span>
         {!live && (
           <span className="tech-wrap">
@@ -1996,7 +2085,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={debugSpeed}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 24 Dec 2026, update EA (new title, tools moved to the corner)"
+          stamp="Page version: 24 Dec 2026, update EH (names rule, optional context)"
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
           saved={savedReports}
@@ -2009,30 +2098,30 @@ export default function App() {
         {inApp && (
           <p className="warn-note" role="status">
             {t("inApp")}
-            <button className="x" onClick={() => setInApp(false)} aria-label={t("dismiss")} title={t("dismiss")}>×</button>
+            <button className="x" onClick={() => setInApp(false)} aria-label={t("dismiss")} title={t("dismiss")}>{t("closeSheet")}</button>
           </p>
         )}
-        {live && switching && <p className="pop switching" role="status"><span className="spin" aria-hidden="true" />{t("switchingLang")}</p>}
-        {roomState?.partner && peerLink === "bad" && <p className="warn pop" role="status">{t("peerLinkBad")}</p>}
+        {live && switching && !gone.switching && <p className="pop switching" role="status"><span className="spin" aria-hidden="true" />{t("switchingLang")}{closeBtn("switching")}</p>}
+        {roomState?.partner && peerLink === "bad" && !gone.link && <p className="warn pop" role="status">{t("peerLinkBad")}{closeBtn("link")}</p>}
         {peerEvent && (peerEvent.kind === "joined" || peerEvent.kind === "back") && (
           <p className={`pop peer ${peerEvent.kind}`} role={peerEvent.kind === "left" || peerEvent.kind === "lost" ? "alert" : "status"}>
             <span className="ico" aria-hidden="true">{{ joined: ICONS.person, back: ICONS.person, left: ICONS.leave, lost: ICONS.wifiOff }[peerEvent.kind]}</span>
             <span>{t({ joined: "peerJoined", back: "peerBack", left: "peerLeft", lost: "peerLost" }[peerEvent.kind], { name: peerWho })}</span>
-            <button className="x" onClick={() => setPeerEvent(null)} aria-label={t("dismiss")} title={t("dismiss")}>×</button>
+            <button className="x" onClick={() => setPeerEvent(null)} aria-label={t("dismiss")} title={t("dismiss")}>{t("closeSheet")}</button>
           </p>
         )}
         {live && micLost && (
           <p className="pop wait" role="alert">
             <span className="ico" aria-hidden="true">{ICONS.micOff}</span>
             <span>{t("micLost")}</span>
-            <button className="x" onClick={() => setMicLost(false)} aria-label={t("dismiss")} title={t("dismiss")}>×</button>
+            <button className="x" onClick={() => setMicLost(false)} aria-label={t("dismiss")} title={t("dismiss")}>{t("closeSheet")}</button>
           </p>
         )}
         {live && cutTip != null && patience < 2 && (
           <p className="pop wait tip" role="status">
             <span className="ico" aria-hidden="true">{ICONS.pause}</span>
             <span>{t("cutTip", { level: t(`patience${cutTip}`) })}</span>
-            <button className="x" onClick={() => setCutTip(null)} aria-label={t("dismiss")} title={t("dismiss")}>×</button>
+            <button className="x" onClick={() => setCutTip(null)} aria-label={t("dismiss")} title={t("dismiss")}>{t("closeSheet")}</button>
             <button type="button" className="act" onClick={() => { choosePatience(cutTip); setCutTip(null); }}>{t("cutTipBtn", { level: t(`patience${cutTip}`) })}</button>
           </p>
         )}
@@ -2040,33 +2129,34 @@ export default function App() {
           <p className="pop wait" role="alert">
             <span className="ico" aria-hidden="true">{ICONS.pause}</span>
             <span>{t(waitAlert === "solo" ? "waitSolo" : waitAlert === "you" ? "waitYou" : waitAlert === "play" ? "waitPlay" : "waitThem", { name: peerWho })}</span>
-            <button className="x" onClick={() => setWaitAlert(null)} aria-label={t("dismiss")} title={t("dismiss")}>×</button>
+            <button className="x" onClick={() => setWaitAlert(null)} aria-label={t("dismiss")} title={t("dismiss")}>{t("closeSheet")}</button>
           </p>
         )}
-        {roomState?.problem === "same" && (
-          <p className="warn pop">{t("warnSame", { lang: name(source) })}</p>
+        {roomState?.problem === "same" && !gone.same && (
+          <p className="warn pop">{t("warnSame", { lang: name(source) })}{closeBtn("same")}</p>
         )}
       {notice && (
         <p className="warn-note" role="status">
           {notice}
-          <button className="x" onClick={() => setNotice("")} aria-label={t("dismiss")} title={t("dismiss")}>×</button>
+          <button className="x" onClick={() => setNotice("")} aria-label={t("dismiss")} title={t("dismiss")}>{t("closeSheet")}</button>
         </p>
       )}
-      {soundBlocked && live && (
+      {soundBlocked && live && !gone.sound && (
         <p className="error" role="alert">
           {t("soundBlocked")}
           <button className="sound" onClick={playVoice}>{t("soundOn")}</button>
+          {closeBtn("sound")}
         </p>
       )}
-      {offline && <p className="error" role="alert">{t("offline")}</p>}
-      {!live && !offline && server === "waking" && <p className="warn-note" role="status">{t(slowFor === "waking" ? "wakingLong" : "waking")}</p>}
-      {conn === "connecting" && !offline && slowFor === "connecting" && <p className="warn-note" role="status">{t("connectSlow")}</p>}
-      {!live && !offline && server === "down" && <p className="error" role="alert">{t("serverDown")}</p>}
-      {retrying > 0 && conn !== "connected" && <p className="warn-note" role="status">{t("reconnecting", { n: retrying, max: MAX_RETRIES })}</p>}
+      {offline && !gone.offline && <p className="error" role="alert">{t("offline")}{closeBtn("offline")}</p>}
+      {!live && !offline && server === "waking" && !gone.waking && <p className="warn-note" role="status">{t(slowFor === "waking" ? "wakingLong" : "waking")}{closeBtn("waking")}</p>}
+      {conn === "connecting" && !offline && slowFor === "connecting" && !gone.slow && <p className="warn-note" role="status">{t("connectSlow")}{closeBtn("slow")}</p>}
+      {!live && !offline && server === "down" && !gone.down && <p className="error" role="alert">{t("serverDown")}{closeBtn("down")}</p>}
+      {retrying > 0 && conn !== "connected" && !gone.retry && <p className="warn-note" role="status">{t("reconnecting", { n: retrying, max: MAX_RETRIES })}{closeBtn("retry")}</p>}
       {error && !(retrying > 0 && conn !== "connected") && ( // while it reconnects by itself, the "reconnecting" note says it; the error of the dropped line would only confuse
         <p className="error" role="alert">
           {error}
-          <button onClick={() => setError(null)} aria-label={t("dismiss")} title={t("dismiss")}>×</button>
+          <button type="button" className="x" onClick={() => setError(null)} aria-label={t("dismiss")} title={t("dismiss")}>{t("closeSheet")}</button>
         </p>
       )}
       </div>
@@ -2095,13 +2185,14 @@ export default function App() {
       <div className="modes" role="group" aria-label={t("regionMode")}>
         {[["solo", t("solo")], ["room", t("room")]].map(([m, label]) => (
           <button key={m} className={mode === m ? "on" : ""} aria-pressed={mode === m} onClick={() => pickMode(m)} disabled={live || busy}>
+            <span className="mode-ico" aria-hidden="true">{m === "solo" ? ICONS.phone : ICONS.phones}</span>
             {label}
           </button>
         ))}
       </div>
       {inRoom && !live && !linkCode.current && (
         <div className="join" role="group" aria-label={t("codeLabel")}>
-          <span className="picker-label">{t("codeLabel")}</span>
+          <span className="picker-label sr">{t("codeLabel")}</span>
           <div className="join-row">
             <input
               value={codeInput}
@@ -2130,13 +2221,14 @@ export default function App() {
             ref={nameInput}
           autoComplete="given-name"
             enterKeyHint="done"
-            placeholder={t("yourNameHint")}
+            placeholder={t("yourName")}
+            title={t("yourNameHint")}
             aria-label={t("yourName")}
           />
           {!myName.trim() && <small className="need-note">{t("nameNeeded")}</small>}
         </label>
       )}
-      <p className="mode-note">{inRoom ? t("roomNote") : live && log.length === 0 ? t("tapFirst") : t("soloNote")}</p>
+      {!live && wordsField}
 
       <div className="engine-pick" role="radiogroup" aria-label={t("engineLabel")}>
         {["standard", "direct"].map((value) => (
@@ -2147,22 +2239,22 @@ export default function App() {
             aria-checked={engine === value}
             className={`engine-card ${engine === value ? "on" : ""}`}
             data-engine={value}
+            title={t(value === "direct" ? "engineLineDirect" : "engineLineStandard")}
             onClick={() => chooseEngine(value)}
             disabled={live || busy || engineLocked}
           >
+            <span className="eng-ico" aria-hidden="true">{value === "direct" ? ICONS.bolt : ICONS.lines}</span>
             <strong>{t(value === "direct" ? "engineDirect" : "engineStandard")}</strong>
-            <span>{t(value === "direct" ? "engineLineDirect" : "engineLineStandard")}</span>
           </button>
         ))}
       </div>
       {engineLocked && (
         <p className="engine-lock locked" role="status">{t("engineLocked", { engine: engine === "direct" ? t("engineDirect") : t("engineStandard") })}</p>
       )}
-      {!live && inRoom && !engineLocked && <p className="engine-lock" role="status">{t("engineCreator")}</p>}
       {inRoom && <div className="opts">{patienceGroup}</div>}
       </>
       )}
-      {live && !hintSeen && (inRoom ? micOn : true) && (
+      {live && !hintSeen && inRoom && micOn && (
         <div className="auto-hint" role="note">
           <span>{t(inRoom ? "autoHint" : "autoHintSolo")}</span>
           <button type="button" onClick={dismissHint}>{t("hintGotIt")}</button>
@@ -2173,9 +2265,8 @@ export default function App() {
           <span className="ico" aria-hidden="true">{ICONS.wifiOff}</span>
           <div>
             <strong>{t(quality === "offline" ? "signal_offline" : "weakTitle")}</strong>
-            <p>{t("weakBody")}</p>
           </div>
-          <button type="button" onClick={() => setWeakWarn(false)} aria-label={t("dismiss")} title={t("dismiss")}>×</button>
+          <button type="button" className="x" onClick={() => setWeakWarn(false)} aria-label={t("dismiss")} title={t("dismiss")}>{t("closeSheet")}</button>
         </div>
       )}
       {live && mutedSpeech && !micOn && !aloneNow && (
@@ -2213,6 +2304,7 @@ export default function App() {
         <div className={`side ${!inRoom && !directOn && live && side === 0 ? "active" : ""}`} data-lang={source} style={colorOf(source)}>
           <LangSelect
             label={inRoom && myName.trim() ? myWho : t("iSpeak")}
+            glyph={ICONS.mic}
             value={source}
             onPick={pickSource}
             allow={inRoom && live && !directOn ? (l) => l.live === startedLive.current : null}
@@ -2223,6 +2315,7 @@ export default function App() {
             <div className="pick fixed" aria-live="polite">
               <span className="picker-label">{peerName ? t("nameSpeaks", { name: peerName }) : t("theySpeak")}</span>
               <span className="select">
+                <span className="pk-ico" aria-hidden="true">{ICONS.speaker}</span>
                 <span className="chosen" lang={peerLang || undefined}>
                   {peerLang ? nativeOf(peerLang) : t("waiting")}
                   {peerLang && nativeOf(peerLang) !== nameOf(peerLang) && <small lang="en">{nameOf(peerLang)}</small>}
@@ -2232,8 +2325,9 @@ export default function App() {
           </div>
         ) : (
           <>
+          {!live && <button type="button" className="swap-btn" onClick={() => commit(target, source)} disabled={busy} aria-label={t("swapLabel")} title={t("swapLabel")}>{ICONS.swap}</button>}
           <div className={`side ${!directOn && live && side === 1 ? "active" : ""}`} data-lang={target} style={colorOf(target)}>
-            <LangSelect label={t("theySpeak")} value={target} onPick={pickTarget} />
+            <LangSelect label={t("theySpeak")} glyph={ICONS.speaker} value={target} onPick={pickTarget} />
           </div>
           </>
         )}
@@ -2277,20 +2371,15 @@ export default function App() {
         )}
 
         {live && log.length > 0 && (
-          <button type="button" className="copy-chat" onClick={() => copy("chat", chatText())}>
-            {copied === "chat" ? t("copied") : t("copyChat")}
+          <button type="button" className="copy-chat" onClick={() => copy("chat", chatText())} aria-label={t("copyChat")} title={t("copyChat")}>
+            {copied === "chat" ? ICONS.check : ICONS.copy}
           </button>
         )}
         <div className="transcript" ref={listRef} role="log" aria-live="polite" aria-label={t("regionTranscript")} tabIndex={0}>
           {log.length === 0 && !interim ? (
             <div className="empty">
-              {inRoom && (
-                <p>
-                  <strong>{t("emptyRoom")}</strong>
-                </p>
-              )}
               <details className="how">
-              <summary>{t("howItWorks")}</summary>
+              <summary><span className="how-ico" aria-hidden="true">{ICONS.info}</span>{t("howItWorks")}</summary>
               <ol>
                 {inRoom ? (
                   <>
@@ -2306,6 +2395,7 @@ export default function App() {
                   </>
                 )}
               </ol>
+              {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
               </details>
             </div>
           ) : (
@@ -2382,8 +2472,7 @@ export default function App() {
         </button>
       )}
 
-      {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      {!live && <p className="build-stamp">Page version: 24 Dec 2026, update EA (new title, tools moved to the corner)</p>}
+      {!live && <p className="build-stamp">Page version: 24 Dec 2026, update EH (names rule, optional context)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (
@@ -2445,9 +2534,9 @@ export default function App() {
                         onClick={() => chooseSide(i)}
                       >
                         {recording ? MIC : ICONS.mic}
-                        <span>{label}</span>
+                        {(recording || finishing || queued === i) && <span>{label}</span>}
                       </button>
-                      <LangSelect label={i === 0 ? t("iSpeak") : t("theySpeak")} value={lang} onPick={i === 0 ? pickSource : pickTarget} />
+                      <LangSelect label={i === 0 ? t("iSpeak") : t("theySpeak")} glyph={i === 0 ? ICONS.mic : ICONS.speaker} value={lang} onPick={i === 0 ? pickSource : pickTarget} />
                     </div>
                   );
                 })}
@@ -2640,7 +2729,6 @@ export default function App() {
             >
             <button type="button" className="dlg-x" onClick={backToOneDevice} aria-label={t("closeSheet")} title={t("closeSheet")}>×</button>
             <strong id="name-title">{t("nameTitle")}</strong>
-            <p>{t("nameAskBody")}</p>
             <span className="picker-label">{t("yourName")}</span>
             <input
               type="text"
