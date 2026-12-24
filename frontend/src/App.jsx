@@ -337,6 +337,13 @@ export default function App() {
   const [latQ, setLatQ] = useState([]); // delay measurements that arrived before their line on screen
   const [link, setLink] = useState(null); // the voice path itself (WebRTC): round trip, playback buffer, route. null = not available
   const [debugOpen, setDebugOpen] = useState(false);
+  const [techOpen, setTechOpen] = useState(false); // the "technical details" window opened from the gear in the header (before a call)
+  useEffect(() => {
+    if (!techOpen) return undefined;
+    const esc = (e) => { if (e.key === "Escape") setTechOpen(false); };
+    document.addEventListener("keydown", esc);
+    return () => document.removeEventListener("keydown", esc);
+  }, [techOpen]);
   const [savedReports, setSavedReports] = useState(() => loadSaved());
   const sessionId = useRef(Date.now()).current;
   const saveNow = useRef(null);
@@ -589,7 +596,7 @@ export default function App() {
     if (changed) setLatQ(left);
   }, [latQ, log]);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 24 Dec 2026, update DX (same language: warn and wait, no swap)";
+  const PAGE_STAMP = "Page version: 24 Dec 2026, update DY (mic off while alone, technical details moved)";
   useEffect(() => {
     if (!log.length || !pipeline) return undefined;
     const write = () => {
@@ -660,6 +667,7 @@ export default function App() {
   // What the server really runs (it falls back to Standard when Direct voice is not set up there).
   const directOn = (live ? roomState?.engine ?? engine : engine) === "direct";
   // A visitor (a link or a code) never chooses the engine: the person who created the room did.
+  const aloneNow = inRoom && live && !roomState?.partner; // two devices: nobody else is in the room (yet, or any more)
   const sameAsPartner = inRoom && !live && invite?.state === "waiting" && !!invite.partner_lang && invite.partner_lang === source; // joining a room where the host speaks my language
   const engineLocked = inRoom && ((!live && invite?.state === "waiting" && !!invite.engine) || (live && !createRef.current));
   // What the card that has the turn says: waiting for the translation to finish is part of taking turns.
@@ -704,7 +712,7 @@ export default function App() {
       voiceAgeMs: Date.now() - voiceStartedAt.current,
       engine: engineRef.current,
     });
-    resumeRef.current = { plan, recWas: recRef.current, at: Date.now(), mic: micOnRef.current };
+    resumeRef.current = { plan, recWas: recRef.current, at: Date.now(), mic: micOnRef.current || aloneMuted.current };
   };
   const continueUnfinished = async (client) => {
     const r = resumeRef.current;
@@ -1357,9 +1365,33 @@ export default function App() {
 
   const micOnRef = useRef(true);
   micOnRef.current = micOn;
+  // Two devices, alone in the room: the page keeps the microphone OFF so nothing is heard, written down or counted against the free
+  // quotas while nobody is there to hear a translation. It switches it on by itself when the other person arrives (only if the page,
+  // not the person, had switched it off: `aloneMuted`). The person can still choose to speak anyway (`aloneOk`).
+  const [aloneOk, setAloneOk] = useState(false);
+  const aloneMuted = useRef(false);
+  useEffect(() => {
+    if (!inRoom || !live) { aloneMuted.current = false; setAloneOk(false); return; }
+    if (roomState?.partner) {
+      setAloneOk(false);
+      if (aloneMuted.current) {
+        aloneMuted.current = false;
+        try { clientRef.current?.enableMic(true); } catch { /* not connected */ }
+        setMicOn(true);
+      }
+      return;
+    }
+    if (aloneOk) return;
+    if (micOnRef.current) {
+      aloneMuted.current = true;
+      try { clientRef.current?.enableMic(false); } catch { /* not connected */ }
+      setMicOn(false);
+    }
+  }, [inRoom, live, roomState?.partner, aloneOk]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const toggleMic = () => {
     const next = !micOn;
+    if (next) { aloneMuted.current = false; if (aloneNow) setAloneOk(true); } // the person chose to speak although nobody is here
     clientRef.current?.enableMic(next);
     setMicOn(next);
   };
@@ -1797,9 +1829,9 @@ export default function App() {
       {t("sameRoom")}
     </label>
   );
-  const techGroup = (
+  const techGroup = (popup) => (
 
-    <details className="tech">
+    <details className="tech" open={popup || undefined}>
       <summary className="group-label">{t("techDetails")}</summary>
           {live && (
             <p className="engine-live" data-engine={directOn ? "direct" : "standard"}>
@@ -1812,7 +1844,7 @@ export default function App() {
               {t("engineRunning")}: <b>{roomState.engine === "direct" ? t("engineDirect") : t("engineStandard")}</b> ({t("enginesYou")}) · <b>{roomState.partner_engine === "direct" ? t("engineDirect") : t("engineStandard")}</b> ({t("enginesThem")})
             </p>
           )}
-          <button type="button" className="dev-btn" onClick={() => setDebugOpen(true)}>Latency inspector (developer panel)</button>
+          <button type="button" className="dev-btn" onClick={() => { setTechOpen(false); setDebugOpen(true); }}>Latency inspector (developer panel)</button>
           <label className="check">
             <input type="checkbox" checked={showDelays} onChange={(e) => setShowDelays(e.target.checked)} />
             {t("showDelays")}
@@ -1838,7 +1870,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 24 Dec 2026, update DX (same language: warn and wait, no swap)</p>
+          <p className="build-stamp">Page version: 24 Dec 2026, update DY (mic off while alone, technical details moved)</p>
     </details>
   );
   const settingsBlock = live ? (
@@ -1850,13 +1882,12 @@ export default function App() {
         </button>
       )}
       {!inRoom && sameRoomOption}
-      {techGroup}
+      {techGroup()}
       {live && <button type="button" className="sheet-close" onClick={() => { const el = document.getElementById("settings-panel"); if (el) el.open = false; }}>{t("closeSheet")}</button>}
     </details>
   ) : (
     <>
       {sameRoomOption}
-      {techGroup}
     </>
   );
 
@@ -1900,6 +1931,20 @@ export default function App() {
           <i aria-hidden="true" />
           {t(conn)}
         </span>
+        {!live && (
+          <span className="tech-wrap">
+            <button type="button" className="tech-btn" aria-haspopup="dialog" aria-expanded={techOpen} aria-label={t("techDetails")} title={t("techDetails")} onClick={() => setTechOpen(!techOpen)}>{ICONS.gear}</button>
+            {techOpen && (
+              <>
+                <div className="tb-scrim" onClick={() => setTechOpen(false)} />
+                <div className="tech-pop" role="dialog" aria-label={t("techDetails")}>
+                  <button type="button" className="tech-x" onClick={() => setTechOpen(false)} aria-label={t("closeSheet")}>×</button>
+                  {techGroup(true)}
+                </div>
+              </>
+            )}
+          </span>
+        )}
         {live && (() => {
           const secs = callStart.current ? Math.max(0, Math.floor((nowMs - callStart.current) / 1000)) : 0;
           const mm = String(Math.floor(secs / 60)).padStart(2, "0"), ss = String(secs % 60).padStart(2, "0");
@@ -1935,11 +1980,6 @@ export default function App() {
         </section>,
         document.body
       )}
-      {!debugOpen && (
-        <button type="button" className="dev-fab" aria-label="Open the developer panel (latency inspector)" title="Developer panel" onClick={() => setDebugOpen(true)}>
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4" /></svg>
-        </button>
-      )}
       {debugOpen && (
         <DebugPanel
           onClose={() => setDebugOpen(false)}
@@ -1953,7 +1993,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={debugSpeed}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 24 Dec 2026, update DX (same language: warn and wait, no swap)"
+          stamp="Page version: 24 Dec 2026, update DY (mic off while alone, technical details moved)"
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
           saved={savedReports}
@@ -2135,7 +2175,7 @@ export default function App() {
           <button type="button" onClick={() => setWeakWarn(false)} aria-label={t("dismiss")} title={t("dismiss")}>×</button>
         </div>
       )}
-      {live && mutedSpeech && !micOn && (
+      {live && mutedSpeech && !micOn && !aloneNow && (
         <div className="muted-speech" role="alert">
           <span className="ico" aria-hidden="true">{ICONS.micOff}</span>
           <strong>{t(inRoom ? "mutedSpeak" : finishing ? "waitSolo" : "soloSpeak")}</strong>
@@ -2161,6 +2201,8 @@ export default function App() {
             <strong>{everHad.current ? t("goneWait") : createRef.current && room ? t("inviteTitle") : t("inviteWaiting")}</strong>
             {!everHad.current && <p className="soft" aria-live="polite">{createRef.current && room ? t("inviteWaiting") : t("waitingPartner")}</p>}
             {!everHad.current && createRef.current && room && <button type="button" className="invite-btn" onClick={openInvite}>{t("inviteShareBtn")}</button>}
+            <p className="alone-note" role="status">{aloneOk && micOn ? t("aloneMicOnNote") : t("aloneMicOff")}</p>
+            {!(aloneOk && micOn) && <button type="button" className="alone-btn" onClick={() => { aloneMuted.current = false; setAloneOk(true); try { clientRef.current?.enableMic(true); } catch { /* not connected */ } setMicOn(true); }}>{t("aloneMicOn")}</button>}
           </div>
         </section>
       )}
@@ -2338,7 +2380,7 @@ export default function App() {
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      {!live && <p className="build-stamp">Page version: 24 Dec 2026, update DX (same language: warn and wait, no swap)</p>}
+      {!live && <p className="build-stamp">Page version: 24 Dec 2026, update DY (mic off while alone, technical details moved)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (
