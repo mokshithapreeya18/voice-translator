@@ -86,7 +86,7 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-BACKEND_VERSION = "24 Dec 2026, update DH (dashboard split per engine and mode, heard-by-you estimate)"
+BACKEND_VERSION = "24 Dec 2026, update DJ (Telugu backup voice shown, no-text say-it-again notice, 1 s goal removed)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 PATIENCE = {0: 0.7, 1: 1.0, 2: 1.8, 3: 1.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
 CONNECT_TIMEOUT_SECS = int(os.getenv("CONNECT_TIMEOUT_SECS", "60"))
@@ -601,18 +601,32 @@ PIPER_DIR = Path(os.getenv("PIPER_DIR", str(Path.home() / "piper-voices")))
 PIPER_PREFIX = {"te": "te_IN", "hi": "hi_IN", "en": "en_US"}
 
 
+# Which Piper voice to take first when several exist for a language. Telugu: "maya" (one studio-recorded speaker, IIT Madras
+# IndicTTS), then "padmavathi" (one speaker, AI4Bharat IndicVoices-R), "venkatesh", and only last "google" (OpenSLR 66, a
+# blend of 39 volunteer speakers). Without this list the first name in alphabetical order was taken, and when Piper added "google"
+# in December 2026 it silently became the Telugu voice. Languages not listed here keep the old rule (first "medium" voice).
+PIPER_PREFERRED = {"te": ["maya", "padmavathi", "venkatesh", "google"]}
+
+
+def piper_rank(language: str, voice: str) -> tuple:
+    """Sort key for a voice name like te_IN-maya-medium: preferred speakers first, then medium quality, then the name."""
+    speaker = voice.split("-")[1] if voice.count("-") >= 2 else ""
+    order = PIPER_PREFERRED.get(language, [])
+    return (order.index(speaker) if speaker in order else len(order), not voice.endswith("-medium"), voice)
+
+
 def piper_voice_for(language: str) -> str | None:
     """The Piper voice already downloaded for this language, or None. It looks only at files on the disk, so a call never
-    waits for the internet. PIPER_VOICE_TE / _HI / _EN can name a voice; otherwise the first one found is used."""
+    waits for the internet. PIPER_VOICE_TE / _HI / _EN can name a voice; otherwise PIPER_PREFERRED decides, then the first
+    medium voice."""
     prefix = PIPER_PREFIX.get(language)
     if not prefix or not PIPER_DIR.is_dir():
         return None
     wanted = os.getenv(f"PIPER_VOICE_{language.upper()}")
-    found = sorted(f.stem for f in PIPER_DIR.glob(f"{prefix}-*.onnx") if (f.parent / (f.name + ".json")).exists())
+    found = sorted((f.stem for f in PIPER_DIR.glob(f"{prefix}-*.onnx") if (f.parent / (f.name + ".json")).exists()), key=lambda v: piper_rank(language, v))
     if wanted and wanted in found:
         return wanted
-    medium = [x for x in found if x.endswith("-medium")]
-    return (medium or found or [None])[0]
+    return found[0] if found else None
 
 
 def make_piper(voices: dict, first: str, lang):
@@ -709,6 +723,7 @@ def build_tts(language: str = DEFAULT_TARGET):
             voices = {code: piper_voice_for(code) for code in PIPER_PREFIX}
             voices = {code: voice for code, voice in voices.items() if voice}
             if language in voices:
+                logger.info("PIPER: backup voices in use: " + ", ".join(f"{code} {voice}" for code, voice in voices.items()))
                 services.append(make_piper(voices, language, lang))
             else:
                 logger.warning(f"Piper voice for '{language}' not found in {PIPER_DIR}; skipping it")
@@ -784,6 +799,12 @@ def language_change_pending(seat, source: str, data: dict) -> bool:
     return seat.room is None and data.get("target") not in (None, "auto") and data.get("target") != seat.hears
 
 
+def piper_note() -> str:
+    """For the developer panel: which Piper voice file backs up each language (read from disk), so a wrong one is seen at a glance."""
+    found = {code: piper_voice_for(code) for code in PIPER_PREFIX}
+    return "; Piper backup voices: " + ", ".join(f"{code} {v or 'none'}" for code, v in found.items()) if any(found.values()) else ""
+
+
 def pipeline_info(seat, provider: str, direct: bool, tts, model: str) -> dict:
     """What the developer panel shows: every component a sentence passes, in order, and who owns it. Only names, models
     and the built-in wait times; no keys and no personal data."""
@@ -807,7 +828,7 @@ def pipeline_info(seat, provider: str, direct: bool, tts, model: str) -> dict:
             {"who": "service", "name": stt_name, "detail": "turns your voice into words", "stage": "recognise"},
             {"who": "our code", "name": "Turn timer", "detail": f"silence that ends a turn: {PAUSE_SECS:g} s, then the Dispatcher waits to see if you go on", "stage": "wait"},
             {"who": "service", "name": f"{'Sarvam' if TRANSLATE_PROVIDER == 'sarvam' else 'Groq'}: {model}", "detail": "translates the sentence", "stage": "translate"},
-            {"who": "service", "name": "Voice: " + " > ".join(voices), "detail": "first one that works speaks; the next takes over if it fails", "stage": "voice"},
+            {"who": "service", "name": "Voice: " + " > ".join(voices), "detail": "first one that works speaks; the next takes over if it fails" + piper_note(), "stage": "voice"},
             {"who": "our code", "name": "Handoff", "detail": "sends the voice to the other person's speaker"},
             {"who": "browser", "name": "Speaker", "detail": "WebRTC audio"},
         ]

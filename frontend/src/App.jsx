@@ -562,7 +562,7 @@ export default function App() {
     if (changed) setLatQ(left);
   }, [latQ, log]);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 24 Dec 2026, update DH (dashboard split per engine and mode, heard-by-you estimate)";
+  const PAGE_STAMP = "Page version: 24 Dec 2026, update DJ (Telugu backup voice shown, no-text say-it-again notice, 1 s goal removed)";
   useEffect(() => {
     if (!log.length || !pipeline) return undefined;
     const write = () => {
@@ -681,6 +681,9 @@ export default function App() {
     const spoken = (interimRef.current || "").trim();
     if (last && !last.translated) resumeRef.current = { text: `${last.original} ${spoken}`.trim(), id: last.id };
     else if (spoken) resumeRef.current = { text: spoken, id: null };
+    // Live voice (and any sentence whose words had not reached the screen yet): there is no text to show, but the person was talking
+    // or the translation was being made, so they are still told to say it again. Otherwise the drop would look like silence.
+    else if (phaseRef.current === "processing" || (wordsPending.current && Date.now() - voiceStartedAt.current < 30000)) resumeRef.current = { text: "", id: null };
   };
   const continueUnfinished = () => {
     const r = resumeRef.current;
@@ -1635,7 +1638,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 24 Dec 2026, update DH (dashboard split per engine and mode, heard-by-you estimate)</p>
+          <p className="build-stamp">Page version: 24 Dec 2026, update DJ (Telugu backup voice shown, no-text say-it-again notice, 1 s goal removed)</p>
     </details>
   );
   const settingsBlock = live ? (
@@ -1744,7 +1747,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={debugSpeed}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 24 Dec 2026, update DH (dashboard split per engine and mode, heard-by-you estimate)"
+          stamp="Page version: 24 Dec 2026, update DJ (Telugu backup voice shown, no-text say-it-again notice, 1 s goal removed)"
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
           saved={savedReports}
@@ -2080,7 +2083,7 @@ export default function App() {
           )}
           {dropped.map((d) => (
             <p key={d.id} className="dropped" role="status">
-              {t(d.kind === "lost" ? "resumeLost" : d.kind === "repeat" ? "resumeRepeat" : d.kind === "peercut" ? "peerCut" : "droppedEcho", { text: d.text })}
+              {t(d.kind === "lost" ? "resumeLost" : d.kind === "repeat" ? (d.text ? "resumeRepeat" : "resumeRepeatBlind") : d.kind === "peercut" ? "peerCut" : "droppedEcho", { text: d.text })}
               <button type="button" onClick={() => setDropped((list) => list.filter((x) => x.id !== d.id))} aria-label={t("dismiss")} title={t("dismiss")}>×</button>
             </p>
           ))}
@@ -2114,7 +2117,7 @@ export default function App() {
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      {!live && <p className="build-stamp">Page version: 24 Dec 2026, update DH (dashboard split per engine and mode, heard-by-you estimate)</p>}
+      {!live && <p className="build-stamp">Page version: 24 Dec 2026, update DJ (Telugu backup voice shown, no-text say-it-again notice, 1 s goal removed)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (

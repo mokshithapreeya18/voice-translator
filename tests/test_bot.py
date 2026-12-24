@@ -1028,3 +1028,36 @@ def test_pipeline_info_live_voice_lists_the_deliberate_hold_and_its_settings():
     w = info["direct_waits"]
     assert w["hold"] > 0 and w["lead"] > 0 and w["lead_max"] >= w["lead"] and w["room_max"] > w["hold"]
     assert "direct_waits" not in bot.pipeline_info(None, "deepgram", False, None, "m")  # Standard has its own waits
+
+
+def _mk(p):
+    p.mkdir(parents=True, exist_ok=True)
+    return p
+
+
+def test_telugu_piper_voice_is_a_single_real_speaker_not_the_39_speaker_blend(tmp_path, monkeypatch):
+    # "google" sorts before "maya" alphabetically: it must not win just because of that
+    monkeypatch.setattr(bot, "PIPER_DIR", _piper_folder(tmp_path, "te_IN-google-medium", "te_IN-maya-medium", "te_IN-padmavathi-medium", "te_IN-venkatesh-medium"))
+    monkeypatch.delenv("PIPER_VOICE_TE", raising=False)
+    assert bot.piper_voice_for("te") == "te_IN-maya-medium"
+    monkeypatch.setenv("PIPER_VOICE_TE", "te_IN-padmavathi-medium")  # a name given in the settings still wins
+    assert bot.piper_voice_for("te") == "te_IN-padmavathi-medium"
+    monkeypatch.delenv("PIPER_VOICE_TE")
+    monkeypatch.setattr(bot, "PIPER_DIR", _piper_folder(_mk(tmp_path / "only_google_and_venkatesh"), "te_IN-google-medium", "te_IN-venkatesh-medium"))
+    assert bot.piper_voice_for("te") == "te_IN-venkatesh-medium"  # the preferred order, when maya is missing
+    monkeypatch.setattr(bot, "PIPER_DIR", _piper_folder(_mk(tmp_path / "only_google"), "te_IN-google-medium"))
+    assert bot.piper_voice_for("te") == "te_IN-google-medium"  # better than no backup voice at all
+
+
+def test_the_piper_download_script_orders_telugu_voices_the_same_way():
+    import importlib.util, pathlib
+
+    spec = importlib.util.spec_from_file_location("gpv", pathlib.Path(__file__).parent.parent / "scripts" / "get_piper_voices.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    voices = {n: {} for n in ("te_IN-google-medium", "te_IN-venkatesh-medium", "te_IN-maya-medium", "hi_IN-rohan-medium", "hi_IN-pratham-medium")}
+    assert mod.candidates(voices, "te", "te_IN", None)[0] == "te_IN-maya-medium"
+    assert mod.candidates(voices, "te", "te_IN", None)[-1] == "te_IN-google-medium"
+    assert mod.candidates(voices, "te", "te_IN", "te_IN-venkatesh-medium")[0] == "te_IN-venkatesh-medium"
+    assert mod.candidates(voices, "hi", "hi_IN", None)[0] == "hi_IN-pratham-medium"  # other languages: first medium voice, as before
+    assert mod.PREFERRED == bot.PIPER_PREFERRED  # the two lists must not drift apart

@@ -4,16 +4,15 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 
-const GOAL = 1.0; // seconds from "you stopped talking" to "the first translated sound". Our target, not a measurement.
 const STAGES = [
-  { key: "recognise", label: "Speech recognition", color: "#5eb6ff", budget: 0.25, hint: "you stopped, until the words arrived" },
-  { key: "wait", label: "Built-in wait", color: "#f5a524", budget: 0.2, hint: "on purpose, so a sentence is not cut in two" },
-  { key: "translate", label: "Translation", color: "#8f7bff", budget: 0.3, hint: "sentence sent, until the first translated words came back" },
-  { key: "voice", label: "Voice", color: "#3ddc97", budget: 0.25, hint: "first translated words, until the first sound left the server" },
+  { key: "recognise", label: "Speech recognition", color: "#5eb6ff", hint: "you stopped, until the words arrived" },
+  { key: "wait", label: "Built-in wait", color: "#f5a524", hint: "on purpose, so a sentence is not cut in two" },
+  { key: "translate", label: "Translation", color: "#8f7bff", hint: "sentence sent, until the first translated words came back" },
+  { key: "voice", label: "Voice", color: "#3ddc97", hint: "first translated words, until the first sound left the server" },
 ];
 // Everything for the speech-to-speech engine is counted from the moment you STOPPED talking: how long you talked is not a delay.
 const DIRECT = [
-  { key: "after_you_stopped", label: "After you stopped, until the sound", note: "the number to compare with the 1 s goal", goal: true },
+  { key: "after_you_stopped", label: "After you stopped, until the sound", note: "from the moment you stopped until the first translated sound leaves the server" },
   { key: "model_wait", label: "Gemini's own time", note: "from your stop until its first voice reached our server (0 = it had already arrived while you talked)" },
   { key: "held", label: "Held on purpose by us", note: "set in our code: the voice waits until you have been quiet a moment, so it does not play in pieces" },
   { key: "text_after_stop", label: "First translated text, after you stopped", note: "negative: it appeared while you were still talking" },
@@ -33,7 +32,6 @@ const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const fmt = (v, d = 2) => (num(v) == null ? "n/a" : `${v.toFixed(d)} s`);
 const median = (a) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
-const tone = (v, budget) => (num(v) == null ? "none" : v <= budget ? "ok" : v <= budget * 2 ? "warn" : "bad");
 const short = (s) => String(s || "?").replace(/^.*\./, "");
 
 export function debugStats(log) {
@@ -63,7 +61,6 @@ export function debugStats(log) {
     tap, directMedian: median(directTotals), chain, chains, lastChain: chains[chains.length - 1] || null, lastServer, rows, std, withParts, direct, count: rows.length, stage, dstage, vendors,
     median: median(totals), mean: mean(totals), fastest: totals.length ? Math.min(...totals) : null, slowest: totals.length ? Math.max(...totals) : null,
     over3: totals.filter((x) => x > 3).length,
-    inGoal: totals.filter((x) => x <= GOAL).length,
     share: STAGES.reduce((o, s) => ({ ...o, [s.key]: sum > 0 ? (stage[s.key].avg || 0) / sum : null }), {}),
   };
 }
@@ -107,13 +104,13 @@ const FIXES = {
   voice: (v) => `Voice (${v}): from the first translated words to the first sound. It includes the translator finishing its first sentence (the voice is only started on a whole sentence) and then the voice service's first byte (Pipecat's own timing for it is in Components). Check: that first-byte time, which voice took over after a failure, and the network distance.`,
 };
 
-// Rules of thumb. They point at the biggest overrun against the budget; they are not measurements.
+// Rules of thumb. They point at the biggest part of the delay; they are not measurements.
 export function debugHints(st, pipeline, speed) {
   const out = [];
   if (pipeline?.engine === "direct") {
     const a = st.dstage.after_you_stopped;
     if (!a.n) return ["No Live voice sentence has been measured yet. Say a sentence and wait for the translation."];
-    out.push(`After you stopped, the first translated sound took ${fmt(a.avg)} on average (slowest ${fmt(a.max)}); the goal is ${fmt(GOAL, 1)}.`);
+    out.push(`After you stopped, the first translated sound took ${fmt(a.avg)} on average (slowest ${fmt(a.max)}).`);
     const mw = st.dstage.model_wait, hd = st.dstage.held;
     if (mw.n && hd.n) {
       out.push(`It splits into Gemini's own time ${fmt(mw.avg)} and our deliberate hold ${fmt(hd.avg)}.`);
@@ -137,10 +134,9 @@ export function debugHints(st, pipeline, speed) {
     if (st.lastServer && st.lastServer.lag_ms > 150) out.push(`The server was busy (a ${st.lastServer.lag_ms} ms stall). On a small free server this slows every stage.`);
   }
   if (st.tap && st.tap.n) out.push(`"I tap when done" mode: the delay is counted from your tap. Your own time between the end of your voice and the tap (${fmt(st.tap.avg)} on average) is not counted.`);
-  const over = STAGES.map((s) => ({ ...s, avg: st.stage[s.key].avg, over: (st.stage[s.key].avg || 0) - s.budget })).filter((s) => s.over > 0.05).sort((a, b) => b.over - a.over);
-  if (!over.length) out.push(`Every stage is within its share of the ${fmt(GOAL, 1)} goal on average.`);
-  over.forEach((s) => out.push(`${FIXES[s.key](names[s.key] || "?")} Average ${fmt(s.avg)} against a budget of ${fmt(s.budget)} (${fmt(s.over)} over).`));
-  if (speed !== 0 && over.some((s) => s.key === "wait")) out.push('Quick test: set "My speed" to Fast and make another call. The built-in wait should drop.');
+  const big = STAGES.map((s) => ({ ...s, avg: st.stage[s.key].avg || 0 })).sort((a, b) => b.avg - a.avg)[0];
+  if (big && big.avg > 0) out.push(`${FIXES[big.key](names[big.key] || "?")} It is the largest of the four stages on average (${fmt(big.avg)}).`);
+  if (speed !== 0 && big && big.key === "wait") out.push('Quick test: set "My speed" to Fast and make another call. The built-in wait should drop.');
   return out;
 }
 
@@ -166,7 +162,7 @@ export function debugReport({ stats, metrics, pipeline, ping, link, quality, mod
   L.push(`call: ${mode} | speaking ${langs?.from || "?"} to ${langs?.to || "?"} | speed ${SPEED_NAME[speed] ?? speed}`);
   L.push(`connection: signal ${quality} | ping last ${ping?.last != null ? Math.round(ping.last) + " ms" : "n/a"}, median ${ping?.median != null ? Math.round(ping.median) + " ms" : "n/a"}`);
   L.push(`voice path: round trip ${link?.rtt_ms != null ? link.rtt_ms + " ms" : "n/a"} | playback buffer ${link?.buffer_ms != null ? link.buffer_ms + " ms" : "n/a"} | jitter ${link?.jitter_ms != null ? link.jitter_ms + " ms" : "n/a"} | route ${link?.path || "n/a"}`);
-  L.push(`goal: first translated sound within ${fmt(GOAL, 1)} after you stop`);
+  L.push("delay: from when you stop (one device, I tap when done: from the tap) to the first translated sound leaving the server");
   L.push("WHAT THE NUMBERS MEAN");
   measureLines({ direct, mode, speed }).forEach((l) => L.push("- " + l));
   if (lastError) L.push(`last error (exact text): ${lastError}`);
@@ -185,14 +181,14 @@ export function debugReport({ stats, metrics, pipeline, ping, link, quality, mod
     DIRECT_RAW.forEach((s) => { const a = stats.dstage[s.key]; L.push(`  ${s.label}: last ${fmt(a.last)} | avg ${fmt(a.avg)} | max ${fmt(a.max)}`); });
     stats.direct.slice(-30).forEach((r) => L.push(`#${r.n} after you stopped ${fmt(r.parts.after_you_stopped)} | Gemini ${fmt(r.parts.model_wait)} + hold ${fmt(r.parts.held)} | text after stop ${fmt(r.parts.text_after_stop)}${num(r.parts.connection_set_up) != null ? ` | connection opened (${fmt(r.parts.connection_set_up)} from start)` : ""} | [from start: sound ${fmt(r.parts.first_sound)}, talked ${fmt(r.parts.you_talked)}, heard ${fmt(r.parts.hears_first_words)}]`));
   } else {
-    L.push(`SENTENCES: ${stats.std.length} | median ${fmt(stats.median)}${(() => { const h = heardEstimate(stats.median, link); return h ? ` (estimated heard ${fmt(h.secs)})` : ""; })()} | mean ${fmt(stats.mean)} | fastest ${fmt(stats.fastest)} | slowest ${fmt(stats.slowest)} | within goal ${stats.inGoal} | over 3 s ${stats.over3}`);
+    L.push(`SENTENCES: ${stats.std.length} | median ${fmt(stats.median)}${(() => { const h = heardEstimate(stats.median, link); return h ? ` (estimated heard ${fmt(h.secs)})` : ""; })()} | mean ${fmt(stats.mean)} | fastest ${fmt(stats.fastest)} | slowest ${fmt(stats.slowest)} | over 3 s ${stats.over3}`);
     if (stats.chains.length) {
       L.push("EVERY COMPONENT ON THE PATH (seconds after you stopped; averages over the sentences)");
       CHAIN.forEach((c) => { const a = stats.chain[c.key]; L.push(`${c.name} [${c.who}] ${c.what}: last ${fmt(a.last)} | avg ${fmt(a.avg)} | max ${fmt(a.max)}`); });
       if (stats.lastServer) L.push(`server: busiest delay ${stats.lastServer.lag_ms} ms | app used ${stats.lastServer.cpu_pct == null ? "n/a" : stats.lastServer.cpu_pct + "%"} of one processor | ${stats.lastServer.cpus} cores`);
       L.push("");
     }
-    STAGES.forEach((s) => { const a = stats.stage[s.key]; L.push(`${s.label} [${stats.vendors?.[s.key] || "?"}]: last ${fmt(a.last)} | avg ${fmt(a.avg)} | max ${fmt(a.max)} | budget ${fmt(s.budget)}`); });
+    STAGES.forEach((s) => { const a = stats.stage[s.key]; L.push(`${s.label} [${stats.vendors?.[s.key] || "?"}]: last ${fmt(a.last)} | avg ${fmt(a.avg)} | max ${fmt(a.max)}`); });
     stats.std.slice(-30).forEach((r) => L.push(`#${r.n} ${r.who} ${fmt(r.total)}` + (r.parts && num(r.parts.recognise) != null ? `${r.parts.why ? " [dispatcher " + r.parts.why + "]" : ""} ${num(r.parts.tap_gap) != null ? " [from your tap; you took " + fmt(r.parts.tap_gap) + " to tap]" : ""} = recognise ${fmt(r.parts.recognise)} + wait ${fmt(r.parts.wait)} + translate ${fmt(r.parts.translate)} + voice ${fmt(r.parts.voice)}` : " (no breakdown)")));
   }
   if (metrics.length) {
@@ -221,8 +217,6 @@ export function debugReport({ stats, metrics, pipeline, ping, link, quality, mod
 
 const fmtT = (v) => (num(v) == null ? "n/a" : v >= 1 ? `${v.toFixed(2)} s` : `${Math.round(v * 1000)} ms`);
 const pct = (v) => (num(v) == null ? "n/a" : `${Math.round(v * 100)}%`);
-const goalTone = (v) => (num(v) == null ? "none" : v <= GOAL ? "ok" : v <= GOAL * 2 ? "warn" : "bad");
-const TONE_TEXT = { ok: "Within goal", warn: "Over goal", bad: "Well over goal", none: "No data" };
 
 function Tag({ who }) {
   return <em className={`dbg-who ${String(who).replace(" ", "-")}`}>{who}</em>;
@@ -234,7 +228,6 @@ export function measureLines({ direct, mode, speed }) {
   const common = [
     "Start: the real end of your speech (the voice detector's stop, minus its 0.2 s of confirming silence). How long you talked is never counted.",
     "End: the first translated sound leaves our server. Hearing it takes a little longer (see the estimate under the waterfall).",
-    "Goal: 1 s. Industry voice-agent targets are about 0.8 s median and 1.5 s for the slowest.",
   ];
   const engine = direct ? [
     "Live voice is one model (Gemini). It listens while you talk and starts translating before you finish, so its first text can appear before you stop.",
@@ -295,7 +288,7 @@ function waterfallDirect(p) {
   const after = num(p.after_you_stopped);
   if (after == null) {
     // No end of speech was seen (a long speech played in parts): only the time from the start is known, and it says so.
-    return { rows: [{ name: "Gemini first translated sound", who: "service", detail: "from the START of your speech (no end of speech was seen)", from: 0, to: p.first_sound, color: "#34d399" }], total: p.first_sound, mark: p.first_sound, markLabel: "first sound", goalFrom: 0, fromStart: true };
+    return { rows: [{ name: "Gemini first translated sound", who: "service", detail: "from the START of your speech (no end of speech was seen)", from: 0, to: p.first_sound, color: "#34d399" }], total: p.first_sound, mark: p.first_sound, markLabel: "first sound", fromStart: true };
   }
   const text = num(p.text_after_stop);
   const mw = num(p.model_wait), held = num(p.held);
@@ -310,12 +303,11 @@ function waterfallDirect(p) {
       { name: "Held on purpose", who: "our code", detail: "the voice waits until you have been quiet a moment (and a little of it is ready), so it does not play in pieces", from: mw, to: mw + held, color: "#fb923c" },
     ] : [{ name: "Gemini first translated sound", who: "service", detail: "from the end of your speech until the first sound left the server", from: 0, to: after, color: "#34d399" }]),
   ];
-  return { rows, total: after, mark: after, markLabel: "first sound", goalFrom: 0 };
+  return { rows, total: after, mark: after, markLabel: "first sound" };
 }
 
 function Waterfall({ wf, direct, link }) {
-  const goalAt = (wf.goalFrom || 0) + GOAL;
-  const max = Math.max(wf.mark, goalAt, ...wf.rows.map((r) => r.to)) * 1.06;
+  const max = Math.max(wf.mark, ...wf.rows.map((r) => r.to)) * 1.06;
   const step = max > 2.2 ? 1 : 0.5;
   const ticks = [];
   for (let x = 0; x <= max; x += step) ticks.push(x);
@@ -333,14 +325,13 @@ function Waterfall({ wf, direct, link }) {
           </div>
           <div className="dbg-wf-track">
             {ticks.map((x) => <i key={x} className="dbg-wf-grid" style={{ left: left(x) }} />)}
-            <i className="dbg-wf-goal" style={{ left: left(goalAt) }} />
             <span className={`dbg-wf-bar${r.parallel ? " parallel" : ""}`} style={{ left: left(r.from), width: `max(3px, ${((r.to - r.from) / max) * 100}%)`, background: r.color }} />
           </div>
           <small>{r.detail}</small>
         </div>
       ))}
       <div className="dbg-wf-foot">
-        <span><i className="dbg-wf-goalkey" />Goal: {GOAL} s {direct ? "after you stopped" : "after you stopped"}</span>
+        <span>{wf.fromStart ? "Counted from the start of your speech" : "Counted from when you stopped"}</span>
         <b>{fmtT(wf.total)} {direct ? "after you stopped" : "total"}</b>
       </div>
       {(wf.notes || []).map((n, i) => <p key={i} className="dbg-note">{n}</p>)}
@@ -401,11 +392,9 @@ export default function DebugPanel({ onClose, log, pipeline, svc, ping, link, qu
   const wf = row ? (direct ? waterfallDirect(row.parts) : waterfallStandard(row.parts, names)) : null;
   const afterStop = (r) => (direct ? r.parts.after_you_stopped : r.total);
   const totals = (direct ? st.direct.map((r) => r.parts.after_you_stopped) : st.std.map((r) => r.total)).filter((v) => num(v) != null);
-  const lastV = totals.length ? totals[totals.length - 1] : null;
   const med = median(totals);
   const slow = totals.length ? Math.max(...totals) : null;
-  const within = totals.filter((v) => v <= GOAL).length;
-  const tn = goalTone(row ? afterStop(row) : lastV);
+  const fast = totals.length ? Math.min(...totals) : null;
 
   return createPortal(
     <div className="dbg-back" role="dialog" aria-modal="true" aria-label="Latency inspector" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
@@ -427,10 +416,10 @@ export default function DebugPanel({ onClose, log, pipeline, svc, ping, link, qu
         </header>
 
         <div className="dbg-kpis">
-          <div className={`dbg-kpi ${tn}`}><small>Selected sentence</small><b>{row ? fmtT(afterStop(row)) : "n/a"}</b><span>{TONE_TEXT[tn]}</span></div>
+          <div className="dbg-kpi"><small>Selected sentence</small><b>{row ? fmtT(afterStop(row)) : "n/a"}</b><span>{row ? "after you stopped" : "No data"}</span></div>
           <div className="dbg-kpi"><small>Median</small><b>{fmtT(med)}</b><span>{totals.length} sentences</span></div>
-          <div className="dbg-kpi"><small>Slowest</small><b>{fmtT(slow)}</b><span>goal {GOAL} s</span></div>
-          <div className="dbg-kpi"><small>Within goal</small><b>{totals.length ? `${within}/${totals.length}` : "n/a"}</b><span>{totals.length ? pct(within / totals.length) : ""}</span></div>
+          <div className="dbg-kpi"><small>Slowest</small><b>{fmtT(slow)}</b><span>of {totals.length} sentences</span></div>
+          <div className="dbg-kpi"><small>Fastest</small><b>{fmtT(fast)}</b><span>of {totals.length} sentences</span></div>
         </div>
 
         <div className="dbg-tabs" role="tablist" aria-label="Panel sections">
@@ -446,7 +435,7 @@ export default function DebugPanel({ onClose, log, pipeline, svc, ping, link, qu
                 <div className="dbg-picks" aria-label="Choose a sentence">
                   {list.map((r, i) => {
                     const v = direct ? r.parts.after_you_stopped : r.total;
-                    return <button key={r.n} type="button" className={`${i === sel ? "on " : ""}${goalTone(v)}`} onClick={() => setPick(i)}>#{r.n}<small>{fmtT(v)}</small></button>;
+                    return <button key={r.n} type="button" className={i === sel ? "on" : ""} onClick={() => setPick(i)}>#{r.n}<small>{fmtT(v)}</small></button>;
                   })}
                 </div>
               )}
@@ -554,9 +543,9 @@ export default function DebugPanel({ onClose, log, pipeline, svc, ping, link, qu
                   : <tr><th>#</th><th>Total</th><th>VAD</th><th>Timer</th><th>Rec.</th><th>Disp.</th><th>Transl.</th><th>Voice</th></tr>}</thead>
                 <tbody>
                   {direct
-                    ? st.direct.slice(-30).map((r) => <tr key={r.n} className={goalTone(r.parts.after_you_stopped)} onClick={() => { setPick(st.direct.indexOf(r)); setTab("timeline"); }}><td>{r.n}</td><td>{fmtT(r.parts.after_you_stopped)}</td><td>{fmtT(r.parts.model_wait)}</td><td>{fmtT(r.parts.held)}</td><td>{fmtT(r.parts.text_after_stop)}</td></tr>)
+                    ? st.direct.slice(-30).map((r) => <tr key={r.n} onClick={() => { setPick(st.direct.indexOf(r)); setTab("timeline"); }}><td>{r.n}</td><td>{fmtT(r.parts.after_you_stopped)}</td><td>{fmtT(r.parts.model_wait)}</td><td>{fmtT(r.parts.held)}</td><td>{fmtT(r.parts.text_after_stop)}</td></tr>)
                     : st.std.slice(-30).map((r) => { const c = r.parts ? chainOf(r.parts) : null; const i = st.withParts.indexOf(r); return (
-                      <tr key={r.n} className={goalTone(r.total)} onClick={() => { if (i >= 0) { setPick(i); setTab("timeline"); } }}>
+                      <tr key={r.n} onClick={() => { if (i >= 0) { setPick(i); setTab("timeline"); } }}>
                         <td>{r.n}</td><td>{fmtT(r.total)}</td>
                         {c ? <><td>{fmtT(c.vad)}</td><td>{fmtT(c.timer)}</td><td>{fmtT(c.stt)}</td><td>{fmtT(c.dispatch)}</td><td>{fmtT(c.translate)}</td><td>{fmtT(c.voice)}</td></> : <td colSpan="6">no breakdown</td>}
                       </tr>); })}
@@ -619,19 +608,7 @@ export default function DebugPanel({ onClose, log, pipeline, svc, ping, link, qu
             <>
               <h3>Findings</h3>
               <ul className="dbg-hints">{hints.map((h, i) => <li key={i}>{h}</li>)}</ul>
-              <p className="dbg-note">Findings are rules of thumb that point at the biggest overrun. Decide from the measured numbers.</p>
-              {!direct && st.withParts.length > 0 && (
-                <>
-                  <h3>Budget for a {GOAL} s goal</h3>
-                  <table className="dbg-t">
-                    <thead><tr><th>Stage</th><th>Avg</th><th>Budget</th><th>Status</th></tr></thead>
-                    <tbody>
-                      {STAGES.map((s) => { const a = st.stage[s.key]; const tn2 = tone(a.avg, s.budget); return <tr key={s.key}><td><i className="dbg-dot" style={{ background: s.color }} /><b>{names[s.key] || s.label}</b><small>{s.label}</small></td><td>{fmtT(a.avg)}</td><td>{fmtT(s.budget)}</td><td><span className={`dbg-pill ${tn2}`}>{tn2 === "ok" ? "OK" : tn2 === "warn" ? "Over" : tn2 === "bad" ? "Far over" : "n/a"}</span></td></tr>; })}
-                    </tbody>
-                  </table>
-                  <p className="dbg-note">The budget is our proposed split of the goal (a target we chose, not a measurement).</p>
-                </>
-              )}
+              <p className="dbg-note">Findings are rules of thumb that point at the biggest part of the delay. Decide from the measured numbers.</p>
             </>
           )}
         </div>
