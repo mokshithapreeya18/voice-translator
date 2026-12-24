@@ -1429,3 +1429,14 @@ Not proven (needs real devices): the seamless recogniser switch with real servic
 ## Update EX: reviewer pass against the assignment
 Checked every requirement and grading item against the repository. Found and fixed: a clean install (`pip install -r requirements.txt`) failed one test because `google-api-core` was missing (needed only when Gemini translation is switched on; now listed and pinned); the performance report had no deployed-stack section and no quick way to fill its tables (`scripts/analyze_latency.py --markdown` prints paste-ready rows; the report now says which stack the numbers belong to and marks the old Render text as historical); there was no single page for the six assignment test scenarios (`docs/TEST_SCENARIOS.md`, with only real test names and "to record" where no live result exists); the screenshots were two old images (now 10 current previews in three languages); README button names were out of date. Clean-install check: fresh virtual environment, 425 tests pass.
 Still only the developer can supply: real call latency numbers, real-call screenshots, the demo video, the live results column, a native-speaker check of Hindi and Telugu text, and the server staying up after the free-trial credit ends (19 Jan 2027).
+
+## Update EY: developer report fixes (found in a real report)
+From a real Live voice report: (1) the finding "Gemini heard your first words late: check the connection" fired because those numbers start at the beginning of the speech and so include how long the person talked; it now compares with the talking time and fires only when Gemini's text of the words came more than 1.5 s after the person stopped. (2) The report listed Sarvam service timings in a Live voice call: they were left over from an earlier Standard call on the same page; the timings are now cleared when a new call starts. Not changed: the deliberate 0.72 s hold in Live voice (it keeps the voice from playing in pieces); the page's speed setting "Fast" shortens it, at the risk of the voice starting before a slow speaker has finished. Needs a real call to judge.
+
+
+## Update EZ: one device, Deepgram hears English and Hindi
+
+Before: on one device the Standard engine listened to all three languages through Sarvam (paid from the Sarvam credit). Now English and Hindi are heard by
+Deepgram (its own free credit) and only Telugu by Sarvam. Each language has its own recogniser, kept ready behind a manual switcher; tapping the other
+card only changes which one gets the microphone, so nothing reconnects and the idle ones receive no audio (so are not billed).
+Switch back with `SOLO_DEEPGRAM=0`. Needs both keys. Unit-tested (provider choice, fallbacks); the real switch with live services is not proven yet.

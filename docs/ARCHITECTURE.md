@@ -265,3 +265,6 @@ Pipecat supports barge-in (interruption strategies on the pipeline); it is switc
 
 ### Waits and the speech-to-speech safety net
 Every wait in the app, with the research behind it, is in `docs/WAIT_TIMES.md`. The speech-to-speech engine logs, per sentence, what Google received and returned; a connection that writes down the words but returns no translation is replaced, and twice in a row switches the room to Cascading (`direct.py`, `_mute_check`).
+
+
+**One device (update EZ).** English and Hindi are heard by Deepgram, Telugu by Sarvam: three recognisers sit behind one `ServiceSwitcher` and the tapped card picks the active one. Set `SOLO_DEEPGRAM=0` to let Sarvam hear all three again.

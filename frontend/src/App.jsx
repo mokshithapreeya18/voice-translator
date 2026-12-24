@@ -623,7 +623,7 @@ export default function App() {
     if (changed) setLatQ(left);
   }, [latQ, log]);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 24 Dec 2026, update EX (reviewer pass)";
+  const PAGE_STAMP = "Page version: 24 Dec 2026, update EZ (one device: Deepgram hears English and Hindi)";
   useEffect(() => {
     if (!log.length || !pipeline) return undefined;
     const write = () => {
@@ -838,6 +838,7 @@ export default function App() {
       setDropped([]); setInterim(""); setCaption(""); setLiveTr("");
       freshRef.current = true; everHad.current = false; silentNext.current = false; prevPartner.current = false;
       setPeerEvent(null);
+      setSvc({}); // the timings of the services of an earlier call (maybe the other engine) must not appear in this call's report
     }
     setError(null);
     if (callUnsupported()) {
@@ -1986,7 +1987,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 24 Dec 2026, update EX (reviewer pass)</p>
+          <p className="build-stamp">Page version: 24 Dec 2026, update EZ (one device: Deepgram hears English and Hindi)</p>
     </details>
   );
   // Every alert can be closed. A closed alert stays closed while its cause lasts and comes back if the cause goes away and happens again.
@@ -2121,7 +2122,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={debugSpeed}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 24 Dec 2026, update EX (reviewer pass)"
+          stamp="Page version: 24 Dec 2026, update EZ (one device: Deepgram hears English and Hindi)"
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
           saved={savedReports}
@@ -2511,7 +2512,7 @@ export default function App() {
         </button>
       )}
 
-      {!live && <p className="build-stamp">Page version: 24 Dec 2026, update EX (reviewer pass)</p>}
+      {!live && <p className="build-stamp">Page version: 24 Dec 2026, update EZ (one device: Deepgram hears English and Hindi)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (

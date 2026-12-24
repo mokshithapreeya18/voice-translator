@@ -117,9 +117,10 @@ export function debugHints(st, pipeline, speed) {
       if ((hd.avg || 0) > 0.4) out.push(`The hold is set in our code (${pipeline?.direct_waits ? fmt(pipeline.direct_waits.hold, 1) + " of quiet, times the speed setting" : "a fixed wait"}). Quick test: set "My speed" to Fast and make another call; the hold should shrink. Trade-off: the voice may start before a slow speaker has finished.`);
       if ((mw.avg || 0) > 0.8) out.push("Gemini's own time is the larger part. We cannot change it from our side: it depends on the model and the distance to Google's servers. The only choice is the Standard engine.");
     }
-    const hear = st.dstage.hears_first_words.avg, text = st.dstage.first_translated_text.avg, sound = st.dstage.first_sound.avg;
+    const hear = st.dstage.hears_first_words.avg, text = st.dstage.first_translated_text.avg, sound = st.dstage.first_sound.avg, talked = st.dstage.you_talked.avg;
     if (num(text) != null && num(sound) != null && sound - text > 0.8) out.push("Gemini's text came much earlier than its sound: the voice part of the model is the slow step.");
-    if (num(hear) != null && hear > 1.5) out.push("Gemini heard your first words late (counted from the start of your speech): check the connection.");
+    // Those numbers start at the beginning of your speech, so they include how long you talked. Late means: its text of your words came long AFTER you stopped.
+    if (num(hear) != null && num(talked) != null && hear - talked > 1.5) out.push(`Gemini's text of your words came ${fmt(hear - talked)} after you stopped talking (on average): check the connection.`);
     const cs = st.dstage.connection_set_up;
     if (cs.n) out.push(`${cs.n} sentence${cs.n === 1 ? "" : "s"} had to open the connection first (after a pause), taking ${fmt(cs.avg)} on average. That time falls inside "Gemini's own time" for those sentences.`);
     out.push("Live voice is one model: there is no separate recogniser, translator or voice to swap.");

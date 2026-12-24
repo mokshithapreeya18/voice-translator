@@ -89,7 +89,7 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-BACKEND_VERSION = "24 Dec 2026, update EX (reviewer pass)"
+BACKEND_VERSION = "24 Dec 2026, update EZ (one device: Deepgram hears English and Hindi)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 PATIENCE = {0: 0.7, 1: 1.0, 2: 1.8, 3: 1.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
 CONNECT_TIMEOUT_SECS = int(os.getenv("CONNECT_TIMEOUT_SECS", "60"))
@@ -272,10 +272,18 @@ def validate_language(code) -> str:
     return code
 
 
+def solo_deepgram_possible() -> bool:
+    """One device: English and Hindi can be heard by Deepgram instead of Sarvam (Sarvam listening is paid from the Sarvam credit, Deepgram has its own free credit).
+    Needs both keys and the seamless switch (one Deepgram service per language, so tapping the other card never reconnects). SOLO_DEEPGRAM=0 goes back."""
+    return SOLO_DEEPGRAM and SEAMLESS_STT and SARVAM_KEY and bool(os.getenv("DEEPGRAM_API_KEY")) and STT_PROVIDER == "deepgram"
+
+
 def provider_for_language(source: str, mode: str) -> str:
     """Which speech recogniser a call uses. One device with two languages ("pair") must detect the language itself.
     Two devices know each person's language, so they use the streaming recogniser (Deepgram) when it is trusted for
     that language, and Whisper (with the language fixed) when it is not."""
+    if mode == "solo" and solo_deepgram_possible() and source in ("en", "hi", "te"):
+        return "sarvam" if source == "te" else "deepgram"  # one device: English and Hindi are heard by Deepgram (its own free credit), only Telugu by Sarvam
     if mode in ("pair", "solo"):
         # "solo": one device, the person taps the language they are about to speak. The direction changes with every
         # tap, so the recogniser must not reconnect when it does (Deepgram would): Whisper takes the language per sentence.
@@ -804,6 +812,7 @@ def build_listener(name: str, body_mode, first_source: str, terms):
     )
 
 
+SOLO_DEEPGRAM = os.getenv("SOLO_DEEPGRAM", "1") != "0"  # one device: Deepgram hears English and Hindi (0 = Sarvam hears all three, as before)
 SEAMLESS_STT = os.getenv("SEAMLESS_STT", "1") != "0"  # two devices: both recognisers are kept ready so a language change never needs a reconnect (SEAMLESS_STT=0 goes back to reconnecting)
 
 
@@ -1035,6 +1044,8 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
 
     stt = llm = tts = latest = user_aggregator = assistant_aggregator = None
     stt_by_provider: dict = {}
+    solo_fixed = False
+    active_key = {"k": provider}
     stt_configured: dict = {}  # what each recogniser is set to listen for right now (an idle one keeps its old setting until it is switched on)
     if not direct:
         if provider == "soniox":
@@ -1065,7 +1076,24 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             stt_by_provider[_other] = build_listener(_other, body_mode, first_source, seat.terms)
             stt = ServiceSwitcher(services=[stt_by_provider[provider], stt_by_provider[_other]], strategy_type=ServiceSwitcherStrategyManual)
             logger.info(f"SEAMLESS STT: {provider} is active, {_other} is ready")
+        solo_fixed = False
+        if body_mode == "solo" and provider in ("sarvam", "deepgram") and solo_deepgram_possible() and first_source in ("en", "hi", "te"):
+            # One device: one Deepgram service per language (each keeps its own language, so tapping the other card changes nothing in it) and
+            # Sarvam for Telugu. Only the active one receives audio. Neither idle one is billed.
+            first_key = "sarvam" if first_source == "te" else f"deepgram:{first_source}"
+            stt_by_provider = {}
+            for _k in (first_key, "deepgram:en", "deepgram:hi", "sarvam"):
+                if _k in stt_by_provider:
+                    continue
+                stt_by_provider[_k] = build_listener("sarvam", body_mode, first_source, seat.terms) if _k == "sarvam" else build_listener("deepgram", body_mode, _k.split(":")[1], seat.terms)
+            stt = ServiceSwitcher(services=list(stt_by_provider.values()), strategy_type=ServiceSwitcherStrategyManual)
+            solo_fixed = True
+            seat.can_detect = False  # the person taps the language: nothing is detected
+            logger.info(f"SEAMLESS STT (one device): {first_key} is active; English and Hindi are heard by Deepgram, Telugu by Sarvam")
+        active_key = {"k": ("sarvam" if first_source == "te" else f"deepgram:{first_source}") if solo_fixed else provider}
         stt_configured.update({p: first_source for p in stt_by_provider})
+        if solo_fixed:
+            stt_configured.update({"deepgram:en": "en", "deepgram:hi": "hi"})
         first_model, backup_model = current_model()
         backup_service = None
         gemini_first = False
@@ -1101,8 +1129,8 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             llm = limit_wait(GroqLLMService(api_key=os.environ["GROQ_API_KEY"], settings=llm_settings(first_model)))
         logger.info(f"QUALITY CHECK: listening={provider} ({'Deepgram nova-3' if provider == 'deepgram' else 'Sarvam saaras' if provider == 'sarvam' else 'Groq whisper'}), translating={first_model} via {TRANSLATE_PROVIDER}, on backup now={on_backup_now}, Gemini first={gemini_first}, spare model={'yes' if (backup_model or backup_service) else 'no'}, names={len(seat.terms)}")
         tts = build_tts(first_target)
-        if stt_by_provider.get("deepgram") is not None:
-            @stt_by_provider["deepgram"].event_handler("on_connected")
+        for _dg in [s for k, s in stt_by_provider.items() if k.split(":")[0] == "deepgram"]:
+            @_dg.event_handler("on_connected")
             async def _stt_connected(service):
                 if seat.switching_until > time.monotonic():
                     seat.switching_until = time.monotonic() + 0.3  # connected again: a moment for the stream to warm up
@@ -1234,8 +1262,8 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             seat.stt_lang = source
         else:
             seat.stt_lang, seat.voice = source, target
-        if seat.provider in stt_by_provider:
-            stt_configured[seat.provider] = seat.stt_lang
+        if active_key["k"] in stt_configured:
+            stt_configured[active_key["k"]] = seat.stt_lang
         if isinstance(stt, AutoLanguageGroqSTT):
             detecting = seat.room is None and seat.auto  # one device with two languages: Whisper tells them apart
             stt.fixed = None if detecting else source
@@ -1268,19 +1296,28 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         except Exception as e:
             logger.warning(f"RETRANSLATE: could not translate again: {type(e).__name__}: {e}")
 
+    def listener_key(source) -> str:
+        """Which recogniser hears this language: one device has one Deepgram service per language (and Sarvam for Telugu); two devices have one per company."""
+        if solo_fixed:
+            return "sarvam" if source == "te" else f"deepgram:{source}"
+        return provider_for_language(source, "room")
+
     async def switch_recogniser(source) -> bool:
         """Two devices: the new language is heard by the other recogniser. Make it the active one (no reconnect). False when that is not possible
         here (only one recogniser was built, or it is not usable): the caller then asks the page to reconnect instead."""
-        new = provider_for_language(source, "room")
+        new = listener_key(source)
         service = stt_by_provider.get(new)
         if service is None or not isinstance(stt, ServiceSwitcher) or getattr(service, "is_usable", True) is False:
             return False
+        if new == active_key["k"]:
+            return True
         if hasattr(dispatcher, "end_turn") and language_change_pending(seat, source, {}):
             await dispatcher.end_turn()  # the words heard so far are sent now: what the old recogniser says later would no longer get through
             await asyncio.sleep(0.3)
-        stt_configured[seat.provider] = seat.stt_lang  # remember what the one that goes idle was listening for
+        stt_configured[active_key["k"]] = seat.stt_lang  # remember what the one that goes idle was listening for
         await task.queue_frames([ManuallySwitchServiceFrame(service=service)])
-        seat.provider = new
+        active_key["k"] = new
+        seat.provider = new.split(":")[0]
         seat.stt_lang = stt_configured.get(new, seat.stt_lang)  # apply() then sends the new language to it (only if it differs)
         logger.info(f"SEAMLESS STT: {new} now listens; the language is changed without a reconnect")
         return True
@@ -1409,7 +1446,10 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         logger.info(f"set-languages received (speaker {data.get('source')})")
         try:
             source = validate_language(data.get("source"))
-            if not direct and (data.get("room") is not None or seat.room is not None) and provider_for_language(source, "room") != seat.provider and await switch_recogniser(source):
+            if solo_fixed and not direct and seat.room is None and data.get("room") is None:
+                if listener_key(source) != active_key["k"]:
+                    await switch_recogniser(source)  # one device: the card of another language was tapped: its recogniser takes over, nothing reconnects
+            elif not direct and (data.get("room") is not None or seat.room is not None) and provider_for_language(source, "room") != seat.provider and await switch_recogniser(source):
                 pass  # the other recogniser took over: nothing to reconnect
             elif not direct and (data.get("room") is not None or seat.room is not None) and provider_for_language(source, "room") != seat.provider:
                 await settle_before_restart(source, data)  # words already heard go first and a sentence on its way is finished: the reconnect must not lose them

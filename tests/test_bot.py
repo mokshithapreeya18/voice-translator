@@ -1269,3 +1269,32 @@ def test_a_live_call_asks_before_the_page_is_closed_and_nudges_when_hidden():
     assert 'addEventListener("beforeunload"' in src and "if (!live) return undefined;" in src  # only during a call
     assert "navigator.vibrate" in src and "document.hidden" in src
     assert "location.reload" not in src  # the page never reloads itself, so the guard cannot get in the way
+
+
+def test_the_developer_report_does_not_blame_the_connection_for_the_time_you_talked():
+    panel = open("frontend/src/DebugPanel.jsx", encoding="utf-8").read()
+    app = open("frontend/src/App.jsx", encoding="utf-8").read()
+    assert "hear - talked > 1.5" in panel and "hear > 1.5" not in panel.replace("hear - talked > 1.5", "")
+    assert "setSvc({});" in app  # the service timings of an earlier call (another engine) do not leak into this call's report
+
+
+def test_one_device_english_and_hindi_are_heard_by_deepgram_and_telugu_by_sarvam(monkeypatch):
+    import bot
+
+    monkeypatch.setenv("DEEPGRAM_API_KEY", "x")
+    monkeypatch.setattr(bot, "SARVAM_KEY", True)
+    monkeypatch.setattr(bot, "STT_PROVIDER", "deepgram")
+    monkeypatch.setattr(bot, "SEAMLESS_STT", True)
+    monkeypatch.setattr(bot, "SOLO_DEEPGRAM", True)
+    assert bot.provider_for_language("en", "solo") == "deepgram"
+    assert bot.provider_for_language("hi", "solo") == "deepgram"
+    assert bot.provider_for_language("te", "solo") == "sarvam"
+    # the switch back to the old behaviour, and the cases where Deepgram is not available
+    monkeypatch.setattr(bot, "SOLO_DEEPGRAM", False)
+    assert bot.provider_for_language("en", "solo") == bot.PAIR_PROVIDER
+    monkeypatch.setattr(bot, "SOLO_DEEPGRAM", True)
+    monkeypatch.delenv("DEEPGRAM_API_KEY")
+    assert bot.provider_for_language("en", "solo") == bot.PAIR_PROVIDER
+    monkeypatch.setenv("DEEPGRAM_API_KEY", "x")
+    monkeypatch.setattr(bot, "SEAMLESS_STT", False)
+    assert bot.provider_for_language("hi", "solo") == bot.PAIR_PROVIDER
