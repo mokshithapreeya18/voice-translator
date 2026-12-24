@@ -58,7 +58,10 @@ FLOOR_TENTATIVE = 0.8  # a run of loud audio claims the floor this long, renewed
 FLOOR_SPEAKING = 2.0  # the voice detector confirms speech: keep the floor this long after the latest speech
 END_TURN_PAGE_SECS = 0.45  # the page waits this long after a tap before it says "end of turn" (the last sound is still on its way to the server); keep in step with App.jsx
 FLOOR_AFTER_STOP = 3.0  # after the person stops: time for late words to arrive and the translation to start
-SPEECH_LINGER = 0.7  # the page still says "speaking" this long after the last speech sound (short gaps between words)
+SPEECH_LINGER = 0.35  # the page still says "speaking" this long after the last speech sound (the detector's own 0.5 s hang already bridges the short gaps between words)
+STEAL_IDLE_SECS = 1.5  # two devices: a floor holder with no confirmed speech, no words and nothing in flight for this long (noise) can lose the floor...
+STEAL_TALKING_IDLE_SECS = 5.0  # ...or this long when the voice detector keeps calling the noise speech but no words ever come out of it
+STEAL_SPEECH_SECS = 0.4  # ...to the other person once they have been loud this long without a break
 FLOOR_WAIT_VOICE = 6.0  # the sentence went to translation: how long to wait for its voice before giving up
 KEEPALIVE_SECS = 0.3  # a closed microphone still sends one silent frame this often, so speech recognition stays connected
 END_TURN_WAIT_SECS = 3.0  # Stop was tapped but the recogniser has not delivered ANY words yet: wait this long for them
@@ -197,6 +200,7 @@ class Floor:
     def __init__(self):
         self.holder = None
         self.until = 0.0
+        self.claimed_at = 0.0  # when the current holder first took the floor (a renewal does not change it)
 
     def current(self, now: float):
         if self.holder is not None and now >= self.until:
@@ -212,6 +216,8 @@ class Floor:
         holder = self.current(now)
         if holder is not None and holder is not seat:
             return False
+        if holder is not seat:
+            self.claimed_at = now
         self.until = max(self.until if holder is seat else 0.0, now + hold)
         self.holder = seat
         return True
@@ -315,6 +321,7 @@ class Seat:
     room: str | None = None
     bye: bool = False  # the person pressed End (or closed the page) on purpose, so a leave is not a dropped connection
     talking: bool = False  # the person is speaking right now
+    confirmed_at: float = -1e9  # when the voice detector last confirmed speech from this person (see HalfDuplex._take_over)
     speech_at: float = -1e9  # when the sound detector last heard speech from this microphone (quicker than `talking`)
     injector: Injector = field(default_factory=Injector)
     apply: object = None  # async callable(): point this seat's pipeline at its current language pair
@@ -1375,6 +1382,7 @@ class HalfDuplex(FrameProcessor):
         self._announced = 0.0
         self._last_keepalive = 0.0
         self._unconfirmed = None  # since when loud sound has been claiming the floor without the voice detector agreeing
+        self._loud_since = None  # while the microphone is closed: since when it has been hearing speech-like sound without a break
         self._recent = deque(maxlen=PREROLL_FRAMES)  # the last quiet moments while closed (kept only as a pre-roll)
         self._saved = deque()  # what was said while closed; played into the pipeline once the floor is free
         self._saved_secs = 0.0
@@ -1412,6 +1420,10 @@ class HalfDuplex(FrameProcessor):
         seat = self.seat
         peak = frame_peak(frame.audio)
         speech = seat.keeper.update(peak, now)
+        if not speech:
+            self._loud_since = None
+        elif self._loud_since is None:
+            self._loud_since = now
         # Evidence for the log: what the closed microphone actually heard, so a "nothing was kept" report can be read.
         self._seen_frames += 1
         self._seen_peak = max(self._seen_peak, peak)
@@ -1426,6 +1438,7 @@ class HalfDuplex(FrameProcessor):
             self._recent.clear()
             return
         if not KEEP_SPEECH and not own:
+            self._recent.append(frame)  # only the last half second, so that a take-over of the floor does not lose the first word
             # Nothing is stored. The person is told once per stretch that they were not heard, so they can say it again.
             if speech and not self._told:
                 self._told = True
@@ -1480,16 +1493,45 @@ class HalfDuplex(FrameProcessor):
                 self._told = False
                 await self._tell({"type": "saved", "state": "done"})
 
+    def _take_over(self, floor, now: float) -> bool:
+        """The other person holds the floor, but only on sound: no confirmed speech, no recognised words, nothing being
+        translated or played, for a while (a fan, traffic, a TV, a cough). This person has been speaking for a moment, so
+        the floor goes to them. A real speaker is never interrupted: words in flight, a sentence being translated or played,
+        or recent confirmed speech all keep the floor where it is."""
+        seat, hub = self.seat, self.hub
+        holder = floor.current(now)
+        if holder is None or holder is seat or seat.same_room or holder.same_room:
+            return False
+        if self._loud_since is None or now - self._loud_since < STEAL_SPEECH_SECS:
+            return False
+        if holder.sealed or holder.spoken or hub._busy(holder, now):
+            return False
+        if holder.talking:
+            idle = now - floor.claimed_at
+            limit = STEAL_TALKING_IDLE_SECS
+        else:
+            idle = now - max(holder.confirmed_at, floor.claimed_at)
+            limit = STEAL_IDLE_SECS
+        return idle >= limit
+
     async def _take_turns(self, frame, now: float):
         """Returns the frame to pass on (maybe a silent one), or None to drop it."""
         seat, hub = self.seat, self.hub
-        if now - self._announced >= 0.1:
+        if now - self._announced >= 0.05:
             self._announced = now
             await hub.announce_floor(seat, now)
         floor, partner = hub.floor(seat), hub.partner(seat)
         closed = None
         if seat.sealed and (now - seat.sealed_at > SEAL_MAX_SECS or (now - seat.sealed_at > SEAL_MIN_SECS and not hub._busy(seat, now))):
             seat.sealed = False  # the translation has finished playing (or never came): the person may speak again
+        if partner is not None and not seat.sealed and not floor.allows(seat, now) and self._take_over(floor, now):
+            logger.info(f"FLOOR: the {partner.lang} speaker held it on sound only (no words, nothing in flight): the {seat.lang} speaker, who is speaking, takes it")
+            floor.release(partner)
+            for old in self._recent:  # the first half second of what they said was heard while it was closed: play it first
+                self._saved.append(old)
+                self._saved_secs += self._secs(old)
+            self._recent.clear()
+            self._saving = False
         if partner is None:
             closed = "alone"  # nobody to hear it: nothing is heard, kept, recognised or translated until the other person is in
         elif seat.sealed:
@@ -1564,6 +1606,8 @@ class HalfDuplex(FrameProcessor):
                 await self.push_frame(self._silence(frame), direction)
                 return
             self.seat.last_audio = now  # proof that this person's connection is delivering audio (see the link check)
+            if self.seat.talking:
+                self.seat.confirmed_at = now
             if self.hub is not None and self.seat.room is not None:
                 frame = await self._take_turns(frame, now)
                 if frame is None:

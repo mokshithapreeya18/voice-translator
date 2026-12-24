@@ -518,6 +518,7 @@ def test_only_so_much_is_kept_and_nothing_in_the_same_room(monkeypatch):
         b.notify = lambda m: _append(told, m)
         ga, gb = gate_for(a, hub, clock), gate_for(b, hub, clock)
         a.talking = True
+        a.spoken.append("a long speech")  # A's words are being recognised: a real speaker keeps the floor
         await speak(ga, clock, 5)
         for _ in range(900):  # 18 s of B talking while A keeps the floor
             await ga.process_frame(frame(), None)
@@ -528,6 +529,7 @@ def test_only_so_much_is_kept_and_nothing_in_the_same_room(monkeypatch):
         clock2, hub2, a2, b2 = make_room()
         ga2, gb2 = gate_for(a2, hub2, clock2), gate_for(b2, hub2, clock2)
         a2.talking = True
+        a2.spoken.append("a long speech")
         await speak(ga2, clock2, 5)
         b2.same_room = True  # both devices are in one room: B's microphone also hears A talking
         for _ in range(100):
@@ -1417,3 +1419,87 @@ def test_a_long_speech_with_a_pause_is_not_lost_while_its_first_part_is_being_tr
     assert after >= 140, f"only {after} of the 150 frames spoken during the translation were kept and played back"  # (a few of the first frames may be pre-roll noise)
     assert {"type": "missed"} not in told  # the person is not told "not heard"
     assert any(m.get("type") == "saved" for m in told)  # they are told it is kept
+
+
+# --- update DZ: noise cannot hold the floor against a person who is really speaking ----------------------------------
+async def both(ga, gb, clock, frames, a_loud=True, b_loud=True):
+    got = []
+    for _ in range(frames):
+        n = len(gb.out)
+        await ga.process_frame(frame(a_loud), None)
+        await gb.process_frame(frame(b_loud), None)
+        got.append(len(gb.out) > n and set(gb.out[-1].audio) != {0})
+        clock.tick()
+    return got
+
+
+def test_floor_held_only_by_noise_goes_to_the_person_who_is_speaking():
+    async def run():
+        clock, hub, a, b = make_room()
+        ga, gb = gate_for(a, hub, clock), gate_for(b, hub, clock)
+        # A is only noise (never confirmed as speech, no words); B speaks from the start
+        got = await both(ga, gb, clock, 150)  # 3 s
+        return got, hub, clock, a, b
+
+    got, hub, clock, a, b = asyncio.run(run())
+    assert not any(got[15:60])  # until 1.2 s: A still has it, B is closed (the first 0.3 s, before A is heard, B is not closed yet)
+    assert any(got[90:])  # by 1.8 s B has been taken in
+    assert hub.floor.__self__ is hub and hub.floor(b).current(clock()) is not a
+
+
+def test_the_first_half_second_of_the_new_speaker_is_not_lost():
+    async def run():
+        clock, hub, a, b = make_room()
+        ga, gb = gate_for(a, hub, clock), gate_for(b, hub, clock)
+        await both(ga, gb, clock, 150)
+        return gb
+
+    gb = asyncio.run(run())
+    assert passed(gb) >= 60  # well over the 25 frames of pre-roll reached the recogniser, none of it silence
+
+
+def test_a_real_speaker_with_words_in_flight_keeps_the_floor():
+    async def run():
+        clock, hub, a, b = make_room()
+        ga, gb = gate_for(a, hub, clock), gate_for(b, hub, clock)
+        a.talking = True
+        a.spoken.append("hello there")  # A's words have been recognised and are waiting to be sent
+        got = await both(ga, gb, clock, 250)
+        return got
+
+    assert not any(asyncio.run(run())[15:])
+
+
+def test_a_translation_in_flight_or_playing_is_never_interrupted():
+    async def run():
+        clock, hub, a, b = make_room()
+        ga, gb = gate_for(a, hub, clock), gate_for(b, hub, clock)
+        a.talking = True
+        await speak(ga, clock, 10)
+        c.set_stage(a, "translating", clock())  # A's sentence is being translated
+        got = await both(ga, gb, clock, 250)
+        return got
+
+    assert not any(asyncio.run(run())[15:])
+
+
+def test_speech_that_never_gives_words_loses_the_floor_after_five_seconds():
+    async def run():
+        clock, hub, a, b = make_room()
+        ga, gb = gate_for(a, hub, clock), gate_for(b, hub, clock)
+        a.talking = True  # the voice detector keeps calling A's background sound speech, but no words ever come
+        got = await both(ga, gb, clock, 400)  # 8 s
+        return got
+
+    got = asyncio.run(run())
+    assert not any(got[15:200]) and any(got[300:])  # kept for the first 4 s, gone by 6 s
+
+
+def test_no_take_over_when_both_devices_are_in_one_room():
+    async def run():
+        clock, hub, a, b = make_room()
+        a.same_room = b.same_room = True
+        ga, gb = gate_for(a, hub, clock), gate_for(b, hub, clock)
+        return await both(ga, gb, clock, 150)
+
+    assert not any(asyncio.run(run())[15:])

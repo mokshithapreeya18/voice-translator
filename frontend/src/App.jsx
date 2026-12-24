@@ -596,7 +596,7 @@ export default function App() {
     if (changed) setLatQ(left);
   }, [latQ, log]);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 24 Dec 2026, update DY (mic off while alone, technical details moved)";
+  const PAGE_STAMP = "Page version: 24 Dec 2026, update DZ (noise cannot hold the turn, quicker indicators)";
   useEffect(() => {
     if (!log.length || !pipeline) return undefined;
     const write = () => {
@@ -1870,7 +1870,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 24 Dec 2026, update DY (mic off while alone, technical details moved)</p>
+          <p className="build-stamp">Page version: 24 Dec 2026, update DZ (noise cannot hold the turn, quicker indicators)</p>
     </details>
   );
   const settingsBlock = live ? (
@@ -1993,7 +1993,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={debugSpeed}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 24 Dec 2026, update DY (mic off while alone, technical details moved)"
+          stamp="Page version: 24 Dec 2026, update DZ (noise cannot hold the turn, quicker indicators)"
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
           saved={savedReports}
@@ -2380,7 +2380,7 @@ export default function App() {
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      {!live && <p className="build-stamp">Page version: 24 Dec 2026, update DY (mic off while alone, technical details moved)</p>}
+      {!live && <p className="build-stamp">Page version: 24 Dec 2026, update DZ (noise cannot hold the turn, quicker indicators)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (
