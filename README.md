@@ -10,12 +10,23 @@ in any direction. The code already knows 22 more languages (`languages.py`); the
 - **Live demo:** https://voice-translator-tau.vercel.app (runs on a free-trial server; if it does not answer, see docs/ORACLE.md)
 - [Real-world scenarios and limits](docs/SCENARIOS.md) · [Architecture and technology choices](docs/ARCHITECTURE.md) · [UI/UX notes](docs/UI_UX.md) · [Performance report](docs/PERFORMANCE.md) · [Roadmap](docs/ROADMAP.md)
 
+## For a reviewer: where to look (two minutes)
+
+| You want to | Open |
+|---|---|
+| Try it | the Live demo link just below; two phones or one phone with two cards |
+| See the six assignment test scenarios, how to try them and what is tested | [docs/TEST_SCENARIOS.md](docs/TEST_SCENARIOS.md) |
+| See the architecture diagram and the reasons for each technology | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| See latency method, stack and limits | [docs/PERFORMANCE.md](docs/PERFORMANCE.md) |
+| See the design decisions and screenshots | [docs/UI_UX.md](docs/UI_UX.md) |
+| Run the automated tests | `pip install -r requirements.txt -r requirements-dev.txt` then `python -m pytest -q` (no keys needed) |
+
 ## Try it in two minutes
 
-1. Open the live demo. Allow the microphone when asked. Choose **Cascading** or **Speech-to-speech** at the top (see "How is this different?" on the page).
-2. **One device:** choose the two languages (for example English and Hindi), put the phone between you and tap the microphone on the card of whoever speaks first (that also starts the call; **Start interpreting** does the same), speak, then pause: the translation is spoken and written. A translation is never cut off: what is said while the voice plays is kept and translated right after. After each translation the turn passes to the other card by itself; if the same person speaks again they tap their card. The app does not guess which language was spoken, and the screen stays awake during the call.
-3. **Two devices:** choose **Two devices**, press **Start a conversation**, send the invite link to the other device and press **Join conversation** there. The first to speak has the turn; the other microphone is paused until the translation has played, and what they say meanwhile is kept and translated next.
-4. The page text follows the language you say you speak when it is English, Hindi or Telugu (other languages see English text).
+1. Open the live demo. Allow the microphone when asked. Choose **Standard** (cascading) or **Live voice** (speech-to-speech) at the top (see "How is this different?" on the page).
+2. **One device:** choose the two languages (for example English and Hindi), put the phone between you and tap the microphone on the card of whoever speaks first (that also starts the call; **Start** does the same), speak, then pause: the translation is spoken and written. A translation is never cut off: what is said while the voice plays is kept and translated right after. After each translation the turn passes to the other card by itself; if the same person speaks again they tap their card. The app does not guess which language was spoken, and the screen stays awake during the call.
+3. **Two devices:** choose **Two devices**, press **Start**, send the invite link to the other device and press **Join** there. The first to speak has the turn; the other microphone is paused until the translation has played, and what they say meanwhile is kept and translated next.
+4. The **screen language** (the "Screen" button, top right) is separate from the language you **speak** (the "I speak" button, and the language cards). The first time, choosing a language sets both; after that they can differ, for example Telugu speaker reading English.
 
 Headphones are not needed. While a translation plays on a speaker, the microphone is closed so the app never translates its own voice.
 
@@ -57,7 +68,7 @@ You need Python 3.12 or 3.13 and Node.js 20+.
    npm run build
    npm run preview
    ```
-   Open the address it prints and press **Start interpreting**.
+   Open the address it prints and press **Start**.
 
 ## Tests
 
@@ -70,7 +81,7 @@ A real-browser test of the reconnect screens (kills the backend mid-call, checks
 Translation models can be compared on the same sentences with `scripts/compare_translation.py` (its header says how to run it on the server); `TRANSLATE_FIRST=gemini` in the environment switches the first translator, off by default.
 Offline tests (no keys or network needed): the landing page, health check, room status and "server busy" answer; language
 validation and prompt; closing the microphone while the voice plays; joining cut-off words and the wait before a
-translation is sent; the voice fallback (Cartesia unreachable, so the backup voice speaks); rooms (two seats, a third
+translation is sent; the voice fallback (the main voice unreachable, so the backup voice speaks); rooms (two seats, a third
 person refused, only a host can create a room, old links expire); hand-over of the translated voice to the other seat only;
 and two-device turn-taking (who has the turn, simultaneous starts, noise, what is said out of turn not being kept: the speaker is told and says it again).
 

@@ -1886,3 +1886,16 @@ def test_the_whole_thought_is_remembered_when_it_was_said_in_pieces_and_resend_t
 
 def test_the_not_heard_notice_needs_steady_sound_and_is_not_repeated_quickly():
     assert c.MISSED_MIN_SECS >= 0.5 and c.MISSED_EVERY_SECS >= 10
+
+
+def test_a_switched_off_microphone_is_not_a_weak_connection():
+    import asyncio
+    hub = c.Hub()
+    seat = c.Seat(lang="en")
+    seat.last_audio = 100.0
+    seat.mic_off = True
+    asyncio.run(hub.check_link(seat, 100.0 + c.LINK_BAD_SECS + 30))
+    assert seat.link != "bad"
+    seat.mic_off = False
+    asyncio.run(hub.check_link(seat, 100.0 + c.LINK_BAD_SECS + 30 + c.LINK_BAD_SECS + 1))
+    assert seat.link == "bad"  # a microphone that is on and silent for that long is a real problem

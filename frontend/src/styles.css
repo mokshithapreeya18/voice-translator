@@ -1925,3 +1925,4 @@ label.opt { display: flex !important; flex-direction: row !important; align-item
 
 /* update EP: the screen language button says "Screen" so it is not mixed up with the language you speak */
 .uilang .uicap { font-size: .72rem; font-weight: 600; opacity: .85; margin-right: 2px; }
+

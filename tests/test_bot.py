@@ -1245,3 +1245,27 @@ def test_every_screen_text_is_in_its_own_language():
             assert not deva.search(v) and not tel.search(v), ("non-English text in English table", k)
     for k in ("waitSolo", "waitPlay", "waitThem", "waitYou"):
         assert all(len(keys[l][k]) <= 60 for l in keys), k  # these must stay one short line
+
+
+def test_a_sentence_translated_again_after_a_language_change_replaces_the_old_translation():
+    """The bubble must not show the Hindi and the Telugu translation of the same sentence one after the other."""
+    src = open("frontend/src/App.jsx", encoding="utf-8").read()
+    assert "t.to !== action.lang" in src and "t.translated && !again" in src
+
+
+def test_repeated_settings_do_not_count_as_a_language_change():
+    """The page repeats its settings (name, speed, coming back online). That must never show "language changed" or translate a sentence again."""
+    f = bot.language_really_changed
+    assert f("en", "en", {"target": "hi"}, "hi", True) is False      # nothing changed
+    assert f("en", "en", {"target": "auto"}, "hi", True) is False    # "auto" is not a new choice
+    assert f("en", "en", {}, "hi", True) is False
+    assert f("te", "en", {"target": "hi"}, "hi", True) is True       # my language changed
+    assert f("en", "en", {"target": "te"}, "hi", True) is True       # the language I hear changed (one device)
+    assert f("en", "en", {"target": "te"}, "hi", False) is False     # two devices: the target is the other person's
+
+
+def test_a_live_call_asks_before_the_page_is_closed_and_nudges_when_hidden():
+    src = open("frontend/src/App.jsx", encoding="utf-8").read()
+    assert 'addEventListener("beforeunload"' in src and "if (!live) return undefined;" in src  # only during a call
+    assert "navigator.vibrate" in src and "document.hidden" in src
+    assert "location.reload" not in src  # the page never reloads itself, so the guard cannot get in the way

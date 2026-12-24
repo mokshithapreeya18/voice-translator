@@ -1397,3 +1397,35 @@ Two-device calls build both speech recognisers (Sarvam for Telugu, Deepgram for 
 - The screen-language button now reads "Screen" + code; the bottom button reads "I speak" so the two are not mixed up.
 - Messages are stored as finished text; when the screen language changes they are cleared so nothing stays in the old language.
 - Not proven: the exact cause of the Hindi notices the brother saw. The tables were checked and are clean; the leftover-text case above is the one real way found. Hindi/Telugu wording needs a native-speaker check.
+
+## Update EQ: one bubble, one translation
+Seen on a real screenshot: after a language change the same sentence was translated again and the bubble showed the Hindi and the Telugu translation joined together. A translation into a different language than the one already shown now replaces it; pieces of one thought in the same language are still joined. Checked in code and by build only, not on a live call.
+
+## Update ER: tester pass
+- "Language changed. Say it again." appeared when nothing was changed. Cause: the page repeats its settings for other reasons (name, speed, coming back online) and the server compared the chosen language with the direction of the last sentence (which follows who spoke), not with the previous choice. Now only a real change of the person's own choice counts (`language_really_changed`). The same check guards the one-device "translate the last sentence again" so a repeated setting can no longer produce a second translation of a sentence.
+- Checked in the Pipecat source: with two recognisers behind the switcher, both start and stay connected; only the active one receives audio; a language update is delivered only to the active one; the switcher reports itself unusable only when its services are, so the service watch still works.
+- Not proven live: everything above is unit-tested or read from source, not run with real devices.
+
+## Update ES: whole-interface wording pass
+About 45 more texts shortened to one plain line in English, Hindi and Telugu: problem messages, "connection dropped" messages, kept-while-playing, waiting for the other person, the how-to steps, engine fallbacks ("Live voice is not available. Using Standard."), the unsupported-browser and server messages. Wording uses the same names as the buttons (Live voice, Standard). Checked on screenshots (phone size, Hindi and Telugu): no sideways overflow; the bottom "I speak" label fits. Not done: privacy text, the long engine descriptions and the developer panel stay long on purpose (they are read only by people who open them). Hindi/Telugu wording needs a native-speaker check.
+
+## Update ET: small real-life additions
+- Leave guard: during a live call the browser asks before the page is closed, refreshed or swiped back (an accidental swipe used to end the call). Only while live; the page never reloads itself.
+- Background nudge: when someone speaks while this page is in another tab or app, the tab title gets a dot and the phone buzzes once; both clear when the page is visible again.
+- Checked in code and build only (browsers show their own wording for the leave question; some phone browsers skip it; vibration works on Android Chrome, not on iPhone).
+- Already existed and was left as is: keep-screen-on during a call, larger text (More menu), copy the conversation, share the invite.
+
+## Update EU/EV: alerts only for true cases (no alert removed)
+Every alert stays. An earlier attempt to silence some alerts was taken back. What changed is that alerts fire only when their condition is true:
+- "Language changed" only after a real change of the person's own choice (update ER).
+- "Their internet is weak" is no longer shown when the other person simply switched their microphone off: the page now tells the server when the microphone is switched on or off (`mic-state`), and a switched-off microphone is never judged as a weak connection. A microphone that is on and silent for 4 s still is.
+- Audited and found already tied to a real event: "changing language" (only when the recogniser really must change language), "microphone stopped" (the browser's own track-ended event), "not heard" (steady sound for 0.8 s, at most once per 20 s).
+- Not proven: whether a muted browser sends silence or nothing; the fix is correct in both cases. On some screens the page may not report every way a microphone gets switched off (e.g. an automatic pause), in which case the old 4 s rule still applies there.
+
+## Update EW: strict-tester audit
+Backend probed on a local server: health 200; bad JSON 400; 3 MB body 413; forged session id 404; wrong origin refused in the preflight, the right one allowed; per-address start limit gives 429 after the allowance; security headers present on the landing page; names and words are cleaned of angle brackets and control characters before they reach a prompt. Frontend: axe (wcag2a, wcag2aa, best-practice), sideways overflow and console errors on 4 pages x 4 sizes x 3 screen languages (48 combinations): 0 problems. Fixed: the Docker image did not contain `compare_translation.py` that the docs tell you to run inside it; README still said the page text follows the spoken language; `.env.example` had old names and lacked the newer switches; architecture doc now describes the two-recogniser switch.
+Not proven (needs real devices): the seamless recogniser switch with real services (an idle Sarvam connection may be closed by the server), mute detection on every way a microphone can be switched off, all new Hindi/Telugu wording (native check), the Oracle server after the update.
+
+## Update EX: reviewer pass against the assignment
+Checked every requirement and grading item against the repository. Found and fixed: a clean install (`pip install -r requirements.txt`) failed one test because `google-api-core` was missing (needed only when Gemini translation is switched on; now listed and pinned); the performance report had no deployed-stack section and no quick way to fill its tables (`scripts/analyze_latency.py --markdown` prints paste-ready rows; the report now says which stack the numbers belong to and marks the old Render text as historical); there was no single page for the six assignment test scenarios (`docs/TEST_SCENARIOS.md`, with only real test names and "to record" where no live result exists); the screenshots were two old images (now 10 current previews in three languages); README button names were out of date. Clean-install check: fresh virtual environment, 425 tests pass.
+Still only the developer can supply: real call latency numbers, real-call screenshots, the demo video, the live results column, a native-speaker check of Hindi and Telugu text, and the server staying up after the free-trial credit ends (19 Jan 2027).

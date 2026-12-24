@@ -4,6 +4,8 @@ Written for update DR (24 Dec 2026). Every case below was either reproduced in a
 speech services unreachable, as they are from the build machine) or is covered by a unit test. **Not tested:** a real phone losing a real
 mobile network, and the real Sarvam, Groq, Deepgram and Google services failing in the real world. Hindi and Telugu texts need a native-speaker check.
 
+> The messages were shortened in update ES. The exact current wording, in English, Hindi and Telugu, is in `frontend/src/strings.js`; the quoted text below is the older, longer wording and the behaviour is unchanged.
+
 ## One rule
 
 Nothing the person said is silently lost. After an interruption, one of three things happens, and the page says which:

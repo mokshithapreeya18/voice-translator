@@ -30,6 +30,8 @@ flowchart LR
 
 `transport.input → HalfDuplex → STT (Deepgram Nova-3 for English and Hindi; Sarvam Saaras for Telugu and for one device when its key is set; Whisper on Groq or Soniox by setting) → Narrator(original) → user aggregator (Silero VAD, 0.5 s pause ends the turn) → DropAudio → Dispatcher → Gate → LatestOnly → translation LLM (Sarvam, or Groq without a Sarvam key) → Narrator(translation) → voice → Handoff → injector → transport.output`
 
+**Two recognisers behind one switch (two-device calls).** Telugu is heard by Sarvam Saaras, English and Hindi by Deepgram Nova-3. When both keys are set, both services are built and placed in a Pipecat `ServiceSwitcher` (manual strategy). Both connect at start; only the active one receives microphone audio (so only it is used), and a settings update reaches only the active one. A language change between the two groups sends the words heard so far, queues a `ManuallySwitchServiceFrame` for the other service, and the language update follows to it: no reconnect. If a service is unusable or a key is missing, the page is told `restart_language` and reconnects by itself (the previous behaviour). `SEAMLESS_STT=0` forces that. Verified: a unit test with stand-in services shows the audio moves after a switch; not verified with the real services (an idle Sarvam connection may be closed by the server).
+
 `Trace` processors (log only, they change nothing) sit between these steps and write one `TRACE` line per event, so a sentence can be followed through the log.
 
 | Piece | Job |

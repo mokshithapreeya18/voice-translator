@@ -350,6 +350,7 @@ class Seat:
     echo_until: float = 0.0
     said: list = field(default_factory=list)  # what was heard since the last translation (to keep it if the translation cannot happen)
     last_audio: float = 0.0  # when microphone audio last arrived from this person's page
+    mic_off: bool = False  # the person's own microphone is switched off (muted, or paused between turns): no audio is expected, which is not a bad connection
     voice_stats: dict | None = None  # speech-to-speech: how the last sentence's voice arrived and played (shown in the Developer report)
     manual: bool = False  # the person ends each turn by tapping Done (nothing is sent on a timer)
     keep_early: bool = False  # one device: the other card was tapped while the first translation was still being made or played: what is said now is kept and translated as soon as the voice has ended
@@ -609,6 +610,8 @@ class Hub:
         audio stopped is not touched: it finishes and is spoken to the listener."""
         if not seat.last_audio:
             return  # nothing has arrived yet: the call is just starting
+        if seat.mic_off:
+            seat.last_audio = now  # a switched-off microphone sends nothing: that is silence by choice, never "their connection is weak"
         state = "bad" if now - seat.last_audio > LINK_BAD_SECS else "good"
         other = self.partner(seat) if seat.room else None
         if state == "bad" and seat.link != "bad":

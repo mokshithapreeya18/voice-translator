@@ -1,7 +1,30 @@
 # Performance report
 
-> **Status: measurements still to be collected.** This file says how each number is produced. Fill the tables from real
-> runs on the live URL. Do not estimate.
+> **Status:** the method, the stack, the limits and one earlier real measured run are written here. The tables for the **current**
+> stack are filled from real runs on the live URL with the commands below, never estimated. A row with fewer than five
+> sentences says so in its Notes column.
+
+## What is deployed (the stack these numbers belong to)
+
+| Part | Choice |
+|---|---|
+| Orchestration | Pipecat 1.19.0, Python 3.12, `SmallWebRTCTransport` (WebRTC) |
+| Speech to text | Deepgram Nova-3 (English, Hindi, two devices); Sarvam Saaras (Telugu, and all three languages on one device) |
+| Translation | Sarvam `sarvam-105b` (reasoning off); Groq `gpt-oss-120b` as backup when a key is set |
+| Voice | Sarvam Bulbul v3, then Piper (open source, on the server) |
+| Second engine | Live voice: Google Gemini Live Translate (speech to speech) |
+| Server | Oracle Cloud VM in Hyderabad (1 OCPU, 4 GB), Podman, Caddy with HTTPS |
+| Page | React + Vite on Vercel |
+| Languages | English, Hindi, Telugu, in every direction (22 more are written in `languages.py`, switched off until tested) |
+
+## Fill in the numbers (three steps, about five minutes)
+
+1. Make a real call on the live URL. Speak at least 5 sentences of 5 to 15 words in each direction you want to report.
+2. On the server, print the table rows from what the server measured:
+
+   `podman exec translator python scripts/analyze_latency.py latency_log.csv --markdown`
+
+3. Paste the rows into the tables below. Also use the page's Developer panel, "Copy report", for the breakdown (recognition, waiting, translation, voice).
 
 ## How latency is measured
 
@@ -107,7 +130,7 @@ Every sentence is split into four measured parts, logged as `LATENCY BREAKDOWN`,
 - The free server sleeps when idle; the first connection can take up to a minute.
 
 
-### Why two people can feel slower than one (what is known and what is not)
+### Historical: why two people felt slower on the earlier free Render server (not the current Oracle server)
 - **Known (documented):** Render's free web service has 0.1 CPU and 512 MB RAM (https://render.com/docs/compute-plans).
 - **Measured in the build sandbox (not on Render):** the audio path of one live microphone (frame handling plus the voice detector, no network, no speech recognition, no voice) used about 10.7% of one sandbox core. A closed microphone costs almost nothing because its frames are dropped. The sandbox core is not a Render core, so this shows the order of magnitude, not the real figure.
 - **Reasoned, not measured on Render:** with 0.1 CPU one live microphone already uses a large part of the share, and two sessions (two voice detectors, two web connections, one voice being generated and resampled) can push the server behind real time, so everything on the page arrives late. The server prints `LOAD: busiest delay ... ms, app used ...% of one processor` every 5 seconds; a busiest delay of several hundred milliseconds or more during a two-person test means the server is the bottleneck. This is what to check before changing anything else.

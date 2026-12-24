@@ -205,7 +205,10 @@ function turns(state, action) {
       const i = lastOf(action.who);
       if (i < 0) return state;
       const t = state[i];
-      return patch(i, { translated: t.translated ? `${t.translated} ${action.text}` : action.text, to: action.lang, ...(action.voice ? { voice: action.voice } : {}) });
+      // A translation into ANOTHER language than the one already shown is the same sentence translated again after a language change:
+      // it replaces the old one (otherwise Hindi and Telugu pile up in one bubble). Same language: the next piece of the same thought.
+      const again = t.translated && t.to && action.lang && t.to !== action.lang;
+      return patch(i, { translated: t.translated && !again ? `${t.translated} ${action.text}` : action.text, to: action.lang, ...(action.voice ? { voice: action.voice } : {}) });
     }
     case "latency": {
       for (let i = state.length - 1; i >= 0; i--) {
@@ -620,7 +623,7 @@ export default function App() {
     if (changed) setLatQ(left);
   }, [latQ, log]);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 24 Dec 2026, update EP (simpler alerts, screen language label)";
+  const PAGE_STAMP = "Page version: 24 Dec 2026, update EX (reviewer pass)";
   useEffect(() => {
     if (!log.length || !pipeline) return undefined;
     const write = () => {
@@ -664,6 +667,37 @@ export default function App() {
   }, [menu]);
   useEffect(() => { if (import.meta.env.DEV) window.__setRoom = setRoomState; }, []); // development only: lets a test change what the server reports
   useEffect(() => { if (live) setNameDialog(false); }, [live]); // a call that resumes by itself must not sit behind the setup window
+
+  // The server is told when this microphone is switched off or on: a muted microphone sends no audio, and that must not look like a bad connection.
+  useEffect(() => {
+    if (!live) return;
+    try { clientRef.current?.sendClientMessage("mic-state", { on: micOn }); } catch { /* not connected */ }
+  }, [micOn, live]);
+
+  // A swipe-back, a refresh or a closed tab during a call would end it by accident: the browser asks first (it shows its own words).
+  useEffect(() => {
+    if (!live) return undefined;
+    const ask = (e) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [live]);
+
+  // Somebody speaks while this page is in the background (another tab or app): the tab title shows a dot and the phone buzzes once,
+  // so the person knows to come back. Both go away as soon as the page is visible again.
+  const seenLines = useRef(0);
+  useEffect(() => {
+    const n = log.length;
+    if (live && n > seenLines.current && document.hidden) {
+      try { document.title = `● ${tr(uiRef.current, "title")}`; } catch { /* ignore */ }
+      try { navigator.vibrate?.(120); } catch { /* not supported */ }
+    }
+    seenLines.current = n;
+  }, [log.length, live]);
+  useEffect(() => {
+    const back = () => { if (!document.hidden) document.title = tr(uiRef.current, "title"); };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, []);
 
   // A phone that goes to sleep stops the microphone, and a conversation has long silences: keep the screen on during a call.
   useEffect(() => {
@@ -1952,7 +1986,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 24 Dec 2026, update EP (simpler alerts, screen language label)</p>
+          <p className="build-stamp">Page version: 24 Dec 2026, update EX (reviewer pass)</p>
     </details>
   );
   // Every alert can be closed. A closed alert stays closed while its cause lasts and comes back if the cause goes away and happens again.
@@ -2087,7 +2121,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={debugSpeed}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 24 Dec 2026, update EP (simpler alerts, screen language label)"
+          stamp="Page version: 24 Dec 2026, update EX (reviewer pass)"
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
           saved={savedReports}
@@ -2477,7 +2511,7 @@ export default function App() {
         </button>
       )}
 
-      {!live && <p className="build-stamp">Page version: 24 Dec 2026, update EP (simpler alerts, screen language label)</p>}
+      {!live && <p className="build-stamp">Page version: 24 Dec 2026, update EX (reviewer pass)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (

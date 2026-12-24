@@ -17,6 +17,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY --chown=user *.py ./
 COPY --chown=user scripts/test_gemini_translate.py ./scripts/test_gemini_translate.py
+COPY --chown=user scripts/compare_translation.py scripts/benchmark_translation.py scripts/analyze_latency.py ./scripts/
 
 # The free backup voice (Piper) is downloaded now, so a call never waits for it and it needs no internet later.
 # A failed download does not stop the build; the app then skips Piper for that language.

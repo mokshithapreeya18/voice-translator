@@ -89,7 +89,7 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-BACKEND_VERSION = "24 Dec 2026, update EP (simpler alerts, screen language label)"
+BACKEND_VERSION = "24 Dec 2026, update EX (reviewer pass)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 PATIENCE = {0: 0.7, 1: 1.0, 2: 1.8, 3: 1.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
 CONNECT_TIMEOUT_SECS = int(os.getenv("CONNECT_TIMEOUT_SECS", "60"))
@@ -932,6 +932,15 @@ def vendor_names(provider: str, model: str, tts) -> dict:
 
 
 
+def language_really_changed(source: str, old_lang: str, data: dict, old_hears, one_device: bool) -> bool:
+    """True only when the person's own choice changed. The page repeats its settings for other reasons too (a name, a speed, coming back
+    online); that must never show "language changed"."""
+    if source != old_lang:
+        return True
+    target = data.get("target")
+    return bool(one_device and target not in (None, "auto") and old_hears is not None and target != old_hears)
+
+
 def language_change_pending(seat, source: str, data: dict) -> bool:
     """True when this request changes a language while words of the old language are still waiting to be sent."""
     waiting = bool(seat.spoken)
@@ -1359,6 +1368,11 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                 stt.force = wanted
                 logger.info(f"The next sentence is taken as {wanted}")
             return
+        if msg.type == "mic-state":
+            seat.mic_off = not bool((msg.data if isinstance(msg.data, dict) else {}).get("on", True))
+            if not seat.mic_off:
+                seat.last_audio = time.monotonic()  # the microphone is on again: a moment is given before judging the connection
+            return
         if msg.type == "bye":
             seat.bye = True  # End or a closed page: the other person is told "left", not "connection lost"
             # Tell them now. Waiting for the connection to close can take many seconds (or never be noticed).
@@ -1421,6 +1435,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                 _was_pending or sentence_in_flight(seat, time.monotonic()))
             _was_in_room = seat.room is not None
             _old_text, _old_lang, _old_target = getattr(seat, "last_source", ""), seat.lang, (seat.turn_target or seat.hears)
+            _old_hears = seat.hears  # what the person had chosen to hear (NOT turn_target: that follows who spoke last and differs without any change)
             if data.get("room") is not None and seat.room is None:
                 code = clean_code(data["room"])
                 if code is None:
@@ -1456,11 +1471,11 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             seat.lang = source
             if _inflight and seat.room is None:
                 _new_target = HUB.target(seat)
-                if should_retranslate(_new_target, _old_target, _old_lang) and hasattr(dispatcher, "resend"):
+                if language_really_changed(source, _old_lang, data, _old_hears, True) and should_retranslate(_new_target, _old_target, _old_lang) and hasattr(dispatcher, "resend"):  # only on a real change: the page also repeats its settings without any
                     if seat.retranslate_task is not None and not seat.retranslate_task.done():
                         seat.retranslate_task.cancel()
                     seat.retranslate_task = asyncio.create_task(retranslate_after(_old_text, _new_target))
-            if _mid_speech and (source != _old_lang or (seat.room is None and data.get("target") not in (None, "auto") and data.get("target") != _old_target)):
+            if _mid_speech and language_really_changed(source, _old_lang, data, _old_hears, seat.room is None):
                 await notify({"type": "say_again"})  # they were in the middle of a sentence: what was heard so far went as it was said; the rest is asked for again
             if (_was_in_room and source != _old_lang or seat.rejoined) and not direct and seat.room is not None:
                 _other = HUB.partner(seat)

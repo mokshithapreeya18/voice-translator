@@ -1,10 +1,16 @@
-"""Summarise latency_log.csv (written by the bot). Usage: python scripts/analyze_latency.py [path]"""
+"""Summarise latency_log.csv (written by the bot).
+
+Usage: python scripts/analyze_latency.py [path] [--markdown]
+--markdown also prints table rows ready to paste into docs/PERFORMANCE.md (median, fastest, slowest per engine and direction).
+Nothing is estimated: the rows come only from the file."""
 import csv
 import statistics
 import sys
 from collections import defaultdict
 
-path = sys.argv[1] if len(sys.argv) > 1 else "latency_log.csv"
+args = [a for a in sys.argv[1:] if not a.startswith("--")]
+MARKDOWN = "--markdown" in sys.argv
+path = args[0] if args else "latency_log.csv"
 rows = list(csv.DictReader(open(path, encoding="utf-8")))
 if not rows:
     sys.exit("No rows found.")
@@ -50,3 +56,18 @@ if staged:
     biggest = max(medians, key=medians.get)
     print(f"{'whole delay':58} {total:.2f}s")
     print(f"Largest part: {biggest} ({medians[biggest]:.2f}s of {total:.2f}s)")
+
+
+if MARKDOWN:
+    NAMES = {"en": "English", "hi": "Hindi", "te": "Telugu"}
+    print()
+    print("| Date | Direction | Sentences | Median (s) | Fastest (s) | Slowest (s) | Notes |")
+    print("|---|---|---|---|---|---|---|")
+    for (engine, basis), part in sorted(by_kind.items()):
+        groups = defaultdict(list)
+        for r in part:
+            groups[(r["source"], r["target"], r["time"][:10])].append(float(r["latency_secs"]))
+        for (src, tgt, day), vals in sorted(groups.items()):
+            vals.sort()
+            note = f"{engine} engine" + ("" if basis == "stop" else ", counted from the start of speech") + ("; fewer than 5 sentences" if len(vals) < 5 else "")
+            print(f"| {day} | {NAMES.get(src, src)} to {NAMES.get(tgt, tgt)} | {len(vals)} | {statistics.median(vals):.2f} | {vals[0]:.2f} | {vals[-1]:.2f} | {note} |")

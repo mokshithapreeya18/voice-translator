@@ -25,7 +25,7 @@ One screen, one column, designed phone first.
 4. **Status always visible.** A pill shows the connection (not connected, connecting, connected, disconnected). Three indicators
    show what is happening: Listening, Processing, Speaking.
 5. **No headphones box.** The microphone is always closed while a translation plays (no echo loops), and anything said meanwhile is kept and translated afterwards. The older direction mode (`?classic=1`) still has the box.
-6. **One main action.** A large *Start interpreting* (or *Start a conversation*) button. While connected it becomes *Mute
+6. **One main action.** A large *Start* button. While connected it becomes *Mute
    microphone* and *End*.
 7. **Transcript.** Each entry shows (with two devices) who spoke, "You" or "Other person", then what was said, with the language that was heard (grey, with its language) and the translation (larger), plus the delay for that sentence.
    Words still being recognised appear in italics.
@@ -44,7 +44,7 @@ If the browser refuses to play the translated voice on its own, a banner with a 
 ## Two-device join and turn-taking
 The invite link carries the code and the host's language (`?room=CODE&from=en`). Before pressing anything, the joiner's
 page asks the server about the code and shows "Someone is waiting for you. They speak English. You will speak Hindi." with
-a "Join conversation" button; a full or invalid code shows a message. The host can copy or share the link. A status line
+a "Join" button; a full or invalid code shows a message. The host can copy or share the link. A status line
 shows "Anyone can speak", "You're speaking" or "Wait. The other person is speaking." and a notice appears when the other
 person leaves. There is no headphones option in two-device mode; "We are sitting together" sits under "More options".
 In two-device mode the listener sees "They are saying: …" with the other person's words as they arrive, and a person
@@ -116,3 +116,16 @@ If someone speaks out of turn, a note says their microphone is paused and that w
 
 ## When I speak during a translation (Built)
 One behaviour only, on purpose: the translation always plays to the end, and what is said meanwhile is kept (up to 60 s) and translated right after. A "pause while I speak" option was built and tested in the real app, behaved the same as this, so it was removed. If the browser or system pauses the voice by itself, the page starts it again.
+
+## Screenshots
+
+Taken from the page's own preview mode (`?demo=1`), so the sentences on them are samples, not a recorded call. Real call screenshots belong beside them.
+The screen language and the language you speak are separate (see the "Screen" button, top right, and "I speak" at the bottom).
+
+| | English | Hindi | Telugu |
+|---|---|---|---|
+| Start screen | ![](screenshots/preview-en-start.png) | ![](screenshots/preview-hi-start.png) | ![](screenshots/preview-te-start.png) |
+| One device, live | ![](screenshots/preview-en-one-device-live.png) | ![](screenshots/preview-hi-one-device-live.png) | ![](screenshots/preview-te-one-device-live.png) |
+| Two devices, live | ![](screenshots/preview-en-two-devices-live.png) | ![](screenshots/preview-hi-two-devices-live.png) | ![](screenshots/preview-te-two-devices-live.png) |
+
+Desktop: ![](screenshots/preview-en-desktop-two-devices.png)
