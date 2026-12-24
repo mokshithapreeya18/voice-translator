@@ -74,6 +74,10 @@ else
   die "The new version failed and there is no previous one. Run: podman logs translator | tail -30"
 fi
 
+# Reminder only (changes nothing): without this the app does not come back by itself after a server restart
+if ! systemctl --user is-enabled podman-restart.service >/dev/null 2>&1; then
+  say "NOTE: the app will NOT start by itself after a server restart. Run once: bash ~/voice-translator/scripts/oracle_autostart.sh"
+fi
 VERSION="$(grep -o 'update [A-Z]\+ ([^)]*)' "$REPO/bot.py" | head -1)"
 say "Code version now: ${VERSION:-unknown}"
 URL="$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' "$HOME/tunnel.log" 2>/dev/null | tail -1)"

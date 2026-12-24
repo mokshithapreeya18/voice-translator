@@ -1311,3 +1311,7 @@ Reported on one device, Standard, "Normally", the sentence ending by itself: a v
 ## Update DU (24 Dec 2026): a little more patience in the middle of a sentence
 
 After update DT the tester asked for a small increase in the wait only while a sentence is still unfinished, and no change to the wait at the end of a sentence. `INCOMPLETE_WAIT` default 1.2 s -> 1.5 s (bot.py, .env.example, docs/WAIT_TIMES.md). Not measured with real speech: a hand-picked tuning step; `WAITS in force` and `DISPATCHER:` log lines (update DT) show whether it was enough. A value set in `~/translator.env` overrides it.
+
+## Update DV (24 Dec 2026): failure-handling review
+
+Reviewed every failure path against the code. Already handled: a tab waking up on a dead connection, lost or taken microphone, service credit or limit reached (next backup takes over), crash (`--restart=always`). Added: `oracle_update.sh` now warns when the app would not start after a server restart; `docs/UPTIME.md` describes the free outside health check. Not tested: real phones (screen lock, calls, Bluetooth, iOS Safari).
