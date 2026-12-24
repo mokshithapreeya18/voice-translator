@@ -567,6 +567,10 @@ export default function App() {
     if (q.get("muted")) setMicOn(false);
     if (q.get("mutedspeech")) setTimeout(() => setMutedSpeech(true), 900);
   }, []);
+  // Messages are stored as finished text in the language that was on screen when they appeared: when the screen language changes, drop them
+  // so nothing stays behind in the old language (the next one appears in the new language).
+  const firstUi = useRef(true);
+  useEffect(() => { if (firstUi.current) { firstUi.current = false; return; } setNotice(""); setError(null); }, [uiLanguage]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { document.documentElement.lang = uiLanguage; document.title = tr(uiLanguage, "title"); }, [uiLanguage]);
   const peerLang = roomState?.partner_lang || null;
   const liveName = (roomState?.partner ? roomState?.partner_name : invite?.partner_name) || "";
@@ -616,7 +620,7 @@ export default function App() {
     if (changed) setLatQ(left);
   }, [latQ, log]);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 24 Dec 2026, update EO (seamless language switch)";
+  const PAGE_STAMP = "Page version: 24 Dec 2026, update EP (simpler alerts, screen language label)";
   useEffect(() => {
     if (!log.length || !pipeline) return undefined;
     const write = () => {
@@ -1948,7 +1952,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 24 Dec 2026, update EO (seamless language switch)</p>
+          <p className="build-stamp">Page version: 24 Dec 2026, update EP (simpler alerts, screen language label)</p>
     </details>
   );
   // Every alert can be closed. A closed alert stays closed while its cause lasts and comes back if the cause goes away and happens again.
@@ -2008,6 +2012,7 @@ export default function App() {
         <label className="uilang">
           <span className="ico" aria-hidden="true">{ICONS.globe}</span>
           <span className="sr">{t("screenLang")}</span>
+          <span className="uicap" aria-hidden="true">{t("screenShort")}</span>
           <span className="uicode" aria-hidden="true">{{ en: "EN", hi: "हिं", te: "తె" }[uiLanguage] || "EN"}<i>▾</i></span>
           <select value={uiLanguage} onChange={(e) => setUiLanguage(e.target.value)} aria-label={t("screenLang")} title={t("screenLang")}>
             {["en", "hi", "te"].map((c) => <option key={c} value={c}>{nativeOf(c)}</option>)}
@@ -2082,7 +2087,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={debugSpeed}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 24 Dec 2026, update EO (seamless language switch)"
+          stamp="Page version: 24 Dec 2026, update EP (simpler alerts, screen language label)"
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
           saved={savedReports}
@@ -2472,7 +2477,7 @@ export default function App() {
         </button>
       )}
 
-      {!live && <p className="build-stamp">Page version: 24 Dec 2026, update EO (seamless language switch)</p>}
+      {!live && <p className="build-stamp">Page version: 24 Dec 2026, update EP (simpler alerts, screen language label)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (

@@ -1390,3 +1390,10 @@ Live voice connections wait for the sentence being spoken before they move to th
 
 ## Update EO: seamless language change between Telugu and English/Hindi
 Two-device calls build both speech recognisers (Sarvam for Telugu, Deepgram for English and Hindi) behind a Pipecat service switcher. A change between the two groups sends the words heard so far, switches which recogniser hears the microphone, and sends it the new language; no reconnect. Only the active one receives audio (so only it is billed). Fallback: the reconnect of update EN (also used when a key is missing, a recogniser is unusable, or `SEAMLESS_STT=0`). Unit-tested: that a switch frame moves the audio to the other service. NOT tested with the real services: whether the idle recogniser's connection survives a long idle time (Deepgram sends keep-alive messages itself; Sarvam's connection may be closed by the server while idle, in which case the switch falls back or reconnects on first audio, costing about a second).
+
+## Update EP: simpler alerts and clearer language labels
+- Every alert rewritten as one short plain line in English, Hindi and Telugu (for example "Please wait. Translating."). Button words inside alerts use the same word as the button in that language.
+- A test checks that each language table holds only its own script (no Hindi in the Telugu table, none in English) and that the four "please wait" lines stay short.
+- The screen-language button now reads "Screen" + code; the bottom button reads "I speak" so the two are not mixed up.
+- Messages are stored as finished text; when the screen language changes they are cleared so nothing stays in the old language.
+- Not proven: the exact cause of the Hindi notices the brother saw. The tables were checked and are clean; the leftover-text case above is the one real way found. Hindi/Telugu wording needs a native-speaker check.

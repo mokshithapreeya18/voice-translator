@@ -1225,3 +1225,23 @@ def test_the_seamless_switch_is_on_by_default_and_has_a_fallback_to_reconnecting
     src = open("bot.py", encoding="utf-8").read()
     assert bot.SEAMLESS_STT is True
     assert "switch_recogniser" in src and '"restart_language"' in src  # when the switch is not possible the page is asked to reconnect
+
+
+def test_every_screen_text_is_in_its_own_language():
+    """A page set to Telugu must never show Hindi (or English) wording, and the other way round: each table holds only its own script."""
+    import re
+    s = open("frontend/src/strings.js", encoding="utf-8").read()
+    a, b, c, d = (s.index(x) for x in ("const en = {", "const hi = {", "const te = {", "const TABLE"))
+    tables = {"en": s[a:b], "hi": s[b:c], "te": s[c:d]}
+    deva, tel = re.compile("[\u0900-\u097F]"), re.compile("[\u0C00-\u0C7F]")
+    keys = {l: dict(re.findall(r'\b(\w+): "((?:[^"\\]|\\.)*)"', t)) for l, t in tables.items()}
+    assert set(keys["en"]) == set(keys["hi"]) == set(keys["te"])
+    for k, v in keys["te"].items():
+        assert not deva.search(v), ("Hindi text in Telugu table", k)
+    for k, v in keys["hi"].items():
+        assert not tel.search(v), ("Telugu text in Hindi table", k)
+    for k, v in keys["en"].items():
+        if k not in ("langNameHi", "langNameTe"):
+            assert not deva.search(v) and not tel.search(v), ("non-English text in English table", k)
+    for k in ("waitSolo", "waitPlay", "waitThem", "waitYou"):
+        assert all(len(keys[l][k]) <= 60 for l in keys), k  # these must stay one short line
