@@ -282,14 +282,12 @@ export default function App() {
   const [myName, setMyName] = useState(() => { try { return (localStorage.getItem("myName") || "").slice(0, 24); } catch { return ""; } }); // two devices: shown to the other person
   const myNameRef = useRef(myName);
   // Names and special words the speech recogniser should listen for ("Radhika, Hyderabad"). Remembered on this device; sent with the start and with every language change.
-  const [words, setWords] = useState(() => { try { return (localStorage.getItem("words") || "").slice(0, 300); } catch { return ""; } });
+  const [words] = useState(""); // no visible box any more: only the two names (yours and the other person's) are passed on automatically
   const wordsRef = useRef(words);
-  const changeWords = (v) => { const w = v.slice(0, 300); setWords(w); wordsRef.current = w; try { localStorage.setItem("words", w); } catch { /* private mode */ } };
   const peerNameRef = useRef("");
   // The browser's own noise filter on the microphone (off by default: speech-to-text vendors say it can clip the first words and names). Echo cancelling always stays on.
   const [micFilter, setMicFilter] = useState(() => { try { return localStorage.getItem("micFilter") === "1"; } catch { return false; } });
   const chooseMicFilter = (on) => { setMicFilter(on); try { localStorage.setItem("micFilter", on ? "1" : "0"); } catch { /* private mode */ } };
-  const [wordsOpen, setWordsOpen] = useState(() => { try { return !!(localStorage.getItem("words") || "").trim(); } catch { return false; } });
   const nameInput = useRef(null);
   const [langChosen, setLangChosen] = useState(() => {
     try { return localStorage.getItem("langChosen") === "1" || (import.meta.env.DEV && !!new URLSearchParams(window.location.search).get("demo")); } catch { return true; }
@@ -615,7 +613,7 @@ export default function App() {
     if (changed) setLatQ(left);
   }, [latQ, log]);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 24 Dec 2026, update EH (names rule, optional context)";
+  const PAGE_STAMP = "Page version: 24 Dec 2026, update EI (night look kept, engine lines back)";
   useEffect(() => {
     if (!log.length || !pipeline) return undefined;
     const write = () => {
@@ -1883,28 +1881,6 @@ export default function App() {
       {t("sameRoom")}
     </label>
   );
-  const wordsField = (
-    <details className="words-more" open={wordsOpen} onToggle={(e) => setWordsOpen(e.currentTarget.open)}>
-      <summary><span className="wm-ico" aria-hidden="true">{ICONS.tag}</span>{t("wordsLabel")}{words.trim() && <b className="wm-count">{words.split(/[,;\n]/).filter((x) => x.trim()).length}</b>}</summary>
-    <label className="words-field">
-      <span className="sr">{t("wordsLabel")}</span>
-      <input
-        type="text"
-        value={words}
-        onChange={(e) => changeWords(e.target.value)}
-        maxLength={300}
-        autoComplete="off"
-        autoCorrect="off"
-        autoCapitalize="off"
-        spellCheck={false}
-        enterKeyHint="done"
-        placeholder={t("wordsHint")}
-        title={t("wordsNote")}
-        aria-label={t("wordsLabel")}
-      />
-    </label>
-    </details>
-  );
   const techGroup = (popup) => (
 
     <details className="tech" open={popup || undefined}>
@@ -1950,7 +1926,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 24 Dec 2026, update EH (names rule, optional context)</p>
+          <p className="build-stamp">Page version: 24 Dec 2026, update EI (night look kept, engine lines back)</p>
     </details>
   );
   // Every alert can be closed. A closed alert stays closed while its cause lasts and comes back if the cause goes away and happens again.
@@ -1970,7 +1946,6 @@ export default function App() {
         </button>
       )}
       {!inRoom && sameRoomOption}
-      {wordsField}
       {techGroup()}
       {live && <button type="button" className="sheet-close" onClick={() => { const el = document.getElementById("settings-panel"); if (el) el.open = false; }}>{t("closeSheet")}</button>}
     </details>
@@ -2085,7 +2060,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={debugSpeed}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 24 Dec 2026, update EH (names rule, optional context)"
+          stamp="Page version: 24 Dec 2026, update EI (night look kept, engine lines back)"
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
           saved={savedReports}
@@ -2228,7 +2203,6 @@ export default function App() {
           {!myName.trim() && <small className="need-note">{t("nameNeeded")}</small>}
         </label>
       )}
-      {!live && wordsField}
 
       <div className="engine-pick" role="radiogroup" aria-label={t("engineLabel")}>
         {["standard", "direct"].map((value) => (
@@ -2244,7 +2218,10 @@ export default function App() {
             disabled={live || busy || engineLocked}
           >
             <span className="eng-ico" aria-hidden="true">{value === "direct" ? ICONS.bolt : ICONS.lines}</span>
-            <strong>{t(value === "direct" ? "engineDirect" : "engineStandard")}</strong>
+            <span className="eng-text">
+              <strong>{t(value === "direct" ? "engineDirect" : "engineStandard")}</strong>
+              <small>{t(value === "direct" ? "engineLineDirect" : "engineLineStandard").split(/[:：]/)[0]}</small>
+            </span>
           </button>
         ))}
       </div>
@@ -2472,7 +2449,7 @@ export default function App() {
         </button>
       )}
 
-      {!live && <p className="build-stamp">Page version: 24 Dec 2026, update EH (names rule, optional context)</p>}
+      {!live && <p className="build-stamp">Page version: 24 Dec 2026, update EI (night look kept, engine lines back)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (
@@ -2729,6 +2706,7 @@ export default function App() {
             >
             <button type="button" className="dlg-x" onClick={backToOneDevice} aria-label={t("closeSheet")} title={t("closeSheet")}>×</button>
             <strong id="name-title">{t("nameTitle")}</strong>
+            <p>{t("nameAskBody")}</p>
             <span className="picker-label">{t("yourName")}</span>
             <input
               type="text"

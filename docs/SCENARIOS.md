@@ -1365,3 +1365,6 @@ Technical details has "Noise filter on my microphone", off by default, with the 
 
 ## Update EH: names rule and optional context
 The line sent with every sentence now says that a word that sounds like a listed name is that name. `TRANSLATE_CONTEXT=N` (default 0, off) sends the speaker's last N sentences as a context block. The compare script has `--context` to test it. Not measured.
+
+## Update EI: night look kept, engine lines back
+The light redesign was dropped on request: the dark violet and coral colours stay. The two engine cards show their short line again (Cascading / Speech-to-speech), the name pop-up has its sentence back, and the Names and special words box is gone (only your name and the other person's are passed on, automatically). Small polish: the Got it button. Accessibility check 0 violations at 6 sizes.
