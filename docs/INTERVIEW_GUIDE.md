@@ -107,9 +107,9 @@ Full detail with numbers and references: **`docs/PAUSE_RESEARCH.md`**. The story
 
 Hindi and Telugu: +0.2 s times the setting on the first wait, because their recogniser may never write a full stop, so no text clue exists and only the first wait protects the sentence. This is **not** a claim that Hindi speakers pause longer; I found no such study. [Choice, reasoned in `docs/PAUSE_RESEARCH.md`]
 
-**Why these values, in one sentence each (see the coverage table in `docs/PAUSE_RESEARCH.md`):** the first wait is a tax on every sentence, so it covers about 93 % (Fast) and 97 % (Normally) of *fluent speakers' mid-sentence pauses*, and about 98 % of between-phrase pauses for Slowly; the second wait brings it to 97 to 100 %; I checked my log-normal fits against percentages the authors published and they agreed within about one point for the two task-dialogue populations. [Fit]
+**Why these values, in one sentence each (see the coverage table in `docs/PAUSE_RESEARCH.md`):** the first wait is a tax on every sentence, so it covers about 96 % (Fast) and 99 % (Normally) of *fluent speakers' mid-sentence pauses*, and about 98 % of between-phrase pauses for Slowly; the second wait brings it to 97 to 100 %; I checked my log-normal fits against percentages the authors published and they agreed within about one point for the two task-dialogue populations. [Fit]
 
-**Honest history to tell if asked:** the multipliers 0.7 / 1.0 / 1.8 were my judgement first; the research was done afterwards to check them and to state the rule they satisfy. I also found two of my own mistakes while doing it: waits counted from the wrong moment (update DL), and a 0.2 s lag in noticing "talking again" that I had missed (update DN), so the pause actually joined is 0.2 s shorter than the delay you feel.
+**Honest history to tell if asked:** after a real test showed cuts in Normally, update DO raised `FINISHED_WAIT` from 0.6 to 0.8 (Normally joins a pause up to 1.0 s; every sentence waits 0.2 s more); it is a modelled choice, not yet measured on real calls. Earlier: the multipliers 0.7 / 1.0 / 1.8 were my judgement first; the research was done afterwards to check them and to state the rule they satisfy. I also found two of my own mistakes while doing it: waits counted from the wrong moment (update DL), and a 0.2 s lag in noticing "talking again" that I had missed (update DN), so the pause actually joined is 0.2 s shorter than the delay you feel.
 
 **What I could not do:** no Hindi or Telugu pause study exists that I could find; real recognisers' punctuation habits at mid-sentence pauses are unknown for our setup. **How to settle it:** `docs/PAUSE_RESEARCH.md` ends with a 5-minute protocol using the Possible-cuts counter.
 
@@ -187,7 +187,7 @@ API keys live only in server environment variables (a file with permission 600 o
 2. The pause numbers come from English, Dutch and Swedish literature; no Hindi or Telugu pause study was found.
 3. Sarvam vs Groq translation quality and speed have not been compared on real calls.
 4. If a sentence is cut, the second half is translated without the first (by design for speed); a fix (send the first half as context after a detected cut) is on the list.
-5. Delay in Normally is about 1.5 s by calculation (1.0 s wait plus about 0.45 s translation and voice from my reports); I have not yet measured it after update DL. About 1 s in total is only reachable on Fast.
+5. Delay in Normally is about 1.65 s by calculation (1.2 s wait after you stop plus about 0.45 s translation and voice from my reports); I have not yet measured it after updates DL and DO. About 1 s in total is only reachable on Fast.
 6. Free-trial server ends 19 Jan 2027; Sarvam credit is shared by translation, Telugu listening and voice.
 7. A conversation has exactly two people.
 

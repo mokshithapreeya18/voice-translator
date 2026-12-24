@@ -1402,9 +1402,9 @@ def test_slow_setting_is_as_patient_in_english_as_in_hindi_and_the_other_setting
         return d.finished_wait()
 
     assert wait("en", 1.8) >= 1.7 and wait("hi", 1.8) >= 1.7 and wait("te", 1.8) >= 1.7
-    assert abs(wait("hi", 1.8) - (0.2 + 0.6 * 1.8 + 0.45 * 1.8)) < 1e-9  # Hindi and Telugu in Slow: not changed
-    assert abs(wait("en", 1.0) - 0.8) < 1e-9 and abs(wait("en", 0.7) - 0.62) < 1e-9  # English Normal and Fast: not changed
-    assert abs(wait("hi", 1.0) - 1.25) < 1e-9 and abs(wait("hi", 0.7) - 0.935) < 1e-9
+    assert abs(wait("hi", 1.8) - (0.2 + 0.8 * 1.8 + 0.45 * 1.8)) < 1e-9  # Hindi and Telugu in Slow: not changed
+    assert abs(wait("en", 1.0) - 1.0) < 1e-9 and abs(wait("en", 0.7) - 0.76) < 1e-9  # English Normal and Fast (update DO: FINISHED_WAIT 0.8)
+    assert abs(wait("hi", 1.0) - 1.45) < 1e-9 and abs(wait("hi", 0.7) - 1.075) < 1e-9
 
 
 def test_one_device_automatic_mode_sends_by_itself_after_a_pause_and_the_next_speech_is_a_new_sentence():

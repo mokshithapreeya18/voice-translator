@@ -574,7 +574,7 @@ export default function App() {
     if (changed) setLatQ(left);
   }, [latQ, log]);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 24 Dec 2026, update DN (speed settings explained with research, pause limit corrected, cut tip)";
+  const PAGE_STAMP = "Page version: 24 Dec 2026, update DO (longer wait: Normally now joins pauses up to 1.0 s)";
   useEffect(() => {
     if (!log.length || !pipeline) return undefined;
     const write = () => {
@@ -1653,7 +1653,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 24 Dec 2026, update DN (speed settings explained with research, pause limit corrected, cut tip)</p>
+          <p className="build-stamp">Page version: 24 Dec 2026, update DO (longer wait: Normally now joins pauses up to 1.0 s)</p>
     </details>
   );
   const settingsBlock = live ? (
@@ -1763,7 +1763,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={debugSpeed}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 24 Dec 2026, update DN (speed settings explained with research, pause limit corrected, cut tip)"
+          stamp="Page version: 24 Dec 2026, update DO (longer wait: Normally now joins pauses up to 1.0 s)"
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
           saved={savedReports}
@@ -2141,7 +2141,7 @@ export default function App() {
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      {!live && <p className="build-stamp">Page version: 24 Dec 2026, update DN (speed settings explained with research, pause limit corrected, cut tip)</p>}
+      {!live && <p className="build-stamp">Page version: 24 Dec 2026, update DO (longer wait: Normally now joins pauses up to 1.0 s)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (

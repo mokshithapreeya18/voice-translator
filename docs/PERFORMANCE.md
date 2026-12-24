@@ -6,7 +6,7 @@
 ## How latency is measured
 
 Latency is the time from the moment the voice detector heard the speaker stop to the moment the first translated sound leaves the server. It includes the short wait the app needs to be sure the sentence is finished.
-The app decides after a pause (silence `PAUSE_SECS`, 0.5 s by default, then `AFTER_STOP_SECS` 0.2 s and `FINISHED_WAIT` 0.6 s, longer for a sentence that looks unfinished; Hindi and Telugu wait a little longer, `INDIC_EXTRA_WAIT`; all of it is explained with its research in `docs/WAIT_TIMES.md`), so the
+The app decides after a pause (silence `PAUSE_SECS`, 0.5 s by default, then `AFTER_STOP_SECS` 0.2 s and `FINISHED_WAIT` 0.8 s (0.6 s before update DO), longer for a sentence that looks unfinished; Hindi and Telugu wait a little longer, `INDIC_EXTRA_WAIT`; all of it is explained with its research in `docs/WAIT_TIMES.md`), so the
 delay a listener actually feels is longer than the number shown. Say this whenever the numbers are quoted.
 
 - **On the server:** every sentence is logged as `LATENCY` and appended to `latency_log.csv`; the end of a call logs `SESSION LATENCY`

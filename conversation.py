@@ -893,7 +893,7 @@ class Dispatcher(FrameProcessor):
     # Even a sentence that ends in a full stop may be only the first part of a longer thought: the recogniser puts a
     # full stop at every pause. So a finished-looking sentence also waits a little (scaled by the person's setting)
     # before it is sent, otherwise a speaker who pauses 1.5 s between two halves gets two translations.
-    FINISHED_WAIT = float(os.getenv("FINISHED_WAIT", "0.6"))
+    FINISHED_WAIT = float(os.getenv("FINISHED_WAIT", "0.8"))
 
     def __init__(
         self,

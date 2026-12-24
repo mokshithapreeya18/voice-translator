@@ -1226,3 +1226,11 @@ Everything is in `docs/PAUSE_RESEARCH.md` (what each setting means, the publishe
 **Changed in the app:** after the **second likely cut** in a call the page offers once "Being translated before you finish? Set 'How I speak' to 'Slowly'" with a button that does it (strings in three languages; Hindi and Telugu need a native check). The Possible-cuts counter (update DM) feeds it. No wait value was changed.
 
 **Not changed, on purpose:** the multipliers. The analysis shows they satisfy a stated rule (first wait covers about 93 % / 97 % of fluent speakers' mid-sentence pauses for Fast / Normally and about 98 % of between-phrase pauses for Slowly; second wait about 97 to 100 %). Raising Normally's first wait to the 90th percentile of between-utterance pauses (0.97 s) would cost every sentence about 0.2 s; that is the first thing to revisit if real calls show cuts.
+
+## Update DO (24 Dec 2026): longer wait, because Normally cut a person who pauses to think
+
+What she saw: pausing mid-sentence in "Normally", the first half was translated at once and the microphone closed while it played. Before update DL this did not happen as often but the delay was too long.
+Cause (mine): update DL counted the wait from the real stop of the voice instead of from Pipecat's turn end, which removed about 0.5 s of hidden tolerance. I had called that a saving.
+Change: `FINISHED_WAIT` 0.6 to 0.8 (code default; the server file still holds its own value, so `FINISHED_WAIT=0.8` must be set there). English Normally: pause joined up to 1.0 s (was 0.8), delay you feel after you stop 1.2 s (1.5 s before DL, 1.0 s after DL). Hindi and Telugu Normally: 1.2 s joined. Fast English 0.7 s, Slowly unchanged for English (1.7 s).
+Model (not measured): a hesitant speaker (task-dialogue pauses) is cut at one mid-sentence pause about 27 % of the time in Normally (was 36 %); a fluent speaker 1.3 % (was 3.1 %). That is better, not solved. Tests, tables and `docs/PAUSE_RESEARCH.md` were updated to match.
+Not done, on purpose: Smart Turn (no published accuracy for any language, Telugu not supported, cannot be tested on real speech here) and translating early while holding the voice (adds one translation call at each cut; waits for her approval because of the money rule).

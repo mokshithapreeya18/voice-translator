@@ -26,11 +26,11 @@ This page lists every wait in the app, what it is based on, and which numbers ar
 
 Two devices and Cascading (automatic turn end). **Every wait below is counted from the moment the voice stopped** (update CK; before, the wait started again when the recogniser returned the words, so the person waited for the recogniser and then for the pause as well: Sarvam returns Telugu words about 0.8 s after the voice, so that cost almost a second for nothing). After the voice stops: voice detector 0.2 s + `AFTER_STOP_SECS` 0.2 s + `FINISHED_WAIT` 0.6 s times the speed setting.
 
-| Setting | Scale | English sentence that ends with a full stop | Hindi / Telugu (+0.45 s x scale) | Sentence that looks unfinished (extra wait, `INCOMPLETE_WAIT` 1.2 s x scale) |
+| Setting | Scale | English sentence that ends with a full stop | Hindi / Telugu (+0.2 s x scale) | Sentence that looks unfinished (extra wait, `INCOMPLETE_WAIT` 1.2 s x scale) |
 |---|---|---|---|---|
-| Fast | 0.7 | about 0.8 s | about 1.1 s | + 0.8 s |
-| Normal | 1.0 | about 1.0 s | about 1.45 s | + 1.2 s |
-| Slow | 1.8 | about 1.5 s | about 2.3 s | + 2.2 s |
+| Fast | 0.7 | about 0.96 s | about 1.1 s | + 0.8 s |
+| Normal | 1.0 | about 1.2 s | about 1.4 s | + 1.2 s |
+| Slow | 1.8 | about 1.9 s | about 2.2 s | + 2.2 s |
 
 - A sentence that ends on a word it cannot end on ("and", "because", "is") waits a further 0.6 s x scale. Never more than 6 s in total.
 - If the speaker carries on right after a translation, the app adds to the wait (`learned`, up to 3 s, half of it for a finished-looking sentence). So a slow speaker is not cut again and again. Since update CK it also fades by 0.3 s each time a sentence is NOT followed by more within 4 s, so a quick stretch of talk does not slow the rest of the call.
@@ -79,7 +79,7 @@ Result, setting matched to the speaker (wait counted from the last word; a "spli
 |---|---|---|
 | Voice detector stop | 0.2 s | Pipecat's default and its documented recommendation. |
 | `AFTER_STOP_SECS` | 0.2 s | My choice, set at the human gap of about 200 ms (Stivers et al. 2009; Heldner and Edlund 2010). |
-| `FINISHED_WAIT` | 0.6 s x setting | My choice. Inside the 0.3 to 1.3 s range that voice products use (vendor defaults, not experiments). |
+| `FINISHED_WAIT` | 0.8 s x setting (0.6 until update DO) | My choice, raised after a real test cut a hesitant speaker; see `docs/PAUSE_RESEARCH.md`. Inside the 0.3 to 1.3 s range that voice products use (vendor defaults, not experiments). |
 | `INDIC_EXTRA_WAIT` | 0.45 s in the code, 0.2 s on the live server (23 Dec report) | My choice, from "Sarvam answers about 0.8 s late and punctuates less". Since update CK the lateness is already credited (the wait counts the time the recogniser took), so this extra is now only a safety margin with no study behind it. |
 | `INCOMPLETE_WAIT` | 1.2 s x setting | My choice. |
 | Settings Fast / Normal / Slow | 0.7 / 1.0 / 1.8 | My choice. Slow minimum 1.7 s from the simulation (update DA), whose pause lengths are assumptions. |

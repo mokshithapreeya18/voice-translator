@@ -1,4 +1,6 @@
-# How the three speed settings were decided (update DN, 24 Dec 2026)
+# How the three speed settings were decided (update DN, 24 Dec 2026; waits raised in update DO)
+
+> **Update DO (24 Dec 2026, afternoon).** After a real test the page cut a person who pauses to think while speaking, in "Normally". The cause was my own update DL: counting the wait from the real stop took away about 0.5 s of hidden tolerance. `FINISHED_WAIT` went from 0.6 to **0.8**, so Normally now joins a pause of up to 1.0 s in English (was 0.8 s) and costs each sentence 0.2 s more (the delay you feel after you stop is 1.2 s; it was 1.0 s after DL and 1.5 s before DL). Every table below is for 0.8. This is a modelled choice from the published pause distributions; it is not yet measured on real calls. The rule it follows is the one below: Normally's first wait now sits at the 90th percentile of between-utterance pauses (0.97 s).
 
 The page asks "How I speak": **Fast**, **Normally**, **Slowly**. This page explains what each one means, what published research it rests on,
 what it cannot promise, and what happens when a person does not match their setting. Every number here can be reproduced:
@@ -90,9 +92,9 @@ Longest pause joined (`tolerance_scan.py`, one sentence, pauses tried in 0.1 s s
 
 | Setting | English: full stop at every pause (worst case) | English: full stop only where a sentence ends | Hindi or Telugu: recogniser never writes a full stop | Wait after you stop (English, worst case) |
 |---|---|---|---|---|
-| Fast | 0.6 s | 1.4 s | 0.7 s | 0.8 s |
-| Normally | 0.8 s | 2.0 s | 1.0 s | 1.0 s |
-| Slowly | 1.7 s | 3.8 s | 1.7 s | 1.9 s |
+| Fast | 0.7 s | 1.6 s | 0.9 s | 1.0 s |
+| Normally | 1.0 s | 2.2 s | 1.2 s | 1.2 s |
+| Slowly | 1.7 s | 3.8 s | 2.0 s | 1.9 s |
 
 * *Full stop at every pause*: the recogniser (Deepgram) writes a full stop wherever you pause, so the text always looks finished: only the **first** wait protects the sentence. This is the worst case.
 * *Full stop only where a sentence ends*: the text of a half sentence looks unfinished, so the **second** wait (first plus 1.2 s times the setting) applies.
@@ -106,16 +108,16 @@ First wait = the longest silence joined when the text looks finished; second = w
 
 | Setting | first | second | P1 fluent mid-utterance | P2 between utterances | P3 task dialogue (English) |
 |---|---|---|---|---|---|
-| Fast | 0.62 s | 1.46 s | 92.9 % / 99.8 % | 72.4 % / 97.2 % | 52.9 % / 84.7 % |
-| Normally | 0.80 s | 2.00 s | 96.9 % / 100.0 % | 83.8 % / 99.1 % | 63.9 % / 91.5 % |
+| Fast | 0.76 s | 1.60 s | 96.3 % / 99.8 % | 81.8 % / 98.0 % | 61.8 % / 86.9 % |
+| Normally | 1.00 s | 2.20 s | 98.7 % / 100.0 % | 90.8 % / 99.4 % | 72.7 % / 93.0 % |
 | Slowly | 1.70 s | 3.86 s | 99.9 % / 100.0 % | 98.4 % / 100.0 % | 88.3 % / 98.2 % |
 
 **The rule the values follow (and the honest history).** The multipliers 0.7, 1.0 and 1.8 were my engineering choice first. This analysis then checked them, and they satisfy this rule, which is the explanation to give:
 
-> The first wait is a tax on **every** sentence (a finished sentence waits it out even when the speaker really is done), so it is set by the *fluent* speakers' mid-sentence pauses: about 93 % of them for Fast and about 97 % for Normally.
+> The first wait is a tax on **every** sentence (a finished sentence waits it out even when the speaker really is done), so it is set by the *fluent* speakers' mid-sentence pauses: about 96 % of them for Fast and about 99 % for Normally (with the first wait at 0.6 s these were 93 % and 97 %).
 > The long tail is handled by the **second** wait (about 99 to 100 % of fluent and conversational pauses), by the **Slowly** setting (98 % of between-utterance pauses and 88 % of hesitant task-dialogue pauses on the first wait alone), and by what the call learns.
 
-I did not push Normally's first wait up to the 90th percentile of between-utterance pauses (0.97 s) because that costs every sentence about 0.2 s to protect against pauses that mostly sit between sentences, where a split is harmless. That is a judgement; it is the first thing to revisit if real calls show cut sentences in Normally.
+Until update DN I had not pushed Normally's first wait up to the 90th percentile of between-utterance pauses (0.97 s), because that costs every sentence about 0.2 s to protect against pauses that mostly sit between sentences, where a split is harmless. A real test then showed cut sentences in Normally, so update DO did exactly that (first wait 1.00 s, 90.8 % of between-utterance pauses joined). The price is 0.2 s on every sentence. If real calls still show cuts, the next step is not a longer wait for everyone: it is a smarter end-of-turn signal (see `docs/ROADMAP.md`).
 
 ## Every case: who is speaking, what the setting is (Fit)
 
@@ -123,11 +125,11 @@ Chance that **one** mid-sentence pause is longer than the first wait (the senten
 
 | Kind of speaker | Fast | Normally | Slowly |
 |---|---|---|---|
-| P1 fluent conversation | 7.1 % | 3.1 % | 0.1 % |
-| P2 pausing between phrases | 27.6 % | 16.2 % | 1.6 % |
-| P3 hesitant, thinking hard | 47.1 % | 36.1 % | 11.7 % |
+| P1 fluent conversation | 3.7 % | 1.3 % | 0.1 % |
+| P2 pausing between phrases | 18.2 % | 9.2 % | 1.6 % |
+| P3 hesitant, thinking hard | 38.2 % | 27.3 % | 11.7 % |
 
-With the **second** wait (text looks unfinished) the same cells are: P1 0.2 / 0.0 / 0.0 %, P2 2.8 / 0.9 / 0.0 %, P3 15.3 / 8.5 / 1.8 %.
+With the **second** wait (text looks unfinished) the same cells are: P1 0.2 / 0.0 / 0.0 %, P2 2.0 / 0.6 / 0.0 %, P3 13.1 / 7.0 / 1.8 %.
 
 ### What a cut looks like, and what happens next
 
@@ -140,11 +142,11 @@ Waits (first / second, English, seconds of silence joined) as the call learns fr
 
 | Setting | no cut | after 1 likely cut | after 2 | after 3 | after 4 or more (cap 3.0) |
 |---|---|---|---|---|---|
-| Fast | 0.62 / 1.46 | 1.02 / 2.66 | 1.42 / 3.86 | 1.82 / 5.06 | 2.12 / 5.96 |
-| Normally | 0.80 / 2.00 | 1.20 / 3.20 | 1.60 / 4.40 | 2.00 / 5.60 | 2.30 / 6.50 |
-| Slowly | 1.70 / 3.86 | 1.70 / 4.66 | 2.08 / 5.84 | 2.48 / 7.04 | 2.78 / 7.94 |
+| Fast | 0.76 / 1.60 | 1.16 / 2.80 | 1.56 / 4.00 | 1.96 / 5.20 | 2.26 / 6.10 |
+| Normally | 1.00 / 2.20 | 1.40 / 3.40 | 1.80 / 4.60 | 2.20 / 5.80 | 2.50 / 6.70 |
+| Slowly | 1.70 / 3.86 | 2.04 / 5.00 | 2.44 / 6.20 | 2.84 / 7.40 | 3.14 / 8.30 |
 
-So a Fast speaker who gets cut once already has a second wait (2.66 s) above the 99th percentile of between-utterance pauses (1.92 s), and a first wait (1.02 s) at about the 90th. The price of learning: that wait is paid by every later sentence in the call until it fades.
+So a Fast speaker who gets cut once already has a second wait (2.80 s) above the 99th percentile of between-utterance pauses (1.92 s), and a first wait (1.16 s) between the 90th and 95th (0.97 s and 1.23 s). The price of learning: that wait is paid by every later sentence in the call until it fades.
 
 ### Other corner cases
 
@@ -168,8 +170,8 @@ So a Fast speaker who gets cut once already has a second wait (2.66 s) above the
 
 1. Say 10 sentences normally, in each language you care about, on automatic (not tap), setting Normally.
 2. Say 5 sentences where you stop to think in the middle ("I would like to… [1 s] …book a table").
-3. Developer panel, Copy report. Look at **Possible cuts**, "likely": 0 or 1 is fine; 2 or more means Normally is too short for you: choose Slowly, or raise `FINISHED_WAIT` on the server.
-4. If nothing is ever cut and the delay feels long, lower it (Fast, or `FINISHED_WAIT=0.5`).
+3. Developer panel, Copy report. Look at **Possible cuts**, "likely": 0 or 1 is fine; 2 or more means Normally is too short for you: choose Slowly, or raise `FINISHED_WAIT` on the server (default 0.8 since update DO).
+4. If nothing is ever cut and the delay feels long, lower it (Fast, or `FINISHED_WAIT=0.6`).
 
 ## Sources (all opened this week unless stated)
 

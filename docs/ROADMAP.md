@@ -29,3 +29,7 @@ These are choices I made on purpose to ship a working version on free services, 
 
 - Speech-to-speech with headphones: keep the microphone open while the translation plays, for true simultaneous interpreting (needs a safe way to stop two connections hearing each other's voice).
 - Speech-to-speech: a preset voice per language instead of copying the speaker's voice.
+
+## Hold the voice, not the translation (idea, needs approval: costs one extra translation per cut)
+
+Send the text to translation at the short wait, but do not let the voice start until the long wait is over; if the person speaks again, drop that translation and translate the joined text. The translation time then overlaps the waiting time, so a longer protection against cuts costs less delay. Extra cost: one wasted translation (and its voice if it is made early) each time a cut happens. Not built; it changes the central path and needs a measurement on real calls first.
