@@ -7,6 +7,7 @@ import DebugPanel, { debugReport, debugStats, metricStats, loadSaved, saveReport
 import { tr } from "./strings.js";
 import { LANGUAGES, colorOf, isLive, nameOf, nativeOf } from "./languages.js";
 import { MAX_RETRIES, retryDelayMs } from "./timing.js";
+import { CLOSE_MAX_MS, CONNECT_MAX_MS, linkState, micAfterBack, planBack, planDrop, slowNote } from "./recovery.js";
 const END_TURN_PAGE_MS = 450; // one device: how long after a Stop tap the page says "end of turn" (keep in step with END_TURN_PAGE_SECS in conversation.py)
 
 // Development only (npm run dev, ?media=wav): skips a browser-library download that the sandbox cannot reach.
@@ -15,6 +16,13 @@ const TEST_WAV = import.meta.env.DEV && new URLSearchParams(window.location.sear
 // Development only: ?retryscale=0.05 shortens the waits between reconnect attempts so the "all attempts failed" screen can be tested in seconds.
 const RETRY_SCALE = import.meta.env.DEV ? Number(new URLSearchParams(window.location.search).get("retryscale")) || 1 : 1;
 const BOT_URL = (import.meta.env.VITE_BOT_URL || "http://localhost:7860").replace(/\/$/, "");
+
+// Closing a connection that is already dead can wait for ever for an answer that never comes (no network). Never wait longer than CLOSE_MAX_MS.
+const closeFast = (client) => Promise.race([
+  Promise.resolve().then(() => client.disconnect()).catch(() => {}),
+  new Promise((ok) => setTimeout(ok, CLOSE_MAX_MS)),
+]);
+const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 // One device: the language being spoken now and the language it is translated into. Two cards, and the person taps
 // the card of whoever is about to speak: the same as the talk buttons on Google Translate and Pocketalk.
@@ -159,6 +167,8 @@ function explain(e) {
     return tr(uiLang, "errLimit");
   if (/deepgram|speech recognition/i.test(msg))
     return tr(uiLang, "errSpeech");
+  if (/failed to load call object bundle/i.test(msg))
+    return tr(uiLang, "errLibrary"); // the server may be fine: the browser could not download the microphone part from Daily (blocked network, ad blocker)
   if (/failed to fetch|networkerror|load failed|timeout|timed out/i.test(msg))
     return tr(uiLang, "errNetwork");
   lastErrorDetail = msg || "unknown error"; // the plain sentence is for the person; the exact text goes into the Developer report
@@ -301,6 +311,8 @@ export default function App() {
   const [micOn, setMicOn] = useState(true);
   // One device is manual: tap a card to start speaking, tap it again to stop, then the other person taps theirs.
   const [rec, setRec] = useState(null); // which card is recording now (0 or 1), or null
+  const recRef = useRef(null); // a copy of `rec`, for code that runs later (what was recording when the connection dropped)
+  recRef.current = rec;
 
   const [finishing, setFinishing] = useState(false); // after Stop: the translation is being made and played
   const recTimers = useRef([]);
@@ -398,7 +410,14 @@ export default function App() {
   const retryTimer = useRef(null);
   const lastN = useRef(0);          // the newest numbered line of a two-person conversation this page has seen
   const connRef = useRef("disconnected");
-  const resumeRef = useRef(null);  // the sentence that was in the middle of being translated when the connection dropped
+  const resumeRef = useRef(null);  // what was going on when the connection dropped: { plan, recWas, at } (see recovery.js)
+  const lastBeat = useRef(0);      // when the server last sent its sign of life (every 3 s)
+  const beatsSeen = useRef(false); // at least one sign of life arrived on this connection (an older server sends none: then nothing is judged)
+  const recovering = useRef(false);// a forced reconnect is running
+  const downCount = useRef(0);     // restarts in a row because the speech recogniser stopped for good (reset by the first sentence that works)
+  const replayCount = useRef(0);   // lines a two-person catch-up delivered after a reconnect
+  const afterBack = useRef(null);  // set on every render: opens a card's microphone again (the callbacks of a connection are older than the page)
+
   const wasLive = useRef(false);   // a call is (or was a moment ago) running: used to reconnect as soon as the network is back
   const forcing = useRef(false);   // we are closing a dead connection on purpose, so its disconnect must not start another retry
   const [retrying, setRetrying] = useState(0); // 0 = not reconnecting, otherwise the attempt number
@@ -421,6 +440,7 @@ export default function App() {
   const wordsPending = useRef(false); // one device: something was said that has not been sent for translation yet
   uiLang = uiLanguage;
   const [server, setServer] = useState("waking"); // check the server as soon as the page opens (a sleeping free fallback host can take up to a minute)
+  const [slowFor, setSlowFor] = useState(""); // "waking" | "connecting": that step has taken longer than it should, and the person is told why
   const endReason = useRef(""); // set when the server ends the call on purpose: "idle" (nobody spoke) or "max"
   const t = (key, vars) => tr(uiLanguage, key, vars);
   const uiRef = useRef(uiLanguage); uiRef.current = uiLanguage;
@@ -446,39 +466,6 @@ export default function App() {
     const id = setTimeout(() => setNotice(""), 15000);
     return () => clearTimeout(id);
   }, [notice]);
-  useEffect(() => {
-    const down = () => setOffline(true);
-    const up = () => {
-      setOffline(false);
-      // The network is back. Do not wait for the browser to notice the dead connection (that can take half a minute):
-      // if a call was running or a retry was waiting for the network, start a fresh connection right now.
-      if (wasLive.current && !endedByUser.current && connRef.current !== "connecting") {
-        clearTimeout(retryTimer.current);
-        const old = clientRef.current;
-        rememberUnfinished();
-        (async () => {
-          if (old) {
-            forcing.current = true;
-            try { await old.disconnect(); } catch { /* it was dead already */ }
-            await new Promise((ok) => setTimeout(ok, 150));
-            forcing.current = false;
-          }
-          retries.current = 0;
-          setRetrying(1);
-          // The free server may have gone to sleep meanwhile: wait until it answers (up to 90 s) instead of failing fast.
-          const began = Date.now();
-          while (Date.now() - began < 90000 && !endedByUser.current) {
-            try { const r = await fetch(`${BOT_URL}/health`, { cache: "no-store" }); if (r.ok) break; } catch { /* still waking or offline */ }
-            await new Promise((ok) => setTimeout(ok, 2000));
-          }
-          if (!endedByUser.current && navigator.onLine !== false) connectRef.current?.(true);
-        })();
-      }
-    };
-    window.addEventListener("offline", down);
-    window.addEventListener("online", up);
-    return () => { window.removeEventListener("offline", down); window.removeEventListener("online", up); };
-  }, []);
   useEffect(() => {
     let stop = false;
     const ctl = new AbortController();
@@ -535,6 +522,20 @@ export default function App() {
     if (q.get("caption")) setCaption(q.get("caption"));
     if (q.get("live")) { setInterim("Where is the nearest pharmacy"); setLiveTr("सबसे नज़दीकी दवा की दुकान"); }
     if (q.get("notr")) setDropped([{ id: 9001, text: q.get("notr") === "1" ? "" : q.get("notr"), kind: "notranslation" }]);
+    // Previews of the interruption notes (demo only): ?back=resent|repeat|mic|tap|room|catchup, ?slow=1, ?offlinenote=1, ?problem=translation|backup|voice, ?stalled=1
+    if (q.get("back")) {
+      const b = q.get("back");
+      if (b === "resent") { setDropped([{ id: 9002, text: "How far is it from here?", kind: "resent" }]); setNotice(tr(uiLang, "backResent")); }
+      else if (b === "repeat") { setDropped([{ id: 9002, text: "How far is it from", kind: "repeat" }]); setNotice(tr(uiLang, "backRepeat")); }
+      else if (b === "mic") setNotice(tr(uiLang, "backMicOpen"));
+      else if (b === "tap") setNotice(tr(uiLang, "backTap"));
+      else if (b === "catchup") setNotice(`${tr(uiLang, "backRoom")} ${tr(uiLang, "catchUp", { n: 3 })}`);
+      else setNotice(tr(uiLang, "backRoom"));
+    }
+    if (q.get("slow")) dispatch({ type: "original", who: modeRef.current === "room" ? "me" : "me", id: ++idRef.current, text: "Can you show me the way to the bus stop please", lang: "en", engine: "standard" });
+    if (q.get("offlinenote")) setOffline(true);
+    if (q.get("problem")) setNotice(tr(uiLang, q.get("problem") === "voice" ? "problemVoice" : q.get("problem") === "backup" ? "problemTranslationBackup" : "problemTranslation"));
+    if (q.get("stalled")) { setNotice(tr(uiLang, "stalled")); setRetrying(1); }
     if (q.get("miclost")) setTimeout(() => setMicLost(true), 900);
     if (q.get("muted")) setMicOn(false);
     if (q.get("mutedspeech")) setTimeout(() => setMutedSpeech(true), 900);
@@ -562,6 +563,13 @@ export default function App() {
   }, [error, ended, conn, retrying]);
   const busy = conn === "connecting" || restarting || (retrying > 0 && conn !== "connected");
   const live = conn === "connected";
+  useEffect(() => {
+    const step = conn === "connecting" ? "connecting" : !live && server === "waking" ? "waking" : "";
+    setSlowFor("");
+    if (!step) return undefined;
+    const id = setTimeout(() => setSlowFor(step), step === "waking" ? 15000 : 12000);
+    return () => clearTimeout(id);
+  }, [conn, live, server]);
   useEffect(() => { if (live && new URLSearchParams(window.location.search).get("debug") === "1") setDebugOpen(true); }, [live]);
   // The delay is measured when the first translated sound leaves the server. In Standard the sentence's line is already on screen by
   // then; in Live voice the line only appears when the sentence is finished (the words of the original are only complete then), so
@@ -578,7 +586,7 @@ export default function App() {
     if (changed) setLatQ(left);
   }, [latQ, log]);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 24 Dec 2026, update DQ (full safety audit of both engines, one and two devices)";
+  const PAGE_STAMP = "Page version: 24 Dec 2026, update DU (more patience mid-sentence)";
   useEffect(() => {
     if (!log.length || !pipeline) return undefined;
     const write = () => {
@@ -629,7 +637,12 @@ export default function App() {
     let lock = null;
     let stopped = false;
     const take = async () => {
-      try { lock = await navigator.wakeLock.request("screen"); } catch { /* not allowed (low battery, background): the call still works */ }
+      if (lock && !lock.released) return; // already held: asking again would leave the first one behind
+      try {
+        const got = await navigator.wakeLock.request("screen");
+        if (stopped) got.release().catch(() => {}); // the call ended while the browser was answering: do not keep the screen on
+        else lock = got;
+      } catch { /* not allowed (low battery, background): the call still works */ }
     };
     take();
     const again = () => { if (document.visibilityState === "visible" && !stopped) take(); }; // the lock is dropped when the tab is hidden
@@ -648,20 +661,6 @@ export default function App() {
   const engineLocked = inRoom && ((!live && invite?.state === "waiting" && !!invite.engine) || (live && !createRef.current));
   // What the card that has the turn says: waiting for the translation to finish is part of taking turns.
   const turnLabel = phase === "processing" ? t("translatingNow") : phase === "speaking" ? t("playingNow") : t("listeningNow");
-
-  // Keep the screen awake during a call: on a phone, a locked screen stops the microphone.
-  useEffect(() => {
-    if (!live || !("wakeLock" in navigator)) return undefined;
-    let lock = null;
-    let gone = false;
-    const take = async () => {
-      try { lock = await navigator.wakeLock.request("screen"); if (gone) lock.release().catch(() => {}); } catch { /* not allowed (low battery, old browser): the call still works */ }
-    };
-    const again = () => { if (document.visibilityState === "visible") take(); };
-    take();
-    document.addEventListener("visibilitychange", again);
-    return () => { gone = true; document.removeEventListener("visibilitychange", again); lock?.release().catch(() => {}); };
-  }, [live]);
 
   // What the server needs to know about the languages (and, once, the room).
   const settings = (withRoom) => {
@@ -686,27 +685,56 @@ export default function App() {
     });
   }, []);
 
-  // Remembers what was being translated when the connection dropped, so it can be carried on afterwards: a sentence
-  // whose translation had not arrived, one whose voice was still playing, and words still being recognised.
-  // One simple rule: if the connection drops, the last thing the person said that has not been translated yet is dropped,
-  // wherever it had got to, and they are asked to say it again. (A sentence whose translation already arrived is left alone.)
+  // What was going on when the connection dropped, remembered so it can be carried on afterwards (see recovery.js for the rule):
+  //  - a sentence the page had fully recognised whose translation never arrived is translated AGAIN by itself when the connection is back;
+  //  - a sentence the person was still saying (only part of it is known), or any sentence in Live voice (no words to send), must be said again,
+  //    and the person is told which words;
+  //  - one device: the card whose microphone was open gets its microphone back.
   const rememberUnfinished = () => {
     if (resumeRef.current) return;
     const entries = logRef.current.filter((e) => modeRef.current !== "room" || e.who === "me");
-    const last = entries[entries.length - 1];
-    const spoken = (interimRef.current || "").trim();
-    if (last && !last.translated) resumeRef.current = { text: `${last.original} ${spoken}`.trim(), id: last.id };
-    else if (spoken) resumeRef.current = { text: spoken, id: null };
-    // Live voice (and any sentence whose words had not reached the screen yet): there is no text to show, but the person was talking
-    // or the translation was being made, so they are still told to say it again. Otherwise the drop would look like silence.
-    else if (phaseRef.current === "processing" || (wordsPending.current && Date.now() - voiceStartedAt.current < 30000)) resumeRef.current = { text: "", id: null };
+    const plan = planDrop({
+      entry: entries[entries.length - 1],
+      interim: interimRef.current,
+      phase: phaseRef.current,
+      wordsPending: wordsPending.current,
+      voiceAgeMs: Date.now() - voiceStartedAt.current,
+      engine: engineRef.current,
+    });
+    resumeRef.current = { plan, recWas: recRef.current, at: Date.now(), mic: micOnRef.current };
   };
-  const continueUnfinished = () => {
+  const continueUnfinished = async (client) => {
     const r = resumeRef.current;
     resumeRef.current = null;
     if (!r) return;
-    if (r.id != null) dispatch({ type: "remove", id: r.id });
-    setDropped((d) => [...d.slice(-2), { id: ++idRef.current, text: (r.text || "").slice(0, 300), kind: "repeat" }]);
+    const droppedFor = Date.now() - r.at;
+    const entryNow = r.plan.id != null ? logRef.current.find((e) => e.id === r.plan.id) : null;
+    let plan = planBack(r.plan, { entryNow, droppedFor });
+    const lines = replayCount.current;
+    replayCount.current = 0;
+    const solo = modeRef.current !== "room";
+    const mic = micAfterBack({ recWas: r.recWas, inRoom: !solo });
+    let resent = false;
+    if (plan.kind === "resend") {
+      try {
+        await client.sendClientRequest("resend", { text: plan.text }, 8000);
+        resent = true;
+        setDropped((d) => [...d.slice(-2), { id: ++idRef.current, text: plan.text.slice(0, 300), kind: "resent" }]);
+        if (solo) { stopTappedAt.current = Date.now(); sawBusy.current = false; setFinishing(true); if (mic !== null) setQueued(mic); } // the card gets its microphone back after the voice
+      } catch {
+        plan = { ...plan, kind: "repeat" }; // an older server, or the person started talking again: ask instead
+      }
+    }
+    if (plan.kind === "repeat") {
+      if (plan.id != null) dispatch({ type: "remove", id: plan.id });
+      setDropped((d) => [...d.slice(-2), { id: ++idRef.current, text: (plan.text || "").slice(0, 300), kind: "repeat" }]);
+    }
+    if (solo && !resent && mic !== null) afterBack.current?.(mic); // the microphone that was open is open again: nothing to tap
+    const text = resent
+      ? tr(uiLang, "backResent")
+      : plan.kind === "repeat" ? tr(uiLang, "backRepeat")
+      : solo ? tr(uiLang, mic !== null ? "backMicOpen" : "backTap") : tr(uiLang, "backRoom");
+    setNotice(lines > 0 ? `${text} ${tr(uiLang, "catchUp", { n: lines })}` : text);
   };
 
   // The translation always plays to the end. If the browser or the system pauses the voice by itself (some headsets and
@@ -769,9 +797,9 @@ export default function App() {
       enableMic: true,
       enableCam: false,
       callbacks: {
-        onConnected: () => { wasLive.current = true; setConn("connected"); },
+        onConnected: () => { wasLive.current = true; lastBeat.current = Date.now(); beatsSeen.current = false; setConn("connected"); },
         onDisconnected: () => {
-          if (forcing.current) return; // closed on purpose just before a fresh connection
+          if (forcing.current || client.retired) return; // closed on purpose just before a fresh connection (a late goodbye of a retired connection counts too)
           if (!endedByUser.current && !endReason.current) rememberUnfinished();
           setConn("disconnected");
           cleanup();
@@ -794,6 +822,7 @@ export default function App() {
             return;
           }
           setRetrying(0);
+          { const r = resumeRef.current; if (r && r.plan.kind !== "none" && r.plan.text) setDropped((d) => [...d.slice(-2), { id: ++idRef.current, text: r.plan.text.slice(0, 300), kind: "repeat" }]); } // the last words are not lost: they are shown to be said again
           endedBy("endedLost");
         },
         onBotReady: () => {
@@ -803,7 +832,7 @@ export default function App() {
             freshRef.current = false;
             retries.current = 0;
             setRetrying(0);
-            continueUnfinished(client);
+            continueUnfinished(client).catch(() => {});
           }).catch((e) => {
             // The room's creator chose the other engine (this page did not know yet): switch to theirs and join again.
             const mismatch = /engine_mismatch:(standard|direct)/.exec(String(e?.message ?? e?.data?.error ?? e?.data?.message ?? JSON.stringify(e ?? "")));
@@ -826,12 +855,45 @@ export default function App() {
           });
         },
         onError: (m) => {
-          console.error("Pipecat error:", m);
+          let detail = "";
+          try { detail = JSON.stringify(m?.data ?? m).slice(0, 300); } catch { /* not printable */ }
+          console.error("Pipecat error:", detail);
+          // An error the server calls non-fatal (a service had a moment of trouble and has its own note, see service_problem) must not turn
+          // into "Press Start to try again" while the call is working. Fatal ones, and anything unclassified, are shown as before.
+          if (m?.data?.fatal === false) {
+            if (/stt|recogni|deepgram|realtime/i.test(String(m?.data?.error || ""))) { setNotice(tr(uiLang, "problemListeningSoft")); }
+            return;
+          }
           setError(explain(m));
         },
         onDeviceError: (e) => setError(explain(e)),
         onServerMessage: (m) => {
           if (!m || typeof m !== "object") return;
+          if (m.type === "hb") { lastBeat.current = Date.now(); beatsSeen.current = true; return; } // the server's sign of life (every 3 s)
+          if (m.replayed && (m.type === "original" || m.type === "translation")) replayCount.current += 1;
+          if (m.type === "service_down") {
+            // The speech recogniser stopped for good: the server ends this session, and the page reconnects by itself (a fresh recogniser).
+            downCount.current += 1;
+            if (downCount.current > 3) {
+              // Three restarts in a row and still no recogniser: it is down (key, limit, outage). Stop going round in circles, say so.
+              downCount.current = 0;
+              setNotice("");
+              endedByUser.current = true;
+              setRetrying(0);
+              setError(tr(uiLang, "problemListeningGiveUp"));
+              alertBeep();
+              client.disconnect().catch(() => {});
+              return;
+            }
+            setNotice(tr(uiLang, "problemListening")); alertBeep();
+            return;
+          }
+          if (m.type === "service_problem") {
+            // A service the translation depends on failed just now. Said once in a while, so a failing service is not a silent wait.
+            setNotice(tr(uiLang, m.stage === "voice" ? "problemVoice" : m.backup ? "problemTranslationBackup" : "problemTranslation"));
+            alertBeep();
+            return;
+          }
           if (m.type === "room") {
             setRoomState(m);
             if (m.engine === "standard" && engineRef.current === "direct" && !noticed.current) {
@@ -905,6 +967,7 @@ export default function App() {
           else if ((m.type === "original" || m.type === "translation") && Number.isInteger(m.n) && m.n <= lastN.current) {
             /* already shown: a catch-up after a reconnect repeats some lines */
           } else if (m.type === "original") {
+            downCount.current = 0; // something was recognised: the recogniser works
             if (Number.isInteger(m.n)) lastN.current = m.n;
             if (m.who === "me") setInterim("");
             else setCaption("");
@@ -954,7 +1017,9 @@ export default function App() {
 
     try {
       await client.initDevices();
-      await client.startBotAndConnect({
+      // A connection attempt must end: with no answer from the server it would otherwise wait for ever, with the page on "connecting".
+      const attemptEnds = new Promise((_, no) => setTimeout(() => no(new Error("connection timed out")), CONNECT_MAX_MS));
+      await Promise.race([attemptEnds, client.startBotAndConnect({
         endpoint: `${BOT_URL}/start`,
         requestData: {
           createDailyRoom: false,
@@ -968,8 +1033,10 @@ export default function App() {
             target: modeRef.current === "room" ? roomTarget(langsRef.current.source) : speakingPair(langsRef.current)[1],
           },
         },
-      });
+      })]);
       setMicOn(true);
+      // Two devices: a person who had muted themselves stays muted after a reconnect (the microphone is never opened behind their back).
+      if (modeRef.current === "room" && isRetry === true && resumeRef.current && resumeRef.current.mic === false) { try { clientRef.current?.enableMic(false); } catch { /* not connected */ } setMicOn(false); }
       if (modeRef.current !== "room") { try { clientRef.current?.enableMic(false); } catch { /* not connected */ } setMicOn(false); } // one device: no microphone is open until a mic is tapped
       callStart.current = Date.now();
     } catch (e) {
@@ -977,9 +1044,10 @@ export default function App() {
       // An automatic attempt that fails only because the network or the server is not back yet (a restart, a weak spot) is not the
       // end: try again, up to MAX_RETRIES, the same as after a dropped line. Anything else (room gone, microphone, a real refusal) stops here.
       const why = explain(e);
-      if (isRetry === true && !endedByUser.current && retries.current < MAX_RETRIES && (why === tr(uiLang, "errNetwork") || why === tr(uiLang, "errBusy"))) {
+      if (isRetry === true && !endedByUser.current && retries.current < MAX_RETRIES && (why === tr(uiLang, "errNetwork") || why === tr(uiLang, "errBusy") || why === tr(uiLang, "errLibrary"))) {
+        client.retired = true;
         forcing.current = true; // closing this half-open client on purpose: its disconnect must not start a second retry
-        try { await client.disconnect(); } catch { /* already closed */ }
+        await closeFast(client);
         forcing.current = false;
         setConn("disconnected");
         cleanup();
@@ -993,7 +1061,7 @@ export default function App() {
         return;
       }
       endedByUser.current = true; // show the real reason, not "connection lost"
-      try { await client.disconnect(); } catch { /* already closed */ }
+      await closeFast(client);
       setConn("disconnected");
       setRetrying(0);
       cleanup();
@@ -1001,6 +1069,63 @@ export default function App() {
     }
   }, [cleanup, playVoice]);
   connectRef.current = connect;
+  if (import.meta.env.DEV) window.__client = () => clientRef.current; // development only (removed from the production build): lets the browser tests talk to the server
+
+  // Gets back into the call after the connection died. Used when the internet comes back (the browser says "online"), when the server's signs of
+  // life stop arriving while the browser still thinks the call is open (the internet went and came back, or the phone changed network), and when
+  // a tab that was asleep wakes up to a dead connection. `why`: "online" | "stalled".
+  const recover = useCallback(async (why) => {
+    if (recovering.current || endedByUser.current || !wasLive.current) return;
+    if (connRef.current === "connecting") return; // an attempt is running (it has its own time limit)
+    recovering.current = true;
+    try {
+      clearTimeout(retryTimer.current);
+      const old = clientRef.current;
+      rememberUnfinished();
+      if (why === "stalled") { setNotice(tr(uiLang, "stalled")); alertBeep(); }
+      if (old) {
+        old.retired = true; // its disconnect event may arrive late, after a new connection exists: it must not start another retry
+        forcing.current = true;
+        await closeFast(old); // a dead connection never answers the goodbye: do not wait for it
+        await sleep(150);
+        forcing.current = false;
+        setConn("disconnected"); // the page no longer pretends to be in a call: the reconnect note shows, and what was open is closed
+        cleanup();
+      }
+      retries.current = 0;
+      setRetrying(1);
+      // Nothing to try while the browser says there is no network: the "online" event comes back here.
+      if (navigator.onLine === false) return;
+      // The free server may have gone to sleep meanwhile: wait until it answers (up to 90 s) instead of failing fast.
+      const began = Date.now();
+      while (Date.now() - began < 90000 && !endedByUser.current && navigator.onLine !== false) {
+        try { const r = await fetch(`${BOT_URL}/health`, { cache: "no-store", signal: AbortSignal.timeout(4000) }); if (r.ok) break; } catch { /* still waking, or no internet yet */ }
+        await sleep(2000);
+      }
+      if (!endedByUser.current && navigator.onLine !== false) connectRef.current?.(true);
+    } finally {
+      recovering.current = false;
+    }
+  }, [cleanup]); // eslint-disable-line react-hooks/exhaustive-deps -- rememberUnfinished only reads refs
+  useEffect(() => {
+    const down = () => setOffline(true);
+    const up = () => { setOffline(false); recover("online"); };
+    window.addEventListener("offline", down);
+    window.addEventListener("online", up);
+    return () => { window.removeEventListener("offline", down); window.removeEventListener("online", up); };
+  }, [recover]);
+  // The server sends a sign of life every 3 s. When four in a row are missing while the browser still calls the connection open, it is dead
+  // (or carries nothing): reconnect now, instead of leaving the person talking into a call that translates nothing.
+  useEffect(() => {
+    if (!live) return undefined;
+    const wake = () => { if (document.visibilityState === "visible") lastBeat.current = Date.now(); }; // a tab that slept: a fresh 12 s for the beats to come
+    document.addEventListener("visibilitychange", wake);
+    const id = setInterval(() => {
+      const state = linkState({ now: Date.now(), lastBeat: lastBeat.current, beatsSeen: beatsSeen.current, hidden: document.hidden });
+      if (state === "stalled") recover("stalled");
+    }, 2000);
+    return () => { clearInterval(id); document.removeEventListener("visibilitychange", wake); };
+  }, [live, recover]);
 
   const disconnect = useCallback(async () => {
     endedByUser.current = true;
@@ -1011,7 +1136,7 @@ export default function App() {
     setRestarting(false);
     // Tell the server this is on purpose, so the other person is told "left" and not "connection lost".
     try { clientRef.current?.sendClientMessage("bye", {}); await new Promise((ok) => setTimeout(ok, 250)); } catch { /* ignore */ }
-    try { await clientRef.current?.disconnect(); } catch { /* ignore */ }
+    if (clientRef.current) await closeFast(clientRef.current);
     setConn("disconnected");
     cleanup();
     // A host who ends the conversation must not reuse the old code next time: the next start makes a new one.
@@ -1120,6 +1245,7 @@ export default function App() {
     recStart.current = Date.now();
     setRec(i);
   };
+  afterBack.current = (i) => startSide(i);
   // The card that was tapped during a translation starts as soon as the cards are free.
   useEffect(() => {
     if (queued === null) return;
@@ -1217,6 +1343,8 @@ export default function App() {
   }, [live, inRoom, rec, finishing, micOn]);
   useEffect(() => { if (!live) { setRec(null); setFinishing(false); clearRecTimers(); } }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // How long this line has been waiting for its translation (one device: counted from the Stop tap, not from when the words first appeared).
+  const waitedFor = (x) => now - (!inRoom && x.id === log[log.length - 1]?.id ? Math.max(x.at, stopTappedAt.current) : x.at);
   const chatText = () =>
     log.map((x) => {
       const who = inRoom ? (x.who === "me" ? (myName.trim() || "Me") : (peerName || "Other")) + " (" + nameOf(x.from) + ")" : nameOf(x.from);
@@ -1702,7 +1830,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 24 Dec 2026, update DQ (full safety audit of both engines, one and two devices)</p>
+          <p className="build-stamp">Page version: 24 Dec 2026, update DU (more patience mid-sentence)</p>
     </details>
   );
   const settingsBlock = live ? (
@@ -1728,10 +1856,10 @@ export default function App() {
     <main className={`app ${live ? "is-live" : ""} ${live && !inRoom ? "solo-live" : ""}`}>
       <div className="turnbar" data-state={barState} data-lang={barLang || ""} aria-hidden="true" />
       {!langChosen && createPortal(
-        <section className="welcome" role="dialog" aria-modal="true" aria-label="Choose your language">
+        <section className="welcome" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
           <div className="welcome-card">
             <span className="welcome-ico" aria-hidden="true">{ICONS.bubble}</span>
-            <h1>
+            <h1 id="welcome-title">
               <span lang="en">Which language do you speak?</span>
               <span lang="hi">आप कौन सी भाषा बोलते हैं?</span>
               <span lang="te">మీరు ఏ భాష మాట్లాడతారు?</span>
@@ -1812,7 +1940,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={debugSpeed}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 24 Dec 2026, update DQ (full safety audit of both engines, one and two devices)"
+          stamp="Page version: 24 Dec 2026, update DU (more patience mid-sentence)"
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
           saved={savedReports}
@@ -1875,7 +2003,8 @@ export default function App() {
         </p>
       )}
       {offline && <p className="error" role="alert">{t("offline")}</p>}
-      {!live && !offline && server === "waking" && <p className="warn-note" role="status">{t("waking")}</p>}
+      {!live && !offline && server === "waking" && <p className="warn-note" role="status">{t(slowFor === "waking" ? "wakingLong" : "waking")}</p>}
+      {conn === "connecting" && !offline && slowFor === "connecting" && <p className="warn-note" role="status">{t("connectSlow")}</p>}
       {!live && !offline && server === "down" && <p className="error" role="alert">{t("serverDown")}</p>}
       {retrying > 0 && conn !== "connected" && <p className="warn-note" role="status">{t("reconnecting", { n: retrying, max: MAX_RETRIES })}</p>}
       {error && !(retrying > 0 && conn !== "connected") && ( // while it reconnects by itself, the "reconnecting" note says it; the error of the dropped line would only confuse
@@ -1907,7 +2036,7 @@ export default function App() {
 
       {!live && (
       <>
-      <div className="modes" role="group" aria-label="How you use it">
+      <div className="modes" role="group" aria-label={t("regionMode")}>
         {[["solo", t("solo")], ["room", t("room")]].map(([m, label]) => (
           <button key={m} className={mode === m ? "on" : ""} aria-pressed={mode === m} onClick={() => pickMode(m)} disabled={live || busy}>
             {label}
@@ -2022,7 +2151,7 @@ export default function App() {
           </div>
         </section>
       )}
-      <section className={`sides ${inRoom ? "room" : "solo"} `} aria-label="Languages" hidden={live}>
+      <section className={`sides ${inRoom ? "room" : "solo"} `} aria-label={t("regionLanguages")} hidden={live}>
         <div className={`side ${!inRoom && !directOn && live && side === 0 ? "active" : ""}`} data-lang={source} style={colorOf(source)}>
           <LangSelect
             label={inRoom && myName.trim() ? myWho : t("iSpeak")}
@@ -2054,7 +2183,7 @@ export default function App() {
 
       {settingsBlock}
 
-      <section className={`stage ${inRoom && live ? "with-duo" : ""}`} aria-label="Conversation">
+      <section className={`stage ${inRoom && live ? "with-duo" : ""}`} aria-label={t("regionConversation")}>
         {inRoom && live && (() => {
           const mutedNow = !micOn && (floor === "free" || floor === "you");
           const state = mutedNow ? "off" : floor === "you" ? "talking" : floor === "free" ? "ready" : "";
@@ -2093,7 +2222,7 @@ export default function App() {
             {copied === "chat" ? t("copied") : t("copyChat")}
           </button>
         )}
-        <div className="transcript" ref={listRef} role="log" aria-live="polite" aria-label="Transcript">
+        <div className="transcript" ref={listRef} role="log" aria-live="polite" aria-label={t("regionTranscript")} tabIndex={0}>
           {log.length === 0 && !interim ? (
             <div className="empty">
               {inRoom && (
@@ -2135,8 +2264,12 @@ export default function App() {
                   <p className="trans" lang={x.to || undefined}><small lang="en">{name(x.to)}</small>{x.translated}</p>
                 ) : !inRoom && x.engine === "standard" && rec !== null && x.id === log[log.length - 1]?.id ? (
                   <p className="trans pending waiting" role="status">{t("waitTap")}</p>
-                ) : x.engine === "standard" && now - (!inRoom && x.id === log[log.length - 1]?.id ? Math.max(x.at, stopTappedAt.current) : x.at) > 30000 ? (
+                ) : inRoom && x.who === "peer" && !roomState?.partner ? (
+                  <p className="trans pending failed"><span className="ico" aria-hidden="true">{ICONS.wifiOff}</span>{t("pendingPeerLost", { name: peerWho })}</p>
+                ) : x.engine === "standard" && waitedFor(x) > 30000 ? (
                   <p className="trans pending failed"><span className="ico" aria-hidden="true">{ICONS.warn}</span>{t("pendingFailed")}</p>
+                ) : x.engine === "standard" && !offline && slowNote({ phase: "processing", waitedMs: waitedFor(x) }) ? (
+                  <p className="trans pending slow" role="status"><span className="spin" aria-hidden="true" />{t("slowTranslating")}</p>
                 ) : (
                   <p className="trans pending"><span className="spin" aria-hidden="true" />{t("translatingNow")}</p>
                 )}
@@ -2156,7 +2289,7 @@ export default function App() {
           )}
           {dropped.map((d) => (
             <p key={d.id} className="dropped" role="status">
-              {t(d.kind === "lost" ? "resumeLost" : d.kind === "repeat" ? (d.text ? "resumeRepeat" : "resumeRepeatBlind") : d.kind === "peercut" ? "peerCut" : d.kind === "notranslation" ? (d.text ? "noTranslation" : "noTranslationBlind") : "droppedEcho", { text: d.text })}
+              {t(d.kind === "resent" ? "resumeResent" : d.kind === "lost" ? "resumeLost" : d.kind === "repeat" ? (d.text ? "resumeRepeat" : "resumeRepeatBlind") : d.kind === "peercut" ? "peerCut" : d.kind === "notranslation" ? (d.text ? "noTranslation" : "noTranslationBlind") : "droppedEcho", { text: d.text })}
               <button type="button" onClick={() => setDropped((list) => list.filter((x) => x.id !== d.id))} aria-label={t("dismiss")} title={t("dismiss")}>×</button>
             </p>
           ))}
@@ -2191,7 +2324,7 @@ export default function App() {
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      {!live && <p className="build-stamp">Page version: 24 Dec 2026, update DQ (full safety audit of both engines, one and two devices)</p>}
+      {!live && <p className="build-stamp">Page version: 24 Dec 2026, update DU (more patience mid-sentence)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (

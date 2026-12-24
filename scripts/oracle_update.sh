@@ -26,7 +26,9 @@ cd "$REPO" || die "Could not open $REPO."
 
 start_container() {  # $1 = image
   podman rm -f translator >/dev/null 2>&1
-  podman run -d --name translator --network host --restart=always --env-file "$ENVFILE" "$1" >/dev/null
+  # Locked down: no extra Linux powers, no way to gain more, and a ceiling on processes so a runaway cannot take the whole server.
+  podman run -d --name translator --network host --restart=always --env-file "$ENVFILE" \
+    --cap-drop=ALL --security-opt no-new-privileges --pids-limit=1024 "$1" >/dev/null
 }
 
 wait_healthy() {  # up to 60 seconds
@@ -72,7 +74,7 @@ else
   die "The new version failed and there is no previous one. Run: podman logs translator | tail -30"
 fi
 
-VERSION="$(grep -o 'update [A-Z] ([^)]*)' "$REPO/bot.py" | head -1)"
+VERSION="$(grep -o 'update [A-Z]\+ ([^)]*)' "$REPO/bot.py" | head -1)"
 say "Code version now: ${VERSION:-unknown}"
 URL="$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' "$HOME/tunnel.log" 2>/dev/null | tail -1)"
 if [ -n "$URL" ] && pgrep -f "cloudflared tunnel" >/dev/null 2>&1; then

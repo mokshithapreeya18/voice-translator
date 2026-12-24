@@ -24,6 +24,8 @@ This page lists every wait in the app, what it is based on, and which numbers ar
 
 ## Every wait, with its number
 
+> **Update DU (24 Dec 2026):** the default `INCOMPLETE_WAIT` is now **1.5 s** (was 1.2 s), a small, hand-picked increase after a tester reported a sentence splitting at a tiny pause in the middle of speaking. Only the extra wait for a sentence that looks unfinished changed (+0.3 s x scale); the wait after a finished-looking sentence is untouched. The tables below and in `PAUSE_RESEARCH.md` were calculated with 1.2 s, so each unfinished-sentence figure is 0.3 s x scale lower than the shipped value. It is a tuning choice, not a measured result.
+
 Two devices and Cascading (automatic turn end). **Every wait below is counted from the moment the voice stopped** (update CK; before, the wait started again when the recogniser returned the words, so the person waited for the recogniser and then for the pause as well: Sarvam returns Telugu words about 0.8 s after the voice, so that cost almost a second for nothing). After the voice stops: voice detector 0.2 s + `AFTER_STOP_SECS` 0.2 s + `FINISHED_WAIT` 0.6 s times the speed setting.
 
 | Setting | Scale | English sentence that ends with a full stop | Hindi / Telugu (+0.2 s x scale) | Sentence that looks unfinished (extra wait, `INCOMPLETE_WAIT` 1.2 s x scale) |

@@ -1269,3 +1269,45 @@ You asked for every error and corner case of Live voice (Google speech to speech
 **Looked at and found already safe:** the page leaves "processing" by itself after 9 s; Sarvam speech recognition reopens a dropped connection by itself (speech during the gap is not heard, which the page shows as nothing heard); a stuck two-device "sealed" state lets go after 30 s at most.
 
 **Not changed, on purpose:** the translate-early-and-hold-the-voice idea (one extra translation call per cut; needs your OK), and any paid option.
+
+## Update DR (24 Dec 2026): interruption handling (internet drops and other interruptions)
+
+What she saw: turned the internet off and on in the middle of a translation: the chat stayed, the translation stopped.
+
+Found by reading the code and then **testing in a real browser against the real local server** (the speech and translation services cannot be reached from the build machine, so those parts only show their failure path):
+1. One device: after reconnecting, the microphone stayed closed and the page said nothing. You spoke, nothing happened, with the old chat on screen. Now the card that was recording gets its microphone back and the page says "Back online. The microphone is open again".
+2. Closing the dead connection had no time limit and a connection attempt had no time limit; either could hang for ever. Now 2.5 s and 30 s.
+3. If the router lost internet but the phone still showed wifi, the browser never noticed, the call looked alive and nothing was translated. The server now sends a sign of life every 3 s and the page reconnects after four missed ones (about 12 s). Tested for real by freezing the server process.
+4. A sentence already recognised but not translated was only dropped with "say it again". Now it is translated again by itself (up to 60 s of outage), as you asked. A sentence still being spoken, and any Live voice sentence, shows its words and asks you to say it again.
+5. Two devices: a person who had muted themselves was unmuted by a reconnect. Now the mute is kept. The other person's pending line says "This will be translated when they are back".
+6. The speech recogniser could stop for good (Pipecat gives up after three reopenings) while the call stayed open and deaf. Now the person is told, the session restarts with a fresh recogniser, and after four restarts in a row without a working sentence the page stops and says the service is down.
+7. A non-fatal service error showed "Something went wrong. Press Start to try again" in the middle of a working call. Now only fatal errors do; service problems get their own note ("translation service had a problem, switched to the backup", "voice service had a problem").
+8. New notes: slow translation after 8 s, slow connect after 12 s, server waking after 15 s, back online with the next step, lines added while away.
+
+Everything is listed with the exact wording in `docs/INTERRUPTIONS.md`. Nothing here costs credit.
+
+
+## Update DS (24 Dec 2026): full security and quality review
+
+Details and reasons in `docs/SECURITY.md`. Found by reading the code, probing the running server with hostile requests, scanning every screen with an accessibility checker at phone width, and running static scans.
+
+1. The per-address limits believed a header anyone can send (`CF-Connecting-IP`), so a caller could dodge them. Now believed only with `TRUST_CLOUDFLARE_IP=1`.
+2. Calling `/api/offer` directly started calls without being counted. Now counted.
+3. Broken or non-object `/start` bodies started a useless call or crashed with a 500. Now refused with 400.
+4. `/ws` and `/ws-client` accepted connections nobody uses. Now shut.
+5. Log lines are cleaned of anything that is, or looks like, a key (`redact.py`).
+6. The page had no security headers. Added (`frontend/vercel.json`). A full script policy was deliberately not added: the microphone library loads from Daily's servers (see SECURITY.md).
+7. If that library cannot be downloaded (blocked network, ad blocker) the page said "could not reach the server". It now says what is wrong and what to try.
+8. Two copies of the "keep the screen on" code ran together and could leave a lock behind when a call ended. One copy remains, and it releases the lock if the call ended while the browser was answering.
+9. A crash in the page left a blank screen. It now shows a reload screen.
+10. Accessibility: contrast of the Stop button and the other person's name, a heading during a call, keyboard scrolling of the conversation, translated region labels, tap areas of small buttons.
+11. The container is started with fewer powers and has a health check.
+12. Tests: strings in the three languages (nothing missing, same placeholders, own script), secrets removal, headers, the two call-starting doors, the websocket doors.
+
+## Update DT (24 Dec 2026): a sentence split at a very short pause
+
+Reported on one device, Standard, "Normally", the sentence ending by itself: a very short pause started a new bubble. By reading the code and the simulation (`docs/PAUSE_RESEARCH.md`) a pause that short should be joined: Normally keeps a sentence open for about 1.0 s of silence when it looks finished, longer when it does not. The real recogniser cannot be reached from the build machine, so the cause was not reproduced. What changed: every sentence sent now writes one log line (`DISPATCHER: sent ... last words ... ago, voice stopped ... ago ...`) and every call writes the waits in force (`WAITS in force: ...`), so the next test shows which wait ran out, or whether a server setting (`PAUSE_SECS`, `FINISHED_WAIT`, `INCOMPLETE_WAIT`, `SARVAM_SILENCE_MS` in `~/translator.env`) overrides the defaults. Also: the pale language label on the sample bubble on wide screens now has enough contrast; every screen was scanned at phone, tablet and desktop sizes (0 failures).
+
+## Update DU (24 Dec 2026): a little more patience in the middle of a sentence
+
+After update DT the tester asked for a small increase in the wait only while a sentence is still unfinished, and no change to the wait at the end of a sentence. `INCOMPLETE_WAIT` default 1.2 s -> 1.5 s (bot.py, .env.example, docs/WAIT_TIMES.md). Not measured with real speech: a hand-picked tuning step; `WAITS in force` and `DISPATCHER:` log lines (update DT) show whether it was enough. A value set in `~/translator.env` overrides it.

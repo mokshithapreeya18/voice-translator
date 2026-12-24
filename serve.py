@@ -27,6 +27,10 @@ def _add_with_level(sink, *args, **kwargs):
 
 logger.add = _add_with_level
 
+from redact import install as _hide_secrets  # noqa: E402
+
+_hide_secrets(logger)
+
 from turn import install_credential_refresh, install_relay_retry, setup_ice  # noqa: E402
 
 setup_ice()
@@ -45,6 +49,7 @@ app.add_middleware(
     busy=lambda: bot_module.ACTIVE_SESSIONS >= bot_module.MAX_SESSIONS,
     max_per_hour=int(os.getenv("MAX_STARTS_PER_HOUR", "20")),
     max_lookups_per_min=int(os.getenv("MAX_ROOM_LOOKUPS_PER_MIN", "60")),  # one network address cannot use up the free allowances
+    trust_cloudflare=os.getenv("TRUST_CLOUDFLARE_IP", "0") == "1",
 )
 app.add_middleware(Landing, room_info=bot_module.HUB.info)  # the server address shows a short page that links to the app, not Pipecat's test page
 

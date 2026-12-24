@@ -318,12 +318,12 @@ function Waterfall({ wf, direct, link }) {
   for (let x = 0; x <= max; x += step) ticks.push(x);
   const left = (v) => `${(v / max) * 100}%`;
   return (
-    <div className="dbg-wf" role="table" aria-label="Waterfall of the selected sentence">
+    <div className="dbg-wf" role="img" aria-label="Waterfall of the selected sentence">
       <div className="dbg-wf-axis" aria-hidden="true">
         {ticks.map((x) => <span key={x} style={{ left: left(x) }}>{x === 0 ? "0" : `${x} s`}</span>)}
       </div>
       {wf.rows.map((r, i) => (
-        <div className="dbg-wf-row" role="row" key={i}>
+        <div className="dbg-wf-row" key={i}>
           <div className="dbg-wf-top">
             <span className="dbg-wf-name"><b>{r.name}</b><Tag who={r.who} /></span>
             <b className={`dbg-wf-ms${r.parallel ? " muted" : ""}`}>{r.parallel ? "parallel" : fmtT(r.to - r.from)}</b>

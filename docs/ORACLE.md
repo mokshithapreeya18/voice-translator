@@ -29,7 +29,8 @@ bash ~/voice-translator/scripts/oracle_autostart.sh  # once: app returns after a
 2. It builds the new image **before** touching the running one: a broken build leaves the app running.
 3. It saves the old log and `latency_log.csv` first: removing a container deletes both, and the performance report needs them.
 4. It keeps the previous image and **goes back by itself** if the new one does not answer on `/health` within 60 seconds.
-5. It starts the container with `--restart=always`, so a crash restarts it.
+5. It starts the container with `--restart=always`, so a crash restarts it, with all Linux capabilities dropped, `no-new-privileges` and a process ceiling (update DS).
+6. Port 7860 (the app itself) must not be reachable from the internet, only Caddy's 80 and 443. Check from your own computer: `curl.exe -m 8 http://129.203.30.215:7860/health` should time out or be refused.
 
 ### If the VM's public IP ever changes
 (It stayed the same after a stop and start, but Oracle does not promise that.) Open duckdns.org, change only the "current ip" of `voice-interpreter` and click update. Vercel, Caddy and the certificate stay as they are. The DuckDNS token is private: it is never sent in chat or put on GitHub.

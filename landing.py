@@ -24,6 +24,14 @@ def landing_page(frontend_url: str = FRONTEND_URL) -> bytes:
     ).encode()
 
 
+# Sent with the pages this file answers: no guessing of file types, no referrer, no framing, and the short page may use only its own style.
+SAFE_HEADERS = [
+    (b"x-content-type-options", b"nosniff"),
+    (b"referrer-policy", b"no-referrer"),
+    (b"x-frame-options", b"DENY"),
+    (b"content-security-policy", b"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'"),
+]
+
 HIDDEN = {"/docs", "/redoc", "/openapi.json", "/docs/oauth2-redirect"}
 
 
@@ -53,5 +61,5 @@ class Landing:
             body, kind = json.dumps(self.room_info(path.split("/")[2])).encode(), b"application/json"
         else:
             return await self.app(scope, receive, send)
-        await send({"type": "http.response.start", "status": 200, "headers": [(b"content-type", kind), (b"cache-control", b"no-store")]})
+        await send({"type": "http.response.start", "status": 200, "headers": [(b"content-type", kind), (b"cache-control", b"no-store"), *SAFE_HEADERS]})
         await send({"type": "http.response.body", "body": b"" if scope["method"] == "HEAD" else body})

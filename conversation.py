@@ -1183,6 +1183,16 @@ class Dispatcher(FrameProcessor):
             return
         self._flushed_unfinished = not self._finished() or self._ends_on_connector()
         self._flushed_at = asyncio.get_running_loop().time()
+        if text:
+            # One line that says why the sentence was sent NOW: how many recognised pieces, how long since the last words came, how long since the
+            # voice stopped, and the waits in force. When a sentence is cut in two, these lines show which wait ran out.
+            _loop_now = self._flushed_at
+            _quiet = (_loop_now - self._vad_stop_loop) if self._vad_stop_loop else -1.0
+            logger.info(
+                f"DISPATCHER: sent {len(self.seat.spoken)} piece(s), {len(text.split())} words; last words {_loop_now - self._last_words:.1f}s ago, "
+                f"voice stopped {_quiet:.1f}s ago, speaking={self._speaking}, scale={self.scale:g}, finished_wait={self.finished_wait():.2f}, "
+                f"fallback={self.fallback:.2f}, learned={self.learned:.1f}, lang={self.seat.lang}"
+            )
         self._flushed_open = bool(text)
         if text and self.hub is not None and self.seat.room is not None and not self._speaking:
             # The turn is decided: this sentence goes to be translated and nothing more is taken from the speaker until
@@ -1212,6 +1222,31 @@ class Dispatcher(FrameProcessor):
         if seat.notify:
             with contextlib.suppress(Exception):
                 await seat.notify({"type": "dropped", "reason": "no_translation", "text": text})
+
+    RESEND_MAX_CHARS = 1500
+
+    async def resend(self, text: str) -> bool:
+        """After a dropped connection: the words the person's page had already recognised, but whose translation never arrived, are translated
+        now, as if they had just been said (their direction is the one set again by the page on reconnecting). Returns False when there is
+        nothing to send, or the person is already talking again (then they simply continue; the page asks them to repeat instead)."""
+        text = " ".join(str(text or "").split())[: self.RESEND_MAX_CHARS]
+        seat = self.seat
+        if not text or self._speaking or seat.spoken:
+            return False
+        if seat.room is not None:
+            seat.sealed, seat.sealed_at = True, self._now()  # as for any sentence in a room: nothing more is taken until it has played
+        set_stage(seat, "translating", self._now())
+        seat.marks["sent"] = time.monotonic()
+        logger.info("RESEND: the sentence whose translation was lost with the connection is translated again")
+        try:
+            await self.flush_with(text)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            logger.error(f"DISPATCHER: could not translate a sentence again: {type(e).__name__}: {e}")
+            await self._sentence_lost(text)
+            return False
+        return True
 
     async def flush_with(self, text: str):
         if not text:

@@ -118,7 +118,7 @@ def fetch_turn_servers(token: str) -> list[dict]:
         f"{TURN_URL}?{urllib.parse.urlencode({'ttl': TTL_SECS})}",
         headers={"Authorization": f"Bearer {token}"},
     )
-    with urllib.request.urlopen(req, timeout=15) as resp:
+    with urllib.request.urlopen(req, timeout=15) as resp:  # nosec B310: TURN_URL is a fixed https address, never built from a caller's input
         return normalize(json.load(resp))
 
 

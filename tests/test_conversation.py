@@ -1789,3 +1789,73 @@ def test_flags_left_open_by_a_voice_or_translator_that_died_are_cleared_after_th
     assert not seat.tts_open and not seat.llm_open and not seat.stage
     assert not seat.pass_pending  # the turn is not passed: the sentence never played
     assert not c.clear_stuck_flags(seat, 200.0)  # nothing left to clear
+
+
+# --- update DR: interruption handling -----------------------------------------------------------------------------------
+def test_resend_translates_the_words_again_after_a_reconnect_and_refuses_when_there_is_nothing_to_send():
+    seat, d, out = _dispatcher()
+
+    async def run():
+        sent = await d.resend("Where is the station")
+        nothing = await d.resend("   ")
+        seat.spoken.append("something new being said")
+        busy = await d.resend("Where is the station")
+        return sent, nothing, busy
+
+    sent, nothing, busy = asyncio.run(run())
+    assert sent is True and nothing is False and busy is False  # the person already talks again: they are asked to repeat instead
+    assert _requests(out) == ["Where is the station"]
+    assert seat.stage == "translating"
+
+
+def test_resend_in_a_room_seals_the_sentence_like_any_other():
+    hub = c.Hub()
+    seat = c.Seat(lang="en", hears="hi")
+    seat.client_id = "A"
+    hub.join("ROOM1", seat)
+    d = c.Dispatcher(seat, hub=hub, settle=0.0)
+    out = []
+
+    async def capture(frame, direction=None):
+        out.append(frame)
+
+    d.push_frame = capture
+
+    async def run():
+        return await d.resend("Good evening")
+
+    assert asyncio.run(run()) is True
+    assert seat.sealed is True and _requests(out) == ["Good evening"]
+
+
+def test_a_service_problem_is_reported_once_in_a_while_with_the_stage():
+    import bot
+
+    told = []
+
+    async def tell(stage, backup):
+        told.append((stage, backup))
+
+    latest = bot.LatestOnly(c.Seat(lang="en", hears="hi"))
+    latest.on_problem = tell
+
+    class Svc:
+        pass
+
+    class TTSService:
+        pass
+
+    async def run():
+        from pipecat.frames.frames import ErrorFrame
+
+        a = ErrorFrame(error="boom")
+        a.processor = Svc()
+        await latest._report_problem(a, False)
+        await latest._report_problem(a, False)  # within 15 s: not again
+        latest._problem_at = -1e9
+        b = ErrorFrame(error="voice failed")
+        b.processor = TTSService()
+        await latest._report_problem(b, True)
+
+    asyncio.run(run())
+    assert told == [("translation", False), ("voice", True)]

@@ -113,6 +113,8 @@ See `docs/screenshots` (the page before a conversation starts) and `docs/UI_UX.m
 
 ## Security notes
 
+Full review, controls, honest limits and the scans that were run: [docs/SECURITY.md](docs/SECURITY.md).
+
 - Keys live only in the server's environment variables. The page holds no key (`VITE_BOT_URL` is just an address). `.env` is in `.gitignore`.
 - A conversation code is 6 random characters from a 32-symbol alphabet (about a billion codes). Only a host can create a room, a room closes when empty, and old links stop working. One network address may start 20 conversations an hour and check 60 codes a minute.
 - Spoken text is kept out of the server logs by default (`LOG_TRANSCRIPTS=0`). Nothing is stored; a conversation exists only in memory while it runs.

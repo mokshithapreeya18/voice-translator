@@ -313,6 +313,7 @@ details.engine-note summary { cursor: pointer; color: var(--muted); }
 /* A sentence waiting for its translation */
 .pending { display: flex; align-items: center; gap: 8px; color: var(--muted); font-weight: 600; }
 .pending.failed { color: var(--warn); }
+.trans.pending.slow { font-size: 1rem; font-weight: 600; color: var(--warn); }
 .pending .ico svg { width: 22px; height: 22px; }
 .spin { flex: none; width: 16px; height: 16px; border: 3px solid var(--rule); border-top-color: var(--ink); border-radius: 50%; }
 @media (prefers-reduced-motion: no-preference) { .spin { animation: spin 0.9s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } } }
@@ -390,7 +391,8 @@ details.engine-note summary { cursor: pointer; color: var(--muted); }
 }
 
 /* Clean call screen, like a meeting app: the conversation in the middle, who is speaking in one line, and the buttons. */
-.app.is-live .top h1, .app.is-live .top .uilang { display: none; }
+.app.is-live .top h1 { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } /* still the page heading for screen readers */
+.app.is-live .top .uilang { display: none; }
 .app.is-live .all-settings > summary { display: none; }
 .app.is-live .all-settings { padding: 12px 14px; border: 1px solid var(--rule); border-radius: 14px; background: var(--sheet); }
 .app.is-live .all-settings:not([open]) { display: none; }
@@ -809,7 +811,7 @@ body, body { background: radial-gradient(900px 420px at 50% -140px, #e6e6ff 0%, 
 .app.is-live .turn-status { display: flex; align-items: center; gap: 8px; padding: 2px 2px; margin: 2px 0 4px; }
 .app.is-live .turn-status strong { font-family: var(--display); font-size: 1.12rem; font-weight: 700; letter-spacing: -.01em; }
 .app.is-live .turn-status::before { content: ""; flex: none; width: 10px; height: 10px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 5px color-mix(in srgb, currentColor 18%, transparent); }
-.turn-status.free { color: #0d9f7a; } .turn-status.you, .turn-status.you_wait { color: var(--iris); } .turn-status.them, .turn-status.them_wait { color: var(--coral); } .turn-status.muted { color: #6a6f8c; }
+.turn-status.free { color: #0d9f7a; } .turn-status.you, .turn-status.you_wait { color: var(--iris); } .turn-status.them, .turn-status.them_wait { color: #c2410c; } .turn-status.muted { color: #6a6f8c; }
 .turn-status.free strong, .turn-status.muted strong, .turn-status.you strong, .turn-status.you_wait strong, .turn-status.them strong, .turn-status.them_wait strong { color: var(--ink); }
 .them-caption { background: none; padding: 0 2px; color: var(--muted); font-size: .98rem; }
 
@@ -838,8 +840,8 @@ body, body { background: radial-gradient(900px 420px at 50% -140px, #e6e6ff 0%, 
 .turn.me[data-side] .orig { color: rgba(255,255,255,.78); }
 .turn.me[data-side] small { color: rgba(255,255,255,.72); }
 .turn.peer[data-side] { margin-right: auto; margin-left: 0; border-bottom-left-radius: 7px; border-bottom-right-radius: 22px; }
-.turn.peer[data-side] .who { color: var(--coral); }
-.turn.peer[data-side] small { color: var(--coral); }
+.turn.peer[data-side] .who { color: #c2410c; } /* the coral of the card is too pale for small text on white (2.8:1); this is 5.2:1 */
+.turn.peer[data-side] small { color: #c2410c; }
 .langline { gap: 8px; }
 .langline > span { background: transparent; box-shadow: none; padding: 0 2px; color: var(--muted); font-size: .84rem; }
 
@@ -850,7 +852,7 @@ body, body { background: radial-gradient(900px 420px at 50% -140px, #e6e6ff 0%, 
 .cb .disc { width: 46px; height: 46px; border: 0; background: rgba(255,255,255,.12); color: #fff; box-shadow: none; }
 .cb-mic .disc { background: linear-gradient(135deg, var(--iris), var(--iris2)); }
 .cb-mic.off .disc { background: rgba(255,255,255,.14); color: var(--amber); }
-.cb-leave .disc, .cb-end .disc { width: 62px; border-radius: 23px; background: #ef4444; color: #fff; }
+.cb-leave .disc, .cb-end .disc { width: 62px; border-radius: 23px; background: #dc2626; color: #fff; }
 .cb-leave .cb-label { color: #ff9b9b; }
 .cb-end .disc { background: #fff; color: var(--night); }
 .cb-end .cb-label, .cb-end .end-word { color: #fff; }
@@ -870,7 +872,7 @@ body, body { background: radial-gradient(900px 420px at 50% -140px, #e6e6ff 0%, 
 .leave-dialog { border-radius: 28px; background: #fff; box-shadow: 0 24px 70px rgba(21,24,46,.35); }
 .leave-actions button { border: 0; background: #eef0fb; }
 .leave-actions .go { background: linear-gradient(135deg, var(--iris), var(--iris2)); color: #fff; }
-.gone-dialog .leave-actions .go { background: #ef4444; }
+.gone-dialog .leave-actions .go { background: #dc2626; }
 
 /* before the call */
 .modes { padding: 4px; gap: 4px; border: 0; border-radius: 16px; background: rgba(21,24,46,.06); align-self: stretch; }
@@ -979,7 +981,7 @@ body.in-call { background: radial-gradient(800px 500px at 50% -120px, #3a3f9e 0%
 .app.is-live .cb { color: #d5d8f5; }
 .app.is-live .cb .disc { background: rgba(255,255,255,.14); }
 .app.is-live .cb-mic .disc { background: linear-gradient(135deg, #6a6bff, #8f6bff); }
-.app.is-live .cb-leave .disc { background: #ef4444; }
+.app.is-live .cb-leave .disc { background: #dc2626; }
 
 /* windows and panels stay light inside the dark screen */
 .leave-dialog, .name-dialog, .invite-sheet, .all-settings, .app.is-live .all-settings, .invite-card, .app.is-live .invite-card { --ink: #15182e; --muted: #6a6f8c; --rule: rgba(21,24,46,.10); --sheet: #fff; --paper: #f6f7fb; color: #15182e; }
@@ -1426,7 +1428,7 @@ body { background: radial-gradient(900px 520px at 50% -140px, #3a3f9e 0%, rgba(5
 .solo-live .talk[aria-pressed="true"] { background: var(--c); color: #0d1030; box-shadow: 0 10px 30px color-mix(in srgb, var(--c) 45%, transparent); }
 .solo-live .talk[aria-pressed="true"] span, .solo-live .talk[aria-pressed="true"] svg { color: #0d1030; }
 .solo-live .callbar { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 12px; }
-.solo-live .callbar .end-word { display: inline-grid; place-items: center; min-height: 44px; padding: 0 26px; border-radius: 999px; background: #ef4444; color: #fff; font-weight: 800; }
+.solo-live .callbar .end-word { display: inline-grid; place-items: center; min-height: 44px; padding: 0 26px; border-radius: 999px; background: #dc2626; color: #fff; font-weight: 800; }
 @media (min-width: 1000px) {
   .solo-live > .sides.solo, .solo-live > .stage, .solo-live > .controls, .solo-live > .phases { width: min(1000px, 100%); margin-inline: auto; }
   .solo-live .talk { min-height: 84px; }
@@ -1551,7 +1553,7 @@ html.big-text { font-size: 118%; }
   .sbub strong { font-size: 1.15rem; }
   .sbub.me { margin-left: auto; background: linear-gradient(135deg, #6a6bff, #8f6bff); color: #fff; border-bottom-right-radius: 6px; }
   .sbub.peer { margin-right: auto; background: #fff; color: #15182e; border-bottom-left-radius: 6px; }
-  .sbub.peer small { color: #e8501f; }
+  .sbub.peer small { color: #c2410c; opacity: 1; }
 }
 @media (min-width: 1000px) {
   .app:not(.is-live) > .showcase { grid-column: 1 / -1 !important; grid-row: 1 / -1; left: 0; width: min(560px, 40vw); }
@@ -1775,3 +1777,10 @@ html.big-text { font-size: 118%; }
 .pop.tip { flex-wrap: wrap; row-gap: 10px; }
 .pop.tip > span:not(.ico) { flex: 1 1 180px; }
 .pop.tip .act { flex: 1 1 100%; margin: 0; text-align: center; }
+
+/* Touch targets (update DS): a thumb needs about 44 px. The look does not change; only the area that reacts to a tap grows. */
+.warn-note .x, .dropped button, .pop .x { min-width: 44px; min-height: 44px; margin-block: -10px; }
+.sigbtn { position: relative; }
+.sigbtn::after { content: ""; position: absolute; inset: -8px -4px; } /* taller invisible tap area */
+.hint-ok, .hint button { min-height: 44px; }
+.auto-hint button, .copy-chat { min-height: 44px; }

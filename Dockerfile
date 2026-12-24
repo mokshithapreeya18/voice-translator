@@ -23,5 +23,9 @@ COPY --chown=user scripts/test_gemini_translate.py ./scripts/test_gemini_transla
 COPY --chown=user scripts/get_piper_voices.py ./scripts/get_piper_voices.py
 RUN python scripts/get_piper_voices.py /home/user/piper-voices || true
 
+# Lets the host see whether the app answers (podman and docker show it as "healthy")
+HEALTHCHECK --interval=60s --timeout=5s --start-period=40s --retries=3 \
+  CMD python -c "import urllib.request as u; u.urlopen('http://127.0.0.1:7860/health', timeout=4)" || exit 1
+
 EXPOSE 7860
 CMD ["python", "serve.py", "--host", "0.0.0.0", "--port", "7860"]

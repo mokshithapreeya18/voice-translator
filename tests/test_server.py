@@ -278,10 +278,18 @@ def test_a_huge_start_request_is_refused_by_its_declared_size():
 
 
 def test_callers_behind_cloudflare_are_told_apart_by_the_address_cloudflare_adds():
-    app = SessionGate(_ok, busy=lambda: False, max_per_hour=1)
+    app = SessionGate(_ok, busy=lambda: False, max_per_hour=1, trust_cloudflare=True)
     a = [(b"cf-connecting-ip", b"5.5.5.5"), (b"x-forwarded-for", b"127.0.0.1")]
     b = [(b"cf-connecting-ip", b"6.6.6.6"), (b"x-forwarded-for", b"127.0.0.1")]
     assert [_post_start(app, a), _post_start(app, a), _post_start(app, b)] == [204, 429, 204]
+
+
+def test_an_invented_cloudflare_header_cannot_buy_a_fresh_allowance():
+    # Behind Caddy there is no Cloudflare: a caller who sends a different CF-Connecting-IP each time must still be one caller.
+    app = SessionGate(_ok, busy=lambda: False, max_per_hour=1)
+    def mine(fake):
+        return [(b"cf-connecting-ip", fake), (b"x-forwarded-for", b"9.9.9.9")]
+    assert [_post_start(app, mine(b"1.1.1.1")), _post_start(app, mine(b"2.2.2.2")), _post_start(app, mine(b"3.3.3.3"))] == [204, 429, 429]
 
 
 def test_the_framework_api_pages_are_not_shown_on_the_public_address():

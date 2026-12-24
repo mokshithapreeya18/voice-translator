@@ -54,11 +54,10 @@ from pipecat.services.deepgram.stt import DeepgramSTTService
 from pipecat.services.groq.llm import GroqLLMService
 from pipecat.services.groq.stt import GroqSTTService
 from pipecat.services.soniox.stt import SonioxSTTService
-from pipecat.transcriptions.language import Language
 from pipecat.transports.base_transport import BaseTransport, TransportParams
 from pipecat.turns.user_stop.speech_timeout_user_turn_stop_strategy import SpeechTimeoutUserTurnStopStrategy
 from pipecat.turns.user_start import TranscriptionUserTurnStartStrategy, VADUserTurnStartStrategy
-from pipecat.turns.user_turn_strategies import UserTurnStrategies, default_user_turn_start_strategies
+from pipecat.turns.user_turn_strategies import UserTurnStrategies
 from pipecat.workers.runner import WorkerRunner
 
 from languages import LANGUAGES as LANGUAGE_TABLE, WHISPER_NAMES
@@ -69,6 +68,8 @@ from edge_tts_service import EdgeTTSService
 load_dotenv(override=True)
 
 # --- Settings (environment variables override them) ---------------------------------------------------------
+SERVICE_WATCH = os.getenv("SERVICE_WATCH", "on").lower() != "off"  # "off": a recogniser that stopped for good is left alone (tests without real keys)
+HEARTBEAT_SECS = 3.0  # how often the page is sent a sign of life (see `heartbeat`); the page reconnects after 4 missed ones
 MAX_SESSIONS = int(os.getenv("MAX_SESSIONS", "3"))  # protects the free API quotas on a public URL
 # No countdown for the person. A call ends by itself only when nobody has spoken for a while (so a forgotten phone does
 # not use up the free quotas) or, as a safety net, after many hours.
@@ -86,7 +87,7 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-BACKEND_VERSION = "24 Dec 2026, update DQ (full safety audit of both engines, one and two devices)"
+BACKEND_VERSION = "24 Dec 2026, update DU (more patience mid-sentence)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 PATIENCE = {0: 0.7, 1: 1.0, 2: 1.8, 3: 1.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
 CONNECT_TIMEOUT_SECS = int(os.getenv("CONNECT_TIMEOUT_SECS", "60"))
@@ -97,7 +98,7 @@ GROQ_BACKUP_MODEL = os.getenv("GROQ_BACKUP_MODEL", "openai/gpt-oss-20b")
 BACKUP_HOURS = 6.0  # how long new calls keep using the backup model after the main one ran out
 LLM_SWITCH = {"at": None}
 INDIC_EXTRA_WAIT = float(os.getenv("INDIC_EXTRA_WAIT", "0.2"))  # extra wait after a pause for Hindi and Telugu speakers
-INCOMPLETE_WAIT = float(os.getenv("INCOMPLETE_WAIT", "1.2"))  # extra wait when the words stop in the middle of a sentence
+INCOMPLETE_WAIT = float(os.getenv("INCOMPLETE_WAIT", "1.5"))  # extra wait when the words stop in the middle of a sentence
 AFTER_STOP_SECS = float(os.getenv("AFTER_STOP_SECS", "0.2"))  # first short wait after the voice stops
 PAUSE_SECS = float(os.getenv("PAUSE_SECS", "0.5"))  # silence that ends a turn; longer = patient with pauses
 # Direct voice (optional second engine): the speech goes to Google's live translation model and the translated voice
@@ -435,6 +436,8 @@ class LatestOnly(FrameProcessor):
         self.pending: list[str] = []
         self.backup, self.clock = (None if backup in (None, "", "off") else backup), clock
         self.on_backup = False
+        self.on_problem = None  # async callable(stage, backup): tells the page that a service failed (at most once every PROBLEM_EVERY seconds)
+        self._problem_at = -1e9
         self._last = None  # the request that is being translated, so it can be sent again on the backup model
 
     async def _switch_to_backup(self, error) -> bool:
@@ -471,13 +474,31 @@ class LatestOnly(FrameProcessor):
         await self.push_frame(self._last)
         return True
 
+    PROBLEM_EVERY = 15.0
+
+    async def _report_problem(self, frame, backup: bool):
+        """A service (translator or voice) reported an error: the person is told which one, once in a while, instead of a silent wait."""
+        now = self.clock()
+        if self.on_problem is None or now - self._problem_at < self.PROBLEM_EVERY:
+            return
+        self._problem_at = now
+        name = type(getattr(frame, "processor", None)).__name__.lower()
+        stage = "voice" if "tts" in name or "voice" in name else "translation"
+        try:
+            await self.on_problem(stage, backup)
+        except Exception as e:  # an alert must never disturb the call
+            logger.warning(f"Could not tell the page about a service problem: {type(e).__name__}: {e}")
+
     def delivered(self) -> None:
         self.pending.clear()
 
     async def process_frame(self, frame, direction):
         await super().process_frame(frame, direction)
-        if isinstance(frame, ErrorFrame) and direction == FrameDirection.UPSTREAM and await self._switch_to_backup(frame):
-            return  # handled: the sentence is translated again on the backup model
+        if isinstance(frame, ErrorFrame) and direction == FrameDirection.UPSTREAM:
+            switched = await self._switch_to_backup(frame)
+            await self._report_problem(frame, switched)
+            if switched:
+                return  # handled: the sentence is translated again on the backup model
         if isinstance(frame, LLMContextFrame) and frame.context.messages:
             if frame.context.messages[-1].get("role") != "user":
                 return  # a note from the framework, not something a person said: never translate or answer it
@@ -984,6 +1005,11 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         latest = LatestOnly(seat, backup=backup_model, merge=False, backup_service=backup_service, any_error=gemini_first)  # nothing is ever cut off: every sentence is translated once
         latest.on_backup = on_backup_now
 
+        async def tell_problem(stage, backup):
+            await seat.notify({"type": "service_problem", "stage": stage, "backup": bool(backup)})
+
+        latest.on_problem = tell_problem
+
         user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
             LLMContext(),
             user_params=LLMUserAggregatorParams(
@@ -1040,6 +1066,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         await HUB.publish(seat, {"type": "latency", "secs": round(secs, 2), "basis": basis, **({"parts": parts} if parts else {}), **extra})
 
     half = HalfDuplex(seat, hub=HUB)
+    logger.info(f"WAITS in force: PAUSE_SECS={PAUSE_SECS} AFTER_STOP_SECS={AFTER_STOP_SECS} FINISHED_WAIT={Dispatcher.FINISHED_WAIT} INCOMPLETE_WAIT={INCOMPLETE_WAIT} INDIC_EXTRA_WAIT={INDIC_EXTRA_WAIT} SARVAM_SILENCE_MS={sarvam_silence_ms()}")
     dispatcher = Dispatcher(seat, hub=HUB, after_stop=AFTER_STOP_SECS, fallback=PAUSE_SECS + 0.4, patience=INCOMPLETE_WAIT, extra=INDIC_EXTRA_WAIT, max_hold=15.0)  # 15 s: a long sentence whose words come late from the recogniser is not cut while the voice detector still hears the person
     began = time.monotonic()
 
@@ -1144,6 +1171,19 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             others = HUB.leave(seat)
             logger.info(f"LEFT ROOM (said goodbye): telling {len(others)} other person(s)")
             await HUB.sync(others)
+            return
+        if msg.type == "resend":
+            # The connection dropped after the person's words were recognised and before their translation arrived: the page sends the
+            # words again once it is back, and they are translated now. Not for Live voice (it works on sound, not on words): there
+            # the page asks the person to say it again.
+            text = (msg.data if isinstance(msg.data, dict) else {}).get("text")
+            if direct or not hasattr(dispatcher, "resend") or not isinstance(text, str) or not text.strip():
+                await rtvi.send_error_response(msg, "cannot_resend")
+                return
+            if await dispatcher.resend(text):
+                await rtvi.send_server_response(msg, {"ok": True})
+            else:
+                await rtvi.send_error_response(msg, "cannot_resend")
             return
         if msg.type == "end-turn":
             # The person tapped Done: translate what they said so far, right now.
@@ -1270,6 +1310,29 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         await asyncio.sleep(0.5)
         await task.cancel()
 
+    async def heartbeat():
+        """A small sign of life to the page every few seconds. A connection that looks open but carries nothing (the internet went and came
+        back, a phone changed network) is otherwise noticed only after half a minute or more; the page counts these and reconnects by itself."""
+        await connected.wait()
+        while True:
+            await asyncio.sleep(HEARTBEAT_SECS)
+            await notify({"type": "hb"})
+
+    async def service_watch():
+        """The speech recogniser (Pipecat reopens a dropped connection to it three times, then gives up for good: "no longer usable") can stop
+        for good while the call itself stays open. Nothing is heard from then on, and the page used to show nothing. The person is told, and this
+        session is ended so that the page reconnects by itself and gets a fresh recogniser (the sentence in flight is translated again, see `resend`)."""
+        await connected.wait()
+        while True:
+            await asyncio.sleep(2)
+            if SERVICE_WATCH and stt is not None and getattr(stt, "is_usable", True) is False:
+                logger.error("SPEECH RECOGNISER: no longer usable. Ending this session so that the page reconnects with a fresh one")
+                seat.marks["why"] = "the speech recogniser stopped for good: the session was restarted"
+                await notify({"type": "service_down", "stage": "listening"})
+                await asyncio.sleep(0.8)
+                await task.cancel()
+                return
+
     async def link_watch():
         """Tells the other person (and keeps a half sentence from being translated) when this person's connection stops delivering audio."""
         await connected.wait()
@@ -1325,7 +1388,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                 logger.info(f"LOAD: busiest delay {worst * 1000:.0f} ms, app used {100 * cpu / wall:.0f}% of one processor")
                 last_cpu, last_wall, worst = time.process_time(), time.monotonic(), 0.0
 
-    timers = [supervised("call timer", session_timer), supervised("connect watch", connect_watch), supervised("load watch", load_watch), supervised("turn passer", turn_passer), supervised("link watch", link_watch)]
+    timers = [supervised("call timer", session_timer), supervised("connect watch", connect_watch), supervised("load watch", load_watch), supervised("turn passer", turn_passer), supervised("link watch", link_watch), supervised("heartbeat", heartbeat), supervised("service watch", service_watch)]
     try:
         await WorkerRunner(handle_sigint=runner_args.handle_sigint).run(task)
     finally:
