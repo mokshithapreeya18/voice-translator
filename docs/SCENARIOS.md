@@ -1164,3 +1164,65 @@ Fix (`CleanTranslation`, `head_verdict`, `TagStripper` in `conversation.py`): th
 - tags appearing later (even split into pieces like `</`, `speech`, `>`) are taken out while the answer streams, so nothing reaches the page or the voice;
 - normal answers still stream piece by piece with no added wait (tested); a held start costs time only when the model really wrote a tag first.
 The instruction now also says never to write the original speech again, not even in the target script. Nine new tests. Not done: a check that an answer is in the right script (an English answer for a Telugu request would need a second translation call, which costs credit).
+
+Correction to update DH (found from a real report, 24 Dec 2026): the "estimated heard" figure added the browser's average playback buffer (945 ms in that report, jitter only 8 ms, route relay). That average is taken over the whole call and is inflated when the server sends a sentence's audio faster than it plays, so it overstated the delay of the first sound. The estimate now adds only the connection's round trip; the buffer is still shown, labelled as not added. (Takes effect with the next zip.)
+
+
+## Update DL: the pause wait no longer stacks on Pipecat's turn timer
+
+**What was found (from a real Developer report, one device, Normal, median 2.14 s, about 1.8 s of it our own waiting).** The Dispatcher's
+pause wait (`finished_wait()`: 0.2 + 0.6 x speed, plus the Hindi/Telugu extra) was counted from `UserStoppedSpeakingFrame`. That frame is the end of
+Pipecat's turn timer, which only fires 0.7 to 0.9 s after the person really stopped (the longer of its 0.5 s speech timeout and the recogniser's
+final words). The waits in `docs/WAIT_TIMES.md` were designed and simulated from the voice detector's stop (real stop + 0.2 s), so in the real
+pipeline every wait was about 0.5 s longer than designed.
+
+**What changed.** The Dispatcher remembers the moment of the voice detector's `VADUserStoppedSpeakingFrame` (cleared when the person starts again)
+and counts the silence credit from it. Nothing was made shorter in the settings: the same waits now start when they were meant to.
+`DISPATCH_FROM=turn` in `~/translator.env` (then `bash scripts/oracle_update.sh restart`) goes back to the old clock without a new upload.
+
+**Simulation (a calculation, not a measurement)**, `scripts/simulate_waits.py` now sends the voice detector stop and the turn end separately
+(`SIM_TURN=0.5`), server settings `extra 0.2`, scripted speakers:
+
+| Setting Normal, median wait after the last word | before | after |
+|---|---|---|
+| English | 1.50 s | 1.00 s |
+| Hindi | 1.70 s | 1.20 s |
+| Telugu | 1.80 s | 1.20 s |
+
+Cut sentences at Normal: Hindi and Telugu 0 of 9 scenarios for all three scripted speakers, before and after. English: the scripted slow speaker (pauses
+of about 1.1 to 1.5 s inside a sentence) split 2 of 6 before and 3 of 6 after; that speaker is what the Slow setting is for (0 of 6 splits). One trade-off: at the
+Fast setting the scripted slow speaker in Hindi and Telugu now splits in every scenario (it did not before, because the old clock was 0.5 s more
+patient). Fast is for quick speakers; a slow speaker should use Normal or Slow.
+
+**Corner cases checked:** tap mode (one device) ignores the clock; speaking again clears the old stop; no detector stop (clock falls back to the turn end);
+the unfinished-sentence extra wait and the learned wait are unchanged; two-device floor claims use the same delay.
+
+
+## Update DM: the dashboard counts possible cut sentences
+
+**Gap found when auditing the dashboard.** Every number on it was speed. A sentence cut in two shows a good delay for its first half, so the
+dashboard looked best exactly when the translation was worst. Also worth knowing: the delay ends when the first translated sound leaves the server
+(the rest of a long sentence's voice is not counted), and it says nothing about whether the translation was right.
+
+**What changed (Standard only).** The Dispatcher counts, for the speaker, when the person starts talking again right after a translation went out:
+- "likely": within 4 s after a sentence that did not look finished (no full stop, or ended on a word a sentence cannot end on).
+- "maybe": within 2 s after a finished-looking sentence. Often just the next sentence, so it is shown separately and never added to "likely".
+One device with "I tap when done" counts nothing (starting again after a tap is a new sentence). Live voice has no such count (Gemini decides sentence ends).
+Shown as the "Possible cuts" tile and as a line in the copied report. These are what the server saw, not a judgement by a listener; a real cut also needs your eyes on the transcript.
+
+Also: speaker labels in the simulation ("fast / normal / slow") really mean short / medium / long pauses inside a sentence. Cuts depend on pause length, not talking speed.
+
+
+## Update DN: the three speed settings explained and checked
+
+**Why.** The settings (Fast 0.7 / Normally 1.0 / Slowly 1.8) were my judgement; you asked for them to be explainable with research and for every case to be covered.
+Everything is in `docs/PAUSE_RESEARCH.md` (what each setting means, the published numbers, the fits and how they were checked, coverage for every kind of speaker, what a cut looks like and how the call recovers).
+`docs/INTERVIEW_GUIDE.md` explains every other part of the app the same way (what, why, what was rejected, what is unproven).
+
+**Found while doing it (my own errors):**
+1. The longest pause that is still joined is **0.2 s shorter** than the wait after you stop, because the voice detector needs 0.2 s of voice before it reports "talking again" (Silero `start_secs`). The simulation did not model that. Real values (scan, `scripts/tolerance_scan.py`): English 0.6 / 0.8 / 1.7 s when the recogniser writes a full stop at every pause; 1.4 / 2.0 / 3.8 s when it writes one only at real sentence ends. Hindi and Telugu with a recogniser that never writes a full stop: 0.7 / 1.0 / 1.7 s.
+2. `INDIC_EXTRA_WAIT` was 0.45 s in the code and 0.2 s on your server; the code default is now 0.2 s. Its reason is documented properly: no full stop means no text clue, so only the first wait protects a Hindi or Telugu sentence.
+
+**Changed in the app:** after the **second likely cut** in a call the page offers once "Being translated before you finish? Set 'How I speak' to 'Slowly'" with a button that does it (strings in three languages; Hindi and Telugu need a native check). The Possible-cuts counter (update DM) feeds it. No wait value was changed.
+
+**Not changed, on purpose:** the multipliers. The analysis shows they satisfy a stated rule (first wait covers about 93 % / 97 % of fluent speakers' mid-sentence pauses for Fast / Normally and about 98 % of between-phrase pauses for Slowly; second wait about 97 to 100 %). Raising Normally's first wait to the 90th percentile of between-utterance pauses (0.97 s) would cost every sentence about 0.2 s; that is the first thing to revisit if real calls show cuts.

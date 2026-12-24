@@ -318,6 +318,9 @@ export default function App() {
   const [micLost, setMicLost] = useState(false); // the microphone itself stopped: headphones unplugged, another app took it
   const [pipeline, setPipeline] = useState(null); // what the server says it is made of (developer panel)
   const [ping, setPing] = useState(null); // my page to the server: last and median, in milliseconds
+  const [cutTip, setCutTip] = useState(null); // the speed level to suggest after the server saw you carry on right after a translation twice
+  const cutTipShown = useRef(false);
+  const [cuts, setCuts] = useState({ likely: 0, maybe: 0 }); // sentences the server saw you carry on after (Standard); see the Developer panel
   const [latQ, setLatQ] = useState([]); // delay measurements that arrived before their line on screen
   const [link, setLink] = useState(null); // the voice path itself (WebRTC): round trip, playback buffer, route. null = not available
   const [debugOpen, setDebugOpen] = useState(false);
@@ -402,6 +405,13 @@ export default function App() {
   const idRef = useRef(0);
 
   const inRoom = mode === "room";
+  // Said twice in one call: the translator started before the person finished (the server saw them carry on right after a sentence that did not
+  // look finished). One gentle suggestion, once per call: a longer wait. Only where the setting is automatic and not already the longest.
+  useEffect(() => {
+    if (cutTipShown.current || cuts.likely < 2 || soloTap || patience >= 2) return;
+    cutTipShown.current = true;
+    setCutTip(patience + 1);
+  }, [cuts.likely, soloTap, patience]);
   const debugSpeed = !inRoom && soloTap ? 3 : patience; // what the developer panel calls the speed: 3 = "I tap when done"
   const autoSolo = !inRoom && !soloTap; // one device, the translation starts by itself after a pause
   const autoSoloRef = useRef(false);
@@ -512,6 +522,8 @@ export default function App() {
     if (q.get("debug") === "1") setSvc({ a: { service: "DeepgramSTTService#0", kind: "first byte", model: "nova-3", n: 3, sum: 0.62, max: 0.3, last: 0.21 }, b: { service: "GroqLLMService#0", kind: "first byte", model: "openai/gpt-oss-120b", n: 3, sum: 1.5, max: 0.7, last: 0.48 }, c: { service: "CartesiaTTSService#0", kind: "first byte", model: null, n: 3, sum: 0.6, max: 0.25, last: 0.19 } });
     if (q.get("debug") === "1") setPipeline({ version: "SAMPLE (demo page)", pipecat: "1.19.0", engine: q.get("demo") === "direct" ? "direct" : "standard", provider: "deepgram", waits: { pause: 0.7, after_stop: 0.25, finished: 0.9, extra_other_languages: 0.65, incomplete: 2.0 }, components: [{ who: "browser", name: "Microphone", detail: "WebRTC audio, echo cancellation on" }, { who: "our code", name: "Microphone gate", detail: "closes the microphone while a translation plays or it is not your turn" }, { who: "model", name: "Silero VAD", detail: "hears when you start and stop making sound" }, { who: "service", name: "Deepgram Nova-3 (streaming)", detail: "turns your voice into words", stage: "recognise" }, { who: "our code", name: "Turn timer", detail: "silence that ends a turn: 0.7 s, then the Dispatcher waits to see if you go on", stage: "wait" }, { who: "service", name: "Groq: openai/gpt-oss-120b", detail: "translates the sentence", stage: "translate" }, { who: "service", name: "Voice: Cartesia > Sarvam > Edge", detail: "first one that works speaks; the next takes over if it fails", stage: "voice" }, { who: "our code", name: "Handoff", detail: "sends the voice to the other person's speaker" }, { who: "browser", name: "Speaker", detail: "WebRTC audio" }] });
     if (q.get("debug") === "1") setLink({ rtt_ms: 38, buffer_ms: 62, jitter_ms: 4, path: "srflx" }); // sample numbers, demo only
+    if (q.get("debug") === "1") setCuts({ likely: 1, maybe: 2 }); // sample numbers, demo only
+    if (q.get("cuttip") === "1") setCuts({ likely: 2, maybe: 0 }); // demo only: shows the one-time "switch to Slowly" suggestion
     if (q.get("floor")) setFloor(q.get("floor"));
     if (q.get("alone")) setRoomState({ type: "room", partner: false });
     if (q.get("host")) createRef.current = true;
@@ -562,14 +574,14 @@ export default function App() {
     if (changed) setLatQ(left);
   }, [latQ, log]);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 24 Dec 2026, update DK (stray speech tags and a copy of the speech no longer reach the screen or the voice)";
+  const PAGE_STAMP = "Page version: 24 Dec 2026, update DN (speed settings explained with research, pause limit corrected, cut tip)";
   useEffect(() => {
     if (!log.length || !pipeline) return undefined;
     const write = () => {
       try {
         const stats = debugStats(log);
         const direct = pipeline.engine === "direct";
-        const text = debugReport({ stats, metrics: metricStats(svc), pipeline, ping, link, quality, mode: inRoom ? "two devices" : "one device", speed: debugSpeed, langs: { from: source, to: inRoom ? null : target }, stamp: PAGE_STAMP, log, lastError: lastErrorDetail });
+        const text = debugReport({ stats, cuts, metrics: metricStats(svc), pipeline, ping, link, quality, mode: inRoom ? "two devices" : "one device", speed: debugSpeed, langs: { from: source, to: inRoom ? null : target }, stamp: PAGE_STAMP, log, lastError: lastErrorDetail });
         const rec = { id: sessionId, at: sessionId, engine: pipeline.engine, mode: inRoom ? "two devices" : "one device", n: direct ? stats.direct.length : stats.std.length, median: direct ? stats.directMedian : stats.median, text };
         setSavedReports(saveReport(rec));
       } catch { /* saving the report must never disturb a conversation */ }
@@ -720,6 +732,7 @@ export default function App() {
       // A new conversation starts clean: nothing from the last one stays on the screen or is replayed from the server.
       unlockAlert();
       dispatch({ type: "clear" });
+      setCuts({ likely: 0, maybe: 0 }); setCutTip(null); cutTipShown.current = false;
       setDropped([]); setInterim(""); setCaption("");
       freshRef.current = true; everHad.current = false; silentNext.current = false; prevPartner.current = false;
       setPeerEvent(null);
@@ -885,7 +898,8 @@ export default function App() {
             dispatch({ type: "translation", who: m.who, text: m.text, lang: m.lang, voice: m.voice });
             // With two devices my own translation is played to the other person, so nothing is heard here.
             if (m.who === "me" && modeRef.current === "room") setPhase((p) => (p === "processing" ? "listening" : p));
-          } else if (m.type === "latency") setLatQ((q) => [...q.slice(-6), { type: "latency", who: m.who, secs: m.secs, basis: m.basis, parts: m.parts, vendors: m.vendors, server: m.server, at: Date.now() }]); // see the effect below: Live voice sends it before the sentence's line exists
+          } else if (m.type === "cut") { if (m.who === "me" && Number.isInteger(m.likely) && Number.isInteger(m.maybe)) setCuts({ likely: m.likely, maybe: m.maybe }); }
+          else if (m.type === "latency") setLatQ((q) => [...q.slice(-6), { type: "latency", who: m.who, secs: m.secs, basis: m.basis, parts: m.parts, vendors: m.vendors, server: m.server, at: Date.now() }]); // see the effect below: Live voice sends it before the sentence's line exists
           else if (m.type === "metrics") {
             setSvc((cur) => {
               const next = { ...cur };
@@ -1431,6 +1445,7 @@ export default function App() {
     setEnded(null);
     setError(null);
     dispatch({ type: "clear" });
+    setCuts({ likely: 0, maybe: 0 });
     setDropped([]);
   };
   const startRoom = (code) => {
@@ -1638,7 +1653,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 24 Dec 2026, update DK (stray speech tags and a copy of the speech no longer reach the screen or the voice)</p>
+          <p className="build-stamp">Page version: 24 Dec 2026, update DN (speed settings explained with research, pause limit corrected, cut tip)</p>
     </details>
   );
   const settingsBlock = live ? (
@@ -1743,11 +1758,12 @@ export default function App() {
           svc={svc}
           ping={ping}
           link={link}
+          cuts={cuts}
           quality={quality}
           mode={inRoom ? "two devices" : "one device"}
           speed={debugSpeed}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 24 Dec 2026, update DK (stray speech tags and a copy of the speech no longer reach the screen or the voice)"
+          stamp="Page version: 24 Dec 2026, update DN (speed settings explained with research, pause limit corrected, cut tip)"
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
           saved={savedReports}
@@ -1777,6 +1793,14 @@ export default function App() {
             <span className="ico" aria-hidden="true">{ICONS.micOff}</span>
             <span>{t("micLost")}</span>
             <button className="x" onClick={() => setMicLost(false)} aria-label={t("dismiss")} title={t("dismiss")}>×</button>
+          </p>
+        )}
+        {live && cutTip != null && patience < 2 && (
+          <p className="pop wait tip" role="status">
+            <span className="ico" aria-hidden="true">{ICONS.pause}</span>
+            <span>{t("cutTip", { level: t(`patience${cutTip}`) })}</span>
+            <button className="x" onClick={() => setCutTip(null)} aria-label={t("dismiss")} title={t("dismiss")}>×</button>
+            <button type="button" className="act" onClick={() => { choosePatience(cutTip); setCutTip(null); }}>{t("cutTipBtn", { level: t(`patience${cutTip}`) })}</button>
           </p>
         )}
         {waitAlert && (
@@ -2117,7 +2141,7 @@ export default function App() {
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      {!live && <p className="build-stamp">Page version: 24 Dec 2026, update DK (stray speech tags and a copy of the speech no longer reach the screen or the voice)</p>}
+      {!live && <p className="build-stamp">Page version: 24 Dec 2026, update DN (speed settings explained with research, pause limit corrected, cut tip)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (

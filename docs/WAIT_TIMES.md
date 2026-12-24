@@ -1,5 +1,11 @@
 # How long the interpreter waits, and why
 
+> **Update DN (24 Dec 2026): read `docs/PAUSE_RESEARCH.md` first.** It explains what Fast, Normally and Slowly mean, the published pause research behind them (with percentages),
+> the waits for every case, and two corrections to this page: (1) the **longest pause joined is 0.2 s shorter than the wait after you stop** (the voice detector needs 0.2 s of voice
+> before it says "talking again"), so tables below that say "waits about 1.0 s" describe the delay you feel, and the pause that is still joined is about 0.8 s (Normally, English);
+> (2) `INDIC_EXTRA_WAIT` is now 0.2 s in the code (it was 0.45 s in the code and 0.2 s on your server), and its reason is "a Hindi or Telugu recogniser may never write a full stop, so
+> only the first wait protects the sentence", not "Hindi speakers pause longer".
+
 The app has to guess one thing in a live conversation: **has the person finished, or are they only pausing?**
 Cut in too early and a sentence is translated in halves. Wait too long and the other person sits in silence.
 This page lists every wait in the app, what it is based on, and which numbers are research and which are engineering choices that need measuring.
@@ -125,3 +131,8 @@ Labels: **Source** = a document or study I read (listed under it); **Own data** 
 **Not checked by any source:** the pause behaviour of Hindi and Telugu speakers (see above), and how long real Google S2S takes for a long speech.
 
 **Update DD:** one device now uses these same waits (Fast 0.7 / Normal 1.0 / Slow 1.8 and the Hindi/Telugu extra) when it translates by itself after a pause; "I tap Stop myself" still waits for the tap (20 s safety wait). The 5 minute microphone limit restarts after every translation.
+
+
+## Update DL note: where the clock starts
+The waits in this document are counted from the voice detector's stop (real stop + 0.2 s). Until update DL the Dispatcher counted them from the end of
+Pipecat's turn timer, 0.5 to 0.9 s later, so real waits were that much longer than the tables here. They now match. `DISPATCH_FROM=turn` restores the old clock.

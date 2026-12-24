@@ -1533,3 +1533,150 @@ def test_a_label_before_the_translation_is_dropped_but_real_text_with_angle_brac
 def test_the_cleaner_starts_the_voice_without_waiting_for_the_whole_answer_when_nothing_is_wrapped():
     text, out = _clean(["Hello, ", "how are you?"])
     assert [f.text for f in out if isinstance(f, LLMTextFrame)] == ["Hello, ", "how are you?"]  # still streamed piece by piece
+
+
+# --- update DL: the pause wait is counted from the voice detector's stop, not from the end of Pipecat's turn timer ----------
+
+def _timed_dispatcher(after_stop=0.3, fallback=5.0):
+    seat = c.Seat(lang="en", hears="hi")
+    d = c.Dispatcher(seat, after_stop=after_stop, fallback=fallback, patience=0.0, settle=0.0)
+    d.finished_wait = lambda: after_stop  # the wait this test cares about, without the other add-ons
+    out = []
+
+    async def capture(frame, direction=None):
+        out.append(frame)
+
+    d.push_frame = capture
+    return seat, d, out
+
+
+def test_the_pause_wait_is_counted_from_the_voice_detector_stop_not_from_the_later_turn_end():
+    from pipecat.frames.frames import UserStartedSpeakingFrame, UserStoppedSpeakingFrame, VADUserStoppedSpeakingFrame
+
+    seat, d, out = _timed_dispatcher(after_stop=0.3)
+    sent_at = {}
+
+    async def run():
+        loop = asyncio.get_running_loop()
+        await d.process_frame(UserStartedSpeakingFrame(), None)
+        seat.spoken.append("I would like some water.")
+        await d.process_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2, timestamp=0.0), None)
+        t0 = loop.time()
+        await asyncio.sleep(0.2)  # Pipecat's turn timer is still counting
+        seat.on_words()
+        await d.process_frame(UserStoppedSpeakingFrame(), None)  # the turn ends 0.2 s after the detector's stop
+        while not _requests(out) and loop.time() - t0 < 1.0:
+            await asyncio.sleep(0.01)
+        sent_at["secs"] = loop.time() - t0
+
+    asyncio.run(run())
+    assert _requests(out) == ["I would like some water."]
+    # sent about 0.3 s after the detector's stop (0.2 s of it already passed), not 0.2 + 0.3 = 0.5 s
+    assert sent_at["secs"] < 0.42
+
+
+def test_without_a_voice_detector_stop_the_turn_end_is_still_the_clock():
+    from pipecat.frames.frames import UserStartedSpeakingFrame, UserStoppedSpeakingFrame
+
+    seat, d, out = _timed_dispatcher(after_stop=0.2)
+
+    async def run():
+        await d.process_frame(UserStartedSpeakingFrame(), None)
+        seat.spoken.append("Good morning.")
+        await d.process_frame(UserStoppedSpeakingFrame(), None)
+        await asyncio.sleep(0.4)
+
+    asyncio.run(run())
+    assert _requests(out) == ["Good morning."]
+
+
+def test_speaking_again_clears_the_old_voice_detector_stop():
+    from pipecat.frames.frames import UserStartedSpeakingFrame, VADUserStoppedSpeakingFrame
+
+    seat, d, out = _timed_dispatcher()
+
+    async def run():
+        await d.process_frame(UserStartedSpeakingFrame(), None)
+        await d.process_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2, timestamp=0.0), None)
+        assert d._vad_stop_loop is not None
+        await d.process_frame(UserStartedSpeakingFrame(), None)
+        assert d._vad_stop_loop is None  # a stop from the earlier part must never shorten the wait after the next one
+
+    asyncio.run(run())
+
+
+def test_one_device_tap_mode_ignores_the_voice_detector_clock():
+    from pipecat.frames.frames import UserStartedSpeakingFrame, UserStoppedSpeakingFrame, VADUserStoppedSpeakingFrame
+
+    seat = c.Seat(lang="en", hears="hi")
+    seat.manual = True
+    d = c.Dispatcher(seat, after_stop=0.05, fallback=0.05, patience=0.0, settle=0.0)
+    out = []
+
+    async def capture(frame, direction=None):
+        out.append(frame)
+
+    d.push_frame = capture
+
+    async def run():
+        await d.process_frame(UserStartedSpeakingFrame(), None)
+        seat.spoken.append("Please wait.")
+        await d.process_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2, timestamp=0.0), None)
+        await d.process_frame(UserStoppedSpeakingFrame(), None)
+        await asyncio.sleep(0.3)
+
+    asyncio.run(run())
+    assert _requests(out) == []  # tap mode only sends on the tap (or the long safety wait)
+
+
+def test_a_carry_on_after_an_unfinished_sentence_is_counted_as_a_likely_cut_and_reported():
+    from pipecat.frames.frames import UserStartedSpeakingFrame
+
+    seat, d, out = _timed_dispatcher()
+    sent = []
+
+    class FakeHub:
+        def floor(self, seat_):
+            return None
+
+        async def publish(self, seat_, message):
+            sent.append(message)
+
+    d.hub = FakeHub()
+
+    async def run():
+        d._flushed_at = asyncio.get_running_loop().time()
+        d._flushed_unfinished = True
+        d._flushed_open = True
+        await d.process_frame(UserStartedSpeakingFrame(), None)
+
+    asyncio.run(run())
+    assert d.cuts == {"likely": 1, "maybe": 0}
+    assert sent and sent[0]["type"] == "cut" and sent[0]["kind"] == "likely" and sent[0]["likely"] == 1
+
+
+def test_a_quick_next_sentence_after_a_finished_one_is_only_a_maybe_and_tap_mode_counts_nothing():
+    from pipecat.frames.frames import UserStartedSpeakingFrame
+
+    seat, d, out = _timed_dispatcher()
+
+    async def run():
+        d._flushed_at = asyncio.get_running_loop().time()
+        d._flushed_unfinished = False
+        d._flushed_open = True
+        await d.process_frame(UserStartedSpeakingFrame(), None)
+
+    asyncio.run(run())
+    assert d.cuts == {"likely": 0, "maybe": 1}
+
+    seat2, d2, out2 = _timed_dispatcher()
+    seat2.manual = True
+
+    async def run2():
+        d2._flushed_at = asyncio.get_running_loop().time()
+        d2._flushed_unfinished = True
+        d2._flushed_open = True
+        await d2.process_frame(UserStartedSpeakingFrame(), None)
+
+    asyncio.run(run2())
+    assert d2.cuts == {"likely": 0, "maybe": 0}

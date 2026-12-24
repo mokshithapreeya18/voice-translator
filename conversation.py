@@ -712,6 +712,11 @@ class Narrator(FrameProcessor):
         await self.push_frame(frame, direction)
 
 
+# Which clock the Dispatcher's silence wait is counted from. "vad" (default since update DL): from the voice detector's "stopped", the
+# moment the wait times were designed and simulated from. "turn": from the end of Pipecat's turn timer, as before (about 0.5 to 0.9 s later,
+# so every wait was that much longer). DISPATCH_FROM=turn in ~/translator.env goes back, without a new upload.
+DISPATCH_FROM_VAD = os.getenv("DISPATCH_FROM", "vad").strip().lower() != "turn"
+
 ECHOED = "translate into"  # the first line of every request: some models repeat it before the translation
 WRAPPER_TAGS = ("speech", "translation", "translated", "output", "answer")  # tags a model sometimes writes into its answer
 _TAG_RE = re.compile(r"</?\s*(?:" + "|".join(WRAPPER_TAGS) + r")\s*>", re.IGNORECASE)
@@ -911,13 +916,15 @@ class Dispatcher(FrameProcessor):
         self.max_hold = max_hold  # longest to wait for words while the voice detector still says "speaking"
         self._timer = None
         self._voiced = False  # the person has spoken since the last sentence was sent
-        self._stopped_loop: float | None = None  # when the voice detector last said "stopped" (loop time); None while talking
+        self._stopped_loop: float | None = None  # when the turn ended (Pipecat's turn timer, after the voice detector's stop); None while talking
+        self._vad_stop_loop: float | None = None  # when the voice detector said "stopped" (loop time): the clock the waits below are counted from
         self._pending_words = False  # the voice detector heard the voice (start or stop) and no recognised words have arrived since
         self.scale = 1.0  # the person's own setting: how long to wait after a pause (short 0.7, normal 1, long 1.8)
         self.learned = 0.0  # extra wait learned in this call from a speaker who kept carrying on after a pause
         self._flushed_at = -100.0
         self._flushed_unfinished = False
         self._flushed_open = False  # a sentence was just sent and the speaker has not started again yet
+        self.cuts = {"likely": 0, "maybe": 0}  # for the dashboard: sentences that probably were cut in two (see _note_cut)
         self._speaking = False  # the voice detector says the person is talking right now
         self._sent_unfinished = False  # the last thing sent looked unfinished (the next piece is probably its continuation)
         self._last_words = 0.0
@@ -1015,10 +1022,26 @@ class Dispatcher(FrameProcessor):
         wait = self.patience * self.scale + self.learned + (0.6 * self.scale if self._ends_on_connector() else 0.0)
         return min(wait, self.MAX_INCOMPLETE_WAIT)
 
+    async def _note_cut(self, kind: str, since: float):
+        """For the Developer dashboard, which until update DL measured only speed and so looked best exactly when a sentence had been cut.
+        The speaker started again right after a translation went out. "likely": the sentence sent did not look finished (no full stop, or
+        ended on a word a sentence cannot end on), so the rest of it probably followed. "maybe": it looked finished and the next one came
+        within 2 s, which is often just the next sentence. Counted from what the server saw, not from anyone listening."""
+        if self.seat.manual:
+            return  # "I tap when done": starting again after a tap is a new sentence, never a cut one
+        self.cuts[kind] += 1
+        if self.hub is not None:
+            try:
+                await self.hub.publish(self.seat, {"type": "cut", "kind": kind, "after": round(since, 1), **self.cuts})
+            except Exception as e:  # a counter must never disturb a conversation
+                logger.warning(f"CUTS: could not report: {type(e).__name__}: {e}")
+
     def _arm(self, delay: float, credit: bool = False):
         """`credit`: the wait is the silence after the voice stopped, and the recogniser needs time to return the words (Sarvam about
         0.8 s). That time has already been silence, so it counts: waiting the full wait again from the moment the words arrive would
-        make the person wait for the recogniser and then again for the pause."""
+        make the person wait for the recogniser and then again for the pause. The silence is counted from the voice detector's "stopped"
+        (the same moment the wait times were designed and simulated from), not from the end of Pipecat's turn timer, which comes
+        0.5 s or more later and, counted from there, stacked a second wait on the first (update DL)."""
         if self._timer:
             self._timer.cancel()
         self._timer = asyncio.get_running_loop().create_task(self._flush_after(delay, credit))
@@ -1032,8 +1055,9 @@ class Dispatcher(FrameProcessor):
 
     async def _flush_after(self, delay: float, credit: bool = False):
         try:
-            if credit and not self._speaking and self._stopped_loop is not None:
-                delay = max(0.0, delay - (asyncio.get_running_loop().time() - self._stopped_loop))
+            since = (self._vad_stop_loop if DISPATCH_FROM_VAD else None) or self._stopped_loop
+            if credit and not self._speaking and since is not None:
+                delay = max(0.0, delay - (asyncio.get_running_loop().time() - since))
             self._keep_floor(delay + 1.0)
             await asyncio.sleep(delay)
             if self.seat.manual:
@@ -1147,6 +1171,7 @@ class Dispatcher(FrameProcessor):
             self._voiced = True
             self._pending_words = True
             self._stopped_loop = None
+            self._vad_stop_loop = None
             since = asyncio.get_running_loop().time() - self._flushed_at
             if self._flushed_unfinished and since < 4.0:
                 # They carried on right after a translation of a sentence that was not finished: this speaker pauses
@@ -1154,6 +1179,7 @@ class Dispatcher(FrameProcessor):
                 self.learned = min(self.MAX_LEARNED, self.learned + 0.8)
                 self._flushed_unfinished = self._flushed_open = False
                 logger.info(f"The speaker carried on after a pause: waiting {self.learned:.1f} s longer from now on")
+                await self._note_cut("likely", since)
             elif self.learned > 0 and since >= 4.0 and self._flushed_at > 0:
                 # A clean turn: the last sentence was not followed by "and another thing" within a few seconds. Back off a little, so a
                 # speaker who was quick for a while does not keep the extra wait for the rest of the call.
@@ -1164,10 +1190,13 @@ class Dispatcher(FrameProcessor):
                 self.learned = min(self.MAX_LEARNED, self.learned + 0.5)
                 self._flushed_open = False
                 logger.info(f"The speaker carried on right after a finished sentence: waiting {self.learned * 0.5:.1f} s longer")
+                await self._note_cut("maybe", since)
             if floor is not None:
                 floor.claim(self.seat, self._now(), FLOOR_SPEAKING)
             if self._timer:
                 self._timer.cancel()  # the speaker is talking again: hold the translation back
+        elif isinstance(frame, VADUserStoppedSpeakingFrame):
+            self._vad_stop_loop = asyncio.get_running_loop().time()
         elif isinstance(frame, UserStoppedSpeakingFrame):
             self._speaking = False
             self._stopped_loop = asyncio.get_running_loop().time()

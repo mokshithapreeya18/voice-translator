@@ -6,8 +6,7 @@ These are choices I made on purpose to ship a working version on free services, 
 - **Paid server.** The free Render server has a small share of one processor and sleeps when idle. It is the main reason
   the voice sometimes breaks up and the delay is 1 to 2.5 s rather than about 1 s. A dedicated server (or Pipecat Cloud)
   comes first.
-- **Shorter pause for English.** The 0.7 s wait after speech is tuned for Hindi and Telugu speakers who pause mid-sentence.
-  English could use about 0.4 s. I kept one value so a pause never cuts a sentence in two.
+- **Smaller waits without more cut sentences.** The fixed waits in `docs/PAUSE_RESEARCH.md` could be replaced for English and Hindi by Pipecat's Smart Turn v3.2 (a small audio model that decides if a turn is over; Telugu is not on its list). Deferred: it cannot be validated from here on real Hindi or Telugu audio.
 - **Stream the translation into the voice sooner.** Today the first sentence is translated, then spoken. Starting the
   voice on the first clause would save a few hundred milliseconds.
 

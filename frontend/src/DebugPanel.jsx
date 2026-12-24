@@ -153,7 +153,7 @@ export function scriptMix(text) {
   return parts.length ? parts.map(([k, n]) => `${k} ${n}`).join(", ") : "empty";
 }
 
-export function debugReport({ stats, metrics, pipeline, ping, link, quality, mode, speed, langs, stamp, log, lastError }) {
+export function debugReport({ stats, cuts, metrics, pipeline, ping, link, quality, mode, speed, langs, stamp, log, lastError }) {
   const L = [];
   const direct = pipeline?.engine === "direct";
   L.push("DEVELOPER REPORT");
@@ -163,6 +163,8 @@ export function debugReport({ stats, metrics, pipeline, ping, link, quality, mod
   L.push(`connection: signal ${quality} | ping last ${ping?.last != null ? Math.round(ping.last) + " ms" : "n/a"}, median ${ping?.median != null ? Math.round(ping.median) + " ms" : "n/a"}`);
   L.push(`voice path: round trip ${link?.rtt_ms != null ? link.rtt_ms + " ms" : "n/a"} | playback buffer ${link?.buffer_ms != null ? link.buffer_ms + " ms" : "n/a"} | jitter ${link?.jitter_ms != null ? link.jitter_ms + " ms" : "n/a"} | route ${link?.path || "n/a"}`);
   L.push("delay: from when you stop (one device, I tap when done: from the tap) to the first translated sound leaving the server");
+  if (!direct && cuts) L.push(`possible cut sentences (Standard): likely ${cuts.likely} (you carried on within 4 s after we sent a sentence that did not look finished) | maybe ${cuts.maybe} (you carried on within 2 s after a finished-looking sentence, often just the next sentence) | sentences measured ${stats?.std?.length ?? "?"}`);
+  if (direct) L.push("possible cut sentences: not counted for Live voice (Gemini decides where sentences end)");
   L.push("WHAT THE NUMBERS MEAN");
   measureLines({ direct, mode, speed }).forEach((l) => L.push("- " + l));
   if (lastError) L.push(`last error (exact text): ${lastError}`);
@@ -227,7 +229,8 @@ export function measureLines({ direct, mode, speed }) {
   const two = mode === "two devices";
   const common = [
     "Start: the real end of your speech (the voice detector's stop, minus its 0.2 s of confirming silence). How long you talked is never counted.",
-    "End: the first translated sound leaves our server. Hearing it takes a little longer (see the estimate under the waterfall).",
+    "End: the first translated sound leaves our server. Hearing it takes a little longer (see the estimate under the waterfall). The rest of a long sentence's voice plays after that and is not part of the delay.",
+    "These numbers are speed only. They say nothing about whether the translation was right. A sentence cut in two shows a good delay for its first half, so read them together with Possible cuts (Standard).",
   ];
   const engine = direct ? [
     "Live voice is one model (Gemini). It listens while you talk and starts translating before you finish, so its first text can appear before you stop.",
@@ -249,18 +252,20 @@ export function measureLines({ direct, mode, speed }) {
 }
 
 // Where the measured delay ends: the first sound LEAVES THE SERVER. Hearing it also takes the trip back (half a round trip), and
-// the stop reached the server half a round trip late, and the phone holds a little audio in a playback buffer. From the browser's own
-// WebRTC numbers that gives an estimate; what the phone's speaker adds after that cannot be measured.
+// the stop reached the server half a round trip late. So the estimate adds one round trip of the voice connection. The browser's
+// "playback buffer" figure is NOT added: it is an average over the whole call, and when the server sends a sentence's audio faster
+// than it plays, the later part of the sentence waits in the buffer (a high average with a tiny jitter), which does not delay the
+// first sound. What the phone's speaker adds after that cannot be measured.
 export function heardEstimate(total, link) {
   if (num(total) == null || !link || num(link.rtt_ms) == null) return null;
-  const extra = (link.rtt_ms + (num(link.buffer_ms) != null ? link.buffer_ms : 0)) / 1000;
+  const extra = link.rtt_ms / 1000;
   return { secs: total + extra, extra };
 }
 function heardNote(wf, link) {
   if (wf.fromStart) return "No end of speech was seen for this sentence, so no estimate of when it was heard.";
   const h = heardEstimate(wf.total, link);
   if (!h) return "The delay ends when the first sound leaves our server. The estimate of when you hear it needs this browser's WebRTC numbers, which are not available here.";
-  return `Estimate of when it is heard: about ${fmtT(h.secs)}. That is the ${fmtT(wf.total)} above + this phone's connection round trip ${link.rtt_ms} ms${num(link.buffer_ms) != null ? ` + its playback buffer ${link.buffer_ms} ms` : ""}${link.path ? `, route ${link.path}` : ""}. Only an estimate (taken from the latest reading); what the speaker itself adds cannot be measured. With two devices, these are the numbers of the phone that spoke; the listener's phone adds its own.`;
+  return `Estimate of when it is heard: about ${fmtT(h.secs)}. That is the ${fmtT(wf.total)} above + this phone's connection round trip ${link.rtt_ms} ms${link.path ? `, route ${link.path}` : ""}. The playback buffer${num(link.buffer_ms) != null ? ` (${link.buffer_ms} ms on average)` : ""} is not added: it is an average over the call and does not mean the first sound is late. Only an estimate (taken from the latest reading); what the speaker itself adds cannot be measured. With two devices, these are the numbers of the phone that spoke; the listener's phone adds its own.`;
 }
 
 // One sentence as a waterfall: every component is a bar on a shared time axis, like a network or trace view.
@@ -369,7 +374,7 @@ const when = (at) => new Date(at).toLocaleString([], { day: "numeric", month: "s
 
 const TABS = [["saved", "Saved"], ["timeline", "Timeline"], ["components", "Components"], ["sentences", "Sentences"], ["system", "System"], ["findings", "Findings"]];
 
-export default function DebugPanel({ onClose, log, pipeline, svc, ping, link, quality, mode, speed, langs, stamp, onCopy, copied, saved = [], sessionId, onDeleteSaved, onClearSaved }) {
+export default function DebugPanel({ onClose, log, pipeline, svc, ping, link, cuts, quality, mode, speed, langs, stamp, onCopy, copied, saved = [], sessionId, onDeleteSaved, onClearSaved }) {
   const [tab, setTab] = useState("timeline");
   const [openId, setOpenId] = useState(null);
   const [sure, setSure] = useState(false);
@@ -420,6 +425,7 @@ export default function DebugPanel({ onClose, log, pipeline, svc, ping, link, qu
           <div className="dbg-kpi"><small>Median</small><b>{fmtT(med)}</b><span>{totals.length} sentences</span></div>
           <div className="dbg-kpi"><small>Slowest</small><b>{fmtT(slow)}</b><span>of {totals.length} sentences</span></div>
           <div className="dbg-kpi"><small>Fastest</small><b>{fmtT(fast)}</b><span>of {totals.length} sentences</span></div>
+          {!direct && cuts && <div className="dbg-kpi"><small>Possible cuts</small><b>{cuts.likely}</b><span>likely, plus {cuts.maybe} maybe</span></div>}
         </div>
 
         <div className="dbg-tabs" role="tablist" aria-label="Panel sections">
@@ -573,7 +579,7 @@ export default function DebugPanel({ onClose, log, pipeline, svc, ping, link, qu
                 <div><dt>Jitter</dt><dd>{link?.jitter_ms != null ? `${link.jitter_ms} ms` : "n/a"}</dd></div>
                 <div><dt>Route</dt><dd>{link?.path || "n/a"}</dd></div>
               </dl>
-              <p className="dbg-note">Round trip: the speed of the voice connection itself. Playback buffer: audio the phone holds back so it plays smoothly (it adds to what you hear). Route "relay" means the audio goes through a relay server instead of directly. "n/a" means the browser did not give the number.</p>
+              <p className="dbg-note">Round trip: the speed of the voice connection itself. Playback buffer: the average time received audio waited before it played, over the whole call. A high value with a low jitter means the server sends audio faster than it plays, so the later part of a sentence waits; it is shown for the record and is not added to the heard estimate. Route "relay" means the audio goes through a relay server instead of directly. "n/a" means the browser did not give the number.</p>
               <h3>Server</h3>
               <dl className="dbg-kv">
                 <div><dt>Busiest delay</dt><dd>{st.lastServer ? `${st.lastServer.lag_ms} ms` : "n/a"}</dd></div>

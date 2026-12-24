@@ -67,15 +67,13 @@ the first person's language.
 
 ## Voice fallback
 
-The voices (Speechify, then Piper; Cartesia, Sarvam and Edge are optional) sit in a Pipecat `ServiceSwitcher` with the failover strategy. When one spoken sentence produces no audio
+The voices (Sarvam Bulbul, then Piper; Speechify, Cartesia and Edge are optional) sit in a Pipecat `ServiceSwitcher` with the failover strategy. When one spoken sentence produces no audio
 (no key, wrong key, free allowance used up, network problem), the next voice takes over for the rest of the session. Piper runs on the server itself, so it cannot run out. That sentence is lost.
 Covered by an offline test.
 
 ## Delay measurement
 
-`Handoff` records the moment the app decides the speaker has stopped (the voice detector's stop event, which already waited for the pause) and the moment the first translated sound leaves the server, and sends
-the difference to both pages and to the log. It excludes that pause and network time to the listener, so the delay a listener feels is longer than the number shown. It is measured on the server because the
-listener's browser cannot know when the speaker stopped.
+`Handoff` records the real end of the speech (the voice detector's stop event minus the 0.2 s it needs to be sure; on one device with "I tap when done", the tap) and the moment the first translated sound leaves the server, and sends the difference to the page and to the log. It **includes** our own waiting (that is most of it) and **excludes** the trip to the listener's ear; the Developer panel adds an estimate for that (one round trip). It is measured on the server because the listener's browser cannot know when the speaker stopped. It is speed only: since update DM the panel also counts **possible cut sentences**, because a sentence cut in two shows a good delay for its first half.
 
 ## Protecting the free quotas
 
@@ -91,7 +89,7 @@ listener's browser cannot know when the speaker stopped.
 | Audio transport | WebRTC (Pipecat SmallWebRTC) | Low-delay audio both ways, echo cancellation in the browser. A TURN relay (free, from Hugging Face) lets audio cross different networks |
 | Speech to text | Deepgram Nova-3 for English and Hindi; Sarvam Saaras for Telugu, and for all three languages on one device, when `SARVAM_API_KEY` is set; Whisper on Groq or Soniox by setting | Deepgram streams words while the person is still speaking and has a free credit with no card; in Pipecat's own published table its time-to-final-transcript is among the lowest of the services compared (see COMPARISON.md). Deepgram listens in one language at a time, so the direction comes from the selectors. Sarvam is made for Indian languages and can be told the spoken language live, which one device needs. Whisper on Groq is the fallback without a Sarvam key (sends each sentence after a pause, slower). Soniox was dropped because it asks for a card. The Sarvam paths are built and tested with simulated audio only |
 | Translation | Sarvam `sarvam-105b` with reasoning off (Groq `gpt-oss-120b` when there is no Sarvam key) | Sarvam is trained for Indian languages, which is where Telugu and Hindi quality matters most; the choice among models is compared in COMPARISON.md and scripts/benchmark_translation.py. Not yet measured against Groq on real calls. Sarvam's free credit is shared with Telugu listening |
-| Voice | Speechify Simba 3.5 first, then Piper (open source, runs on the server) | Cartesia's free allowance (20,000 characters a month) ran out in 2-3 days of testing. Speechify's free plan shows 333,000 characters a month for Simba 3.5, which lists Telugu, Hindi and English, and pauses instead of charging. Piper needs no key and has no limit, so the app can always speak; it sounds plainer. Edge TTS is used only if no other voice is set up. Voice quality in Telugu has not been judged by a native speaker |
+| Voice | Sarvam Bulbul v3 first (voice `shubh`), then Piper (open source, runs on the server) | Sarvam's voice runs in India, so the trip is shortest; Piper needs no key and has no limit, so the app can always speak, though it sounds plainer. Cartesia's free allowance (20,000 characters a month) ran out in 2-3 days of testing; Speechify's streaming runs in US East, far from India, so it is off unless added to `TTS_ORDER`. Edge TTS is used only if nothing else is set up. Voice quality in Telugu has not been judged by a native speaker |
 | Backend hosting | Oracle Cloud VM (E3.Flex, 1 OCPU, 4 GB, on the free-trial credit) running the Docker image with Podman, at a fixed free DuckDNS name with HTTPS from Caddy; Render free Web Service kept as a fallback | The free Render machine (0.1 CPU) was the measured bottleneck for two-person calls (see PERFORMANCE.md). Oracle's Always Free machines were out of capacity in the chosen region. The trial credit ends on a set date, and if the VM ever gets a new IP the DuckDNS entry must be updated: see docs/ORACLE.md |
 | Frontend hosting | Vercel (Vite and React) | Free, builds from GitHub. Netlify was dropped after its free credits ran out. The page holds no secrets, only the backend address |
 
@@ -100,9 +98,9 @@ backend would give a single URL, at the cost of a longer, riskier build, so it w
 
 ## Known limitations
 
-- Delay is at least the 0.5 s pause (plus the short waits in `docs/WAIT_TIMES.md`) plus recognition, translation and voice time; Hindi and Telugu wait a little longer after a pause. About 1 s is not reachable on a free setup.
+- Delay is the wait after you stop (about 0.8 / 1.0 / 1.9 s for Fast / Normally / Slowly, see `docs/PAUSE_RESEARCH.md`) plus translation and voice time (about 0.45 s in your reports); Hindi and Telugu wait 0.2 s longer. About 1 s in total is only reachable on Fast.
 - Echo is handled by closing the microphone while the voice plays, so people take turns instead of talking over the translation.
-- Free tiers: Speechify 333,000 characters a month (Simba 3.5), Sarvam free credit (size unconfirmed), Deepgram free credit, a free-trial server.
+- Free tiers: Sarvam credit (watch it; translation, Telugu listening and the voice all draw on it), Deepgram free credit, the Gemini free allowance (Live voice), a free-trial server.
 - A conversation has exactly two people. A third person is refused.
 - Two phones side by side: each microphone can hear the other phone's speaker. Use headphones or sit apart.
 - The page and its messages are in English; language names are shown in their own script.
@@ -130,16 +128,12 @@ The listener also gets the speaker's words as live captions (at most two updates
 speaker, only the translation afterwards.
 
 ### When the translation request is sent
-A request is sent after the voice detector reports the end of speech plus a wait that depends on the text. The
-recogniser puts a full stop at nearly every pause, so a sentence that *looks* finished still waits 0.9 s x the person's
-"Wait time" setting (short 0.7, normal 1, long 1.8), plus 0.25 s, plus 0.65 s more for Hindi and Telugu, plus half
-of what the call has learned about this speaker (`learned`). If the words stop in the middle of a sentence, the longer
-waits above apply. Measured with the real `Dispatcher` on simulated timelines (`tests/` has the unit versions; the
-simulation script is not part of the repo), when the recogniser puts a full stop at the pause: normal setting keeps
-one translation for pauses up to about 2 s in English and 2.5 s in Hindi, short up to 1 s and 1.5 s, long up to 2.5 s and
-3 s. Without a full stop at the pause, normal bridges pauses up to about 4 s. A longer pause is translated as two parts, and
-the call then learns to wait longer. The cost: every translation starts about a second later than with no wait, which is
-why the setting exists. These are simulations with assumed recogniser delays, not measurements of the live service.
+A request is sent after the voice detector reports the end of speech plus a wait that depends on the text and on the person's "How I speak" setting
+(Fast 0.7, Normally 1.0, Slowly 1.8): a sentence that looks finished waits the **first wait**, one that looks unfinished waits the first plus the **second** wait,
+and what the call has learned about this speaker (`learned`) lengthens both. The exact numbers, the published research behind them, the cut-in risk for every
+kind of speaker and setting, and the simulations are in `docs/PAUSE_RESEARCH.md` (older detail in `docs/WAIT_TIMES.md`). Two numbers matter and are not the same:
+the *wait after you stop* (what you feel: 0.8 / 1.0 / 1.9 s in English) and the *longest pause that is still joined* (0.6 / 0.8 / 1.7 s, 0.2 s less because the voice
+detector needs 0.2 s of voice to say "talking again"). A longer pause is translated as two parts, the call then learns to wait longer, and the page offers a longer setting after the second cut.
 
 ### Room codes
 A code is 6 random characters (browser secure random, 32 symbols, about a billion combinations). Only the person who
