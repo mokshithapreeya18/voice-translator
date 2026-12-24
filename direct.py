@@ -21,6 +21,7 @@ How it differs from the standard engine, and why it is built this way:
 import asyncio
 import contextlib
 import os
+import re
 import time
 from array import array
 from collections import deque
@@ -67,6 +68,8 @@ MANUAL_FALLBACK_SECS = 20.0  # one device: the person forgot to tap Stop; the se
 IDLE_CLOSE_SECS = 90.0  # a connection nobody used for this long is closed (the model would do it at 120 s)
 CONNECT_TIMEOUT = 15.0  # a connection that is still not open after this long is given up (and reported)
 UNANSWERED_SECS = 5.0  # speech that got no answer for this long is forgotten when the delay is measured
+PENDING_STALE_SECS = 20.0  # audio that waited this long for a connection is forgotten when new audio arrives
+RECEIVE_EMPTY_MAX = 50  # passes of receive() that return at once with nothing: the connection is dead, not quiet
 PENDING_MAX_SECS = 12.0  # most audio kept for a connection that is still being opened
 INTERIM_EVERY = 0.3  # the live words of the speaker are shown this often at most
 HOLD_SECS = float(os.getenv("DIRECT_HOLD_SECS", "1.0"))  # the translated voice waits until the speaker has been quiet this long (times "My speed"): see `_voice`
@@ -76,11 +79,11 @@ MIC_GONE_SECS = 1.5  # no microphone sound for this long while "talking" means t
 HOLD_MAX_ROOM_SECS = 8.0  # two devices only: a very long speech is not held longer than this (nothing can be heard back there)
 # Codes the model uses that differ from the app's own
 GEMINI_CODES = {"zh": "zh-Hans"}
-FAILURES = (  # (words in the error, reason shown to the person)
+FAILURES = (  # (patterns for the error text, reason shown to the person). Whole words only: "generate" must not look like "rate".
     (("location is not supported", "not supported in your", "failed_precondition"), "region"),
-    (("api key", "api_key", "permission", "unauthenticated", "403", "401"), "key"),
-    (("429", "quota", "resource_exhausted", "rate"), "limit"),
-    (("404", "not found", "not_found", "unsupported", "invalid argument", "400"), "model"),
+    (("api key", "api_key", "permission", "unauthenticated", r"\b403\b", r"\b401\b"), "key"),
+    ((r"\b429\b", "quota", "resource_exhausted", r"\brate[ _-]?limit", r"\btoo many requests\b"), "limit"),
+    ((r"\b404\b", r"\bnot[ _]found\b", r"\bunsupported\b", "invalid argument", r"\b400\b"), "model"),
     (("heard but returned no translation",), "silent"),
 )
 
@@ -100,7 +103,7 @@ def base_code(raw) -> str | None:
 def failure_reason(error) -> str:
     text = f"{type(error).__name__} {error}".lower()
     for words, reason in FAILURES:
-        if any(w in text for w in words):
+        if any(re.search(w, text) for w in words):
             return reason
     return "network"
 
@@ -211,6 +214,11 @@ class Segmenter:
                 continue
             yield target, self._heard_text(target), lang
 
+    def live_translation(self) -> tuple[str, str | None]:
+        """The translation so far (the words of the connection that is answering) and the language it is in, for the live line."""
+        owner = self.owner
+        return (_join(self.out.get(owner, [])), owner) if owner else ("", None)
+
     def live_text(self) -> str:
         """What the speaker has said so far, for the live caption."""
         found = {t: (text, lang) for t, text, lang in self._candidates()}
@@ -271,6 +279,9 @@ class GeminiLink:
         self.state = "idle"  # idle, connecting, open, closed
         self.last_used = clock()
         self.ever_opened = False
+        self._retry_at = 0.0  # after a failed connection, the next attempt waits until this moment (never one attempt per audio piece)
+        self._fail_streak = 0
+        self._pending_at = 0.0  # when audio was last queued for a connection that was not open
         self._buffer = bytearray()
         self._pending = deque()  # chunks waiting for the connection to open
         self._stack: contextlib.AsyncExitStack | None = None
@@ -286,7 +297,7 @@ class GeminiLink:
 
     @staticmethod
     def _fresh_turn() -> dict:
-        return {"sent": 0.0, "heard": 0, "said": 0, "voice": 0.0, "done": 0}
+        return {"sent": 0.0, "queued": 0.0, "heard": 0, "said": 0, "voice": 0.0, "done": 0}
 
     def reset_turn(self):
         self.turn = self._fresh_turn()
@@ -306,7 +317,12 @@ class GeminiLink:
 
     async def _send(self, chunk: bytes):
         if self.state != "open":
+            now = self._clock()
+            if self._pending and now - self._pending_at > PENDING_STALE_SECS:
+                self._pending.clear()  # old speech that never got through is not played into a new sentence
+            self._pending_at = now
             self._pending.append(chunk)
+            self.turn["queued"] += len(chunk) / 2 / INPUT_RATE
             while len(self._pending) * CHUNK_BYTES > PENDING_MAX_SECS * INPUT_RATE * 2:
                 self._pending.popleft()  # the oldest goes: the live audio matters more
             return
@@ -342,6 +358,8 @@ class GeminiLink:
     def start(self):
         if self.state in ("connecting", "open"):
             return
+        if self._clock() < self._retry_at:
+            return  # a connection just failed: audio waits in the queue, no new attempt for a moment
         self.state, self._gen = "connecting", self._gen + 1
         self._odd = b""
         self._tasks = [asyncio.create_task(self._run(self._gen))]
@@ -359,23 +377,38 @@ class GeminiLink:
                 return
             logger.warning(f"DIRECT [{self.target}]: could not connect: {type(e).__name__}: {e}")
             self.state = "closed"
+            self._fail_streak += 1
+            self._retry_at = self._clock() + min(2.0 * self._fail_streak, 10.0)
             await self._event(self.target, "failed", error=e, first=not self.ever_opened)
             await self._cleanup()
             return
         self.state, self.ever_opened = "open", True
+        self._fail_streak, self._retry_at = 0, 0.0
         self.opened_at = self._clock()
         logger.info(f"DIRECT [{self.target}]: connected")
         while self._pending:
             await self._send(self._pending.popleft())
         try:
+            empty = 0
             while True:  # the SDK ends one pass of receive() at every turn: go on listening
+                got_any = False
                 async for message in self._session.receive():
+                    got_any = True
                     if gen != self._gen:
                         return
                     try:
                         await self._read(message)
                     except Exception as e:  # one bad message (or a failing callback) must not end the call
                         logger.warning(f"DIRECT [{self.target}]: ignored a message that could not be handled: {type(e).__name__}: {e}")
+                if gen != self._gen:
+                    return
+                # A pass that ends at once with nothing in it, over and over, is a connection that is gone (never a quiet one: a quiet
+                # connection waits inside receive()). Without this the loop spun at full speed and froze the whole server.
+                empty = 0 if got_any else empty + 1
+                if empty >= RECEIVE_EMPTY_MAX:
+                    raise ConnectionError("the connection returned nothing, again and again")
+                if not got_any:
+                    await asyncio.sleep(0.05)
         except asyncio.CancelledError:
             raise
         except Exception as e:
@@ -441,6 +474,7 @@ class GeminiLink:
             with contextlib.suppress(BaseException):
                 await task
         self._tasks = []
+        self._pending.clear()
         await self._cleanup()
 
     def idle_for(self) -> float:
@@ -543,8 +577,14 @@ class DirectInterpreter(FrameProcessor):
         self._began = None  # when the person started talking: the delay to the first translated sound is measured from here
         self._m: dict = {}  # marks of the sentence in flight, for the developer panel: stopped / first_input / first_output
         self._last_interim = 0.0
+        self._awaiting = False  # speech was sent and nothing has come back for it yet (see `_nothing_came_back`)
+        self._silent_runs = 0  # sentences in a row to which the model gave no sign of life at all
+        self._live_sent = ""  # the translation so far that the page(s) were last shown (the live line)
+        self._last_live = 0.0
         self._ticker: asyncio.Task | None = None
         self._failed = False
+        self._net_fails = 0  # connection attempts in a row that failed for a network reason (see `_failure`)
+        self._tick_errors = 0
         self._last_sound_at = 0.0  # last frame that was not exact silence
         self._last_voice_at = 0.0  # when the model's voice last arrived
         self._padding: list[bytes] = []  # near-silent pieces held back: kept if more voice follows (a pause), thrown away if the voice is over
@@ -719,6 +759,7 @@ class DirectInterpreter(FrameProcessor):
             if old is not None:
                 await self._emit(old, now)
         self.segmenter.closing = False  # a new speech has started: "close soon" belonged to the sentence before it
+        self._awaiting = True
         self._speaking, seat.talking = True, True
         self._manual_wait = bool(seat.manual and seat.room is None)
         self._release_at = float("inf")  # still talking: the translation of what was said so far waits
@@ -778,6 +819,8 @@ class DirectInterpreter(FrameProcessor):
     async def _on_event(self, target: str, kind: str, **data):
         now = self._clock()
         seg = self.segmenter
+        if kind in ("input", "output", "audio"):
+            self._net_fails = 0  # the model answered: the network is fine
         if kind in ("audio", "output") and not self._speaking and self._stopped_at:
             self._sending_until = max(self._sending_until, min(now + TAIL_QUIET_SECS, self._stopped_at + TAIL_MAX_SECS))  # the model is still answering
         if kind == "input":
@@ -975,8 +1018,14 @@ class DirectInterpreter(FrameProcessor):
 
     async def _failure(self, error, first: bool):
         reason = failure_reason(error)
-        # A first connection that is refused, or a refusal for the key, the limit, the model or the region, will not get better by
-        # trying again: tell the page so it can offer the standard engine. A dropped connection is just reopened.
+        # A refusal for the key, the limit, the model or the region will not get better by trying again: tell the page so it can
+        # offer the standard engine. A dropped connection is just reopened, and so is a first connection that failed because of the
+        # network (one bad moment on a phone must not switch the engine off for the whole call): three of those in a row are not a blip.
+        if reason == "network" and not isinstance(error, TimeoutError):  # (a connection that did not open in 15 s is not a blip)
+            self._net_fails += 1
+            first = first and self._net_fails >= 3
+        else:
+            first = True
         if (first or reason in ("key", "limit", "model", "region", "silent")) and not self._failed:
             self._failed = True
             logger.warning(f"DIRECT: unavailable ({reason}): {error}")
@@ -987,38 +1036,126 @@ class DirectInterpreter(FrameProcessor):
                     logger.warning(f"DIRECT: could not tell the page: {type(e).__name__}: {e}")
 
     async def _tick(self):
+        """The clock of the interpreter. One step must never end it: an error in a step is logged and the next step runs 0.1 s later,
+        otherwise a single unexpected error left the page on "translating" for ever (nothing closed a bubble or released a voice)."""
         while True:
             await asyncio.sleep(0.1)
-            now = self._clock()
-            if self._speaking and not self._manual() and now - self._last_audio_at > MIC_GONE_SECS:
-                # The microphone was muted or closed while the person was talking: no more sound arrives, so the voice
-                # detector never says "stopped". Without this the held translation would wait for ever.
-                self._speech_stopped()
-                await self.push_frame(UserStoppedSpeakingFrame())
-            if self._manual_wait and now - max(self._last_sound_at, self._stopped_at) > MANUAL_FALLBACK_SECS:
-                await self.end_turn()  # they forgot to tap Stop (or the microphone went quiet for good)
-            if not self._speaking and now < self._sending_until and self._stopped_at and now - self._stopped_at < TAIL_MAX_SECS:
-                gap = now - self._last_fed
-                if gap >= 0.12 and any(link.state in ("open", "connecting") for link in self.links.values()):
-                    await self._send_all(bytes(int(min(gap, 0.3) * INPUT_RATE) * 2))  # silence, in real time: the model's clock keeps running
-            if self._held and not self._holding(now):
-                await self._release(now)
-            await self._release_page(now)
-            seg = self.segmenter
-            waiting = (
-                self._manual_wait
-                or bool(self._held)
-                or now < self._v.get("play_end", 0.0)  # the bubble does not close while its voice is still playing
-                or (seg.busy and not seg.has_output and not seg.turn_done and self._stopped_at > 0 and now - self._stopped_at < WAIT_MODEL_SECS)
-            )
-            bubble = seg.due(now, self._speaking or waiting)
-            if bubble is not None:
-                await self._emit(bubble, now)
-            for target, link in list(self.links.items()):
-                if link.state == "open" and link.idle_for() > IDLE_CLOSE_SECS and not self._speaking:
-                    logger.info(f"DIRECT [{target}]: closing a connection nobody used for {IDLE_CLOSE_SECS:.0f}s")
-                    await link.close()
-                    link.state = "idle"
+            try:
+                await self._tick_step()
+                self._tick_errors = 0
+            except asyncio.CancelledError:
+                raise
+            except Exception as e:
+                self._tick_errors += 1
+                if self._tick_errors in (1, 10, 100):
+                    logger.warning(f"DIRECT: a step of the clock failed ({self._tick_errors} in a row): {type(e).__name__}: {e}")
+                if self._tick_errors == 20:
+                    # The same error again and again: do not leave the page waiting. Give up on what is in flight and say so.
+                    self._held, self._awaiting = [], False
+                    conv.set_stage(self.seat, "")
+                    with contextlib.suppress(Exception):
+                        await self.seat.notify({"type": "dropped", "reason": "no_translation", "text": ""})
+
+    async def _tick_step(self):
+        now = self._clock()
+        if self._speaking and not self._manual() and now - self._last_audio_at > MIC_GONE_SECS:
+            # The microphone was muted or closed while the person was talking: no more sound arrives, so the voice
+            # detector never says "stopped". Without this the held translation would wait for ever.
+            self._speech_stopped()
+            await self.push_frame(UserStoppedSpeakingFrame())
+        if self._manual_wait and now - max(self._last_sound_at, self._stopped_at) > MANUAL_FALLBACK_SECS:
+            await self.end_turn()  # they forgot to tap Stop (or the microphone went quiet for good)
+        if not self._speaking and now < self._sending_until and self._stopped_at and now - self._stopped_at < TAIL_MAX_SECS:
+            gap = now - self._last_fed
+            if gap >= 0.12 and any(link.state in ("open", "connecting") for link in self.links.values()):
+                await self._send_all(bytes(int(min(gap, 0.3) * INPUT_RATE) * 2))  # silence, in real time: the model's clock keeps running
+        if self._held and not self._holding(now):
+            await self._release(now)
+        await self._show_live_translation(now)
+        if (
+            self._awaiting and not self._speaking and not self._manual_wait and not self._held and not self.segmenter.busy
+            and self._stopped_at and now - self._stopped_at >= WAIT_MODEL_SECS
+        ):
+            self._awaiting = False
+            await self._nothing_came_back()
+        await self._release_page(now)
+        seg = self.segmenter
+        waiting = (
+            self._manual_wait
+            or bool(self._held)
+            or now < self._v.get("play_end", 0.0)  # the bubble does not close while its voice is still playing
+            or (seg.busy and not seg.has_output and seg.owner is None and not seg.turn_done and self._stopped_at > 0 and now - self._stopped_at < WAIT_MODEL_SECS)  # (once a voice has come, the wait for "something" is over)
+        )
+        bubble = seg.due(now, self._speaking or waiting)
+        if bubble is not None:
+            await self._emit(bubble, now)
+        for target, link in list(self.links.items()):
+            if link.state == "open" and link.idle_for() > IDLE_CLOSE_SECS and not self._speaking:
+                logger.info(f"DIRECT [{target}]: closing a connection nobody used for {IDLE_CLOSE_SECS:.0f}s")
+                await link.close()
+                link.state = "idle"
+
+    async def _tell_live(self, text: str, target: str | None):
+        """The translation so far, to this person's page and (two devices) to the other person's page: they read it while the speaker is still talking."""
+        message = {"type": "live_translation", "text": text, "lang": target}
+        pages = [self.seat]
+        other = self.hub.partner(self.seat) if self.seat.room is not None else None
+        if other is not None:
+            pages.append(other)
+        for page in pages:
+            notify = getattr(page, "notify", None)
+            if notify is None:
+                continue
+            try:
+                await notify(message)
+            except Exception as e:  # a live line is an extra: it must never cost the person their translation
+                logger.warning(f"DIRECT: could not show the live translation: {type(e).__name__}: {e}")
+
+    async def _show_live_translation(self, now: float):
+        text, target = self.segmenter.live_translation()
+        if not text or text == self._live_sent or now - self._last_live < INTERIM_EVERY:
+            return
+        if self.seat.room is not None and not self.hub.may_speak(self.seat, now):
+            return  # the other person has the floor: this is not shown (the same rule that drops the sentence at the end)
+        self._live_sent, self._last_live = text, now
+        await self._tell_live(text, target)
+
+    async def _nothing_came_back(self):
+        """The person spoke, the speech was sent, and the model gave no sign of life at all (no words heard, none translated, no voice). Without this
+        the page said "translating" and then quietly went back to listening. The person is told to say it again, and the connections that were used are
+        replaced (a new connection is a new draw, as for a model that hears but stays mute). Three times in a row switches the engine's offer to the page."""
+        seat = self.seat
+        sent = max((max(link.turn["sent"], link.turn["queued"]) for link in self.links.values()), default=0.0)
+        conv.set_stage(seat, "")
+        self._began = None
+        if sent < 1.5:
+            return  # a cough or room noise: nothing was really said
+        self._silent_runs += 1
+        logger.warning(f"DIRECT: nothing at all came back for {sent:.1f} s of speech ({self._silent_runs} in a row). {self._turn_summary()}")
+        seat.marks["why"] = f"speech to speech: Google returned nothing for {sent:.1f} s of speech ({self._silent_runs} in a row)"
+        notify = getattr(seat, "notify", None)
+        if notify is not None:
+            try:
+                await notify({"type": "dropped", "reason": "no_translation", "text": ""})
+            except Exception as e:
+                logger.warning(f"DIRECT: could not tell the page nothing came back: {type(e).__name__}: {e}")
+        for link in list(self.links.values()):
+            if link.turn["sent"] > 0 or link.turn["queued"] > 0:
+                await link.close()
+                link.state = "idle"
+        if self._silent_runs >= 3 and not self._failed:
+            await self._failure(RuntimeError("the model heard but returned no translation three times in a row"), first=False)
+
+    def _unanswered_note(self, bubble: Bubble) -> dict | None:
+        """Something was said but nothing came back to show: the person must be told, instead of the page saying "translating" and then going quiet.
+        Nothing is said for a cough or room noise (no words and less than 1.5 s of speech sent)."""
+        text = (bubble.text or "").strip()
+        if text == "\u2026":
+            text = ""
+        sent = max((link.turn["sent"] for link in self.links.values()), default=0.0)
+        if not text and sent < 1.5:
+            return None
+        return {"type": "dropped", "reason": "no_translation", "text": text[:300]}
 
     def _drop_padding(self):
         self._padding_secs += sum(len(c) for c in self._padding) / 2 / OUTPUT_RATE
@@ -1051,6 +1188,7 @@ class DirectInterpreter(FrameProcessor):
     async def _emit(self, bubble: Bubble, now: float):
         seat = self.seat
         voiced, self._tts_open = self._tts_open, False
+        self._awaiting = False
         self._drop_padding()
         summary = self._voice_summary()
         if summary is not None and self._padding_secs > 0.05:
@@ -1060,15 +1198,26 @@ class DirectInterpreter(FrameProcessor):
         self._v = {}
         conv.set_stage(seat, "")
         self._began = None  # the next delay is measured from the next time they start talking
+        if self._live_sent:
+            self._live_sent = ""
+            await self._tell_live("", None)  # the live line gives way to the finished bubble
+        if voiced and bubble.text and not bubble.translation and bubble.target is not None:
+            bubble.translation = "\u2026"  # the voice was heard but its text did not arrive: the sentence is still shown
         if bubble.translation and not bubble.text and bubble.target is not None and bubble.silent_input:
             bubble.text = "\u2026"  # the model spoke a translation but gave no words for the original: still show it
         if not bubble.translation or not bubble.text or bubble.target is None:
             logger.info(f"DIRECT: nothing to show for the last sound (no translation came back). {self._turn_summary()}")
             if voiced:
                 await self.push_frame(TTSStoppedFrame())
+            note = self._unanswered_note(bubble)
+            if note is not None and getattr(seat, "notify", None):
+                try:
+                    await seat.notify(note)  # "heard, but not translated: say it again"
+                except Exception as e:
+                    logger.warning(f"DIRECT: could not tell the page nothing came back: {type(e).__name__}: {e}")
             await self._mute_check(bubble)
             return
-        self._mute_count = 0
+        self._mute_count = self._silent_runs = 0
         logger.info(f"DIRECT: sentence done. {self._turn_summary()}")
         if (
             seat.room is not None and not self.hub.may_speak(seat, now)

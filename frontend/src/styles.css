@@ -125,6 +125,7 @@ h1 { margin: 0; font-family: var(--display); font-size: 1.15rem; font-weight: 70
 .trans { margin-top: 8px !important; font-family: var(--display); font-size: 1.2rem; font-weight: 700; line-height: 1.35; }
 .delay { margin-top: 4px !important; font-size: 0.8rem; color: var(--muted); }
 .interim { margin: 8px 0 0; color: var(--muted); font-style: italic; }
+.interim.live-tr { margin-top: 2px; color: var(--ink, inherit); font-style: normal; border-left: 3px solid var(--hi); padding-left: 8px; }
 .savechat { align-self: flex-start; font-size: 0.88rem; }
 
 .controls { display: grid; gap: 12px; }
@@ -175,8 +176,8 @@ h1 { margin: 0; font-family: var(--display); font-size: 1.15rem; font-weight: 70
 .floor.them_wait { border-left-color: var(--hi); background: repeating-linear-gradient(90deg, #fdeee8 0 18px, #fef6f2 18px 36px); }
 .note.kept { margin: 0; padding: 8px 12px; border-left: 4px solid var(--ink); background: var(--sheet); font-size: 0.9rem; }
 
-.dropped { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0; padding: 8px 12px; border-left: 4px solid #b26a00; background: #fff6e5; font-size: 0.9rem; }
-.dropped button { margin-left: auto; border: 0; background: transparent; font-size: 1.1rem; cursor: pointer; line-height: 1; }
+.dropped { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0; padding: 8px 12px; border-left: 4px solid #b26a00; background: #fff6e5; color: #4a2f00; font-size: 0.9rem; }
+.dropped button { margin-left: auto; border: 0; background: transparent; color: #4a2f00; font-size: 1.1rem; cursor: pointer; line-height: 1; }
 
 .build-stamp { text-align: center; font-size: 0.75rem; opacity: 0.6; margin: 8px 0; }
 

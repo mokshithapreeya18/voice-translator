@@ -336,6 +336,8 @@ export default function App() {
   const [holding, setHolding] = useState(false); // muted, and the person is holding the button or Space to talk
 
   const [interim, setInterim] = useState("");
+  const [liveTr, setLiveTr] = useState(""); // Live voice: the translation so far, shown while the speaker is still talking
+  const liveTrTimer = useRef(null);
   const interimRef = useRef("");
   interimRef.current = interim;
   const [error, setError] = useState(null);
@@ -531,6 +533,8 @@ export default function App() {
     if (q.get("peer")) setPeerEvent({ kind: q.get("peer") });
     if (q.get("waitalert")) setWaitAlert(q.get("waitalert"));
     if (q.get("caption")) setCaption(q.get("caption"));
+    if (q.get("live")) { setInterim("Where is the nearest pharmacy"); setLiveTr("सबसे नज़दीकी दवा की दुकान"); }
+    if (q.get("notr")) setDropped([{ id: 9001, text: q.get("notr") === "1" ? "" : q.get("notr"), kind: "notranslation" }]);
     if (q.get("miclost")) setTimeout(() => setMicLost(true), 900);
     if (q.get("muted")) setMicOn(false);
     if (q.get("mutedspeech")) setTimeout(() => setMutedSpeech(true), 900);
@@ -574,7 +578,7 @@ export default function App() {
     if (changed) setLatQ(left);
   }, [latQ, log]);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 24 Dec 2026, update DO (longer wait: Normally now joins pauses up to 1.0 s)";
+  const PAGE_STAMP = "Page version: 24 Dec 2026, update DQ (full safety audit of both engines, one and two devices)";
   useEffect(() => {
     if (!log.length || !pipeline) return undefined;
     const write = () => {
@@ -733,7 +737,7 @@ export default function App() {
       unlockAlert();
       dispatch({ type: "clear" });
       setCuts({ likely: 0, maybe: 0 }); setCutTip(null); cutTipShown.current = false;
-      setDropped([]); setInterim(""); setCaption("");
+      setDropped([]); setInterim(""); setCaption(""); setLiveTr("");
       freshRef.current = true; everHad.current = false; silentNext.current = false; prevPartner.current = false;
       setPeerEvent(null);
     }
@@ -870,6 +874,18 @@ export default function App() {
             setDropped((d) => [...d.slice(-2), { id: ++idRef.current, text: "", kind: "peercut" }]);
           } else if (m.type === "peer_link") setPeerLink(m.state === "bad" ? "bad" : "good");
           else if (m.type === "voice") { if (m.state === "started") { voiceStartedAt.current = Date.now(); wordsPending.current = true; } else if (m.state === "stopped") voiceStoppedAt.current = Date.now(); } // speech to speech: when the server hears the person start or stop
+          else if (m.type === "live_translation") {
+            const text = typeof m.text === "string" ? m.text.slice(0, 600) : "";
+            setLiveTr(text);
+            clearTimeout(liveTrTimer.current);
+            if (text) liveTrTimer.current = setTimeout(() => setLiveTr(""), 8000); // if the server never clears it, it does not stay for ever
+          }
+          else if (m.type === "dropped" && m.reason === "no_translation") {
+            // Something was said and nothing came back: say so, instead of "translating" and then silence.
+            setLiveTr("");
+            setPhase((p) => (p === "processing" ? "listening" : p));
+            setDropped((d) => [...d.slice(-2), { id: ++idRef.current, text: typeof m.text === "string" ? m.text.slice(0, 300) : "", kind: "notranslation" }]);
+          }
           else if (m.type === "dropped") { if (m.reason === "cut") dispatch({ type: "dropHalf", who: "me" }); if (typeof m.text === "string" && m.text) setDropped((d) => [...d.slice(-2), { id: ++idRef.current, text: m.text.slice(0, 300), kind: m.reason === "cut" ? "repeat" : "echo" }]); }
           else if (m.type === "missed") {
             // Spoke while it was not my turn: the server does not keep it. Say so (the microphone is closed, so a phrase is safe).
@@ -1020,6 +1036,7 @@ export default function App() {
   const recStart = useRef(0);
   const stopTappedAt = useRef(0); // one device: when the person last tapped Stop (a translation is only "late" counted from then, not from when the words first appeared)
   const voiceStartedAt = useRef(0), voiceStoppedAt = useRef(0); // when the server last heard the person start / stop making sound
+  const [early, setEarly] = useState(false); // one device: the other card was tapped while a translation was still on its way: it listens at once, and what it hears is translated right after that voice
   const [queued, setQueued] = useState(null); // one device: the other card was tapped while a translation was still playing: it starts by itself afterwards
   const [tapHint, setTapHint] = useState(false); // one device: the person has gone quiet but the mic is still open
   const stopRecording = (nothingToSend = false) => {
@@ -1054,15 +1071,47 @@ export default function App() {
     }
     if (queued !== null && i === queued) { setQueued(null); return; } // tapping the waiting card again takes the turn back
     if (finishing) { // the translation is being made or played
-      if (i !== side) { setQueued(i); return; } // the other person does not have to wait with a finger on the screen: they go next, by themselves
+      if (i !== side) { switchNow(i, false); return; } // the other person starts at once: what they say meanwhile is kept and translated right after the voice
       setWaitAlert("solo"); alertBeep(); // the same person tapped again: say so, with a beep, instead of doing nothing
       clearTimeout(waitAlertTimer.current);
       waitAlertTimer.current = setTimeout(() => setWaitAlert(null), readMs(t("waitSolo"), uiLang));
       return;
     }
-    if (rec !== null) { stopRecording(); if (i !== rec) setQueued(i); return; } // tapping a card while recording stops it; the other card then goes next
+    if (rec !== null) { // tapping the card that is recording stops it; tapping the other card closes this one and starts that one at once
+      if (i === rec) stopRecording(); else switchNow(i, true);
+      return;
+    }
     startSide(i);
   };
+  // One device: the other card is tapped while this one is recording or its translation is still on its way. The new card listens AT ONCE (nobody has
+  // to know that a voice is still playing): what the first person said is sent as they meant it, the microphone simply stays on, and the server keeps
+  // what the new speaker says until the first voice has ended, then translates it. `closing`: the first card was still recording.
+  const switchNow = (i, closing) => {
+    const inFlight = phaseRef.current !== "listening";
+    const nothingPending = closing && ((autoSoloRef.current && phaseRef.current === "listening" && !wordsPending.current) || (!interimRef.current && phaseRef.current === "listening" && Date.now() - recStart.current < 1500));
+    clearRecTimers();
+    setQueued(null);
+    setFinishing(false);
+    langsRef.current = { ...langsRef.current, side: i };
+    setSide(i);
+    if (closing && !nothingPending) {
+      // The first person's last words may still be on their way to the server (0.45 s): then "that is all", and only then the new speaker.
+      stopTappedAt.current = Date.now();
+      sawBusy.current = false;
+      recTimers.current.push(setTimeout(() => {
+        try { clientRef.current?.sendClientMessage("end-turn", {}); } catch { /* not connected */ }
+        send();
+      }, END_TURN_PAGE_MS));
+    } else {
+      send();
+    }
+    setEarly(inFlight || (closing && !nothingPending));
+    try { clientRef.current?.enableMic(true); } catch { /* not connected */ }
+    setMicOn(true);
+    recStart.current = Date.now();
+    setRec(i);
+  };
+  useEffect(() => { if (phase === "listening" || rec === null) setEarly(false); }, [phase, rec]);
   const startSide = (i) => {
     clearRecTimers();
     if (i !== langsRef.current.side) { langsRef.current = { ...langsRef.current, side: i }; setSide(i); send(); }
@@ -1653,7 +1702,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 24 Dec 2026, update DO (longer wait: Normally now joins pauses up to 1.0 s)</p>
+          <p className="build-stamp">Page version: 24 Dec 2026, update DQ (full safety audit of both engines, one and two devices)</p>
     </details>
   );
   const settingsBlock = live ? (
@@ -1763,7 +1812,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={debugSpeed}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 24 Dec 2026, update DO (longer wait: Normally now joins pauses up to 1.0 s)"
+          stamp="Page version: 24 Dec 2026, update DQ (full safety audit of both engines, one and two devices)"
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
           saved={savedReports}
@@ -2107,7 +2156,7 @@ export default function App() {
           )}
           {dropped.map((d) => (
             <p key={d.id} className="dropped" role="status">
-              {t(d.kind === "lost" ? "resumeLost" : d.kind === "repeat" ? (d.text ? "resumeRepeat" : "resumeRepeatBlind") : d.kind === "peercut" ? "peerCut" : "droppedEcho", { text: d.text })}
+              {t(d.kind === "lost" ? "resumeLost" : d.kind === "repeat" ? (d.text ? "resumeRepeat" : "resumeRepeatBlind") : d.kind === "peercut" ? "peerCut" : d.kind === "notranslation" ? (d.text ? "noTranslation" : "noTranslationBlind") : "droppedEcho", { text: d.text })}
               <button type="button" onClick={() => setDropped((list) => list.filter((x) => x.id !== d.id))} aria-label={t("dismiss")} title={t("dismiss")}>×</button>
             </p>
           ))}
@@ -2131,6 +2180,7 @@ export default function App() {
             );
           })()}
           {interim && <p className="interim">{interim}</p>}
+          {liveTr && <p className="interim live-tr" aria-live="off">{t("liveTranslation", { text: liveTr })}</p>}
         </div>
       </section>
 
@@ -2141,7 +2191,7 @@ export default function App() {
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      {!live && <p className="build-stamp">Page version: 24 Dec 2026, update DO (longer wait: Normally now joins pauses up to 1.0 s)</p>}
+      {!live && <p className="build-stamp">Page version: 24 Dec 2026, update DQ (full safety audit of both engines, one and two devices)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (
@@ -2188,7 +2238,7 @@ export default function App() {
                 {[source, target].map((lang, i) => {
                   const recording = rec === i;
                   // One device is manual: tap a mic, speak, tap it again to stop. Nothing is assumed about who speaks first.
-                  const label = queued === i ? t("nextUp") : recording ? (autoSolo ? (phase === "speaking" ? t("playingNow") : phase === "processing" ? t("translatingNow") : t("recAuto")) : t(tapHint ? "recDone" : "recTap")) : finishing ? (phase === "speaking" ? t("playingNow") : t("translatingNow")) : t("tapToSpeak");
+                  const label = queued === i ? t("nextUp") : recording && early && phase !== "listening" ? t("earlyListen") : recording ? (autoSolo ? (phase === "speaking" ? t("playingNow") : phase === "processing" ? t("translatingNow") : t("recAuto")) : t(tapHint ? "recDone" : "recTap")) : finishing ? (phase === "speaking" ? t("playingNow") : t("translatingNow")) : t("tapToSpeak");
                   return (
                     <div className="talk-col" key={i} data-lang={lang} style={colorOf(lang)}>
                       <button

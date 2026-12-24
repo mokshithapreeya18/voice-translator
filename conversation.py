@@ -9,6 +9,7 @@ the person chooses the target language themselves.
 Frames never leave the server: audio goes from one pipeline to the other inside this process.
 """
 import asyncio
+import contextlib
 import os
 import re
 import difflib
@@ -338,6 +339,7 @@ class Seat:
     last_audio: float = 0.0  # when microphone audio last arrived from this person's page
     voice_stats: dict | None = None  # speech-to-speech: how the last sentence's voice arrived and played (shown in the Developer report)
     manual: bool = False  # the person ends each turn by tapping Done (nothing is sent on a timer)
+    keep_early: bool = False  # one device: the other card was tapped while the first translation was still being made or played: what is said now is kept and translated as soon as the voice has ended
     last_source: str = ""  # the last sentence sent for translation and what it was translated to (context for a continuation)
     last_translation: str = ""
     last_sent_at: float = 0.0
@@ -620,6 +622,9 @@ class Hub:
                 await seat.notify({"type": "dropped", "reason": "cut", "text": text})
 
 
+EMPTY_ANSWER_WAIT = 2.0  # how long an empty answer waits for a repeated request to answer, before the person is told
+
+
 class Narrator(FrameProcessor):
     """Tells the pages what was said (kind="original", after speech recognition) and what it was translated into
     (kind="translation", after the translation). The pages show only what arrives here."""
@@ -629,6 +634,25 @@ class Narrator(FrameProcessor):
         self.seat, self.hub, self.kind, self.show_text = seat, hub, kind, show_text
         self._parts = []
         self._last_caption = 0.0
+        self._empty_check: asyncio.Task | None = None
+
+    async def _nothing_translated(self, sent_at: float, source: str):
+        """The sentence was sent for translation and the translator ended with no words. Tell the person (and clear "translating") unless
+        a newer request is on its way or an answer arrived meanwhile."""
+        try:
+            await asyncio.sleep(EMPTY_ANSWER_WAIT)
+            seat = self.seat
+            if seat.last_translation or seat.last_sent_at != sent_at:
+                return
+            logger.warning("TRANSLATION: the translator finished with no words; the person is told to say it again")
+            seat.marks["why"] = "the translator returned no words for this sentence"
+            set_stage(seat, "", self.hub.clock())
+            if seat.notify:
+                await seat.notify({"type": "dropped", "reason": "no_translation", "text": source})
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            logger.warning(f"TRANSLATION: could not tell the page: {type(e).__name__}: {e}")
 
     async def process_frame(self, frame, direction):
         await super().process_frame(frame, direction)
@@ -707,6 +731,11 @@ class Narrator(FrameProcessor):
                         self.seat,
                         {"type": "translation", "lang": self.seat.turn_target or self.hub.target(self.seat), "text": text, **note},
                     )
+                elif self.seat.last_source and not self.seat.last_translation:
+                    # The translator finished and gave no words (an error, a refusal, or only tags). Until now the page said "translating"
+                    # for up to 25 s and then showed nothing. A moment is given first: a request that failed and is repeated on the backup
+                    # service ends empty once and then answers.
+                    self._empty_check = asyncio.create_task(self._nothing_translated(self.seat.last_sent_at, self.seat.last_source))
             elif isinstance(frame, InterruptionFrame):
                 self._parts = []
         await self.push_frame(frame, direction)
@@ -918,6 +947,7 @@ class Dispatcher(FrameProcessor):
         self._voiced = False  # the person has spoken since the last sentence was sent
         self._stopped_loop: float | None = None  # when the turn ended (Pipecat's turn timer, after the voice detector's stop); None while talking
         self._vad_stop_loop: float | None = None  # when the voice detector said "stopped" (loop time): the clock the waits below are counted from
+        self.ending = False  # a turn is being ended right now (see wait_until_turn_ended)
         self._pending_words = False  # the voice detector heard the voice (start or stop) and no recognised words have arrived since
         self.scale = 1.0  # the person's own setting: how long to wait after a pause (short 0.7, normal 1, long 1.8)
         self.learned = 0.0  # extra wait learned in this call from a speaker who kept carrying on after a pause
@@ -1078,11 +1108,34 @@ class Dispatcher(FrameProcessor):
                 await asyncio.sleep(0.1)
         except asyncio.CancelledError:
             return
-        await self.flush()
+        try:
+            await self.flush()
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            logger.error(f"DISPATCHER: sending a sentence failed: {type(e).__name__}: {e}")
+            await self._sentence_lost("")
+
+    async def wait_until_turn_ended(self, limit: float = 4.0):
+        """Used before a language change on one device: if the person's turn is being ended right now (their last words are still
+        being waited for), the change must come AFTER it, or those words would be translated the new way round."""
+        loop = asyncio.get_running_loop()
+        began = loop.time()
+        while self.ending and loop.time() - began < limit:
+            await asyncio.sleep(0.02)
+        if loop.time() - began > 0.1:
+            logger.info(f"The language change waited {loop.time() - began:.1f} s for the end of the turn")
 
     async def end_turn(self):
         """The person tapped Stop (or Done): send what they said now, without waiting for any pause. The recogniser can be a
         moment behind the voice, so if they did speak but the words have not all arrived yet, wait a little for them."""
+        self.ending = True
+        try:
+            await self._end_turn()
+        finally:
+            self.ending = False
+
+    async def _end_turn(self):
         if self._timer:
             self._timer.cancel()
         self.seat.marks["tap"] = time.monotonic()  # one device, manual: the delay the person feels starts at the tap, not when the voice stopped
@@ -1140,7 +1193,25 @@ class Dispatcher(FrameProcessor):
         self.seat.spoken.clear()
         if text:
             self.seat.marks["sent"] = time.monotonic()
-        await self.flush_with(text)
+        try:
+            await self.flush_with(text)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            # The sentence could not be handed on (an error further down the line). Without this the timer task died silently: the
+            # page said "translating", the floor and the seal stayed held, and nobody was told. Now it is logged, released and reported.
+            logger.error(f"DISPATCHER: could not send a sentence for translation: {type(e).__name__}: {e}")
+            await self._sentence_lost(text)
+
+    async def _sentence_lost(self, text: str):
+        seat = self.seat
+        seat.sealed = False
+        set_stage(seat, "", self._now())
+        if self.hub is not None:
+            self.hub.release_floor(seat)
+        if seat.notify:
+            with contextlib.suppress(Exception):
+                await seat.notify({"type": "dropped", "reason": "no_translation", "text": text})
 
     async def flush_with(self, text: str):
         if not text:
@@ -1159,7 +1230,11 @@ class Dispatcher(FrameProcessor):
         context.add_message({"role": "user", "content": text})
         self._sent_unfinished = not self._finished_text(text) or self._ends_on_connector_text(text)
         seat.last_source, seat.last_translation, seat.last_sent_at = text, "", now
-        await self.push_frame(LLMContextFrame(context))
+        out = LLMContextFrame(context)
+        # The direction is decided NOW, as the person meant it. On one device the other card may be tapped a moment later (the
+        # languages then change while this sentence is still on its way to the translator); it must still go the way it was said.
+        out.pinned_target = self.hub.target(self.seat) if self.hub is not None else None
+        await self.push_frame(out)
 
     async def process_frame(self, frame, direction):
         await super().process_frame(frame, direction)
@@ -1232,7 +1307,7 @@ class Gate(FrameProcessor):
                 if self.seat.notify:
                     await self.seat.notify(self.hub.state(self.seat))
                 return
-            self.seat.turn_target = self.hub.target(self.seat)
+            self.seat.turn_target = getattr(frame, "pinned_target", None) or self.hub.target(self.seat)
             if self.seat.voice != self.seat.turn_target:
                 self.seat.voice = self.seat.turn_target
                 await self.push_frame(
@@ -1359,6 +1434,7 @@ class HalfDuplex(FrameProcessor):
         self._credit -= int(self._credit)
         if not self._saved:
             self._saved_secs, self._saving, self._own_kept = 0.0, False, False
+            self.seat.keep_early = False  # caught up: from here the live audio goes straight on
             if self._kept_total > 0.3:
                 logger.info(
                     f"KEPT: {self._kept_total:.1f}s of speech said while the microphone was paused, all played back"
@@ -1460,22 +1536,29 @@ class HalfDuplex(FrameProcessor):
                 if not self._closed and self._saved:
                     await self._replay(frame)
                     return
-            keeps = self.seat.room is None and (self.seat.auto or self.seat.alternate)  # one device, old two-language mode: nothing said is lost
+            keeps = self.seat.room is None and (self.seat.auto or self.seat.alternate or self.seat.keep_early)  # one device, old two-language mode (or the other card was tapped early): nothing said is lost
             if (
                 (self.seat.room is None or self.seat.same_room)
                 and not self.seat.headphones
-                and (now < self.seat.playing_until + ECHO_TAIL_SECS or translation_in_flight(self.seat, now))
+                and (
+                    now < self.seat.playing_until + ECHO_TAIL_SECS
+                    or translation_in_flight(self.seat, now)
+                    or (self.seat.keep_early and sentence_in_flight(self.seat, now))  # the first translation is still being made: what is said now waits for it
+                )
             ):
                 # One device (or one room): the microphone would hear the voice that is playing. It is closed; when the
                 # other person talks meanwhile, that speech is kept and translated as soon as the voice has finished.
                 if keeps or (not KEEP_SPEECH and self.seat.room is None):
-                    await self._save(frame, now)  # (without KEEP_SPEECH nothing is stored: the person is told once that it was not heard)
+                    # (without KEEP_SPEECH nothing is stored, except for a person who tapped the other card early: the person is told once that it was not heard)
+                    await self._save(frame, now, own=self.seat.keep_early)
                 frame = self._silence(frame)
             elif keeps and self._saved:
                 await self._replay(frame)
                 return
             elif not KEEP_SPEECH and self.seat.room is None:
                 self._told = False  # the translation has finished playing: the next out-of-turn speech tells the person again
+                if self.seat.keep_early and not self._saved and not sentence_in_flight(self.seat, now):
+                    self.seat.keep_early = False  # the first translation is over and nothing is waiting to be replayed
         await self.push_frame(frame, direction)
 
 
@@ -1494,6 +1577,21 @@ def next_speaker(seat: Seat) -> tuple[str, str]:
     pair = (seat.lang, seat.hears)
     nxt = seat.turn_target if seat.turn_target in pair else seat.hears
     return (nxt, pair[0] if nxt == pair[1] else pair[1])
+
+
+STUCK_FLAG_GRACE = 5.0  # a "still writing / still speaking" flag this long past its safety time is stuck
+
+
+def clear_stuck_flags(seat: Seat, now: float) -> bool:
+    """One device: "the translation is still being written" and "the voice is still speaking" are set by frames that must be followed by an
+    end frame. If the service died in between (a voice that failed, a translator cut off) the end never comes, and the turn never passed to
+    the other card. Each flag has a safety time (`hold_until`); well past it, the flag is cleared. The turn is NOT passed: the sentence did
+    not play, so the same person is told to say it again. Returns True when something was cleared."""
+    if not (seat.tts_open or seat.llm_open) or not seat.hold_until or now < seat.hold_until + STUCK_FLAG_GRACE:
+        return False
+    seat.tts_open = seat.llm_open = False
+    set_stage(seat, "", now)
+    return True
 
 
 def pass_due(seat: Seat, now: float) -> bool:

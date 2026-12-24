@@ -1234,3 +1234,38 @@ Cause (mine): update DL counted the wait from the real stop of the voice instead
 Change: `FINISHED_WAIT` 0.6 to 0.8 (code default; the server file still holds its own value, so `FINISHED_WAIT=0.8` must be set there). English Normally: pause joined up to 1.0 s (was 0.8), delay you feel after you stop 1.2 s (1.5 s before DL, 1.0 s after DL). Hindi and Telugu Normally: 1.2 s joined. Fast English 0.7 s, Slowly unchanged for English (1.7 s).
 Model (not measured): a hesitant speaker (task-dialogue pauses) is cut at one mid-sentence pause about 27 % of the time in Normally (was 36 %); a fluent speaker 1.3 % (was 3.1 %). That is better, not solved. Tests, tables and `docs/PAUSE_RESEARCH.md` were updated to match.
 Not done, on purpose: Smart Turn (no published accuracy for any language, Telugu not supported, cannot be tested on real speech here) and translating early while holding the voice (adds one translation call at each cut; waits for her approval because of the money rule).
+
+## Update DP (24 Dec 2026): Live voice (speech to speech) tells the person what is happening
+
+What she saw: after speaking, the page said "translating" and then quietly went back to listening, with nothing shown; and the translated text only appeared after the whole sentence, not while she spoke.
+Found in `direct.py` (by reading the code and by simulated Google replies; **not** reproduced against the real Google service, which cannot be reached from the build machine):
+1. A sentence for which Google returned no translation was dropped with only a log line. The page waited 9 s on "translating" and returned to listening. Now the page gets a notice ("heard, but not translated: ... say it again"; with a check that the right language is selected).
+2. If Google returned nothing at all (no words heard, no translation, no voice), the sentence was never even closed, so there was not even a log line. Now, 6 s after the person stopped, a notice is shown, the connections that were used are replaced (a new connection is a new draw), and three such sentences in a row make the page offer the Standard engine. A cough or room noise (under 1.5 s of speech sent) is not reported.
+3. Voice but no text: the sentence was dropped and the bubble waited 6 s for text. Now it closes with the voice and shows the heard words with "..." as the translation.
+4. New live line "Translation so far: ..." under the speaker's live words, for the speaker and (two devices) for the other person in their own language. It is replaced by the finished bubble. It is not shown while the other person has the floor.
+Also fixed on the page: the "set aside" notices (echo, connection dropped, not translated) had light text on a pale background and could not be read.
+Not changed on purpose: the translated voice still waits until the speaker pauses (one device: the microphone would hear it; two devices: held at most 8 s). That is a decision, see `DIRECT_HOLD_SECS`.
+
+## Update DQ (24 Dec 2026): full safety audit of both engines, one device and two devices
+
+You asked for every error and corner case of Live voice (Google speech to speech) and Standard (cascading) to be looked for and solved, once and for all. Found by reading every loop, timer and error path, and then tested with simulated failures (the real Google, Sarvam and Groq services cannot be reached from the build machine, so none of this was reproduced against them). Nothing below costs credit: no extra Sarvam calls, no paid service.
+
+**Live voice (Google), found and fixed**
+1. The clock loop of the interpreter had no safety net. One unexpected error ended it silently and the page stayed on "translating" for ever (no bubble closed, no voice released). Each step is now guarded: an error is logged, the next step runs 0.1 s later, and after 20 errors in a row the person is told to say it again.
+2. A connection that kept returning instantly with nothing in it could spin at full speed and freeze the whole server. After 50 empty passes it is treated as lost, with a short pause between passes.
+3. Error texts were matched by pieces of words ("rate" inside "generate", "401" inside a bigger number), so an ordinary network error could be taken for "limit reached" or "wrong key" and switch the engine off. They are now matched as whole words.
+4. One failed first connection (one bad moment on a phone network) switched Live voice off for the whole call. Now three failed attempts in a row are needed (a connection that does not open within 15 s still counts at once; a refused key, limit, model or region still counts at once).
+5. After a failed connection a new attempt was made for every piece of microphone sound (about 50 a second). Now the next attempt waits 2 s, then 4 s, up to 10 s; speech meanwhile is kept (up to 12 s) and old speech older than 20 s is forgotten.
+6. If the connection never opened, the "say it again" notice never came (nothing counted as sent). Speech waiting for a connection now counts.
+
+**Standard (cascading), found and fixed**
+1. A translation request that got no answer waited up to 10 minutes (library default). Now 15 s of silence gives it up (`LLM_WAIT_SECS`; a long translation that keeps arriving is never cut).
+2. If the translator ended with no words (error, refusal, only tags) the page said "translating" for up to 25 s and then showed nothing. Now, 2 s later (long enough for a repeat on the backup), the person is told "not translated, say it again" with their words, and "translating" is cleared.
+3. With a Groq backup key set, the backup took over only for "limit reached". A translator that is down, unreachable, too slow or refusing the key now also hands the sentence to the backup (free). Only a real limit is remembered for the next calls; a blip does not move the next calls to the backup for hours.
+4. An error while handing a sentence to the translator ended the sending timer silently: the sentence was lost, the floor and the two-device "sealed" state stayed held. Now it is logged, released, and the person is told.
+5. The background loops of a call (call timer, link watch, turn passer, load watch, connect watch) had no safety net. Each now restarts after an error (up to 20 times).
+6. One device: if the voice or translator died without reporting that it had finished, the "still speaking / still writing" flags stayed on and the turn never passed to the other card. After the safety time (25 s past the last sound, plus 5 s) they are cleared. The turn is not passed, because the sentence did not play.
+
+**Looked at and found already safe:** the page leaves "processing" by itself after 9 s; Sarvam speech recognition reopens a dropped connection by itself (speech during the gap is not heard, which the page shows as nothing heard); a stuck two-device "sealed" state lets go after 30 s at most.
+
+**Not changed, on purpose:** the translate-early-and-hold-the-voice idea (one extra translation call per cut; needs your OK), and any paid option.

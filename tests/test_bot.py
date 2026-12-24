@@ -311,8 +311,45 @@ def test_a_sentence_is_translated_again_on_the_backup_model_when_the_main_one_ru
     assert isinstance(first[1], LLMContextFrame) and len(first) == 2  # the same sentence, sent again
     assert second == [] or all(isinstance(f, ErrorFrame) for f in second)
 
-    unrelated, _ = asyncio.run(run(ErrorFrame(error="could not connect", category=ErrorCategory.CONNECTIVITY)))
-    assert unrelated == [] or all(isinstance(f, ErrorFrame) for f in unrelated)  # other failures are left alone
+    # update DQ: a translator that cannot be reached, is down, or does not answer in time is as useless as one that is out of allowance:
+    # the sentence goes to the backup. Only a real limit is remembered for the next calls.
+    saved = dict(bot.LLM_SWITCH)
+    bot.LLM_SWITCH["at"] = None
+    for error in (
+        ErrorFrame(error="could not connect", category=ErrorCategory.CONNECTIVITY),
+        ErrorFrame(error="Server error 503", category=ErrorCategory.SERVER),
+        ErrorFrame(error="LLM completion timeout", category=ErrorCategory.UNKNOWN),
+    ):
+        moved, _ = asyncio.run(run(error))
+        assert isinstance(moved[0], LLMUpdateSettingsFrame) and isinstance(moved[1], LLMContextFrame)
+        assert bot.LLM_SWITCH["at"] is None  # a blip does not send the next calls to the backup for hours
+    bot.LLM_SWITCH.update(saved)
+    # a request that the model refused as malformed is not sent again to another model
+    refused, _ = asyncio.run(run(ErrorFrame(error="400 bad request", category=ErrorCategory.INVALID_REQUEST)))
+    assert refused == [] or all(isinstance(f, ErrorFrame) for f in refused)
+
+
+def test_a_translation_request_that_gets_no_answer_is_given_up_after_a_limit_and_a_loop_that_crashes_starts_again():
+    import asyncio
+
+    from pipecat.services.sarvam.llm import SarvamLLMService
+
+    service = bot.limit_wait(SarvamLLMService(api_key="x", settings=bot.llm_settings(bot.SARVAM_LLM_MODEL, "sarvam")))
+    assert service._client.timeout.read == bot.LLM_WAIT_SECS <= 30  # the library's own limit is 600 s
+
+    runs = []
+
+    async def flaky():
+        runs.append(1)
+        if len(runs) < 3:
+            raise RuntimeError("an unexpected error")
+
+    async def run():
+        task = bot.supervised("test loop", flaky)
+        await asyncio.wait_for(task, 10)
+
+    asyncio.run(run())
+    assert len(runs) == 3  # it ran again after each failure and ended when it finished normally
 
 
 def test_calls_start_on_the_backup_model_for_a_while_after_the_main_one_ran_out(monkeypatch):

@@ -62,7 +62,7 @@ from pipecat.turns.user_turn_strategies import UserTurnStrategies, default_user_
 from pipecat.workers.runner import WorkerRunner
 
 from languages import LANGUAGES as LANGUAGE_TABLE, WHISPER_NAMES
-from conversation import SUPPORTED, CleanTranslation, Dispatcher, DropAudio, EngineMismatch, Gate, Handoff, HalfDuplex, Hub, Narrator, RoomFull, RoomGone, Seat, clean_code, clean_name, next_speaker, pass_due  # noqa: F401  (SUPPORTED is used by the tests)
+from conversation import SUPPORTED, CleanTranslation, Dispatcher, DropAudio, EngineMismatch, Gate, Handoff, HalfDuplex, Hub, Narrator, RoomFull, RoomGone, ECHO_TAIL_SECS, Seat, clean_code, clean_name, clear_stuck_flags, next_speaker, pass_due, sentence_in_flight  # noqa: F401  (SUPPORTED is used by the tests)
 from direct import DirectInterpreter, HOLD_MAX_ROOM_SECS, HOLD_SECS, LEAD_MAX_SECS, LEAD_SECS, google_sessions
 from edge_tts_service import EdgeTTSService
 
@@ -86,7 +86,7 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-BACKEND_VERSION = "24 Dec 2026, update DO (longer wait: Normally now joins pauses up to 1.0 s)"
+BACKEND_VERSION = "24 Dec 2026, update DQ (full safety audit of both engines, one and two devices)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 PATIENCE = {0: 0.7, 1: 1.0, 2: 1.8, 3: 1.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
 CONNECT_TIMEOUT_SECS = int(os.getenv("CONNECT_TIMEOUT_SECS", "60"))
@@ -423,6 +423,8 @@ class LatestOnly(FrameProcessor):
     together with the new ones. `delivered()` is called when a translation starts playing."""
 
     LIMIT = re.compile(r"429|rate.?limit|quota|tokens per day|requests per day|limit reached", re.I)
+    FAILING = ("CONNECTIVITY", "SERVER", "AUTHENTICATION", "AUTHORIZATION")  # Pipecat's names for: not reachable, provider error, key refused
+    SLOW = re.compile(r"timed? ?out|timeout", re.I)
 
     def __init__(self, seat: Seat, backup: str | None = None, clock=time.monotonic, merge: bool = True, backup_service=None, any_error: bool = False):
         super().__init__()
@@ -444,10 +446,15 @@ class LatestOnly(FrameProcessor):
         limited = getattr(category, "name", "") in ("RATE_LIMIT", "QUOTA") or self.LIMIT.search(
             f"{getattr(error, 'error', '')} {getattr(error, 'exception', '')}"
         )
-        if not (limited or self.any_error):
+        # A service that is down, too slow or refusing the key is as useless right now as one that is out of allowance: the sentence goes
+        # to the backup (free, no extra cost). Only a real "limit" is remembered for the next calls; a blip is not (see recently_switched).
+        category_name = getattr(category, "name", "")
+        failing = category_name in self.FAILING or bool(self.SLOW.search(f"{getattr(error, 'error', '')} {getattr(error, 'exception', '')}"))
+        if not (limited or failing or self.any_error):
             return False
         self.on_backup = True
-        LLM_SWITCH["at"] = self.clock()
+        if limited:
+            LLM_SWITCH["at"] = self.clock()
         if self.backup_service is not None:
             logger.warning("The translation service reached its limit; switching to the backup company and trying again")
             await self.push_frame(ManuallySwitchServiceFrame(service=self.backup_service))
@@ -533,6 +540,21 @@ def current_model() -> tuple[str, str | None]:
     if backup and recently_switched():
         return backup, backup
     return main, backup
+
+
+LLM_WAIT_SECS = float(os.getenv("LLM_WAIT_SECS", "15"))  # longest silence from a translator before the request is given up (the library default is 600 s)
+
+
+def limit_wait(service):
+    """A translation request that gets no answer used to wait for up to 10 minutes: the page said "translating", the sentence was lost
+    and the next ones queued behind it. Now it is given up after LLM_WAIT_SECS of silence (the wait counts between pieces of the answer,
+    so a long translation that keeps arriving is never cut), the backup takes the sentence if there is one, and the person is told."""
+    client = getattr(service, "_client", None)
+    if client is not None and hasattr(client, "with_options"):
+        import httpx
+
+        service._client = client.with_options(timeout=httpx.Timeout(LLM_WAIT_SECS, connect=5.0))
+    return service
 
 
 def llm_settings(model: str, provider: str | None = None):
@@ -927,7 +949,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         if TRANSLATE_PROVIDER == "sarvam":
             from pipecat.services.sarvam.llm import SarvamLLMService
 
-            llm = SarvamLLMService(api_key=os.environ["SARVAM_API_KEY"], settings=llm_settings(first_model))
+            llm = limit_wait(SarvamLLMService(api_key=os.environ["SARVAM_API_KEY"], settings=llm_settings(first_model)))
             if gemini_first_wanted():
                 from pipecat.services.google.llm import GoogleLLMService
 
@@ -946,13 +968,13 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             elif backup_provider() == "groq":
                 # Two companies behind one switch. Normally Sarvam answers; if it reports a limit or no credit, the next
                 # sentence (and the one that failed) go to Groq. For a few hours after a switch, new calls start on Groq.
-                groq_llm = GroqLLMService(api_key=os.environ["GROQ_API_KEY"], settings=llm_settings(GROQ_MODEL, "groq"))
+                groq_llm = limit_wait(GroqLLMService(api_key=os.environ["GROQ_API_KEY"], settings=llm_settings(GROQ_MODEL, "groq")))
                 recent = recently_switched()
                 llm = ServiceSwitcher(services=[groq_llm, llm] if recent else [llm, groq_llm], strategy_type=ServiceSwitcherStrategyManual)
                 backup_service, backup_model = (None, None) if recent else (groq_llm, None)
                 on_backup_now = recent
         else:
-            llm = GroqLLMService(api_key=os.environ["GROQ_API_KEY"], settings=llm_settings(first_model))
+            llm = limit_wait(GroqLLMService(api_key=os.environ["GROQ_API_KEY"], settings=llm_settings(first_model)))
         tts = build_tts(first_target)
         if provider == "deepgram":
             @stt.event_handler("on_connected")
@@ -1072,7 +1094,13 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             return
         source, target = seat.lang, HUB.target(seat) or seat.hears or seat.lang
         frames = language_frames(source, target, listening=seat.stt_lang, speaking=seat.voice, provider=seat.provider)
-        seat.stt_lang, seat.voice = source, target
+        if seat.room is None and (sentence_in_flight(seat, time.monotonic()) or time.monotonic() < seat.playing_until):
+            # One device, the other card tapped while a translation is on its way or playing: the voice keeps its language until that
+            # sentence has been spoken (changing it now could cut the voice off). The next sentence sets the voice again by itself.
+            frames = [f for f in frames if not isinstance(f, TTSUpdateSettingsFrame)]
+            seat.stt_lang = source
+        else:
+            seat.stt_lang, seat.voice = source, target
         if isinstance(stt, AutoLanguageGroqSTT):
             detecting = seat.room is None and seat.auto  # one device with two languages: Whisper tells them apart
             stt.fixed = None if detecting else source
@@ -1130,13 +1158,18 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         if not isinstance(data, dict):
             await rtvi.send_error_response(msg, "Unreadable language request.")
             return
+        logger.info(f"set-languages received (speaker {data.get('source')})")
         try:
             source = validate_language(data.get("source"))
             if not direct and (data.get("room") is not None or seat.room is not None) and provider_for_language(source, "room") != seat.provider:
                 raise ValueError("restart_needed")  # this language needs the other speech recogniser, which was chosen at the start
+            changed_speaker = seat.room is None and source != seat.lang  # one device: the other card was tapped
+            if changed_speaker and not direct and hasattr(dispatcher, "wait_until_turn_ended"):
+                await dispatcher.wait_until_turn_ended()  # the first person's last words are still being waited for: they go first, the old way round
             if not direct and hasattr(dispatcher, "end_turn") and language_change_pending(seat, source, data):
                 # Words already heard in the old language are translated NOW, as the old setting meant, instead of
                 # being glued to words in the new language (a mixed sentence nobody said).
+                logger.info("The words heard so far are sent first (language change)")
                 await dispatcher.end_turn()
             if data.get("room") is not None and seat.room is None:
                 code = clean_code(data["room"])
@@ -1165,6 +1198,11 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                 seat.manual = data["patience"] == 3  # one device: 3 = the person ends each turn by tapping the card again; 0 to 2 = by itself after a pause (the mic stays on)
             seat.headphones = bool(data.get("headphones", False))
             seat.same_room = bool(data.get("same_room", False))
+            if changed_speaker:
+                # The other card was tapped. If the first translation is still being made or played, the new speaker may start at once:
+                # what they say meanwhile is kept and translated right after the voice, instead of being lost.
+                _now = time.monotonic()
+                seat.keep_early = sentence_in_flight(seat, _now) or _now < seat.playing_until + ECHO_TAIL_SECS or seat.tts_open or seat.llm_open
             seat.lang = source
         except RoomFull:
             await rtvi.send_error_response(msg, "room_full")
@@ -1246,6 +1284,8 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         while True:
             await asyncio.sleep(0.1)
             now = time.monotonic()
+            if seat.alternate and clear_stuck_flags(seat, now):
+                logger.warning("A translation or its voice never reported that it had finished: cleared, the microphone and the turn are free again")
             if pass_due(seat, now) and seat.hears:
                 seat.pass_pending = False
                 seat.lang, seat.hears = next_speaker(seat)
@@ -1285,13 +1325,37 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                 logger.info(f"LOAD: busiest delay {worst * 1000:.0f} ms, app used {100 * cpu / wall:.0f}% of one processor")
                 last_cpu, last_wall, worst = time.process_time(), time.monotonic(), 0.0
 
-    timers = [asyncio.create_task(session_timer()), asyncio.create_task(connect_watch()), asyncio.create_task(load_watch()), asyncio.create_task(turn_passer()), asyncio.create_task(link_watch())]
+    timers = [supervised("call timer", session_timer), supervised("connect watch", connect_watch), supervised("load watch", load_watch), supervised("turn passer", turn_passer), supervised("link watch", link_watch)]
     try:
         await WorkerRunner(handle_sigint=runner_args.handle_sigint).run(task)
     finally:
         for t in timers:
             t.cancel()
         HUB.leave(seat)
+
+
+def supervised(name: str, make):
+    """Runs a background loop of a call and starts it again if it stops with an error. These loops (the call timer, the link watch, the
+    turn passer ...) had no safety net: one unexpected error ended one of them for the rest of the call without a word, and the call then
+    never ended on time, never passed the turn, or never noticed a lost connection."""
+
+    async def run():
+        failures = 0
+        while True:
+            try:
+                await make()
+                return
+            except asyncio.CancelledError:
+                raise
+            except Exception as e:
+                failures += 1
+                logger.error(f"BACKGROUND [{name}]: {type(e).__name__}: {e} (failure {failures}); starting it again")
+                if failures >= 20:
+                    logger.error(f"BACKGROUND [{name}]: stopped after {failures} failures")
+                    return
+                await asyncio.sleep(1)
+
+    return asyncio.create_task(run())
 
 
 async def bot(runner_args: RunnerArguments):

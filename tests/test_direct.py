@@ -566,7 +566,7 @@ def test_a_connection_that_never_opens_is_given_up_and_reported(monkeypatch):
     monkeypatch.setattr(d, "CONNECT_TIMEOUT", 0.2)
 
     class Hang:
-        def open_session(self, target):
+        def open_session(self, target, source=None):
             @contextlib.asynccontextmanager
             async def cm():
                 await asyncio.sleep(30)  # Google never answers
@@ -702,7 +702,7 @@ def test_garbage_messages_from_the_model_never_break_the_call():
 
 def test_stopping_the_call_while_a_connection_is_still_opening_does_not_hang():
     class Slow:
-        def open_session(self, target):
+        def open_session(self, target, source=None):
             @contextlib.asynccontextmanager
             async def cm():
                 await asyncio.sleep(30)
@@ -1676,3 +1676,360 @@ def test_the_connection_set_up_is_reported_only_when_it_had_to_be_opened_for_thi
     assert parts["connection_set_up"] == 0.7 and parts["connection_after_stop"] == 0.0  # it opened while the person was still talking
     d._m = {"stopped": 12.0}
     assert "connection_set_up" not in d._direct_parts(10.0, 13.0)
+
+
+# --- update DP: the person is told what is happening (live translation, nothing came back) ---------------------------
+async def _speak(interp, loud_ms=100, count=1, stop=True):
+    await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)
+    for _ in range(count):
+        await interp.process_frame(pcm(loud_ms), None)
+    if stop:
+        await interp.process_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2), None)
+
+
+def _collect(seat):
+    got = []
+
+    async def notify(message):
+        got.append(message)
+
+    seat.notify = notify
+    return got
+
+
+def test_the_translation_so_far_is_shown_while_the_person_is_still_talking_and_given_way_when_the_bubble_closes():
+    world = World()
+
+    async def run():
+        interp, seat, hub, pushed, *_ = build(world)
+        got = _collect(seat)
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        await _speak(interp, stop=False)
+        hi = world.current("hi")
+        hi.say(input_transcription=heard("Where is the", "en"))
+        hi.say(output_transcription=heard("फार्मेसी"))
+        await settle(0.5)
+        first = [m["text"] for m in got if m["type"] == "live_translation"]
+        talking = interp._speaking
+        hi.say(output_transcription=heard(" कहाँ है"))
+        await settle(0.5)
+        await interp.process_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2), None)
+        await settle(1.2)
+        await interp.stop()
+        return first, talking, [m for m in got if m["type"] == "live_translation"]
+
+    first, talking, live = asyncio.run(run())
+    assert talking and first == ["फार्मेसी"]  # shown before the person stopped talking
+    assert [m["text"] for m in live] == ["फार्मेसी", "फार्मेसी कहाँ है", ""]  # grows, then is cleared for the finished bubble
+    assert live[0]["lang"] == "hi"
+
+
+def test_two_devices_the_other_person_reads_the_translation_as_it_comes():
+    world = World()
+    hub = c.Hub()
+    mine, theirs = c.Seat(lang="en"), c.Seat(lang="hi")
+    hub.join("ROOM1", mine)
+    hub.join("ROOM1", theirs)
+    mine_got, their_got = _collect(mine), _collect(theirs)
+
+    async def run():
+        interp, seat, hub_, pushed, *_ = build(world, seat=mine, hub=hub)
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        await _speak(interp, stop=False)
+        world.current("hi").say(input_transcription=heard("Good morning", "en"), output_transcription=heard("सुप्रभात"))
+        await settle(0.5)
+        await interp.stop()
+
+    asyncio.run(run())
+    assert [m["text"] for m in their_got if m["type"] == "live_translation"] == ["सुप्रभात"]  # the listener, in their own language
+    assert [m["text"] for m in mine_got if m["type"] == "live_translation"] == ["सुप्रभात"]
+
+
+def test_no_live_line_while_the_other_person_has_the_floor():
+    world = World()
+    hub = c.Hub()
+    mine, theirs = c.Seat(lang="en"), c.Seat(lang="hi")
+    hub.join("ROOM1", mine)
+    hub.join("ROOM1", theirs)
+    got = _collect(theirs)
+    hub.may_speak = lambda seat, now: False
+
+    async def run():
+        interp, *_ = build(world, seat=mine, hub=hub)
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        await _speak(interp, stop=False)
+        world.current("hi").say(output_transcription=heard("सुप्रभात"))
+        await settle(0.5)
+        await interp.stop()
+
+    asyncio.run(run())
+    assert not [m for m in got if m["type"] == "live_translation"]
+
+
+def test_words_heard_but_not_translated_are_reported_to_the_page_instead_of_vanishing(monkeypatch):
+    monkeypatch.setattr(d, "WAIT_MODEL_SECS", 0.2)
+    world = World()
+
+    async def run():
+        interp, seat, hub, pushed, *_ = build(world)
+        got = _collect(seat)
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        await _speak(interp, count=12)
+        world.current("hi").say(input_transcription=heard("Where is the pharmacy", "en"))  # heard, never translated
+        await settle(1.2)
+        await interp.stop()
+        return got, pushed
+
+    got, pushed = asyncio.run(run())
+    notes = [m for m in got if m["type"] == "dropped"]
+    assert notes and notes[0]["reason"] == "no_translation" and notes[0]["text"] == "Where is the pharmacy"
+    assert not any(isinstance(f, LLMTextFrame) for f in pushed)
+
+
+def test_nothing_at_all_coming_back_is_reported_and_the_connection_is_replaced(monkeypatch):
+    monkeypatch.setattr(d, "WAIT_MODEL_SECS", 0.2)
+    world = World()
+
+    async def run():
+        interp, seat, hub, pushed, latencies, failures = build(world)
+        got = _collect(seat)
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        await _speak(interp, count=20)  # two seconds of speech, and the model says nothing
+        await settle(1.0)
+        first_closed = world.sessions["hi"][0].closed
+        await interp.stop()
+        return got, first_closed, failures
+
+    got, closed, failures = asyncio.run(run())
+    notes = [m for m in got if m["type"] == "dropped" and m["reason"] == "no_translation"]
+    assert len(notes) == 1 and notes[0]["text"] == ""
+    assert closed  # a new connection is a new draw
+    assert failures == []  # once is not a verdict
+
+
+def test_a_cough_or_room_noise_is_not_reported(monkeypatch):
+    monkeypatch.setattr(d, "WAIT_MODEL_SECS", 0.2)
+    world = World()
+
+    async def run():
+        interp, seat, *_ = build(world)
+        got = _collect(seat)
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        await _speak(interp, count=3)  # 0.3 s
+        await settle(1.0)
+        await interp.stop()
+        return got
+
+    assert not [m for m in asyncio.run(run()) if m["type"] == "dropped"]
+
+
+def test_three_silent_sentences_in_a_row_make_the_page_offer_the_standard_engine(monkeypatch):
+    monkeypatch.setattr(d, "WAIT_MODEL_SECS", 0.2)
+    world = World()
+
+    async def run():
+        interp, seat, hub, pushed, latencies, failures = build(world)
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        for _ in range(3):
+            await _speak(interp, count=20)
+            await settle(0.9)
+        await interp.stop()
+        return failures
+
+    assert asyncio.run(run()) == ["silent"]
+
+
+def test_a_voice_that_came_without_its_text_still_gives_a_bubble():
+    world = World()
+
+    async def run():
+        interp, seat, hub, pushed, *_ = build(world)
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        await _speak(interp, stop=False)
+        hi = world.current("hi")
+        hi.say(input_transcription=heard("Where is the pharmacy", "en"))
+        hi.say(model_turn=voice())  # the voice arrives; its text never does
+        await interp.process_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2), None)
+        await settle(1.0)
+        await interp.stop()
+        return pushed
+
+    pushed = asyncio.run(run())
+    assert [f.text for f in pushed if isinstance(f, LLMTextFrame)] == ["\u2026"]
+    assert next(f for f in pushed if isinstance(f, TranscriptionFrame)).text == "Where is the pharmacy"
+
+
+# --- update DQ: the complete audit of Live voice ---------------------------------------------------------------------
+def test_error_texts_are_classified_by_whole_words():
+    assert d.failure_reason(RuntimeError("could not generate audio, please try again")) == "network"  # "generate" is not "rate"
+    assert d.failure_reason(RuntimeError("connection reset at port 14031")) == "network"  # digits inside a number are not "401"
+    assert d.failure_reason(RuntimeError("HTTP 429 too many requests")) == "limit"
+    assert d.failure_reason(RuntimeError("rate limit exceeded")) == "limit"
+    assert d.failure_reason(RuntimeError("models/x not found, 404")) == "model"
+    assert d.failure_reason(PermissionError("API key not valid 403")) == "key"
+    assert d.failure_reason(RuntimeError("User location is not supported for the API use")) == "region"
+
+
+def test_one_failed_first_connection_for_a_network_reason_does_not_switch_the_engine_off():
+    world = World(fail=ConnectionError("network is unreachable"))
+
+    async def run():
+        interp, seat, hub, pushed, latencies, failures = build(world)
+        await interp.refresh()
+        await settle(0.3)
+        one = list(failures)
+        world.fail = None  # the network is back
+        for link in interp.links.values():
+            link._retry_at = 0.0
+        await _speak(interp, count=3)
+        await settle(0.5)
+        opened = list(world.opened)
+        await interp.stop()
+        return one, failures, opened
+
+    one, failures, opened = asyncio.run(run())
+    assert one == [] and failures == []  # still available
+    assert opened  # and it connected the next time
+
+
+def test_three_failed_connections_in_a_row_for_a_network_reason_do_offer_the_standard_engine():
+    world = World(fail=ConnectionError("network is unreachable"))
+
+    async def run():
+        interp, seat, hub, pushed, latencies, failures = build(world)
+        for _ in range(4):
+            await interp.refresh()
+            for link in interp.links.values():
+                link._retry_at = 0.0
+                link.start()
+            await settle(0.2)
+        await interp.stop()
+        return failures
+
+    assert asyncio.run(run()) == ["network"]
+
+
+def test_a_failed_connection_is_not_retried_for_every_piece_of_audio():
+    world = World(fail=ConnectionError("network is unreachable"))
+
+    async def run():
+        interp, seat, hub, pushed, *_ = build(world)
+        await interp.refresh()
+        await settle(0.2)
+        before = len(world.sources)
+        for _ in range(30):
+            await _speak(interp, count=1)
+        await settle(0.2)
+        after = len(world.sources)
+        await interp.stop()
+        return before, after
+
+    before, after = asyncio.run(run())
+    assert after - before <= 2  # waits for the retry time instead of one attempt per piece
+
+
+def test_the_clock_survives_an_error_in_one_step(monkeypatch):
+    world = World()
+
+    async def run():
+        interp, seat, hub, pushed, *_ = build(world)
+        calls = {"n": 0}
+        real = interp._show_live_translation
+
+        async def broken(now):
+            calls["n"] += 1
+            if calls["n"] <= 3:
+                raise RuntimeError("an unexpected error")
+            return await real(now)
+
+        interp._show_live_translation = broken
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        await _speak(interp, stop=False)
+        hi = world.current("hi")
+        hi.say(input_transcription=heard("Where is the pharmacy", "en"), output_transcription=heard("फार्मेसी कहाँ है"), model_turn=voice())
+        await interp.process_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2), None)
+        await settle(2.5)
+        alive = not interp._ticker.done()
+        await interp.stop()
+        return alive, calls["n"], [type(f).__name__ for f in pushed]
+
+    alive, n, names = asyncio.run(run())
+    assert alive and n > 3  # it went on after the three errors
+    assert "TTSAudioRawFrame" in names or any("Audio" in x or "Text" in x for x in names)
+
+
+def test_a_connection_that_returns_nothing_again_and_again_is_treated_as_lost_not_spun_on():
+    class Empty:
+        async def receive(self):
+            return
+            yield  # an async generator that ends at once
+
+    # a session whose receive() returns at once: it must end as lost within seconds instead of spinning
+    events = []
+
+    async def on_event(target, kind, **data):
+        events.append(kind)
+
+    async def go():
+        import contextlib as cl
+
+        @cl.asynccontextmanager
+        async def opening():
+            yield Empty()
+
+        link = d.GeminiLink("hi", lambda target, source=None: opening(), on_event)
+        link.start()
+        await asyncio.sleep(0.2)
+        state_early = link.state
+        await asyncio.sleep(4.0)
+        state_late = link.state
+        await link.close()
+        return state_early, state_late
+
+    early, late = asyncio.run(go())
+    assert late == "closed" and "closed" in events
+
+
+def test_queued_audio_of_a_connection_that_never_opened_still_gives_the_say_it_again_notice(monkeypatch):
+    monkeypatch.setattr(d, "WAIT_MODEL_SECS", 0.2)
+
+    class Never:
+        def open_session(self, target, source=None):
+            @contextlib.asynccontextmanager
+            async def cm():
+                await asyncio.sleep(30)
+                yield None
+
+            return cm()
+
+    async def run():
+        interp, seat, hub, pushed, *_ = build(Never())
+        got = _collect(seat)
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        await _speak(interp, count=20)
+        await settle(0.9)
+        await interp.stop()
+        return got
+
+    got = asyncio.run(run())
+    assert any(m.get("type") == "dropped" and m.get("reason") == "no_translation" for m in got)

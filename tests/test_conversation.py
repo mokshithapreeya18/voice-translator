@@ -1680,3 +1680,112 @@ def test_a_quick_next_sentence_after_a_finished_one_is_only_a_maybe_and_tap_mode
 
     asyncio.run(run2())
     assert d2.cuts == {"likely": 0, "maybe": 0}
+
+
+# --- update DQ: the complete audit of the Standard engine ------------------------------------------------------------
+def test_an_error_while_sending_a_sentence_is_reported_and_releases_the_floor_instead_of_dying_silently():
+    from pipecat.frames.frames import UserStoppedSpeakingFrame
+
+    seat, d, out = _dispatcher()
+    told = []
+
+    async def notify(message):
+        told.append(message)
+
+    seat.notify = notify
+    seat.sealed = True
+    calls = {"n": 0}
+
+    async def broken(frame, direction=None):
+        if type(frame).__name__ == "LLMContextFrame":
+            calls["n"] += 1
+            raise RuntimeError("something further down the line broke")
+
+    d.push_frame = broken
+
+    async def run():
+        seat.spoken.append("Where is the station.")
+        await d.process_frame(UserStoppedSpeakingFrame(), None)
+        await asyncio.sleep(0.3)
+
+    asyncio.run(run())
+    assert calls["n"] >= 1
+    assert seat.sealed is False and not seat.stage
+    assert any(m.get("type") == "dropped" and m.get("reason") == "no_translation" and "station" in m.get("text", "") for m in told)
+
+
+def test_a_translation_that_ends_with_no_words_tells_the_person_after_a_moment(monkeypatch):
+    from pipecat.frames.frames import LLMFullResponseEndFrame, LLMFullResponseStartFrame
+
+    monkeypatch.setattr(c, "EMPTY_ANSWER_WAIT", 0.1)
+    seat = c.Seat(lang="en", hears="hi")
+    hub = c.Hub()
+    told = []
+
+    async def notify(message):
+        told.append(message)
+
+    seat.notify = notify
+    seat.last_source, seat.last_translation, seat.last_sent_at = "Where is the station", "", 123.0
+    c.set_stage(seat, "translating", hub.clock())
+    n = c.Narrator(seat, hub, "translation")
+
+    async def push(*a, **k):
+        return None
+
+    n.push_frame = push
+
+    async def run():
+        await n.process_frame(LLMFullResponseStartFrame(), None)
+        await n.process_frame(LLMFullResponseEndFrame(), None)
+        await asyncio.sleep(0.4)
+
+    asyncio.run(run())
+    assert [m for m in told if m.get("reason") == "no_translation"][0]["text"] == "Where is the station"
+    assert not seat.stage
+
+
+def test_an_empty_answer_that_is_followed_by_a_real_one_gives_no_notice(monkeypatch):
+    from pipecat.frames.frames import LLMFullResponseEndFrame, LLMFullResponseStartFrame, LLMTextFrame
+
+    monkeypatch.setattr(c, "EMPTY_ANSWER_WAIT", 0.3)
+    seat = c.Seat(lang="en", hears="hi")
+    hub = c.Hub()
+    told = []
+
+    async def notify(message):
+        told.append(message)
+
+    seat.notify = notify
+    seat.last_source, seat.last_translation, seat.last_sent_at = "Where is the station", "", 123.0
+    n = c.Narrator(seat, hub, "translation")
+
+    async def push(*a, **k):
+        return None
+
+    n.push_frame = push
+
+    async def run():
+        await n.process_frame(LLMFullResponseStartFrame(), None)
+        await n.process_frame(LLMFullResponseEndFrame(), None)  # the first try failed
+        await asyncio.sleep(0.1)
+        await n.process_frame(LLMFullResponseStartFrame(), None)
+        await n.process_frame(LLMTextFrame(text="स्टेशन कहाँ है"), None)  # the repeat on the backup answers
+        await n.process_frame(LLMFullResponseEndFrame(), None)
+        await asyncio.sleep(0.5)
+
+    asyncio.run(run())
+    assert not [m for m in told if m.get("reason") == "no_translation"]
+
+
+def test_flags_left_open_by_a_voice_or_translator_that_died_are_cleared_after_their_safety_time():
+    seat = c.Seat(lang="en", hears="hi")
+    seat.alternate = True
+    seat.tts_open, seat.llm_open, seat.hold_until = True, True, 100.0
+    c.set_stage(seat, "speaking", 100.0)
+    assert not c.clear_stuck_flags(seat, 104.0)  # still inside the safety time (a long translation is playing)
+    assert not c.clear_stuck_flags(seat, 105.5 - 1.0)
+    assert c.clear_stuck_flags(seat, 106.0)
+    assert not seat.tts_open and not seat.llm_open and not seat.stage
+    assert not seat.pass_pending  # the turn is not passed: the sentence never played
+    assert not c.clear_stuck_flags(seat, 200.0)  # nothing left to clear
