@@ -713,23 +713,95 @@ class Narrator(FrameProcessor):
 
 
 ECHOED = "translate into"  # the first line of every request: some models repeat it before the translation
+WRAPPER_TAGS = ("speech", "translation", "translated", "output", "answer")  # tags a model sometimes writes into its answer
+_TAG_RE = re.compile(r"</?\s*(?:" + "|".join(WRAPPER_TAGS) + r")\s*>", re.IGNORECASE)
+_LABEL_RE = re.compile(r"^\s*(?:translation|translated text|output)\s*:\s*", re.IGNORECASE)
+MAX_ECHO_BLOCK = 1200  # the longest piece of speech one request carries: a block longer than this is not waited for
+
+
+def strip_tags(text: str) -> str:
+    """Remove the wrapper tags (<speech>, </speech>, <translation> ...) from a finished piece of text."""
+    return _TAG_RE.sub("", text)
+
+
+class TagStripper:
+    """Takes out the wrapper tags from words that arrive in small pieces. A tag can be split anywhere ("</", "speech", ">"), so the end
+    of a piece that could still turn into a tag is held back until the next piece shows what it is; flush() gives back what is left."""
+
+    _TAGS = tuple(f"<{x}>" for x in WRAPPER_TAGS) + tuple(f"</{x}>" for x in WRAPPER_TAGS)
+
+    def __init__(self):
+        self._held = ""
+
+    def feed(self, text: str) -> str:
+        text = strip_tags(self._held + text)
+        self._held = ""
+        cut = text.rfind("<")
+        if cut >= 0 and any(t.startswith(text[cut:].lower()) for t in self._TAGS):
+            self._held, text = text[cut:], text[:cut]
+        return text
+
+    def flush(self) -> str:
+        out, self._held = self._held, ""
+        return out if not _TAG_RE.fullmatch(out) else ""
+
+
+def head_verdict(head: str, ended: bool) -> tuple[str, str]:
+    """What to do with the first words of an answer: ("hold", "") to keep waiting, or ("go", text) with the text to release.
+    Handles a repeated instruction line, a wrapper tag around the answer, a label such as "Translation:", and the case seen in
+    Telugu where the model first writes the speech between <speech> tags in the target script (a copy of what was said) and only
+    then the translation: that copy is dropped and the translation is kept."""
+    low = head.lstrip().lower()
+    if not ended:
+        if len(low) < len(ECHOED) and ECHOED.startswith(low):
+            return "hold", ""
+        if low.startswith("<") and ">" not in low and len(low) < 16:
+            return "hold", ""
+        if re.match(r"^(translation|translated text|output)\s*$", low) or (len(low) < 16 and any(x.startswith(low) for x in ("translation", "translated text", "output"))):
+            return "hold", ""
+    if low.startswith(ECHOED):
+        if "\n" not in head:
+            return ("go", head) if ended else ("hold", "")  # no line break by the end: it is a real sentence
+        return "go", head.split("\n", 1)[1].lstrip("\n")
+    text = head.lstrip()
+    label = _LABEL_RE.match(text)
+    if label:
+        text = text[label.end():]
+        return ("go", text) if text.strip() else (("go", "") if ended else ("hold", ""))
+    opening = re.match(r"<\s*(" + "|".join(WRAPPER_TAGS) + r")\s*>", text, re.IGNORECASE)
+    if opening:
+        body = text[opening.end():]
+        closing = re.search(r"</\s*" + opening.group(1) + r"\s*>", body, re.IGNORECASE)
+        if closing is None:
+            return ("go", strip_tags(body)) if ended or len(body) > MAX_ECHO_BLOCK else ("hold", "")
+        block, after = body[: closing.start()], body[closing.end():]
+        if opening.group(1).lower() == "speech":
+            if after.strip():
+                return "go", strip_tags(after).lstrip()  # the copy of the speech is dropped, the translation after it is kept
+            return ("go", strip_tags(block).strip()) if ended else ("hold", "")  # nothing follows: the block was the translation itself
+        return "go", strip_tags(block + after).strip()
+    return "go", head
 
 
 class CleanTranslation(FrameProcessor):
-    """The translation model is told "Translate into <language> (<script>):" on the first line of each request. Some models
-    repeat that line before the translation (seen with Telugu: the page showed it and the voice read it out). Words that come out of the
-    model are held until the first line is known to be something else, then released; an echoed instruction line is dropped."""
+    """The translation model is told "Translate into <language> (<script>):" on the first line and the speech between <speech> tags. Some
+    models repeat that line, or write the tags, or copy the speech before the translation (all seen with Telugu: the page showed it and the
+    voice read it out). The first words that come out of the model are held until it is clear what they are, then released; instruction
+    lines, tags and a copy of the speech are dropped, and tags that appear later in the answer are taken out as it streams."""
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self._head = ""
         self._first = None
         self._decided = False
+        self._tags = TagStripper()
 
     def _reset(self):
         self._head, self._first, self._decided = "", None, False
+        self._tags = TagStripper()
 
     async def _release(self, text: str, direction):
+        text = self._tags.feed(text)
         if text and self._first is not None:
             self._first.text = text
             frame, self._first = self._first, None
@@ -739,27 +811,32 @@ class CleanTranslation(FrameProcessor):
         await super().process_frame(frame, direction)
         if isinstance(frame, LLMFullResponseStartFrame):
             self._reset()
-        elif isinstance(frame, LLMTextFrame) and not self._decided:
+        elif isinstance(frame, LLMTextFrame):
+            if self._decided:
+                frame.text = self._tags.feed(frame.text)
+                if frame.text:
+                    await self.push_frame(frame, direction)
+                return
             if self._first is None:
                 self._first = frame
             self._head += frame.text
-            low = self._head.lstrip().lower()
-            if len(low) < len(ECHOED) and ECHOED.startswith(low):
-                return  # could still turn out to be the echoed line: hold
-            if low.startswith(ECHOED):
-                if "\n" not in self._head:
-                    return  # the echoed line is not finished yet
-                self._decided = True
-                logger.info("CLEAN: the model repeated the instruction line; it was dropped")
-                await self._release(self._head.split("\n", 1)[1].lstrip("\n"), direction)
+            verdict, text = head_verdict(self._head, False)
+            if verdict == "hold":
                 return
             self._decided = True
-            await self._release(self._head, direction)
+            if text != self._head:
+                logger.info("CLEAN: the model wrote something around the translation (an instruction line, a tag, a label or a copy of the speech); it was dropped")
+            await self._release(text, direction)
             return
-        elif isinstance(frame, LLMFullResponseEndFrame) and not self._decided:
-            self._decided = True
-            if self._head:
-                await self._release(self._head, direction)  # a short answer that was held (no line break came: it is a real sentence)
+        elif isinstance(frame, LLMFullResponseEndFrame):
+            if not self._decided:
+                self._decided = True
+                if self._head:
+                    verdict, text = head_verdict(self._head, True)
+                    await self._release(text, direction)  # a short answer that was held (no line break came: it is a real sentence)
+            tail = self._tags.flush()
+            if tail:
+                await self.push_frame(LLMTextFrame(tail), direction)
             self._reset()
         await self.push_frame(frame, direction)
 

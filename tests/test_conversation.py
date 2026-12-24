@@ -1505,3 +1505,31 @@ def test_two_devices_and_automatic_are_still_counted_from_the_end_of_the_speech(
     asyncio.run(run())
     (secs, parts), = got
     assert secs >= 0.3 and (parts is None or "tap_gap" not in parts)
+
+
+def test_a_copy_of_the_speech_in_speech_tags_before_the_translation_is_dropped():
+    """Seen with English to Telugu: the model wrote the speech between <speech> tags in Telugu letters, then the translation."""
+    pieces = ["<speech>", "సో హౌ ఆర్ యూ", " డూయింగ్ టుడే?", "</speech>", " ఈరోజు మీరు", " ఎలా ఉన్నారు?"]
+    assert _clean(pieces)[0] == "ఈరోజు మీరు ఎలా ఉన్నారు?"
+    assert _clean(["<speech>సో హౌ ఆర్ యూ?</speech> ఈరోజు మీరు ఎలా ఉన్నారు?"])[0] == "ఈరోజు మీరు ఎలా ఉన్నారు?"
+
+
+def test_tags_split_into_tiny_pieces_and_tags_in_the_middle_or_the_end_never_reach_the_page_or_the_voice():
+    assert _clean(["<", "speech", ">", "నమస్తే", "</", "speech", ">"])[0] == "నమస్తే"  # tags around the whole answer: keep what is inside
+    assert _clean(["నమస్తే. ", "మీరు ఎలా", " ఉన్నారు?", "</", "spe", "ech>"])[0] == "నమస్తే. మీరు ఎలా ఉన్నారు?"
+    assert _clean(["నమస్తే. <speech>", "ఎలా ఉన్నారు?"])[0] == "నమస్తే. ఎలా ఉన్నారు?"
+    assert _clean(["<translation>", "Hello there.", "</translation>"])[0] == "Hello there."
+    assert _clean(["<speech>नमस्ते</speech>"])[0] == "नमस्ते"  # nothing follows the tags: it was the translation
+
+
+def test_a_label_before_the_translation_is_dropped_but_real_text_with_angle_brackets_or_labels_is_kept():
+    assert _clean(["Translation: ", "नमस्ते"])[0] == "नमस्ते"
+    assert _clean(["2 < 3 and 5 > 4"])[0] == "2 < 3 and 5 > 4"
+    assert _clean(["I like the output of this machine."])[0] == "I like the output of this machine."
+    assert _clean(["Output"])[0] == "Output"
+    assert _clean(["a <b"])[0] == "a <b"  # a lone "<" that never becomes a tag is released at the end
+
+
+def test_the_cleaner_starts_the_voice_without_waiting_for_the_whole_answer_when_nothing_is_wrapped():
+    text, out = _clean(["Hello, ", "how are you?"])
+    assert [f.text for f in out if isinstance(f, LLMTextFrame)] == ["Hello, ", "how are you?"]  # still streamed piece by piece

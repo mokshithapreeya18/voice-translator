@@ -562,7 +562,7 @@ export default function App() {
     if (changed) setLatQ(left);
   }, [latQ, log]);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 24 Dec 2026, update DJ (Telugu backup voice shown, no-text say-it-again notice, 1 s goal removed)";
+  const PAGE_STAMP = "Page version: 24 Dec 2026, update DK (stray speech tags and a copy of the speech no longer reach the screen or the voice)";
   useEffect(() => {
     if (!log.length || !pipeline) return undefined;
     const write = () => {
@@ -1638,7 +1638,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 24 Dec 2026, update DJ (Telugu backup voice shown, no-text say-it-again notice, 1 s goal removed)</p>
+          <p className="build-stamp">Page version: 24 Dec 2026, update DK (stray speech tags and a copy of the speech no longer reach the screen or the voice)</p>
     </details>
   );
   const settingsBlock = live ? (
@@ -1747,7 +1747,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={debugSpeed}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 24 Dec 2026, update DJ (Telugu backup voice shown, no-text say-it-again notice, 1 s goal removed)"
+          stamp="Page version: 24 Dec 2026, update DK (stray speech tags and a copy of the speech no longer reach the screen or the voice)"
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
           saved={savedReports}
@@ -2117,7 +2117,7 @@ export default function App() {
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      {!live && <p className="build-stamp">Page version: 24 Dec 2026, update DJ (Telugu backup voice shown, no-text say-it-again notice, 1 s goal removed)</p>}
+      {!live && <p className="build-stamp">Page version: 24 Dec 2026, update DK (stray speech tags and a copy of the speech no longer reach the screen or the voice)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (
