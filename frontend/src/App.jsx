@@ -214,6 +214,33 @@ function median(values) {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }
 
+// The real voice path, read from the browser's own WebRTC statistics (the same numbers chrome://webrtc-internals shows):
+// round-trip time of the connection in use, the playback buffer (the "jitter buffer", audio held back so it plays smoothly),
+// jitter, and the kind of route. Returns null when the browser or the library does not give them, and the panel then says so.
+async function readLink(client) {
+  try {
+    const pc = client && client.transport && client.transport.pc;
+    if (!pc || pc.connectionState === "closed" || typeof pc.getStats !== "function") return null;
+    const stats = await pc.getStats();
+    const byId = {};
+    stats.forEach((r) => { byId[r.id] = r; });
+    let pair = null, inbound = null;
+    stats.forEach((r) => {
+      if (r.type === "transport" && r.selectedCandidatePairId && byId[r.selectedCandidatePairId]) pair = byId[r.selectedCandidatePairId];
+      if (r.type === "inbound-rtp" && (r.kind === "audio" || r.mediaType === "audio")) inbound = r;
+    });
+    if (!pair) stats.forEach((r) => { if (r.type === "candidate-pair" && r.state === "succeeded" && (r.nominated || r.selected)) pair = r; });
+    const out = { rtt_ms: null, jitter_ms: null, buffer_ms: null, path: null };
+    if (pair && typeof pair.currentRoundTripTime === "number") out.rtt_ms = Math.round(pair.currentRoundTripTime * 1000);
+    if (pair && byId[pair.localCandidateId]) out.path = byId[pair.localCandidateId].candidateType || null;
+    if (inbound) {
+      if (typeof inbound.jitter === "number") out.jitter_ms = Math.round(inbound.jitter * 1000);
+      if (inbound.jitterBufferEmittedCount > 0 && typeof inbound.jitterBufferDelay === "number") out.buffer_ms = Math.round((inbound.jitterBufferDelay / inbound.jitterBufferEmittedCount) * 1000);
+    }
+    return out.rtt_ms == null && out.buffer_ms == null ? null : out;
+  } catch { return null; }
+}
+
 export default function App() {
   const [mode, setMode] = useState(() => (urlRoom() || urlWantsRoom() ? "room" : "solo"));
   const [source, setSource] = useState(startSource);
@@ -291,6 +318,8 @@ export default function App() {
   const [micLost, setMicLost] = useState(false); // the microphone itself stopped: headphones unplugged, another app took it
   const [pipeline, setPipeline] = useState(null); // what the server says it is made of (developer panel)
   const [ping, setPing] = useState(null); // my page to the server: last and median, in milliseconds
+  const [latQ, setLatQ] = useState([]); // delay measurements that arrived before their line on screen
+  const [link, setLink] = useState(null); // the voice path itself (WebRTC): round trip, playback buffer, route. null = not available
   const [debugOpen, setDebugOpen] = useState(false);
   const [savedReports, setSavedReports] = useState(() => loadSaved());
   const sessionId = useRef(Date.now()).current;
@@ -373,6 +402,7 @@ export default function App() {
   const idRef = useRef(0);
 
   const inRoom = mode === "room";
+  const debugSpeed = !inRoom && soloTap ? 3 : patience; // what the developer panel calls the speed: 3 = "I tap when done"
   const autoSolo = !inRoom && !soloTap; // one device, the translation starts by itself after a pause
   const autoSoloRef = useRef(false);
   autoSoloRef.current = autoSolo;
@@ -470,10 +500,10 @@ export default function App() {
       const dq = new URLSearchParams(window.location.search);
       const isDirectDemo = dq.get("demo") === "direct";
       const demoParts = dq.get("debug") !== "1" ? undefined : isDirectDemo // sample numbers, demo only
-        ? { hears_first_words: +(delay * 0.5).toFixed(2), first_translated_text: +(delay * 1.1).toFixed(2), first_sound: +(delay * 1.9).toFixed(2), you_talked: +(delay * 1.4).toFixed(2), after_you_stopped: +(delay * 0.5).toFixed(2) }
-        : { recognise: +(delay * 0.2).toFixed(2), wait: +(delay * 0.45).toFixed(2), translate: +(delay * 0.2).toFixed(2), voice: +(delay * 0.15).toFixed(2), t: { vad: 0.2, turn: +(delay * 0.42).toFixed(2), words: +(delay * 0.2).toFixed(2), sent: +(delay * 0.65).toFixed(2), translated: +(delay * 0.85).toFixed(2), audio: delay } };
+        ? { hears_first_words: +(delay * 0.5).toFixed(2), first_translated_text: +(delay * 1.7).toFixed(2), first_sound: +(delay * 2.4).toFixed(2), you_talked: +(delay * 1.4).toFixed(2), after_you_stopped: +delay.toFixed(2), model_wait: +(delay * 0.45).toFixed(2), held: +(delay * 0.55).toFixed(2) }
+        : { recognise: +(delay * 0.2).toFixed(2), wait: +(delay * 0.45).toFixed(2), translate: +(delay * 0.2).toFixed(2), voice: +(delay * 0.15).toFixed(2), tap_gap: dq.get("tap") ? 1.3 : undefined, t: { vad: 0.2, turn: +(delay * 0.42).toFixed(2), words: +(delay * 0.2).toFixed(2), sent: +(delay * 0.65).toFixed(2), translated: +(delay * 0.85).toFixed(2), audio: delay } };
       const demoVendors = dq.get("debug") === "1" && !isDirectDemo ? { recognise: "Deepgram Nova-3", wait: "our code (turn timer)", translate: "Groq openai/gpt-oss-120b", voice: "Cartesia" } : undefined;
-      dispatch({ type: "latency", who, secs: delay, basis: isDirectDemo ? "start" : "stop", parts: demoParts, vendors: demoVendors, server: demoParts ? { lag_ms: 38, cpu_pct: 12, cpus: 4 } : undefined });
+      dispatch({ type: "latency", who, secs: delay, basis: "stop", parts: demoParts, vendors: demoVendors, server: demoParts ? { lag_ms: 38, cpu_pct: 12, cpus: 4 } : undefined });
     };
     say("me", "en", "hi", "Where is the nearest pharmacy?", "सबसे नज़दीकी दवा की दुकान कहाँ है?", 1.9);
     say("peer", "hi", "en", "सीधे जाइए, फिर दाएँ मुड़िए।", "Go straight, then turn right.", 2.2);
@@ -481,6 +511,7 @@ export default function App() {
     const q = new URLSearchParams(window.location.search);
     if (q.get("debug") === "1") setSvc({ a: { service: "DeepgramSTTService#0", kind: "first byte", model: "nova-3", n: 3, sum: 0.62, max: 0.3, last: 0.21 }, b: { service: "GroqLLMService#0", kind: "first byte", model: "openai/gpt-oss-120b", n: 3, sum: 1.5, max: 0.7, last: 0.48 }, c: { service: "CartesiaTTSService#0", kind: "first byte", model: null, n: 3, sum: 0.6, max: 0.25, last: 0.19 } });
     if (q.get("debug") === "1") setPipeline({ version: "SAMPLE (demo page)", pipecat: "1.19.0", engine: q.get("demo") === "direct" ? "direct" : "standard", provider: "deepgram", waits: { pause: 0.7, after_stop: 0.25, finished: 0.9, extra_other_languages: 0.65, incomplete: 2.0 }, components: [{ who: "browser", name: "Microphone", detail: "WebRTC audio, echo cancellation on" }, { who: "our code", name: "Microphone gate", detail: "closes the microphone while a translation plays or it is not your turn" }, { who: "model", name: "Silero VAD", detail: "hears when you start and stop making sound" }, { who: "service", name: "Deepgram Nova-3 (streaming)", detail: "turns your voice into words", stage: "recognise" }, { who: "our code", name: "Turn timer", detail: "silence that ends a turn: 0.7 s, then the Dispatcher waits to see if you go on", stage: "wait" }, { who: "service", name: "Groq: openai/gpt-oss-120b", detail: "translates the sentence", stage: "translate" }, { who: "service", name: "Voice: Cartesia > Sarvam > Edge", detail: "first one that works speaks; the next takes over if it fails", stage: "voice" }, { who: "our code", name: "Handoff", detail: "sends the voice to the other person's speaker" }, { who: "browser", name: "Speaker", detail: "WebRTC audio" }] });
+    if (q.get("debug") === "1") setLink({ rtt_ms: 38, buffer_ms: 62, jitter_ms: 4, path: "srflx" }); // sample numbers, demo only
     if (q.get("floor")) setFloor(q.get("floor"));
     if (q.get("alone")) setRoomState({ type: "room", partner: false });
     if (q.get("host")) createRef.current = true;
@@ -516,23 +547,37 @@ export default function App() {
   const busy = conn === "connecting" || restarting || (retrying > 0 && conn !== "connected");
   const live = conn === "connected";
   useEffect(() => { if (live && new URLSearchParams(window.location.search).get("debug") === "1") setDebugOpen(true); }, [live]);
+  // The delay is measured when the first translated sound leaves the server. In Standard the sentence's line is already on screen by
+  // then; in Live voice the line only appears when the sentence is finished (the words of the original are only complete then), so
+  // the measurement waits here until its line exists, then is attached to it. One that finds no line within a minute is dropped.
+  useEffect(() => {
+    if (!latQ.length) return;
+    const left = [];
+    let changed = false;
+    for (const m of latQ) {
+      const row = [...log].reverse().find((x) => x.who === m.who && x.delay == null);
+      if (row) { dispatch({ type: "latency", who: m.who, secs: m.secs, basis: m.basis, parts: m.parts, vendors: m.vendors, server: m.server }); changed = true; }
+      else if (Date.now() - m.at < 60000) left.push(m); else changed = true;
+    }
+    if (changed) setLatQ(left);
+  }, [latQ, log]);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 24 Dec 2026, update DF (two devices: share button in invite, clearer menus)";
+  const PAGE_STAMP = "Page version: 24 Dec 2026, update DH (dashboard split per engine and mode, heard-by-you estimate)";
   useEffect(() => {
     if (!log.length || !pipeline) return undefined;
     const write = () => {
       try {
         const stats = debugStats(log);
         const direct = pipeline.engine === "direct";
-        const text = debugReport({ stats, metrics: metricStats(svc), pipeline, ping, quality, mode: inRoom ? "two devices" : "one device", speed: patience, langs: { from: source, to: inRoom ? null : target }, stamp: PAGE_STAMP, log, lastError: lastErrorDetail });
-        const rec = { id: sessionId, at: sessionId, engine: pipeline.engine, mode: inRoom ? "two devices" : "one device", n: direct ? stats.direct.length : stats.std.length, median: direct ? null : stats.median, text };
+        const text = debugReport({ stats, metrics: metricStats(svc), pipeline, ping, link, quality, mode: inRoom ? "two devices" : "one device", speed: debugSpeed, langs: { from: source, to: inRoom ? null : target }, stamp: PAGE_STAMP, log, lastError: lastErrorDetail });
+        const rec = { id: sessionId, at: sessionId, engine: pipeline.engine, mode: inRoom ? "two devices" : "one device", n: direct ? stats.direct.length : stats.std.length, median: direct ? stats.directMedian : stats.median, text };
         setSavedReports(saveReport(rec));
       } catch { /* saving the report must never disturb a conversation */ }
     };
     saveNow.current = write;
     const timer = setTimeout(write, 2500);
     return () => clearTimeout(timer);
-  }, [log, pipeline, svc, ping, quality, inRoom, patience, source, target, sessionId]);
+  }, [log, pipeline, svc, ping, link, quality, inRoom, debugSpeed, source, target, sessionId]);
   useEffect(() => {
     const flush = () => { if (saveNow.current) saveNow.current(); };
     window.addEventListener("pagehide", flush);
@@ -837,7 +882,7 @@ export default function App() {
             dispatch({ type: "translation", who: m.who, text: m.text, lang: m.lang, voice: m.voice });
             // With two devices my own translation is played to the other person, so nothing is heard here.
             if (m.who === "me" && modeRef.current === "room") setPhase((p) => (p === "processing" ? "listening" : p));
-          } else if (m.type === "latency") dispatch({ type: "latency", who: m.who, secs: m.secs, basis: m.basis, parts: m.parts, vendors: m.vendors, server: m.server });
+          } else if (m.type === "latency") setLatQ((q) => [...q.slice(-6), { type: "latency", who: m.who, secs: m.secs, basis: m.basis, parts: m.parts, vendors: m.vendors, server: m.server, at: Date.now() }]); // see the effect below: Live voice sends it before the sentence's line exists
           else if (m.type === "metrics") {
             setSvc((cur) => {
               const next = { ...cur };
@@ -1172,8 +1217,8 @@ export default function App() {
     return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); };
   });
   // Connection strength, like the bars in a meeting app. Every 4 seconds the page asks the server's health address and times the answer.
-  // That measures the same internet path the voice uses (to the same server), though not the voice stream itself: the WebRTC
-  // library does not expose its own statistics. It looks at the last 8 answers: how many came back, and how long they took.
+  // That measures the same internet path the voice uses (to the same server), though not the voice stream itself; the voice
+  // path's own numbers come from readLink above. It looks at the last 8 answers: how many came back, and how long they took.
   // One or two devices, and not while the page is in the background.
   useEffect(() => {
     if (!live) { setQuality("good"); setWeakWarn(false); return undefined; }
@@ -1200,6 +1245,7 @@ export default function App() {
       try { const r = await fetch(`${BOT_URL}/health`, { cache: "no-store", signal: ctl.signal }); if (r.ok) ms = performance.now() - t0; } catch { /* no answer */ }
       clearTimeout(timer);
       if (stopped) return;
+      if (!new URLSearchParams(window.location.search).get("demo")) readLink(clientRef.current).then((l) => { if (!stopped) setLink(l); }); // a demo page has no real connection
       samples.push(ms);
       if (samples.length > 8) samples.shift();
       { const okMs = samples.filter((x) => x !== null).sort((x, y) => x - y); setPing({ last: ms, median: okMs.length ? okMs[Math.floor(okMs.length / 2)] : null }); }
@@ -1507,13 +1553,13 @@ export default function App() {
     try { await navigator.clipboard.writeText(text); setSheetNote(t("inviteCopied")); } catch { setSheetNote(t("copyFailed")); }
   };
 
-  const basisNow = directOn ? "start" : "stop"; // delays measured two different ways are never mixed
+  const basisNow = "stop"; // both engines count from when the speaker stopped; a sentence counted another way (no end of speech seen) is left out
   const delays = log.filter((t) => t.delay != null && (t.basis || "stop") === basisNow).map((t) => t.delay);
   const med = median(delays);
   const delayText = () => {
     const sorted = [...delays].sort((a, b) => a - b);
     return (
-      `${directOn ? "Speech-to-speech, measured from when the speaker started" : "Cascading engine, measured from when the speaker stopped"}: ` +
+      `${directOn ? "Speech-to-speech" : "Cascading engine"}, measured from when the speaker stopped: ` +
       `${delays.length} sentences, median ${med.toFixed(2)} s, fastest ${sorted[0].toFixed(2)} s, ` +
       `slowest ${sorted[sorted.length - 1].toFixed(2)} s. Each: ${delays.map((d) => d.toFixed(2)).join(", ")} s`
     );
@@ -1584,12 +1630,12 @@ export default function App() {
         {med != null && (
           <p className="note">
             {directOn
-              ? "Delay is measured on the server: from the moment you started speaking to the first translated sound. Speech-to-speech translates while you talk, so there is no single end of the sentence. Network time is not included."
-              : "Delay is measured on the server: from the moment you stopped speaking (including the short wait to be sure you finished) to the moment the translated voice leaves it. Network time is not included."}
+              ? "Delay is measured on the server: from the moment you stopped speaking to the moment the first translated sound leaves it. Live voice translates while you talk, so part of the wait is the model's own time and part is a short hold so the voice does not play in pieces. Network time is not included (the Developer panel estimates it)."
+              : `Delay is measured on the server: from the moment you ${soloTap && !inRoom ? "tapped Done" : "stopped speaking (including the short wait to be sure you finished)"} to the moment the translated voice leaves it. Network time is not included (the Developer panel estimates it).`}
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 24 Dec 2026, update DF (two devices: share button in invite, clearer menus)</p>
+          <p className="build-stamp">Page version: 24 Dec 2026, update DH (dashboard split per engine and mode, heard-by-you estimate)</p>
     </details>
   );
   const settingsBlock = live ? (
@@ -1693,11 +1739,12 @@ export default function App() {
           pipeline={pipeline}
           svc={svc}
           ping={ping}
+          link={link}
           quality={quality}
           mode={inRoom ? "two devices" : "one device"}
-          speed={patience}
+          speed={debugSpeed}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 24 Dec 2026, update DF (two devices: share button in invite, clearer menus)"
+          stamp="Page version: 24 Dec 2026, update DH (dashboard split per engine and mode, heard-by-you estimate)"
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
           saved={savedReports}
@@ -2067,7 +2114,7 @@ export default function App() {
       )}
 
       {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-      {!live && <p className="build-stamp">Page version: 24 Dec 2026, update DF (two devices: share button in invite, clearer menus)</p>}
+      {!live && <p className="build-stamp">Page version: 24 Dec 2026, update DH (dashboard split per engine and mode, heard-by-you estimate)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (

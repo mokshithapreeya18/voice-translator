@@ -984,6 +984,7 @@ class Dispatcher(FrameProcessor):
         moment behind the voice, so if they did speak but the words have not all arrived yet, wait a little for them."""
         if self._timer:
             self._timer.cancel()
+        self.seat.marks["tap"] = time.monotonic()  # one device, manual: the delay the person feels starts at the tap, not when the voice stopped
         vad = self.seat.marks.get("vad")
         if vad is not None and time.monotonic() - vad < 60:
             # The Developer report counts the delay from when the voice stopped. On one device the person taps Stop later: say so.
@@ -1519,8 +1520,16 @@ class Handoff(FrameProcessor):
                 if self._stopped_at is not None:
                     began = min(t for t in (self._stopped_at, self._vad_stopped_at) if t is not None)
                     now = self._clock()
+                    # One device, "I tap when I'm done": how long the person took to tap is their own choice, not a delay. The wait they
+                    # feel starts at the tap. (The marks use time.monotonic(); a test clock has no tap marks.)
+                    tap = self.seat.marks.get("tap")
+                    tap_gap = None
+                    if self.seat.manual and self.seat.room is None and tap is not None and self._clock is time.monotonic and tap > began:
+                        tap_gap, began = round(tap - began, 2), tap
                     secs, self._stopped_at, self._vad_stopped_at = now - began, None, None
                     parts = self._breakdown(began, now)
+                    if parts is not None and tap_gap is not None:
+                        parts["tap_gap"] = tap_gap
                     self.seat.marks.clear()
                     if self._on_latency:
                         await (self._on_latency(secs, parts=parts) if parts else self._on_latency(secs))

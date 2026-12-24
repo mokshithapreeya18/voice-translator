@@ -11,12 +11,20 @@ const STAGES = [
   { key: "translate", label: "Translation", color: "#8f7bff", budget: 0.3, hint: "sentence sent, until the first translated words came back" },
   { key: "voice", label: "Voice", color: "#3ddc97", budget: 0.25, hint: "first translated words, until the first sound left the server" },
 ];
+// Everything for the speech-to-speech engine is counted from the moment you STOPPED talking: how long you talked is not a delay.
 const DIRECT = [
+  { key: "after_you_stopped", label: "After you stopped, until the sound", note: "the number to compare with the 1 s goal", goal: true },
+  { key: "model_wait", label: "Gemini's own time", note: "from your stop until its first voice reached our server (0 = it had already arrived while you talked)" },
+  { key: "held", label: "Held on purpose by us", note: "set in our code: the voice waits until you have been quiet a moment, so it does not play in pieces" },
+  { key: "text_after_stop", label: "First translated text, after you stopped", note: "negative: it appeared while you were still talking" },
+];
+// For the record only (counted from the start of your speech, so they include your own talking). Used by the hints and the copied report.
+const DIRECT_RAW = [
   { key: "you_talked", label: "You talked", note: "your own speaking time (not a delay)" },
   { key: "hears_first_words", label: "Gemini heard your first words", note: "from the start of your speech" },
   { key: "first_translated_text", label: "First translated text", note: "from the start of your speech" },
   { key: "first_sound", label: "First translated sound", note: "from the start of your speech" },
-  { key: "after_you_stopped", label: "After you stopped, until the sound", note: "the number to compare with the 1 s goal", goal: true },
+  { key: "connection_set_up", label: "Opening the connection", note: "only when the first sentence after a pause had to open it; counted from the start of your speech" },
 ];
 const SPEED_SCALE = { 0: 0.7, 1: 1.0, 2: 1.8 };
 const SPEED_NAME = { 0: "Fast", 1: "Normally", 2: "Slowly", 3: "I tap Done" };
@@ -32,21 +40,27 @@ export function debugStats(log) {
   const rows = log.filter((x) => num(x.delay) != null).map((x, i) => ({
     n: i + 1, who: x.who, total: x.delay, basis: x.basis, parts: x.parts || null, vendors: x.vendors || null, server: x.server || null,
   }));
-  const std = rows.filter((r) => r.basis !== "start");
+  const isDirect = (r) => r.parts && num(r.parts.first_sound) != null; // the speech-to-speech engine's marks
+  const std = rows.filter((r) => r.basis !== "start" && !isDirect(r));
   const withParts = std.filter((r) => r.parts && num(r.parts.recognise) != null);
-  const direct = rows.filter((r) => r.basis === "start" && r.parts);
+  const direct = rows.filter(isDirect).map((r) => {
+    const p = r.parts, t = num(p.first_translated_text) != null && num(p.you_talked) != null ? +(p.first_translated_text - p.you_talked).toFixed(2) : null;
+    return { ...r, parts: { ...p, text_after_stop: t } };
+  });
   const totals = std.map((r) => r.total);
   const col = (list, k) => list.map((r) => r.parts[k]).filter((v) => num(v) != null);
   const agg = (vals) => ({ last: vals.length ? vals[vals.length - 1] : null, avg: mean(vals), max: vals.length ? Math.max(...vals) : null, n: vals.length });
   const stage = STAGES.reduce((o, s) => ({ ...o, [s.key]: agg(col(withParts, s.key)) }), {});
-  const dstage = DIRECT.reduce((o, s) => ({ ...o, [s.key]: agg(col(direct, s.key)) }), {});
+  const dstage = [...DIRECT, ...DIRECT_RAW].reduce((o, s) => ({ ...o, [s.key]: agg(col(direct, s.key)) }), {});
   const sum = STAGES.reduce((a, s) => a + (stage[s.key].avg || 0), 0);
+  const tap = agg(col(withParts, "tap_gap")); // one device, "I tap when done": the person's own time before tapping (not a delay)
+  const directTotals = direct.map((r) => r.parts.after_you_stopped).filter((v) => num(v) != null);
   const chains = withParts.map((r) => chainOf(r.parts)).filter(Boolean);
   const chain = CHAIN.reduce((o, c) => ({ ...o, [c.key]: agg(chains.map((x) => x[c.key])) }), {});
   const lastServer = [...std].reverse().map((r) => r.server).find(Boolean) || null;
   const vendors = [...withParts].reverse().map((r) => r.vendors).find(Boolean) || null;
   return {
-    chain, chains, lastChain: chains[chains.length - 1] || null, lastServer, rows, std, withParts, direct, count: rows.length, stage, dstage, vendors,
+    tap, directMedian: median(directTotals), chain, chains, lastChain: chains[chains.length - 1] || null, lastServer, rows, std, withParts, direct, count: rows.length, stage, dstage, vendors,
     median: median(totals), mean: mean(totals), fastest: totals.length ? Math.min(...totals) : null, slowest: totals.length ? Math.max(...totals) : null,
     over3: totals.filter((x) => x > 3).length,
     inGoal: totals.filter((x) => x <= GOAL).length,
@@ -67,8 +81,10 @@ const CHAIN = [
 export function chainOf(parts) {
   const t = parts && parts.t;
   if (!t || num(t.audio) == null || num(t.sent) == null || num(t.translated) == null) return null;
-  const vad = num(t.vad) != null ? t.vad : 0;
-  const turn = Math.max(vad, num(t.turn) != null ? t.turn : vad);
+  // In "I tap when done" mode the sentence is sent at the tap, whatever the voice detector and the turn timer say: neither can
+  // have been waited on beyond that, so they are capped at the moment it was sent (the parts then always add up to the total).
+  const vad = Math.min(num(t.vad) != null ? t.vad : 0, t.sent);
+  const turn = Math.min(Math.max(vad, num(t.turn) != null ? t.turn : vad), t.sent);
   const words = num(t.words) != null ? t.words : turn;
   const ready = Math.max(turn, words);
   const out = {
@@ -88,7 +104,7 @@ const FIXES = {
   recognise: (v) => `Speech recognition (${v}): slow to return words after you stop. Check: the language (Hindi and Telugu are slower), the connection, or try another recogniser (Sarvam) and compare here.`,
   wait: () => "Built-in wait: this is our own code waiting on purpose. Lower it with the speed setting (Fast), or replace the fixed timers with a model that decides when you are finished (Pipecat Smart Turn). Trade-off: a sentence may be cut in two if you pause to think.",
   translate: (v) => `Translation (${v}): the time until the first translated words came back. Check: a smaller or faster model, a provider closer to India, the free plan's rate limits, and a shorter instruction prompt.`,
-  voice: (v) => `Voice (${v}): the time to the first sound. Check: the voice service's first-byte time (see Pipecat's own timings), which voice took over after a failure, and the network distance.`,
+  voice: (v) => `Voice (${v}): from the first translated words to the first sound. It includes the translator finishing its first sentence (the voice is only started on a whole sentence) and then the voice service's first byte (Pipecat's own timing for it is in Components). Check: that first-byte time, which voice took over after a failure, and the network distance.`,
 };
 
 // Rules of thumb. They point at the biggest overrun against the budget; they are not measurements.
@@ -96,12 +112,20 @@ export function debugHints(st, pipeline, speed) {
   const out = [];
   if (pipeline?.engine === "direct") {
     const a = st.dstage.after_you_stopped;
-    if (!a.n) return ["No direct sentence has been measured yet. Say a sentence and wait for the translation."];
-    out.push(`After you stopped, Gemini's first sound took ${fmt(a.avg)} on average (slowest ${fmt(a.max)}); the goal is ${fmt(GOAL, 1)}.`);
+    if (!a.n) return ["No Live voice sentence has been measured yet. Say a sentence and wait for the translation."];
+    out.push(`After you stopped, the first translated sound took ${fmt(a.avg)} on average (slowest ${fmt(a.max)}); the goal is ${fmt(GOAL, 1)}.`);
+    const mw = st.dstage.model_wait, hd = st.dstage.held;
+    if (mw.n && hd.n) {
+      out.push(`It splits into Gemini's own time ${fmt(mw.avg)} and our deliberate hold ${fmt(hd.avg)}.`);
+      if ((hd.avg || 0) > 0.4) out.push(`The hold is set in our code (${pipeline?.direct_waits ? fmt(pipeline.direct_waits.hold, 1) + " of quiet, times the speed setting" : "a fixed wait"}). Quick test: set "My speed" to Fast and make another call; the hold should shrink. Trade-off: the voice may start before a slow speaker has finished.`);
+      if ((mw.avg || 0) > 0.8) out.push("Gemini's own time is the larger part. We cannot change it from our side: it depends on the model and the distance to Google's servers. The only choice is the Standard engine.");
+    }
     const hear = st.dstage.hears_first_words.avg, text = st.dstage.first_translated_text.avg, sound = st.dstage.first_sound.avg;
     if (num(text) != null && num(sound) != null && sound - text > 0.8) out.push("Gemini's text came much earlier than its sound: the voice part of the model is the slow step.");
-    if (num(hear) != null && hear > 1.5) out.push("Gemini heard your first words late: check the connection and the length of the connection set-up (the first sentence after a pause also opens the connection).");
-    out.push("The direct engine is one model: there is no separate recogniser, translator or voice to swap. If it is over the goal, the choices are: use the standard engine, or accept this engine's speed.");
+    if (num(hear) != null && hear > 1.5) out.push("Gemini heard your first words late (counted from the start of your speech): check the connection.");
+    const cs = st.dstage.connection_set_up;
+    if (cs.n) out.push(`${cs.n} sentence${cs.n === 1 ? "" : "s"} had to open the connection first (after a pause), taking ${fmt(cs.avg)} on average. That time falls inside "Gemini's own time" for those sentences.`);
+    out.push("Live voice is one model: there is no separate recogniser, translator or voice to swap.");
     return out;
   }
   if (!st.withParts.length) return ["No sentence has been measured yet. Say a sentence and wait for its translation."];
@@ -112,6 +136,7 @@ export function debugHints(st, pipeline, speed) {
     if ((st.chain.timer.avg || 0) + (st.chain.dispatch.avg || 0) > 0.8) out.push(`Our own waiting (turn timer ${fmt(st.chain.timer.avg)} + dispatcher ${fmt(st.chain.dispatch.avg)}) is the biggest cost. It is set in our code, so it can be lowered directly.`);
     if (st.lastServer && st.lastServer.lag_ms > 150) out.push(`The server was busy (a ${st.lastServer.lag_ms} ms stall). On a small free server this slows every stage.`);
   }
+  if (st.tap && st.tap.n) out.push(`"I tap when done" mode: the delay is counted from your tap. Your own time between the end of your voice and the tap (${fmt(st.tap.avg)} on average) is not counted.`);
   const over = STAGES.map((s) => ({ ...s, avg: st.stage[s.key].avg, over: (st.stage[s.key].avg || 0) - s.budget })).filter((s) => s.over > 0.05).sort((a, b) => b.over - a.over);
   if (!over.length) out.push(`Every stage is within its share of the ${fmt(GOAL, 1)} goal on average.`);
   over.forEach((s) => out.push(`${FIXES[s.key](names[s.key] || "?")} Average ${fmt(s.avg)} against a budget of ${fmt(s.budget)} (${fmt(s.over)} over).`));
@@ -132,7 +157,7 @@ export function scriptMix(text) {
   return parts.length ? parts.map(([k, n]) => `${k} ${n}`).join(", ") : "empty";
 }
 
-export function debugReport({ stats, metrics, pipeline, ping, quality, mode, speed, langs, stamp, log, lastError }) {
+export function debugReport({ stats, metrics, pipeline, ping, link, quality, mode, speed, langs, stamp, log, lastError }) {
   const L = [];
   const direct = pipeline?.engine === "direct";
   L.push("DEVELOPER REPORT");
@@ -140,7 +165,10 @@ export function debugReport({ stats, metrics, pipeline, ping, quality, mode, spe
   L.push(`server: ${pipeline?.version || "not received yet"} | pipecat ${pipeline?.pipecat || "?"} | engine ${pipeline?.engine || "?"}`);
   L.push(`call: ${mode} | speaking ${langs?.from || "?"} to ${langs?.to || "?"} | speed ${SPEED_NAME[speed] ?? speed}`);
   L.push(`connection: signal ${quality} | ping last ${ping?.last != null ? Math.round(ping.last) + " ms" : "n/a"}, median ${ping?.median != null ? Math.round(ping.median) + " ms" : "n/a"}`);
+  L.push(`voice path: round trip ${link?.rtt_ms != null ? link.rtt_ms + " ms" : "n/a"} | playback buffer ${link?.buffer_ms != null ? link.buffer_ms + " ms" : "n/a"} | jitter ${link?.jitter_ms != null ? link.jitter_ms + " ms" : "n/a"} | route ${link?.path || "n/a"}`);
   L.push(`goal: first translated sound within ${fmt(GOAL, 1)} after you stop`);
+  L.push("WHAT THE NUMBERS MEAN");
+  measureLines({ direct, mode, speed }).forEach((l) => L.push("- " + l));
   if (lastError) L.push(`last error (exact text): ${lastError}`);
   L.push("");
   L.push("PIPELINE (in order)");
@@ -151,11 +179,13 @@ export function debugReport({ stats, metrics, pipeline, ping, quality, mode, spe
   }
   L.push("");
   if (direct) {
-    L.push(`DIRECT SENTENCES: ${stats.direct.length}`);
+    L.push(`LIVE VOICE SENTENCES: ${stats.direct.length} | median ${fmt(stats.directMedian)}${(() => { const h = heardEstimate(stats.directMedian, link); return h ? ` | estimated heard ${fmt(h.secs)}` : ""; })()}`);
     DIRECT.forEach((s) => { const a = stats.dstage[s.key]; L.push(`${s.label}: last ${fmt(a.last)} | avg ${fmt(a.avg)} | max ${fmt(a.max)} (${s.note})`); });
-    stats.direct.slice(-30).forEach((r) => L.push(`#${r.n} first sound ${fmt(r.parts.first_sound)} | after you stopped ${fmt(r.parts.after_you_stopped)} | heard ${fmt(r.parts.hears_first_words)} | text ${fmt(r.parts.first_translated_text)}`));
+    L.push("For the record (counted from the start of your speech, so they include your own talking):");
+    DIRECT_RAW.forEach((s) => { const a = stats.dstage[s.key]; L.push(`  ${s.label}: last ${fmt(a.last)} | avg ${fmt(a.avg)} | max ${fmt(a.max)}`); });
+    stats.direct.slice(-30).forEach((r) => L.push(`#${r.n} after you stopped ${fmt(r.parts.after_you_stopped)} | Gemini ${fmt(r.parts.model_wait)} + hold ${fmt(r.parts.held)} | text after stop ${fmt(r.parts.text_after_stop)}${num(r.parts.connection_set_up) != null ? ` | connection opened (${fmt(r.parts.connection_set_up)} from start)` : ""} | [from start: sound ${fmt(r.parts.first_sound)}, talked ${fmt(r.parts.you_talked)}, heard ${fmt(r.parts.hears_first_words)}]`));
   } else {
-    L.push(`SENTENCES: ${stats.std.length} | median ${fmt(stats.median)} | mean ${fmt(stats.mean)} | fastest ${fmt(stats.fastest)} | slowest ${fmt(stats.slowest)} | within goal ${stats.inGoal} | over 3 s ${stats.over3}`);
+    L.push(`SENTENCES: ${stats.std.length} | median ${fmt(stats.median)}${(() => { const h = heardEstimate(stats.median, link); return h ? ` (estimated heard ${fmt(h.secs)})` : ""; })()} | mean ${fmt(stats.mean)} | fastest ${fmt(stats.fastest)} | slowest ${fmt(stats.slowest)} | within goal ${stats.inGoal} | over 3 s ${stats.over3}`);
     if (stats.chains.length) {
       L.push("EVERY COMPONENT ON THE PATH (seconds after you stopped; averages over the sentences)");
       CHAIN.forEach((c) => { const a = stats.chain[c.key]; L.push(`${c.name} [${c.who}] ${c.what}: last ${fmt(a.last)} | avg ${fmt(a.avg)} | max ${fmt(a.max)}`); });
@@ -163,7 +193,7 @@ export function debugReport({ stats, metrics, pipeline, ping, quality, mode, spe
       L.push("");
     }
     STAGES.forEach((s) => { const a = stats.stage[s.key]; L.push(`${s.label} [${stats.vendors?.[s.key] || "?"}]: last ${fmt(a.last)} | avg ${fmt(a.avg)} | max ${fmt(a.max)} | budget ${fmt(s.budget)}`); });
-    stats.std.slice(-30).forEach((r) => L.push(`#${r.n} ${r.who} ${fmt(r.total)}` + (r.parts && num(r.parts.recognise) != null ? `${r.parts.why ? " [dispatcher " + r.parts.why + "]" : ""} = recognise ${fmt(r.parts.recognise)} + wait ${fmt(r.parts.wait)} + translate ${fmt(r.parts.translate)} + voice ${fmt(r.parts.voice)}` : " (no breakdown)")));
+    stats.std.slice(-30).forEach((r) => L.push(`#${r.n} ${r.who} ${fmt(r.total)}` + (r.parts && num(r.parts.recognise) != null ? `${r.parts.why ? " [dispatcher " + r.parts.why + "]" : ""} ${num(r.parts.tap_gap) != null ? " [from your tap; you took " + fmt(r.parts.tap_gap) + " to tap]" : ""} = recognise ${fmt(r.parts.recognise)} + wait ${fmt(r.parts.wait)} + translate ${fmt(r.parts.translate)} + voice ${fmt(r.parts.voice)}` : " (no breakdown)")));
   }
   if (metrics.length) {
     L.push("");
@@ -198,6 +228,48 @@ function Tag({ who }) {
   return <em className={`dbg-who ${String(who).replace(" ", "-")}`}>{who}</em>;
 }
 
+// What the numbers mean for each engine and mode, in plain words. Shown on the Timeline tab and copied into the report.
+export function measureLines({ direct, mode, speed }) {
+  const two = mode === "two devices";
+  const common = [
+    "Start: the real end of your speech (the voice detector's stop, minus its 0.2 s of confirming silence). How long you talked is never counted.",
+    "End: the first translated sound leaves our server. Hearing it takes a little longer (see the estimate under the waterfall).",
+    "Goal: 1 s. Industry voice-agent targets are about 0.8 s median and 1.5 s for the slowest.",
+  ];
+  const engine = direct ? [
+    "Live voice is one model (Gemini). It listens while you talk and starts translating before you finish, so its first text can appear before you stop.",
+    "After you stopped = Gemini's own time (until its first voice reached us) + our deliberate hold (the voice waits until you have been quiet a moment, scaled by My speed, and until a little of it is ready, so it does not play in pieces).",
+    "The first sentence after a pause also opens the connection to Gemini; that time sits inside Gemini's own time and is shown separately.",
+  ] : [
+    "Standard is a chain: voice detector, turn timer, speech recognition, our dispatcher (decides the sentence is finished), translation, voice. The waterfall shows each part from your stop.",
+    "Speech recognition runs in parallel with the timer; only the extra time it kept the sentence waiting counts.",
+    "Translation = sentence sent until the first translated words. Voice = first translated words until the first sound; it includes the translator finishing its first sentence and the voice service's first byte.",
+  ];
+  const how = two ? [
+    "Two devices: both phones are open all the time, the speaker's phone shows the numbers (the listener's phone does not). Listener-side network is not included.",
+  ] : [
+    direct && speed === 3 ? "One device, I tap the mic when done: the delay is counted from your tap (your own time before tapping is not a delay)." : "",
+    !direct && speed === 3 ? "One device, I tap the mic when done: the delay is counted from your tap on Done; the time you took before tapping is shown separately and is not a delay." : "",
+    speed !== 3 ? "One device, automatic: the delay is counted from when your voice stopped." : "",
+  ].filter(Boolean);
+  return [...common, ...engine, ...how];
+}
+
+// Where the measured delay ends: the first sound LEAVES THE SERVER. Hearing it also takes the trip back (half a round trip), and
+// the stop reached the server half a round trip late, and the phone holds a little audio in a playback buffer. From the browser's own
+// WebRTC numbers that gives an estimate; what the phone's speaker adds after that cannot be measured.
+export function heardEstimate(total, link) {
+  if (num(total) == null || !link || num(link.rtt_ms) == null) return null;
+  const extra = (link.rtt_ms + (num(link.buffer_ms) != null ? link.buffer_ms : 0)) / 1000;
+  return { secs: total + extra, extra };
+}
+function heardNote(wf, link) {
+  if (wf.fromStart) return "No end of speech was seen for this sentence, so no estimate of when it was heard.";
+  const h = heardEstimate(wf.total, link);
+  if (!h) return "The delay ends when the first sound leaves our server. The estimate of when you hear it needs this browser's WebRTC numbers, which are not available here.";
+  return `Estimate of when it is heard: about ${fmtT(h.secs)}. That is the ${fmtT(wf.total)} above + this phone's connection round trip ${link.rtt_ms} ms${num(link.buffer_ms) != null ? ` + its playback buffer ${link.buffer_ms} ms` : ""}${link.path ? `, route ${link.path}` : ""}. Only an estimate (taken from the latest reading); what the speaker itself adds cannot be measured. With two devices, these are the numbers of the phone that spoke; the listener's phone adds its own.`;
+}
+
 // One sentence as a waterfall: every component is a bar on a shared time axis, like a network or trace view.
 function waterfallStandard(parts, names) {
   const c = chainOf(parts);
@@ -213,23 +285,35 @@ function waterfallStandard(parts, names) {
     { name: names.translate || "Translation", who: "service", detail: "until the first translated words", from: t.sent, to: t.translated, color: "#c084fc" },
     { name: names.voice || "Voice", who: "service", detail: "until the first sound left the server", from: t.translated, to: t.audio, color: "#34d399" },
   ];
-  return { rows, total: c.total, mark: t.audio, markLabel: "first sound" };
+  const notes = [];
+  if (num(parts.tap_gap) != null) notes.push(`Counted from your tap on Done. You took ${fmtT(parts.tap_gap)} between the end of your voice and the tap: that is your own time, not a delay.`);
+  return { rows, total: c.total, mark: t.audio, markLabel: "first sound", notes };
 }
 
 function waterfallDirect(p) {
   if (!p) return null;
-  const stop = num(p.you_talked) != null ? p.you_talked : null;
+  const after = num(p.after_you_stopped);
+  if (after == null) {
+    // No end of speech was seen (a long speech played in parts): only the time from the start is known, and it says so.
+    return { rows: [{ name: "Gemini first translated sound", who: "service", detail: "from the START of your speech (no end of speech was seen)", from: 0, to: p.first_sound, color: "#34d399" }], total: p.first_sound, mark: p.first_sound, markLabel: "first sound", goalFrom: 0, fromStart: true };
+  }
+  const text = num(p.text_after_stop);
+  const mw = num(p.model_wait), held = num(p.held);
+  const split = mw != null && held != null;
+  const conn = num(p.connection_set_up);
   const rows = [
-    ...(stop != null ? [{ name: "You are talking", who: "you", detail: "your own speaking time (not a delay)", from: 0, to: stop, color: "#64748b" }] : []),
-    ...(num(p.hears_first_words) != null ? [{ name: "Gemini hears your first words", who: "service", detail: "from the start of your speech", from: 0, to: p.hears_first_words, color: "#4c8dff" }] : []),
-    ...(num(p.first_translated_text) != null ? [{ name: "Gemini first translated text", who: "service", detail: "from the start of your speech", from: 0, to: p.first_translated_text, color: "#c084fc" }] : []),
-    { name: "Gemini first translated sound", who: "service", detail: "from the start of your speech", from: 0, to: p.first_sound, color: "#34d399" },
-    ...(stop != null && num(p.after_you_stopped) != null ? [{ name: "After you stopped", who: "service", detail: "the number to compare with the goal", from: stop, to: stop + p.after_you_stopped, color: "#f59e0b" }] : []),
+    ...(text != null && text > 0 ? [{ name: "Gemini first translated text", who: "service", detail: "after you stopped", from: 0, to: text, color: "#c084fc" }] : []),
+    ...(text != null && text <= 0 ? [{ name: "Gemini first translated text", who: "service", detail: `came ${fmtT(-text)} before you stopped, while you were still talking`, from: 0, to: 0.001, color: "#c084fc", parallel: true }] : []),
+    ...(conn != null ? [{ name: "Opening the connection", who: "service", detail: `this sentence came after a pause, so the connection to Gemini was opened for it (${fmtT(conn)} from the start of your speech${num(p.connection_after_stop) > 0 ? `, ${fmtT(p.connection_after_stop)} of it after you stopped` : ", finished while you were still talking"})`, from: 0, to: Math.max(0.001, num(p.connection_after_stop) || 0), color: "#94a3b8", parallel: true }] : []),
+    ...(split ? [
+      { name: "Gemini's own time", who: "service", detail: mw === 0 ? "its first voice had already reached us before you stopped" : "from your stop until its first voice reached our server", from: 0, to: mw, color: "#34d399" },
+      { name: "Held on purpose", who: "our code", detail: "the voice waits until you have been quiet a moment (and a little of it is ready), so it does not play in pieces", from: mw, to: mw + held, color: "#fb923c" },
+    ] : [{ name: "Gemini first translated sound", who: "service", detail: "from the end of your speech until the first sound left the server", from: 0, to: after, color: "#34d399" }]),
   ];
-  return { rows, total: num(p.after_you_stopped) != null ? p.after_you_stopped : p.first_sound, mark: p.first_sound, markLabel: "first sound", goalFrom: stop || 0 };
+  return { rows, total: after, mark: after, markLabel: "first sound", goalFrom: 0 };
 }
 
-function Waterfall({ wf, direct }) {
+function Waterfall({ wf, direct, link }) {
   const goalAt = (wf.goalFrom || 0) + GOAL;
   const max = Math.max(wf.mark, goalAt, ...wf.rows.map((r) => r.to)) * 1.06;
   const step = max > 2.2 ? 1 : 0.5;
@@ -259,6 +343,8 @@ function Waterfall({ wf, direct }) {
         <span><i className="dbg-wf-goalkey" />Goal: {GOAL} s {direct ? "after you stopped" : "after you stopped"}</span>
         <b>{fmtT(wf.total)} {direct ? "after you stopped" : "total"}</b>
       </div>
+      {(wf.notes || []).map((n, i) => <p key={i} className="dbg-note">{n}</p>)}
+      <p className="dbg-note">{heardNote(wf, link)}</p>
     </div>
   );
 }
@@ -292,7 +378,7 @@ const when = (at) => new Date(at).toLocaleString([], { day: "numeric", month: "s
 
 const TABS = [["saved", "Saved"], ["timeline", "Timeline"], ["components", "Components"], ["sentences", "Sentences"], ["system", "System"], ["findings", "Findings"]];
 
-export default function DebugPanel({ onClose, log, pipeline, svc, ping, quality, mode, speed, langs, stamp, onCopy, copied, saved = [], sessionId, onDeleteSaved, onClearSaved }) {
+export default function DebugPanel({ onClose, log, pipeline, svc, ping, link, quality, mode, speed, langs, stamp, onCopy, copied, saved = [], sessionId, onDeleteSaved, onClearSaved }) {
   const [tab, setTab] = useState("timeline");
   const [openId, setOpenId] = useState(null);
   const [sure, setSure] = useState(false);
@@ -304,8 +390,10 @@ export default function DebugPanel({ onClose, log, pipeline, svc, ping, quality,
   const waits = pipeline?.waits;
   const otherLang = langs?.from && langs.from !== "en";
   const floor = waits ? waits.pause + waits.after_stop + waits.finished * (SPEED_SCALE[speed] ?? 1) + (otherLang ? waits.extra_other_languages * (SPEED_SCALE[speed] ?? 1) : 0) : null;
+  const ttsMetric = metrics.find((m) => /TTS/i.test(m.service) && /byte|ttfb|first/i.test(m.kind || ""));
+  const ttsFirst = ttsMetric && num(ttsMetric.avg) != null ? ttsMetric.avg : null;
   const hints = debugHints(st, pipeline, speed);
-  const report = debugReport({ stats: st, metrics, pipeline, ping, quality, mode, speed, langs, stamp, log });
+  const report = debugReport({ stats: st, metrics, pipeline, ping, link, quality, mode, speed, langs, stamp, log });
 
   const list = direct ? st.direct : st.withParts;
   const sel = list.length ? (pick != null && list[pick] ? pick : list.length - 1) : -1;
@@ -362,13 +450,16 @@ export default function DebugPanel({ onClose, log, pipeline, svc, ping, quality,
                   })}
                 </div>
               )}
-              {wf ? <Waterfall wf={wf} direct={direct} /> : (
+              {wf ? <Waterfall wf={wf} direct={direct} link={link} /> : (
                 <p className="dbg-empty">{st.std.length && !direct ? "This sentence has a total but no breakdown (the clock could not be matched)." : "Say a sentence and wait for its translation. Its waterfall appears here."}</p>
               )}
               {!direct && floor != null && (
                 <p className="dbg-note">Our own waiting (turn timer + dispatcher) is set in code to about <b>{fmtT(floor)}</b> at speed "{SPEED_NAME[speed] ?? speed}" ({waits.pause} s silence + {waits.after_stop} s + {(waits.finished * (SPEED_SCALE[speed] ?? 1)).toFixed(2)} s{otherLang ? ` + ${(waits.extra_other_languages * (SPEED_SCALE[speed] ?? 1)).toFixed(2)} s for this language` : ""}). This is calculated from the settings, not measured.</p>
               )}
-              {direct && <p className="dbg-note">Gemini translates while you are still talking, so its times run from the start of your speech. Judge it by "after you stopped". It is one model, so there is no split inside it.</p>}
+              <details className="dbg-what">
+                <summary>What this measures ({direct ? "Live voice" : "Standard"}, {mode})</summary>
+                <ul>{measureLines({ direct, mode, speed }).map((l, k) => <li key={k}>{l}</li>)}</ul>
+              </details>
             </>
           )}
 
@@ -442,6 +533,7 @@ export default function DebugPanel({ onClose, log, pipeline, svc, ping, quality,
                     </tbody>
                   </table>
                   <p className="dbg-note">Measured by Pipecat inside the server. "First byte" is the time from sending work to a service until its first answer.</p>
+                  {!direct && ttsFirst != null && <p className="dbg-note">Voice stage, split (approximate): the voice service's first byte is about <b>{fmtT(ttsFirst)}</b> (Pipecat's timing above); the rest of the Voice stage ({fmtT(Math.max(0, (st.chain.voice.avg || 0) - ttsFirst))} on average) is the translator finishing its first sentence, because the voice starts on a whole sentence.</p>}
                 </>
               )}
               <h3>Pipeline (as the server built it)</h3>
@@ -458,11 +550,11 @@ export default function DebugPanel({ onClose, log, pipeline, svc, ping, quality,
             st.rows.length ? (
               <table className="dbg-t num">
                 <thead>{direct
-                  ? <tr><th>#</th><th>After stop</th><th>First sound</th><th>Heard</th><th>Text</th></tr>
+                  ? <tr><th>#</th><th>After you stopped</th><th>Gemini</th><th>Held</th><th>Text (after stop)</th></tr>
                   : <tr><th>#</th><th>Total</th><th>VAD</th><th>Timer</th><th>Rec.</th><th>Disp.</th><th>Transl.</th><th>Voice</th></tr>}</thead>
                 <tbody>
                   {direct
-                    ? st.direct.slice(-30).map((r) => <tr key={r.n} className={goalTone(r.parts.after_you_stopped)} onClick={() => { setPick(st.direct.indexOf(r)); setTab("timeline"); }}><td>{r.n}</td><td>{fmtT(r.parts.after_you_stopped)}</td><td>{fmtT(r.parts.first_sound)}</td><td>{fmtT(r.parts.hears_first_words)}</td><td>{fmtT(r.parts.first_translated_text)}</td></tr>)
+                    ? st.direct.slice(-30).map((r) => <tr key={r.n} className={goalTone(r.parts.after_you_stopped)} onClick={() => { setPick(st.direct.indexOf(r)); setTab("timeline"); }}><td>{r.n}</td><td>{fmtT(r.parts.after_you_stopped)}</td><td>{fmtT(r.parts.model_wait)}</td><td>{fmtT(r.parts.held)}</td><td>{fmtT(r.parts.text_after_stop)}</td></tr>)
                     : st.std.slice(-30).map((r) => { const c = r.parts ? chainOf(r.parts) : null; const i = st.withParts.indexOf(r); return (
                       <tr key={r.n} className={goalTone(r.total)} onClick={() => { if (i >= 0) { setPick(i); setTab("timeline"); } }}>
                         <td>{r.n}</td><td>{fmtT(r.total)}</td>
@@ -484,7 +576,15 @@ export default function DebugPanel({ onClose, log, pipeline, svc, ping, quality,
                 <div><dt>Speed setting</dt><dd>{SPEED_NAME[speed] ?? speed}</dd></div>
                 <div><dt>Languages</dt><dd>{langs?.from || "?"} to {langs?.to || "?"}</dd></div>
               </dl>
-              <p className="dbg-note">Ping is the page asking the server a tiny question. The audio travels over WebRTC, which the page cannot time directly.</p>
+              <p className="dbg-note">Ping is the page asking the server a tiny question over plain HTTP. The voice itself travels over WebRTC; its own numbers are below.</p>
+              <h3>Voice path (WebRTC, read from the browser)</h3>
+              <dl className="dbg-kv">
+                <div><dt>Round trip</dt><dd>{link?.rtt_ms != null ? `${link.rtt_ms} ms` : "n/a"}</dd></div>
+                <div><dt>Playback buffer</dt><dd>{link?.buffer_ms != null ? `${link.buffer_ms} ms` : "n/a"}</dd></div>
+                <div><dt>Jitter</dt><dd>{link?.jitter_ms != null ? `${link.jitter_ms} ms` : "n/a"}</dd></div>
+                <div><dt>Route</dt><dd>{link?.path || "n/a"}</dd></div>
+              </dl>
+              <p className="dbg-note">Round trip: the speed of the voice connection itself. Playback buffer: audio the phone holds back so it plays smoothly (it adds to what you hear). Route "relay" means the audio goes through a relay server instead of directly. "n/a" means the browser did not give the number.</p>
               <h3>Server</h3>
               <dl className="dbg-kv">
                 <div><dt>Busiest delay</dt><dd>{st.lastServer ? `${st.lastServer.lag_ms} ms` : "n/a"}</dd></div>

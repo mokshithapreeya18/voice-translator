@@ -1113,3 +1113,32 @@ Checked in two real browsers (two phones at 360 px wide) in one room, on both en
 | Both people, More menu | "We are in the same room" had no explanation. | Short line under it: turn on if both phones are close together. |
 
 Known limits: not tried with real Sarvam, Deepgram or Google; Hindi and Telugu wording needs a native speaker. On a short joiner screen the "waiting for you" bar can cover part of the engine note until you scroll.
+
+## Update DG: the delay is counted from when you stop talking (both engines)
+
+Problem: the speech-to-speech engine counted its delay from the START of the speech, and the Developer panel showed "You are talking" and times "from the start of your speech". How long a person talks is not a delay, so those numbers were misleading and could not be compared with the Standard engine.
+
+Now, for both engines: delay = from the real end of the speech to the first translated sound.
+- Server: the stop mark is the real end of the speech (the voice detector's short wait is subtracted, as the Standard engine does). The latency log and the number shown under each sentence use it. The old measure is only used when no end of speech was seen (a long speech played in parts), and then the sentence is marked as counted from the start and left out of the median.
+- Developer panel: the "You are talking" bar and the "from the start" rows are gone from the timeline and the sentence table. They stay in the copied report under "For the record".
+- Median and the "copy results" text now say "measured from when the speaker stopped" for both engines.
+- Old `latency_log.csv` rows for the speech-to-speech engine say `start`; do not mix them with new rows.
+
+## Update DH: the dashboard, checked per engine and per mode
+
+What the Latency inspector measures, by engine and mode. In every case the start is the real end of the speech (the voice detector's stop minus its 0.2 s of confirming silence) and the end is the first translated sound leaving the server.
+
+| Engine and mode | Counted from | Parts shown | Notes |
+|---|---|---|---|
+| Standard, one device, automatic | voice stopped | voice detector, turn timer, speech recognition (extra wait only), dispatcher, translation, voice | the speech recogniser runs in parallel with the timer |
+| Standard, one device, "I tap when done" | **the tap on Done** | the same | the time before the tap is reported as `tap_gap` and is not a delay (before update DH it was counted as delay) |
+| Standard, two devices | voice stopped | the same | numbers appear on the speaker's phone only |
+| Live voice (any mode) | voice stopped (one device manual: the tap) | Gemini's own time (`model_wait`) + our deliberate hold (`held`) | `model_wait` is 0 when its first voice arrived while the person was still talking; `connection_set_up` is shown when the sentence had to open the connection |
+
+Other changes in update DH:
+
+- **Bug fixed:** in Live voice the delay was sent to the page when the first sound left the server, but the sentence's line only appears when the sentence is finished, so the page dropped the measurement. The page now keeps it until the line exists (up to one minute).
+- **Estimate of when it is heard:** the page reads the browser's WebRTC statistics (round trip, playback buffer, route) and shows delay + round trip + playback buffer, labelled as an estimate. Not available: what the phone's speaker adds. With two devices it uses the speaker's phone only.
+- Standard "Voice" stage: Components shows Pipecat's own first-byte time for the voice service and the rest (the translator finishing its first sentence), labelled approximate.
+- The Timeline tab has a "What this measures" box for the engine and mode in use; the copied report starts with the same text.
+- The turn timer and voice detector are capped at the moment the sentence was sent, so the parts always add up to the total in tap mode.

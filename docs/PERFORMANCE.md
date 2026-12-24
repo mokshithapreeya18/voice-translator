@@ -24,9 +24,12 @@ delay a listener actually feels is longer than the number shown. Say this whenev
 
 ### Speech-to-speech (speech to speech)
 
-Measured from the start of the speech to the first translated sound (the model translates while the person talks, so
-there is no end of sentence to measure from). Record these in their own rows and never compare them directly with the
-Standard numbers. `python scripts/analyze_latency.py latency_log.csv` prints the two engines separately.
+Since update DG this is measured the same way as the Standard engine: from the real end of the speaker's speech (the voice
+detector's own short wait is counted) to the first translated sound. How long the person talked is not a delay and is not
+in this number. The model translates while the person talks, so its first text can appear before the speaker stops; the
+sound is held until the speaker pauses (see ARCHITECTURE.md). Rows written before update DG (`measured_from` = `start`)
+were counted from the start of the speech and include the talking time: do not mix them in. A sentence whose end was
+never seen (a long speech played in parts) is still counted from the start and says so. `python scripts/analyze_latency.py latency_log.csv` groups by engine and basis.
 
 | Date | Direction | Sentences | Median (s) | Fastest (s) | Slowest (s) | Notes |
 |---|---|---|---|---|---|---|
@@ -125,3 +128,8 @@ Conditions: two devices (me speaking English, the other person speaking another 
 | Server | busiest delay 5 ms, app used 19% of one processor, 2 cores |
 
 What it showed: the services are fast (recognition about 0.4 s, translation about 0.5 s, voice about 0.1 s). The large delay was our own Dispatcher waiting 3.0 s for every sentence of the other-language speaker: the recogniser returned those sentences without a full stop, so each looked unfinished and was held for the extra "unfinished sentence" wait (2.0 s then). Fix made afterwards (update BH): when a recogniser has not used sentence punctuation at all in a call, a missing full stop no longer counts as unfinished (the words are judged instead), and the unfinished wait default is 1.2 s. Not yet re-measured.
+
+
+## Which number to quote
+
+Use the **median of at least five sentences per engine** from the Developer panel (Copy report). It is counted from the end of the speech to the first translated sound leaving the server; the panel also gives an estimate of when it is heard (adds the connection's round trip and playback buffer). Say which of the two you quote. In "I tap when done" mode the delay is counted from the tap.

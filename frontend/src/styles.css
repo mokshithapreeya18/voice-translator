@@ -1762,3 +1762,8 @@ html.big-text { font-size: 118%; }
 
 .tb-menu li button.stack { flex-wrap: wrap; }
 .tb-menu li button.stack small { flex-basis: 100%; margin: 2px 0 0 28px; text-align: left; }
+
+/* update DH: the "what this measures" box on the Timeline tab */
+.dbg-what { margin-top: 12px; font-size: .78rem; color: var(--muted); border: 1px solid var(--line, rgba(255,255,255,.12)); border-radius: 10px; padding: 8px 12px; }
+.dbg-what summary { cursor: pointer; font-weight: 600; color: inherit; }
+.dbg-what ul { margin: 8px 0 2px; padding-left: 18px; display: grid; gap: 6px; }

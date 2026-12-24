@@ -63,7 +63,7 @@ from pipecat.workers.runner import WorkerRunner
 
 from languages import LANGUAGES as LANGUAGE_TABLE, WHISPER_NAMES
 from conversation import SUPPORTED, CleanTranslation, Dispatcher, DropAudio, EngineMismatch, Gate, Handoff, HalfDuplex, Hub, Narrator, RoomFull, RoomGone, Seat, clean_code, clean_name, next_speaker, pass_due  # noqa: F401  (SUPPORTED is used by the tests)
-from direct import DirectInterpreter, google_sessions
+from direct import DirectInterpreter, HOLD_MAX_ROOM_SECS, HOLD_SECS, LEAD_MAX_SECS, LEAD_SECS, google_sessions
 from edge_tts_service import EdgeTTSService
 
 load_dotenv(override=True)
@@ -86,7 +86,7 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-BACKEND_VERSION = "24 Dec 2026, update DF (two devices: share button in invite, clearer menus)"
+BACKEND_VERSION = "24 Dec 2026, update DH (dashboard split per engine and mode, heard-by-you estimate)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 PATIENCE = {0: 0.7, 1: 1.0, 2: 1.8, 3: 1.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
 CONNECT_TIMEOUT_SECS = int(os.getenv("CONNECT_TIMEOUT_SECS", "60"))
@@ -793,7 +793,9 @@ def pipeline_info(seat, provider: str, direct: bool, tts, model: str) -> dict:
         comps = [
             {"who": "browser", "name": "Microphone", "detail": "WebRTC audio"},
             {"who": "our code", "name": "Microphone gate", "detail": "closes the microphone while it must not be heard"},
+            {"who": "model", "name": "Silero VAD", "detail": "hears when you start and stop making sound (the delay counts from your stop)"},
             {"who": "service", "name": "Gemini live translate", "detail": f"{GEMINI_MODEL}: hears, translates and speaks in one step (speech to speech)", "stage": "direct"},
+            {"who": "our code", "name": "Voice hold", "detail": f"keeps the translated voice back until you have been quiet {HOLD_SECS:g} s (times your speed setting) and a little of it is ready, so it does not play in pieces", "stage": "hold"},
             {"who": "our code", "name": "Handoff", "detail": "sends the voice to the other person's speaker"},
             {"who": "browser", "name": "Speaker", "detail": "WebRTC audio"},
         ]
@@ -815,6 +817,7 @@ def pipeline_info(seat, provider: str, direct: bool, tts, model: str) -> dict:
         "engine": "direct" if direct else "standard",
         "provider": "gemini" if direct else provider,
         "components": comps,
+        **({"direct_waits": {"hold": HOLD_SECS, "lead": LEAD_SECS, "lead_max": LEAD_MAX_SECS, "room_max": HOLD_MAX_ROOM_SECS}} if direct else {}),
         "waits": {"pause": PAUSE_SECS, "after_stop": AFTER_STOP_SECS, "finished": Dispatcher.FINISHED_WAIT, "extra_other_languages": INDIC_EXTRA_WAIT, "incomplete": INCOMPLETE_WAIT},
     }
 
@@ -963,17 +966,19 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     health = {"worst": 0.0, "cpu": None}  # filled by load_watch: how busy the server is (shown in the developer panel)
 
     async def on_latency(secs, basis="stop", parts=None):
-        """`basis` "stop": from the end of the sentence to the first translated sound (standard engine). "start": from
-        the moment the person began to speak (direct voice translates while they talk, so there is no single end)."""
+        """`basis` "stop": from the end of the sentence to the first translated sound (both engines). "start": from the
+        moment the person began to speak; only used when the direct engine never saw the end of the speech."""
         samples.append(secs)
         target = seat.turn_target or seat.hears
         logger.info(f"LATENCY ({basis}): {secs:.2f}s | median of {len(samples)}: {statistics.median(samples):.2f}s")
-        if parts and basis == "start":
-            logger.info("LATENCY BREAKDOWN (direct, from the start of your speech): " + " | ".join(f"{k} {v:.2f}s" for k, v in parts.items()))
+        if parts and "first_sound" in parts:
+            logger.info("LATENCY BREAKDOWN (direct; after_you_stopped is the delay, the rest is from the start of your speech): " + " | ".join(f"{k} {v:.2f}s" for k, v in parts.items()))
         elif parts:
             logger.info(
                 "LATENCY BREAKDOWN: speech recognition {recognise:.2f}s | waiting for you to finish (on purpose) {wait:.2f}s"
                 " | translation {translate:.2f}s | voice {voice:.2f}s".format(**parts)
+                + (f" | counted from your tap on Done (you took {parts['tap_gap']:.2f}s to tap)" if parts.get("tap_gap") is not None else "")
+                + f" | marks {parts.get('t')}"
             )
         new_file = not LATENCY_LOG.exists()
         with LATENCY_LOG.open("a", newline="", encoding="utf-8") as f:
@@ -985,7 +990,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             w.writerow([time.strftime("%Y-%m-%d %H:%M:%S"), f"{secs:.3f}", seat.lang, target, seat.engine, basis,
                         *[p.get(k, "") for k in ("recognise", "wait", "translate", "voice")]])
         extra = {}
-        if parts and basis == "stop":
+        if parts and "recognise" in parts:
             extra["vendors"] = vendor_names(seat.provider or provider, current_model()[0], tts)
         extra["server"] = {"lag_ms": round(health["worst"] * 1000), "cpu_pct": health["cpu"], "cpus": os.cpu_count()}
         health["worst"] = 0.0

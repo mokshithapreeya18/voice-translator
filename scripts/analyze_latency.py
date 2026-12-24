@@ -17,9 +17,10 @@ def summary(values):
             f"p90={p90:.2f}s  min={values[0]:.2f}s  max={values[-1]:.2f}s")
 
 
-# Two engines measure the delay from different moments, so their numbers are never mixed:
+# Rows counted from different moments are never mixed:
 #   standard: from the end of the sentence to the first translated sound ("stop")
-#   direct:   from the start of the speech to the first translated sound ("start"); it translates while you talk
+#   direct:   from the end of the speech to the first translated sound ("stop", since update DG; the same measure as the standard engine).
+#             Older rows say "start": they were counted from the start of the speech, so they include how long the person talked.
 # Older files have no engine column: those rows are the standard engine.
 by_kind = defaultdict(list)
 for r in rows:

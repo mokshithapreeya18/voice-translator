@@ -1020,3 +1020,11 @@ def test_split_for_translation_edge_cases():
     pieces = bot.split_for_translation(hindi)
     assert len(pieces) > 1 and " ".join(pieces) == hindi and all(p.endswith("।") for p in pieces)  # the danda ends a sentence too
     assert bot.split_for_translation("x" * 2500) and all(len(p) <= bot.MAX_REQUEST_CHARS for p in bot.split_for_translation("x" * 2500))
+
+
+def test_pipeline_info_live_voice_lists_the_deliberate_hold_and_its_settings():
+    info = bot.pipeline_info(None, "deepgram", True, None, "m")
+    assert any(c["name"] == "Voice hold" and c["who"] == "our code" for c in info["components"])
+    w = info["direct_waits"]
+    assert w["hold"] > 0 and w["lead"] > 0 and w["lead_max"] >= w["lead"] and w["room_max"] > w["hold"]
+    assert "direct_waits" not in bot.pipeline_info(None, "deepgram", False, None, "m")  # Standard has its own waits

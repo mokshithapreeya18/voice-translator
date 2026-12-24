@@ -1435,3 +1435,73 @@ def test_one_device_automatic_mode_sends_by_itself_after_a_pause_and_the_next_sp
     first, second = asyncio.run(run())
     assert first == [["My name is Mokshita."]] or "My name is Mokshita." in str(first)
     assert "Where is the pharmacy?" in str(second)
+
+
+def test_one_device_manual_the_delay_counts_from_the_stop_tap_not_from_when_the_voice_stopped():
+    import time as _t
+
+    seat = c.Seat(lang="en", hears="hi")
+    seat.manual = True
+    hub = c.Hub()
+    got = []
+
+    async def on_latency(secs, parts=None):
+        got.append((secs, parts))
+
+    handoff = c.Handoff(seat, hub, on_latency=on_latency)  # the real clock
+
+    async def push(frame, direction=None):
+        pass
+
+    handoff.push_frame = push
+
+    async def run():
+        await handoff.process_frame(UserStoppedSpeakingFrame(), None)  # the voice stopped
+        seat.marks["words"] = _t.monotonic()  # the words had arrived long before
+        await asyncio.sleep(0.5)  # the person thinks for a while
+        seat.marks["tap"] = _t.monotonic()  # ... then taps Stop
+        await asyncio.sleep(0.1)
+        seat.marks["sent"] = _t.monotonic()
+        await asyncio.sleep(0.1)
+        seat.marks["translated"] = _t.monotonic()
+        await asyncio.sleep(0.1)
+        await handoff.process_frame(TTSStartedFrame(), None)
+        await handoff.process_frame(sound(), None)
+
+    asyncio.run(run())
+    (secs, parts), = got
+    assert 0.25 < secs < 0.5  # the 0.5 s of thinking is not in it
+    assert 0.4 < parts["tap_gap"] < 0.75  # but it is reported, as the person's own time
+    assert abs(parts["t"]["audio"] - secs) < 0.1
+
+
+def test_two_devices_and_automatic_are_still_counted_from_the_end_of_the_speech():
+    import time as _t
+
+    seat = c.Seat(lang="en", hears="hi")
+    seat.manual = False
+    seat.marks["tap"] = _t.monotonic() + 5  # a stale mark must not move the start
+    hub = c.Hub()
+    got = []
+
+    async def on_latency(secs, parts=None):
+        got.append((secs, parts))
+
+    handoff = c.Handoff(seat, hub, on_latency=on_latency)
+
+    async def push(frame, direction=None):
+        pass
+
+    handoff.push_frame = push
+
+    async def run():
+        await handoff.process_frame(UserStoppedSpeakingFrame(), None)
+        await asyncio.sleep(0.3)
+        seat.marks["sent"] = seat.marks["tap"] - 4.8
+        seat.marks["translated"] = seat.marks["sent"]
+        await handoff.process_frame(TTSStartedFrame(), None)
+        await handoff.process_frame(sound(), None)
+
+    asyncio.run(run())
+    (secs, parts), = got
+    assert secs >= 0.3 and (parts is None or "tap_gap" not in parts)

@@ -251,7 +251,7 @@ def test_one_device_both_languages_hear_the_speech_and_one_translation_comes_out
     audio = next(f for f in pushed if isinstance(f, TTSAudioRawFrame))
     assert (audio.sample_rate, audio.num_channels) == (24000, 1)
     assert seat.turn_target == "hi"
-    assert len(latencies) == 1 and latencies[0][1] == "start" and 0 <= latencies[0][0] < 2
+    assert len(latencies) == 1 and latencies[0][1] == "stop" and 0 <= latencies[0][0] < 2  # counted from when the person stopped, not from when they started
 
 
 def test_hindi_answers_with_english_without_tapping_anything():
@@ -1620,3 +1620,59 @@ def test_one_device_automatic_mode_translates_after_a_pause_without_stop_and_aga
     first, second = asyncio.run(run())
     assert first == ["फार्मेसी कहाँ है"]
     assert second == ["फार्मेसी कहाँ है", "मुझे दवा चाहिए"]
+
+
+def test_the_delay_is_counted_from_the_real_end_of_the_speech_not_from_the_start_and_not_from_the_detectors_late_answer():
+    import direct
+
+    d = direct.DirectInterpreter.__new__(direct.DirectInterpreter)
+    d._clock = lambda: 12.2
+    d._m = {}
+    d.seat = type("S", (), {"talking": True})()
+    d.hub = type("H", (), {"floor": lambda self, seat: None})()
+    d.segmenter = type("G", (), {"__getattr__": lambda s, n: (lambda *a, **k: None)})()
+    d.hold_secs, d.scale, d._release_at, d._speaking, d._sending_until, d._stopped_at = 0.0, 1.0, 0, True, 0, 0
+    d._began = 10.0
+    d._speech_stopped(0.2)  # the detector says "stopped" 0.2 s after the speech really ended
+    assert abs(d._m["stopped"] - 12.0) < 1e-9
+    d._clock = lambda: 10.1  # a very short speech: the real end is never put before the start
+    d._speech_stopped(0.2)
+    assert d._m["stopped"] == 10.0
+    d._m["stopped"] = 12.0
+    parts = d._direct_parts(10.0, 13.5)
+    assert parts["after_you_stopped"] == 1.5 and parts["you_talked"] == 2.0  # the delay is the 1.5 s, not the 3.5 s since the start
+    assert d._m["stopped"] <= 13.5
+
+
+def test_without_an_end_of_speech_the_delay_falls_back_to_the_start_and_says_so():
+    import direct
+
+    d = direct.DirectInterpreter.__new__(direct.DirectInterpreter)
+    d._m = {"first_input": 11.0}  # a long speech played in parts: no end of speech was seen before the first sound
+    parts = d._direct_parts(10.0, 13.5)
+    assert "after_you_stopped" not in parts and parts["first_sound"] == 3.5
+
+
+def test_the_wait_after_you_stopped_is_split_into_the_models_own_time_and_our_hold():
+    import direct
+
+    d = direct.DirectInterpreter.__new__(direct.DirectInterpreter)
+    d._m = {"first_input": 11.0, "stopped": 12.0}
+    d._v = {"first_at": 12.4}  # Gemini's first voice arrived 0.4 s after the person stopped
+    parts = d._direct_parts(10.0, 13.5)
+    assert parts["after_you_stopped"] == 1.5 and parts["model_wait"] == 0.4 and parts["held"] == 1.1  # 1.1 s of it was our hold
+    d._v = {"first_at": 11.5}  # the voice had already arrived while they were still talking
+    parts = d._direct_parts(10.0, 13.5)
+    assert parts["model_wait"] == 0.0 and parts["held"] == 1.5
+
+
+def test_the_connection_set_up_is_reported_only_when_it_had_to_be_opened_for_this_sentence():
+    import direct
+
+    d = direct.DirectInterpreter.__new__(direct.DirectInterpreter)
+    d.links = {"hi": type("L", (), {"opened_at": 10.9})()}
+    d._m = {"stopped": 12.0, "cold_since": 10.2, "cold_targets": ["hi"]}
+    parts = d._direct_parts(10.0, 13.0)
+    assert parts["connection_set_up"] == 0.7 and parts["connection_after_stop"] == 0.0  # it opened while the person was still talking
+    d._m = {"stopped": 12.0}
+    assert "connection_set_up" not in d._direct_parts(10.0, 13.0)

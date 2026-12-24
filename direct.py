@@ -623,7 +623,7 @@ class DirectInterpreter(FrameProcessor):
             await self._speech_started()
             await self.push_frame(UserStartedSpeakingFrame())
         elif isinstance(frame, VADUserStoppedSpeakingFrame):
-            self._speech_stopped()
+            self._speech_stopped(float(getattr(frame, "stop_secs", 0.0) or 0.0))
             await self.push_frame(UserStoppedSpeakingFrame())
 
     async def stop(self):
@@ -734,18 +734,27 @@ class DirectInterpreter(FrameProcessor):
             for target in self.targets():
                 link = self._link(target)
                 link.reset_turn()
+                if link.state != "open" and "cold_since" not in self._m:
+                    self._m["cold_since"], self._m["cold_targets"] = now, []  # the connection had to be (re)opened for this sentence
+                if "cold_targets" in self._m and link.state != "open":
+                    self._m["cold_targets"].append(target)
                 link.start()  # opens now if it was closed while nobody talked
         while self._preroll:
             await self._send_all(self._preroll.popleft())
 
-    def _speech_stopped(self):
+    def _speech_stopped(self, silence: float = 0.0):
+        """`silence`: how long the voice detector had already waited before it said "stopped". The mark is the real end of the
+        speech, as for the standard engine, so the delay counts that wait too."""
         now = self._clock()
         seat = self.seat
         self._speaking, seat.talking = False, False
         self._release_at = now + self.hold_secs * self.scale  # a short pause is not the end: the translation plays when it is
         self._sending_until = now + HANGOVER_SECS
         self._stopped_at = now
-        self._m["stopped"] = now
+        end = now - max(0.0, silence)
+        if self._began is not None:
+            end = max(end, self._began)  # the real end can never be before the moment this speech was first heard
+        self._m["stopped"] = end
         floor = self.hub.floor(seat)
         if floor is not None:
             floor.settle(seat, now + conv.FLOOR_AFTER_STOP)
@@ -826,6 +835,21 @@ class DirectInterpreter(FrameProcessor):
         if "stopped" in m and began <= m["stopped"] <= now:
             out["you_talked"] = round(m["stopped"] - began, 2)
             out["after_you_stopped"] = round(now - m["stopped"], 2)
+            # Split the wait after the person stopped in two: Gemini's own time (until its first voice reached us; 0 when it had
+            # already arrived while they talked) and the wait we add on purpose (the voice is held until the speaker has been quiet
+            # for a moment, and until a little of it is ready, so it does not play in pieces with gaps).
+            first_at = (getattr(self, "_v", None) or {}).get("first_at")
+            if first_at is not None:
+                out["model_wait"] = round(min(max(0.0, first_at - m["stopped"]), out["after_you_stopped"]), 2)
+                out["held"] = round(max(0.0, out["after_you_stopped"] - out["model_wait"]), 2)
+        cold = m.get("cold_since")
+        links = getattr(self, "links", None) or {}
+        if cold is not None:
+            opened = [links[t].opened_at for t in m.get("cold_targets", []) if t in links and links[t].opened_at >= cold]
+            if opened:
+                out["connection_set_up"] = round(max(opened) - cold, 2)  # from the start of speech until the connection was open
+                if "stopped" in m:
+                    out["connection_after_stop"] = round(max(0.0, max(opened) - m["stopped"]), 2)
         return out
 
     def _holding(self, now: float) -> bool:
@@ -883,7 +907,13 @@ class DirectInterpreter(FrameProcessor):
                 lat, self._began = now - began, None
                 if self.on_latency:
                     try:
-                        await self.on_latency(lat, basis="start", parts=self._direct_parts(began, now))
+                        # The number that matters is the wait AFTER the person stopped talking (the same measure as the standard
+                        # engine). Only when no end of speech was seen (a long speech played in parts) is it counted from the start.
+                        parts = self._direct_parts(began, now)
+                        if parts and "after_you_stopped" in parts:
+                            await self.on_latency(parts["after_you_stopped"], basis="stop", parts=parts)
+                        else:
+                            await self.on_latency(lat, basis="start", parts=parts)
                     except Exception as e:  # measuring the delay must never cost the person their translation
                         logger.warning(f"DIRECT: could not report the delay: {type(e).__name__}: {e}")
         await self.push_frame(TTSAudioRawFrame(audio=audio, sample_rate=OUTPUT_RATE, num_channels=1))
