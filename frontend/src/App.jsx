@@ -364,6 +364,8 @@ export default function App() {
   const sessionId = useRef(Date.now()).current;
   const saveNow = useRef(null);
   const [svc, setSvc] = useState({}); // Pipecat's own timing of each service (developer panel)
+  const [sayAgain, setSayAgain] = useState(false); // a language was changed while this person was speaking: the half sentence is sent as it was, they are asked to say the rest again
+  const sayAgainTimer = useRef(null);
   const [switching, setSwitching] = useState(false); // the speech recogniser is changing language: the microphone is closed for a moment
   const switchTimer = useRef(0);
   const [mutedSpeech, setMutedSpeech] = useState(false); // like Zoom: "you are speaking, but your mic is muted"
@@ -613,7 +615,7 @@ export default function App() {
     if (changed) setLatQ(left);
   }, [latQ, log]);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 24 Dec 2026, update EI (night look kept, engine lines back)";
+  const PAGE_STAMP = "Page version: 24 Dec 2026, update EM (language change, all cases built)";
   useEffect(() => {
     if (!log.length || !pipeline) return undefined;
     const write = () => {
@@ -950,6 +952,10 @@ export default function App() {
             setSwitching(true);
             clearTimeout(switchTimer.current);
             switchTimer.current = setTimeout(() => setSwitching(false), 5000); // never stuck
+          } else if (m.type === "say_again") {
+            setSayAgain(true);
+            clearTimeout(sayAgainTimer.current);
+            sayAgainTimer.current = setTimeout(() => setSayAgain(false), 9000);
           } else if (m.type === "lang_ready") { setSwitching(false); clearTimeout(switchTimer.current);
           } else if (m.type === "speaker") {
             // One device: the server passed the turn to the other card after a translation was spoken.
@@ -1869,7 +1875,7 @@ export default function App() {
   // conversation gets the screen: nobody needs the wait time or the engine details while they are talking.
   const patienceGroup = (
     <label className="opt">
-      <span className="opt-ico" aria-hidden="true">{ICONS.timer}</span><span className="sr">{t("patienceLabel")}</span>
+      <span className="opt-cap">{t("patienceLabel")}</span>
       <select value={patience} onChange={(e) => choosePatience(Number(e.target.value))} aria-label={t("patienceLabel")} title={t("patienceLabel")}>
         {[0, 1, 2].map((level) => <option key={level} value={level}>{t(`patience${level}`)}</option>)}
       </select>
@@ -1926,12 +1932,12 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 24 Dec 2026, update EI (night look kept, engine lines back)</p>
+          <p className="build-stamp">Page version: 24 Dec 2026, update EM (language change, all cases built)</p>
     </details>
   );
   // Every alert can be closed. A closed alert stays closed while its cause lasts and comes back if the cause goes away and happens again.
   const [gone, setGone] = useState({});
-  const alertOn = { switching: live && switching, link: !!roomState?.partner && peerLink === "bad", same: roomState?.problem === "same", sound: soundBlocked && live, offline, waking: !live && !offline && server === "waking", slow: conn === "connecting" && !offline && slowFor === "connecting", down: !live && !offline && server === "down", retry: retrying > 0 && conn !== "connected" };
+  const alertOn = { switching: live && switching, sayagain: live && sayAgain, link: !!roomState?.partner && peerLink === "bad", same: roomState?.problem === "same", sound: soundBlocked && live, offline, waking: !live && !offline && server === "waking", slow: conn === "connecting" && !offline && slowFor === "connecting", down: !live && !offline && server === "down", retry: retrying > 0 && conn !== "connected" };
   const alertKey = Object.keys(alertOn).filter((k) => gone[k] && !alertOn[k]).join(",");
   useEffect(() => {
     if (alertKey) setGone((g) => { const n = { ...g }; alertKey.split(",").forEach((k) => { delete n[k]; }); return n; });
@@ -2060,7 +2066,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={debugSpeed}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 24 Dec 2026, update EI (night look kept, engine lines back)"
+          stamp="Page version: 24 Dec 2026, update EM (language change, all cases built)"
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
           saved={savedReports}
@@ -2076,6 +2082,7 @@ export default function App() {
             <button className="x" onClick={() => setInApp(false)} aria-label={t("dismiss")} title={t("dismiss")}>{t("closeSheet")}</button>
           </p>
         )}
+        {live && sayAgain && !gone.sayagain && <p className="pop switching" role="status">{t("sayAgain")}{closeBtn("sayagain")}</p>}
         {live && switching && !gone.switching && <p className="pop switching" role="status"><span className="spin" aria-hidden="true" />{t("switchingLang")}{closeBtn("switching")}</p>}
         {roomState?.partner && peerLink === "bad" && !gone.link && <p className="warn pop" role="status">{t("peerLinkBad")}{closeBtn("link")}</p>}
         {peerEvent && (peerEvent.kind === "joined" || peerEvent.kind === "back") && (
@@ -2449,7 +2456,7 @@ export default function App() {
         </button>
       )}
 
-      {!live && <p className="build-stamp">Page version: 24 Dec 2026, update EI (night look kept, engine lines back)</p>}
+      {!live && <p className="build-stamp">Page version: 24 Dec 2026, update EM (language change, all cases built)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (

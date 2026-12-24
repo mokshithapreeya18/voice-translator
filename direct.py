@@ -72,6 +72,7 @@ PENDING_STALE_SECS = 20.0  # audio that waited this long for a connection is for
 RECEIVE_EMPTY_MAX = 50  # passes of receive() that return at once with nothing: the connection is dead, not quiet
 PENDING_MAX_SECS = 12.0  # most audio kept for a connection that is still being opened
 INTERIM_EVERY = 0.3  # the live words of the speaker are shown this often at most
+REFRESH_WAIT_SECS = 15.0  # a language change waits at most this long for the sentence being spoken before the connections are moved
 HOLD_SECS = float(os.getenv("DIRECT_HOLD_SECS", "1.0"))  # the translated voice waits until the speaker has been quiet this long (times "My speed"): see `_voice`
 LEAD_SECS = 0.6  # a translation starts playing only when this much of it is already here (or the model has finished): fewer gaps in the voice
 LEAD_MAX_SECS = 0.8  # ...but never waits longer than this for that
@@ -582,6 +583,7 @@ class DirectInterpreter(FrameProcessor):
         self._live_sent = ""  # the translation so far that the page(s) were last shown (the live line)
         self._last_live = 0.0
         self._ticker: asyncio.Task | None = None
+        self._refresh_task: asyncio.Task | None = None  # moves the connections to a new language once the sentence on its way has been spoken
         self._failed = False
         self._net_fails = 0  # connection attempts in a row that failed for a network reason (see `_failure`)
         self._tick_errors = 0
@@ -625,14 +627,38 @@ class DirectInterpreter(FrameProcessor):
             return others[0] if len(others) == 1 else None
         return seat.lang
 
-    async def refresh(self):
-        """Languages or the room changed: connections for languages no longer needed are closed, the needed ones opened."""
+    def _mid_sentence(self) -> bool:
+        """A sentence is being said, translated or spoken right now: a connection must not be closed under it."""
+        seg = self.segmenter
+        return bool(self._speaking or seg.busy or seg.has_output or self._clock() < self._sending_until)
+
+    async def refresh(self, force: bool = False):
+        """Languages or the room changed: connections for languages no longer needed are closed, the needed ones opened.
+        A connection that is in the middle of a sentence is kept until the sentence has been spoken (at most REFRESH_WAIT_SECS), then
+        replaced: a language change never cuts the voice off."""
         wanted = set() if self._failed else set(self.targets())
+        deferred = False
         for target in list(self.links):
             if target not in wanted or self.links[target].source != self.source_for(target):
+                if not force and not self._failed and self._mid_sentence():
+                    deferred = True
+                    continue
                 await self.links.pop(target).close()  # (a connection whose speaker language changed is opened again with the new hint)
         for target in wanted:
             self._link(target).start()
+        if deferred and (self._refresh_task is None or self._refresh_task.done()):
+            self._refresh_task = asyncio.create_task(self._refresh_when_quiet())
+
+    async def _refresh_when_quiet(self):
+        try:
+            deadline = self._clock() + REFRESH_WAIT_SECS
+            while self._mid_sentence() and self._clock() < deadline:
+                await asyncio.sleep(0.25)
+            await self.refresh(force=True)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            logger.warning(f"DIRECT: could not move the connections after the language change: {type(e).__name__}: {e}")
 
     # -- frames -------------------------------------------------------------------------------------------------
     async def process_frame(self, frame, direction):
@@ -667,6 +693,9 @@ class DirectInterpreter(FrameProcessor):
             await self.push_frame(UserStoppedSpeakingFrame())
 
     async def stop(self):
+        if self._refresh_task is not None:
+            self._refresh_task.cancel()
+            self._refresh_task = None
         if self._ticker:
             self._ticker.cancel()
             self._ticker = None

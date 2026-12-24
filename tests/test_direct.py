@@ -2033,3 +2033,26 @@ def test_queued_audio_of_a_connection_that_never_opened_still_gives_the_say_it_a
 
     got = asyncio.run(run())
     assert any(m.get("type") == "dropped" and m.get("reason") == "no_translation" for m in got)
+
+
+def test_a_language_change_does_not_close_a_connection_that_is_in_the_middle_of_a_sentence():
+    world = World()
+
+    async def run():
+        interp, seat, hub, pushed, latencies, failures = build(world)
+        await interp.refresh()
+        await settle(0.1)
+        hi = world.current("hi")
+        interp._speaking = True  # a sentence is being said
+        seat.hears = "te"
+        await interp.refresh()
+        await settle(0.1)
+        kept_open = not hi.closed  # not cut under the sentence
+        interp._speaking = False
+        await settle(0.6)  # the sentence is over: the connection is moved now
+        moved = hi.closed
+        await interp.stop()
+        return kept_open, moved
+
+    kept_open, moved = asyncio.run(run())
+    assert kept_open and moved

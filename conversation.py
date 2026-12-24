@@ -307,6 +307,10 @@ class Seat:
     provider: str = ""  # which speech recogniser this call uses
     engine: str = "standard"  # "standard" (recogniser, translator, voice) or "direct" (one speech-to-speech model)
     marks: dict = field(default_factory=dict)  # when each stage of the sentence in flight finished (see Handoff)
+    last_thought: str = ""  # the whole thought of the last sentence when it was said in pieces (a pause in the middle), so it can be translated again as one
+    last_target: str = ""  # the language the last sentence of this person was really translated into (decided when it was sent)
+    resender: object = None  # async callable(text) -> bool: translates a sentence of THIS person again (set by the bot; the other person's page uses it after changing language)
+    retranslate_task: object = None  # one device: the task that translates the last sentence again after the language was changed under it
     headphones: bool = False  # True lets the person interrupt a translation; False keeps the microphone closed while it plays
     heard: str | None = None  # language detected in the latest sentence
     turn_target: str | None = None  # language the current sentence is being translated into
@@ -1243,6 +1247,7 @@ class Dispatcher(FrameProcessor):
             return False
         if seat.room is not None:
             seat.sealed, seat.sealed_at = True, self._now()  # as for any sentence in a room: nothing more is taken until it has played
+        self._sent_unfinished = False  # the words given are a whole thought: no earlier piece is added in front of them
         set_stage(seat, "translating", self._now())
         seat.marks["sent"] = time.monotonic()
         logger.info("RESEND: the sentence whose translation was lost with the connection is translated again")
@@ -1265,7 +1270,9 @@ class Dispatcher(FrameProcessor):
         context = LLMContext()
         seat = self.seat
         now = time.monotonic()
-        if self._sent_unfinished and seat.last_source and seat.last_translation and now - seat.last_sent_at < CONTINUE_SECS:
+        _continues = bool(self._sent_unfinished and seat.last_source and seat.last_translation and now - seat.last_sent_at < CONTINUE_SECS)
+        seat.last_thought = f"{seat.last_thought} {text}".strip() if _continues and seat.last_thought else (f"{seat.last_source} {text}".strip() if _continues else text)
+        if _continues:
             # The speaker paused in the middle of a thought and went on: the model is shown the piece before and its
             # translation, so this piece is translated as a continuation of it, not as a sentence out of nowhere.
             context.add_message({"role": "user", "content": seat.last_source})
@@ -1277,6 +1284,7 @@ class Dispatcher(FrameProcessor):
         # The direction is decided NOW, as the person meant it. On one device the other card may be tapped a moment later (the
         # languages then change while this sentence is still on its way to the translator); it must still go the way it was said.
         out.pinned_target = self.hub.target(self.seat) if self.hub is not None else None
+        seat.last_target = out.pinned_target or ""
         await self.push_frame(out)
 
     async def process_frame(self, frame, direction):

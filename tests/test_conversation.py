@@ -1859,3 +1859,26 @@ def test_a_service_problem_is_reported_once_in_a_while_with_the_stage():
 
     asyncio.run(run())
     assert told == [("translation", False), ("voice", True)]
+
+
+def test_the_whole_thought_is_remembered_when_it_was_said_in_pieces_and_resend_translates_it_as_one():
+    async def run():
+        seat = c.Seat(lang="en", hears="hi", auto=True)
+        d = c.Dispatcher(seat, settle=0.0)
+        sent = []
+
+        async def cap(f, direction=None):
+            sent.append(f)
+
+        d.push_frame = cap
+        await d.flush_with("Hi. My name is")
+        first = seat.last_thought
+        seat.last_translation = "हाय। मेरा नाम है"
+        await d.flush_with("Mokshita.")
+        whole = seat.last_thought
+        await d.flush_with("It is nice to meet you.")  # a new sentence: a new thought
+        fresh = seat.last_thought
+        return first, whole, fresh
+
+    first, whole, fresh = asyncio.run(run())
+    assert first == "Hi. My name is" and whole == "Hi. My name is Mokshita." and fresh == "It is nice to meet you."

@@ -1368,3 +1368,15 @@ The line sent with every sentence now says that a word that sounds like a listed
 
 ## Update EI: night look kept, engine lines back
 The light redesign was dropped on request: the dark violet and coral colours stay. The two engine cards show their short line again (Cascading / Speech-to-speech), the name pop-up has its sentence back, and the Names and special words box is gone (only your name and the other person's are passed on, automatically). Small polish: the Got it button. Accessibility check 0 violations at 6 sizes.
+
+## Update EJ: language change inside a two-device call
+When one person changes their language in a call, the last sentence the OTHER person spoke (within 45 s, and only if that person has not spoken since) is translated again into the new language and delivered to the person who changed. A sentence that is still being translated or played finishes first (never cut off); then the new version follows. Both directions work the same way (A changes, or B changes). Not covered: Live voice engine (no text step to repeat); a change that needs the other speech recogniser still reconnects the page (EC). Not tested with two real devices. The stopwatch icon next to the speed choice is gone: it now says "How I speak" in words, also in the name window.
+
+## Update EK: every language-change case
+All cases are listed in `docs/LANGUAGE_CHANGE.md`. New in this update: a "say that again" notice when the language is changed mid-sentence (one and two devices); two-device changes that need a reconnect first send the words waiting and let the sentence on its way finish; the repeat of the other person's last sentence uses the language it really went into and is replaced by the newest choice; the voice no longer changes language while a sentence is being produced in a two-device call.
+
+## Update EL: more language-change cases
+Language requests are handled one at a time; a reconnect for a new language also waits for the other person's sentence that is on its way to me. `docs/LANGUAGE_CHANGE.md` now lists 24 cases and 3 known limits.
+
+## Update EM: the three known limits of the language change are built
+Live voice connections wait for the sentence being spoken before they move to the new language (`DirectInterpreter.refresh`, up to 15 s); a thought said in pieces is repeated as a whole; a person who reconnects gets the other person's last sentence in their current language. Unit-tested; not proven live.

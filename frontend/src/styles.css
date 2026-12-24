@@ -1918,3 +1918,7 @@ label.opt { display: flex !important; flex-direction: row !important; align-item
 .engine-card .eng-text small { font-size: .74rem; }
 .engine-card .eng-text strong { color: #fff; }
 .engine-card .eng-text small { color: #c9cdf2; opacity: 1; }
+
+/* update EJ: the speed picker says what it is in words (a stopwatch icon alone was not understood) */
+.opt .opt-cap { font-weight: 600; font-size: .95rem; white-space: nowrap; }
+.name-dialog .dlg-field .picker-label { display: block !important; position: static !important; width: auto !important; height: auto !important; clip: auto !important; clip-path: none !important; overflow: visible !important; white-space: normal !important; color: #3b4160; font-weight: 600; font-size: .85rem; margin: 0; }

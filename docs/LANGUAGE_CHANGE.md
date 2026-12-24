@@ -1,0 +1,46 @@
+# Changing a language at any moment: every case and what happens
+
+Rule for all cases: a sentence that is being translated or played is never cut off. What was already said is sent as it was said.
+Anything that depends on the new language starts after that. "OD" = one device, "TD" = two devices.
+Status words: BUILT = in the code and covered by the unit tests of the rules; NOT TESTED LIVE = needs two real devices and the real services.
+
+| # | Situation when the language is changed | What happens | Mode |
+|---|---|---|---|
+| 1 | Nobody is talking, nothing is on its way | New language is used from the next sentence | OD, TD |
+| 2 | The person is in the middle of a sentence (words heard, not sent) | The words heard so far are sent first, as said, in the old setting. A notice asks them to say the rest again (new, update EK) | OD, TD |
+| 3 | Their sentence is being translated or played | It finishes the old way, never cut off. OD: it is then translated again into the new language (existing). TD: the listener's language did not change, so nothing to repeat | OD, TD |
+| 4 | OD: the other (target) language changes while a sentence is on its way | Sentence finishes first, then the same words are translated again into the new language (existing) | OD |
+| 5 | OD: the two cards are swapped / the other card is tapped while a sentence is on its way | The sentence finishes, the new speaker may start at once; what they say meanwhile is kept and translated right after (existing) | OD |
+| 6 | TD: I change my language right after the other person spoke | Their last sentence (within 45 s, and I have not spoken since) is translated again into my new language after the first version finishes (update EJ) | TD |
+| 7 | TD: the other person changes their language right after I spoke | Same, the other way round: my last sentence is translated again for them (update EJ) | TD |
+| 8 | A to B and back to A within seconds | Only the newest choice counts. The sentence is only repeated if it was not already translated into the language that is finally chosen (uses the language the sentence really went into, update EK) | OD, TD |
+| 9 | Both people change at the same moment | Each change repeats the other person's last sentence for the person who changed. Worst case both hear one repeat; nothing is lost | TD |
+| 10 | The new language needs the other speech recogniser (Telugu with English or Hindi, two devices) | Words waiting are sent first, a sentence on its way is allowed to finish (at most 12 s), then the page reconnects by itself to the same room (update EK; before, a sentence in flight could be lost) | TD |
+| 11 | The new language is the same as the other person's | Not allowed: an alert says so, nothing is translated, nothing is lost (existing) | OD, TD |
+| 12 | The voice for the new language while a sentence is still being spoken | The voice keeps its language until that sentence has been spoken; the next sentence sets it by itself (OD existing; TD added in update EK) | OD, TD |
+| 13 | I change language while the other person is speaking to me | Their words are translated into my NEW language when they are sent (the direction is fixed at that moment) | TD |
+| 14 | The other person is not there (alone in the call) | The change is saved; nothing is translated until they are in (existing) | TD |
+| 15 | The connection is down at the moment of the change | The page remembers the choice and sends it when it reconnects (existing) | OD, TD |
+| 16 | Live voice engine (speech to speech) | The connections are moved to the new languages (existing, tested). There is no text step to repeat, so cases 4, 6, 7 do not apply: the next sentence uses the new language | OD, TD |
+| 17 | The microphone is closed for a moment while the Deepgram recogniser changes language | The page shows "Switching language", then the microphone opens again (existing) | TD |
+| 18 | Two quick taps on the language (or two devices changing together) | Language requests are handled one after the other (update EL). Two changes can never be half applied together | OD, TD |
+| 19 | I change language while the other person is already speaking again | If they speak again before the repeat starts, the repeat is skipped (the conversation moved on); their new sentence goes into my new language | TD |
+| 20 | I change to a language the other person's sentence was already spoken in | Nothing to translate (it is the same language); if it is also the language of the other person the "same language" alert shows | OD, TD |
+| 21 | A language the server does not know, or the same on both sides | The request is refused and nothing changes (existing) | OD, TD |
+| 22 | The language needs a reconnect while the OTHER person's sentence is on its way to me or playing to me | The reconnect waits for it too (at most 12 s), so I do not miss it (update EL) | TD |
+| 23 | One device, tap-to-stop mode: the language changes while I am still holding the turn | Same as case 2: the words so far go as they were said, then "say that again" | OD |
+| 24 | One device, automatic second language: a language is changed before the second one is known | The choice is saved; the first speech in the other language teaches the pair (existing) | OD |
+
+| 25 | Live voice engine: the language changes while a sentence is being said or spoken | The old connection is kept until the sentence has been spoken (at most 15 s), then the connections move to the new language. The voice is never cut off (update EM) | OD, TD |
+| 26 | The other person's last sentence was said in pieces (they paused in the middle of a thought) | The whole thought is remembered and translated again as one, not only the last piece (update EM) | TD |
+| 27 | I come back (reconnect, including the reconnect for a new language) and the other person spoke while I was away | If their last sentence (within 45 s) went into a language other than mine, it is translated again into mine and played. The text catch-up of what was missed may also show the first version in my old language, so one sentence can appear twice | TD |
+
+## Limits that remain
+- A sentence more than 45 s old is never repeated (on purpose).
+- After a reconnect, the written catch-up still shows missed sentences in the language they were first translated into; only the LAST sentence (case 27) is repeated in the new language.
+- Everything here is built and the rules are unit-tested, but not proven with two real devices and the real services.
+
+## What is not covered
+- A sentence that was said more than 45 s ago is not repeated (it would confuse a conversation that moved on).
+- Cases 6, 7, 9, 10 and 12 (TD) need two real devices and the real services to prove; only the rules are unit-tested. NOT TESTED LIVE.
+- The new notice text in Hindi and Telugu needs a native speaker's check.

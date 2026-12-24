@@ -89,7 +89,7 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-BACKEND_VERSION = "24 Dec 2026, update EI (night look kept, engine lines back)"
+BACKEND_VERSION = "24 Dec 2026, update EM (language change, all cases built)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 PATIENCE = {0: 0.7, 1: 1.0, 2: 1.8, 3: 1.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
 CONNECT_TIMEOUT_SECS = int(os.getenv("CONNECT_TIMEOUT_SECS", "60"))
@@ -245,6 +245,16 @@ def directive(target: str, terms=None) -> str:
 
 
 TRANSLATE_CONTEXT = int(os.getenv("TRANSLATE_CONTEXT", "0") or 0)  # how many of this person's earlier sentences go along as context (0 = off). Off until compared on real sentences.
+
+
+RESTART_WAIT_SECS = 12.0  # a language change that needs a reconnect waits at most this long for the sentence on its way
+ROOM_RETRANSLATE_SECS = 45.0  # two devices: a sentence spoken this recently is translated again when the listener changes language
+
+
+def should_retranslate(new_target, old_target, old_lang) -> bool:
+    """One device, language changed while a sentence was on its way: translate it again only when the new target is a real
+    change of direction (not the same target, and not the language the sentence was spoken in)."""
+    return bool(new_target) and new_target != old_target and new_target != old_lang
 
 
 def make_prompt(target: str, terms, text: str, earlier=None) -> str:
@@ -1133,6 +1143,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     half = HalfDuplex(seat, hub=HUB)
     logger.info(f"WAITS in force: PAUSE_SECS={PAUSE_SECS} AFTER_STOP_SECS={AFTER_STOP_SECS} FINISHED_WAIT={Dispatcher.FINISHED_WAIT} INCOMPLETE_WAIT={INCOMPLETE_WAIT} INDIC_EXTRA_WAIT={INDIC_EXTRA_WAIT} SARVAM_SILENCE_MS={sarvam_silence_ms()}")
     dispatcher = Dispatcher(seat, hub=HUB, after_stop=AFTER_STOP_SECS, fallback=PAUSE_SECS + 0.4, patience=INCOMPLETE_WAIT, extra=INDIC_EXTRA_WAIT, max_hold=15.0)  # 15 s: a long sentence whose words come late from the recogniser is not cut while the voice detector still hears the person
+    seat.resender = None if direct else dispatcher.resend  # the other person's page may ask for this person's last sentence to be translated again (language change)
     began = time.monotonic()
 
     async def on_failed(reason):
@@ -1186,7 +1197,8 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             return
         source, target = seat.lang, HUB.target(seat) or seat.hears or seat.lang
         frames = language_frames(source, target, listening=seat.stt_lang, speaking=seat.voice, provider=seat.provider)
-        if seat.room is None and (sentence_in_flight(seat, time.monotonic()) or time.monotonic() < seat.playing_until):
+        if (seat.room is None and (sentence_in_flight(seat, time.monotonic()) or time.monotonic() < seat.playing_until)) or (
+                seat.room is not None and (sentence_in_flight(seat, time.monotonic()) or seat.tts_open)):
             # One device, the other card tapped while a translation is on its way or playing: the voice keeps its language until that
             # sentence has been spoken (changing it now could cut the voice off). The next sentence sets the voice again by itself.
             frames = [f for f in frames if not isinstance(f, TTSUpdateSettingsFrame)]
@@ -1205,6 +1217,63 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                 await notify({"type": "switching", "lang": source})
                 asyncio.create_task(switch_watch())
             await task.queue_frames(frames)
+
+    async def retranslate_after(text, new_target):
+        """The language was changed while a sentence was on its way: let that sentence finish the way it was said (it is never cut off),
+        then translate the same words again into the new language, if the person has not changed it again and is not already talking."""
+        try:
+            deadline = time.monotonic() + 40
+            while time.monotonic() < deadline:
+                now = time.monotonic()
+                if not (sentence_in_flight(seat, now) or now < seat.playing_until + ECHO_TAIL_SECS or seat.tts_open or seat.llm_open):
+                    break
+                await asyncio.sleep(0.25)
+            if HUB.target(seat) != new_target:
+                return  # changed again meanwhile (that change has its own task) or the pair no longer fits
+            if await dispatcher.resend(text):
+                logger.info(f"RETRANSLATE: the sentence is translated again into the new language ({new_target})")
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            logger.warning(f"RETRANSLATE: could not translate again: {type(e).__name__}: {e}")
+
+    async def settle_before_restart(source, data):
+        """The language needs the other speech recogniser, so the page will reconnect. First: words of this person that are still waiting are sent
+        as they were said, then a sentence that is being translated or played is let finish (at most RESTART_WAIT_SECS), so the reconnect loses nothing."""
+        try:
+            if hasattr(dispatcher, "end_turn") and language_change_pending(seat, source, data):
+                await dispatcher.end_turn()
+            deadline = time.monotonic() + RESTART_WAIT_SECS
+            while time.monotonic() < deadline:
+                now = time.monotonic()
+                _p = HUB.partner(seat)
+                if not (sentence_in_flight(seat, now) or seat.tts_open or seat.llm_open or HUB._busy(seat, now)
+                        or now < seat.playing_until or (_p is not None and sentence_in_flight(_p, now))):
+                    break  # (also: the other person's sentence that is on its way to me, or playing to me, is finished before I leave)
+                await asyncio.sleep(0.25)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            logger.warning(f"RESTART: could not settle before the reconnect: {type(e).__name__}: {e}")
+
+    async def room_retranslate(other, text, sent_at, new_target):
+        """Two devices: this person changed their language right after the other person spoke. That sentence was (or is being) translated into
+        the OLD language: let it finish (it is never cut off), then translate the same words again into the new one for this person."""
+        try:
+            deadline = time.monotonic() + 40
+            while time.monotonic() < deadline:
+                now = time.monotonic()
+                if not (HUB._busy(other, now) or now < other.playing_until + ECHO_TAIL_SECS or other.tts_open or other.llm_open):
+                    break
+                await asyncio.sleep(0.25)
+            if other.last_sent_at != sent_at or HUB.target(other) != new_target:
+                return  # they spoke again, or the language changed again: that has its own handling
+            if await other.resender(text):
+                logger.info(f"RETRANSLATE: the other person's last sentence is translated again into the new language ({new_target})")
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            logger.warning(f"RETRANSLATE: could not translate the other person's sentence again: {type(e).__name__}: {e}")
 
     async def apply_terms(new_terms):
         """The person changed the names and words. The translation uses them from the next sentence. Sarvam takes them live; Deepgram would
@@ -1233,8 +1302,17 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
 
     seat.apply, seat.notify = apply, notify
 
+    lang_lock = asyncio.Lock()  # language changes are handled one after the other: two quick taps can never be half-applied together
+
     @task.rtvi.event_handler("on_client_message")
     async def on_client_message(rtvi, msg):
+        if getattr(msg, "type", None) == "set-languages":
+            async with lang_lock:
+                await handle_client_message(rtvi, msg)
+        else:
+            await handle_client_message(rtvi, msg)
+
+    async def handle_client_message(rtvi, msg):
         if msg.type == "force-language":
             # One device: the person tapped a language because the app picked the wrong one for the next sentence.
             wanted = (msg.data if isinstance(msg.data, dict) else {}).get("lang")
@@ -1279,15 +1357,24 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         try:
             source = validate_language(data.get("source"))
             if not direct and (data.get("room") is not None or seat.room is not None) and provider_for_language(source, "room") != seat.provider:
+                await settle_before_restart(source, data)  # words already heard go first and a sentence on its way is finished: the reconnect must not lose them
                 raise ValueError("restart_needed")  # this language needs the other speech recogniser, which was chosen at the start
             changed_speaker = seat.room is None and source != seat.lang  # one device: the other card was tapped
             if changed_speaker and not direct and hasattr(dispatcher, "wait_until_turn_ended"):
                 await dispatcher.wait_until_turn_ended()  # the first person's last words are still being waited for: they go first, the old way round
+            _was_pending = (not direct) and seat.room is None and language_change_pending(seat, source, data)
+            _mid_speech = (not direct) and (language_change_pending(seat, source, data) or bool(seat.talking))  # in the middle of a sentence (one or two devices)
             if not direct and hasattr(dispatcher, "end_turn") and language_change_pending(seat, source, data):
                 # Words already heard in the old language are translated NOW, as the old setting meant, instead of
                 # being glued to words in the new language (a mixed sentence nobody said).
                 logger.info("The words heard so far are sent first (language change)")
                 await dispatcher.end_turn()
+            # One device: was a sentence on its way (being translated or played) when the language was changed? Remember what it was and which
+            # way it went: afterwards it is translated again into the new language (it still finishes the old way first, never cut off).
+            _inflight = (not direct) and seat.room is None and not changed_speaker and bool(getattr(seat, "last_source", "")) and (
+                _was_pending or sentence_in_flight(seat, time.monotonic()))
+            _was_in_room = seat.room is not None
+            _old_text, _old_lang, _old_target = getattr(seat, "last_source", ""), seat.lang, (seat.turn_target or seat.hears)
             if data.get("room") is not None and seat.room is None:
                 code = clean_code(data["room"])
                 if code is None:
@@ -1321,6 +1408,22 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                 _now = time.monotonic()
                 seat.keep_early = sentence_in_flight(seat, _now) or _now < seat.playing_until + ECHO_TAIL_SECS or seat.tts_open or seat.llm_open
             seat.lang = source
+            if _inflight and seat.room is None:
+                _new_target = HUB.target(seat)
+                if should_retranslate(_new_target, _old_target, _old_lang) and hasattr(dispatcher, "resend"):
+                    if seat.retranslate_task is not None and not seat.retranslate_task.done():
+                        seat.retranslate_task.cancel()
+                    seat.retranslate_task = asyncio.create_task(retranslate_after(_old_text, _new_target))
+            if _mid_speech and (source != _old_lang or (seat.room is None and data.get("target") not in (None, "auto") and data.get("target") != _old_target)):
+                await notify({"type": "say_again"})  # they were in the middle of a sentence: what was heard so far went as it was said; the rest is asked for again
+            if (_was_in_room and source != _old_lang or seat.rejoined) and not direct and seat.room is not None:
+                _other = HUB.partner(seat)
+                if (_other is not None and getattr(_other, "resender", None) and _other.last_source
+                        and time.monotonic() - _other.last_sent_at < ROOM_RETRANSLATE_SECS and _other.last_sent_at >= seat.last_sent_at
+                        and should_retranslate(source, _other.last_target or _old_lang, _other.lang)):
+                    if _other.retranslate_task is not None and not _other.retranslate_task.done():
+                        _other.retranslate_task.cancel()  # changed again: only the newest choice counts
+                    _other.retranslate_task = asyncio.create_task(room_retranslate(_other, _other.last_thought or _other.last_source, _other.last_sent_at, source))
             if "terms" in data:
                 await apply_terms(clean_terms(data.get("terms")))
         except RoomFull:

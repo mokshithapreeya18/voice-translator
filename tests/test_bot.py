@@ -1136,3 +1136,38 @@ def test_prompt_has_context_only_when_switched_on(monkeypatch):
     assert "<context>b | c</context>" in got and got.index("<context>") < got.index("<speech>") and "Radhika" in got.splitlines()[0]
     assert "<context>" not in bot.make_prompt("hi", None, "x", [])
     assert "<context>" in bot.SYSTEM_PROMPT  # the model is told what a context block is
+
+
+def test_should_retranslate_only_when_the_direction_really_changes():
+    assert bot.should_retranslate("te", "hi", "en")        # English said, was going to Hindi, now Telugu: again, in Telugu
+    assert not bot.should_retranslate("hi", "hi", "en")    # same target: nothing to do
+    assert not bot.should_retranslate("en", "hi", "en")    # the new target is the language it was said in: pointless
+    assert not bot.should_retranslate(None, "hi", "en")    # the new target is not known yet
+
+
+def test_room_retranslation_helpers_exist_and_rules():
+    assert bot.ROOM_RETRANSLATE_SECS > 0
+    # the listener changes to Telugu; the other person spoke Hindi, it was translated into English: translate again
+    assert bot.should_retranslate("te", "en", "hi") is True
+    # the listener changes to the language the sentence was spoken in: nothing to translate
+    assert bot.should_retranslate("hi", "en", "hi") is False
+    # the listener "changes" to the same language as before: nothing to do
+    assert bot.should_retranslate("en", "en", "hi") is False
+    from conversation import Seat
+    assert hasattr(Seat, "__dataclass_fields__") and "resender" in Seat.__dataclass_fields__
+
+
+def test_a_sentence_remembers_the_language_it_was_really_translated_into():
+    from conversation import Seat
+    assert "last_target" in Seat.__dataclass_fields__
+    # A -> B -> A quickly: the sentence already went into A, so nothing is translated again
+    assert bot.should_retranslate("en", "en", "hi") is False
+    # A -> B: it went into A, now B is wanted: translated again
+    assert bot.should_retranslate("te", "en", "hi") is True
+
+
+def test_restart_wait_is_short_and_say_again_text_exists_in_every_language():
+    import re
+    assert 0 < bot.RESTART_WAIT_SECS <= 20
+    src = open("frontend/src/strings.js", encoding="utf-8").read()
+    assert len(re.findall(r"^\s+sayAgain:", src, re.M)) == 3
