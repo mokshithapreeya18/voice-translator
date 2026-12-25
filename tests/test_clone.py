@@ -478,3 +478,21 @@ def test_the_voices_answer_carries_the_cloning_info(tmp_path, monkeypatch):
 def test_no_key_is_in_any_answer(tmp_path, monkeypatch):
     monkeypatch.setenv("SARVAM_API_KEY", "sk_secretsecret")
     assert "secret" not in json.dumps(clone.info()).lower()
+
+
+def test_one_voice_for_every_language_the_all_key_expands_and_a_clip_in_any_language_is_accepted(tmp_path, monkeypatch):
+    import types
+
+    reg = clone.Registry(tmp_path / "reg")
+    vid = "svc-12345678-1234-1234-1234-123456789abc"
+    reg.add(vid, "h", "en")
+    monkeypatch.setattr(clone, "status", lambda: (True, ""))
+    monkeypatch.setattr(clone, "service", lambda: types.SimpleNamespace(registry=reg))
+    out = clone.clean_clones({"all": vid}, log=False, registry=reg)
+    assert set(out) == set(clone.BCP47) and len(clone.BCP47) == 11 and set(out.values()) == {vid}
+    assert clone.clean_clones({"all": "svc-nope"}, log=False, registry=reg) == {}
+    seat = types.SimpleNamespace(clones={})
+    ok, _ = clone.apply_clone(seat, {"engine": "standard", "clone": {"lang": "all", "voice_id": vid}})
+    assert ok and set(seat.clones) == set(clone.BCP47)
+    ok, _ = clone.apply_clone(seat, {"engine": "standard", "clone": {"lang": "all", "voice_id": None}})
+    assert ok and seat.clones == {}

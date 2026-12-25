@@ -441,6 +441,7 @@ def test_what_the_second_person_says_is_kept_and_played_in_once_the_floor_is_fre
     assert states == ["saving", "done"]
 
 
+@pytest.mark.usefixtures("no_keep")
 def test_by_default_nothing_said_out_of_turn_is_kept_and_the_person_is_told_once():
     async def run():
         clock, hub, a, b = make_room()
@@ -470,6 +471,7 @@ def test_by_default_nothing_said_out_of_turn_is_kept_and_the_person_is_told_once
     assert len([m for m in told if m.get("type") == "missed"]) == 1  # told once, not on every frame
 
 
+@pytest.mark.usefixtures("no_keep")
 def test_a_second_stretch_out_of_turn_tells_the_person_again():
     async def run():
         clock, hub, a, b = make_room()
@@ -706,7 +708,7 @@ def test_one_device_pair_keeps_what_is_said_while_the_voice_plays_and_translates
     assert during == 0  # the microphone stays closed while the voice plays
     during_old, after_old = asyncio.run(run(pair=False))
     assert during_old == 0
-    assert after - after_old >= 40  # what was said meanwhile (0.8 s) is played into the pipeline afterwards; the old mode keeps nothing
+    assert after >= 40 and after_old >= 40  # what was said meanwhile (0.8 s) is played into the pipeline afterwards, in the pair mode and (update GA) in every other mode too
 
 
 def test_one_device_pair_does_not_translate_its_own_voice_again():
@@ -1214,6 +1216,7 @@ def test_each_person_is_told_which_engine_runs_for_whom():
 
 
 
+@pytest.mark.usefixtures("no_keep")
 def test_tap_mode_by_default_drops_what_is_said_during_a_translation_and_tells_once_per_stretch():
     async def run():
         clock = Clock()
@@ -1329,6 +1332,7 @@ def one_device_seat(provider="sarvam"):
     return c.Seat(lang="en", hears="hi", provider=provider)  # auto and alternate are both off
 
 
+@pytest.mark.usefixtures("no_keep")
 def test_one_device_now_a_translation_that_is_playing_is_never_talked_over_and_the_person_is_told_once():
     async def run():
         clock = Clock()
@@ -1512,6 +1516,7 @@ def test_no_take_over_when_both_devices_are_in_one_room():
     assert not any(asyncio.run(run())[15:])
 
 
+@pytest.mark.usefixtures("no_keep")
 def test_a_tiny_sound_does_not_give_a_not_heard_notice_but_steady_speech_does(monkeypatch):
     monkeypatch.setattr(c, "MISSED_MIN_SECS", 0.8)
     monkeypatch.setattr(c, "MISSED_EVERY_SECS", 20.0)
@@ -1530,3 +1535,40 @@ def test_a_tiny_sound_does_not_give_a_not_heard_notice_but_steady_speech_does(mo
 
     assert asyncio.run(run(12)) == 0  # about a quarter of a second: a cough, a click
     assert asyncio.run(run(120)) == 1  # more than two seconds of steady sound: someone is talking
+
+
+@pytest.fixture
+def no_keep(monkeypatch):
+    """The behaviour before update GA (KEEP_SPEECH=0): what is said while the voice plays is not kept and the person is told."""
+    monkeypatch.setattr(c, "KEEP_SPEECH", False)
+
+
+# --- update GA: talking while a translation plays is recorded and translated right after, with no "please wait" ---------
+@pytest.mark.parametrize("mode", ["auto", "plain", "alternate"])
+def test_talking_while_the_voice_plays_is_kept_and_played_into_the_pipeline_after_it_without_any_notice(mode):
+    assert c.KEEP_SPEECH is True  # the default
+
+    async def run():
+        clock = Clock()
+        seat = c.Seat(lang="en", hears="hi", auto=(mode == "auto"))
+        seat.alternate = mode == "alternate"
+        told = []
+
+        async def notify(message):
+            told.append(message)
+
+        seat.notify = notify
+        seat.playing_until = clock() + 3.0  # a translation is playing on this device
+        gate = gate_for(seat, c.Hub(clock=clock), clock)
+        gate._clock = clock
+        await speak(gate, clock, frames=40)  # the person talks meanwhile (0.8 s)
+        during = passed(gate)
+        clock.t = seat.playing_until + c.ECHO_TAIL_SECS + 0.1  # the voice has finished
+        before = passed(gate)
+        await speak(gate, clock, frames=80, loud=False)
+        return during, passed(gate) - before, told
+
+    during, after, told = asyncio.run(run())
+    assert during == 0  # the live microphone stays silent while the voice plays (no echo)
+    assert after >= 40  # what was said meanwhile is played in after the voice
+    assert not [m for m in told if m.get("type") == "missed"]  # and nobody is told "please wait"

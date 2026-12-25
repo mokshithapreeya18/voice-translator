@@ -11,7 +11,7 @@ SRC = pathlib.Path(__file__).resolve().parent.parent / "frontend" / "src"
 KEYS = ["clTitle", "clIntro", "clWho", "clSetUp", "clLocked", "clLockedNote", "clStepOf", "clQuiet", "clQuietHint", "clOkTitle", "clConsentDefault",
         "clPrivacy", "clRead", "clNext", "clCancel", "clRecord", "clStop", "clRecording", "clKeepGoing", "clEnough", "clListen", "clAgain", "clSave",
         "clSaving", "clReady", "clUse", "clHear", "clDelete", "clFallback", "clLiveNote", "clOff", "clNoMic", "clSilent", "clShort", "clLong", "clBad",
-        "clNoConsentErr", "clSlow", "clDaily", "clOffErr", "clFailed", "clOffline"]
+        "clNoConsentErr", "clSlow", "clDaily", "clOffErr", "clFailed", "clOffline", "clSayAny", "clSayAnyHint"]
 
 
 def table(name: str) -> str:
@@ -36,7 +36,7 @@ def test_clone_keys_used_in_components_exist():
 def test_wiring_in_the_page():
     app = (SRC / "App.jsx").read_text(encoding="utf-8")
     assert "cloneBody(clonesRef.current)" in app and "clonesLine(" in app and "onCloneSaved={cloneSaved}" in app
-    assert "clone: { lang, voice_id: voiceId }" in app          # mid-call set-voice
+    assert 'lang: lang === "any" ? "all" : lang, voice_id: voiceId' in app          # mid-call set-voice (update GB: one voice for every language)
     card = (SRC / "CloneCard.jsx").read_text(encoding="utf-8")
     assert 'type="checkbox"' in card and "disabled={!agreed}" in card   # consent gate: Next is off until ticked
     assert "getUserMedia" not in card                                   # the microphone is only asked for inside startRecorder, on a tap
@@ -71,13 +71,17 @@ assert.equal(W.encodeWav(Float32Array.of(2, -2)).byteLength, 48);               
 assert.equal(new DataView(W.encodeWav(Float32Array.of(2, -2))).getInt16(44, true), 32767);
 // stored clones
 const now = Date.now();
-store.voiceClones = JSON.stringify({ en: { voice_id: "svc-1", delete_token: "t", created: now, use: true }, hi: { voice_id: "svc-2", created: now - 30 * 3600e3 }, te: { voice_id: 5 } });
-assert.deepEqual(Object.keys(C.loadClones()), ["en", "hi"]);                        // bad rows ignored
-assert.deepEqual(Object.keys(C.loadClones(24)), ["en"]);                            // the 30-hour-old one has expired (limit 24 h)
+store.voiceClones = JSON.stringify({ any: { voice_id: "svc-1", delete_token: "t", created: now, use: true }, en: { voice_id: "svc-old" } });
+assert.deepEqual(Object.keys(C.loadClones()), ["any"]);                             // update GB: one voice for every language; the old per-language copies are ignored
+store.voiceClones = JSON.stringify({ any: { voice_id: "svc-2", created: now - 30 * 3600e3 } });
+assert.deepEqual(Object.keys(C.loadClones(24)), []);                                // the 30-hour-old one has expired (limit 24 h)
+store.voiceClones = JSON.stringify({ any: { voice_id: 5 } }); assert.deepEqual(C.loadClones(), {});   // bad rows ignored
 store.voiceClones = "{nope"; assert.deepEqual(C.loadClones(), {});
-assert.deepEqual(C.cloneBody({ en: { voice_id: "svc-1", use: true }, hi: { voice_id: "svc-2", use: false } }), { clones: { en: "svc-1" } });
+assert.deepEqual(C.cloneBody({ any: { voice_id: "svc-1", use: true } }), { clones: { all: "svc-1" } });   // one voice, every language
+assert.deepEqual(C.cloneBody({ any: { voice_id: "svc-1", use: false } }), {});
 assert.deepEqual(C.cloneBody({}), {});
-assert.equal(C.clonesLine({ en: { voice_id: "a", use: true }, hi: { voice_id: "b", use: false } }), "CLONES: en=on hi=off");
+assert.equal(C.clonesLine({ any: { voice_id: "a", use: true } }), "CLONES: my voice on (all languages)");
+assert.equal(C.clonesLine({ any: { voice_id: "a", use: false } }), "CLONES: my voice off");
 assert.equal(C.clonesLine({}), "CLONES: none");
 // catalog block
 const n = C.normalizeCloning({ enabled: true, min_secs: 10, max_secs: 20, ttl_hours: 24, passage: { en: "x", hi: "y" }, consent: { te: "z" }, price_note: "n" });

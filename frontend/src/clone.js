@@ -1,7 +1,10 @@
 // "My voice": enrol once, before the call. Everything is defensive: a failure never disturbs a call (the normal voice simply speaks).
 import { toWav } from "./wav.js";
 const KEY = "voiceClones";
-const LANGS = ["en", "hi", "te"];
+// Update GB: one recording, in any language, is "My voice" and is used for every language. It is stored under one key, ANY.
+export const ANY = "any";
+const LANGS = [ANY];
+const TEXT_LANGS = ["en", "hi", "te"]; // the languages the consent text is written in
 
 // { en?: { voice_id, delete_token, created (ms), use (bool) }, ... }. Voice ids are not secret; the delete token is kept only on this device.
 export function loadClones(ttlHours = 0) {
@@ -23,22 +26,19 @@ export function saveClones(c) {
   return c;
 }
 
-// Start-request field: only voices the person switched on.
+// Start-request field: the voice, if the person switched it on. The server key "all" means every language.
 export function cloneBody(c) {
-  const m = {};
-  for (const l of LANGS) if (c && c[l] && c[l].use !== false && c[l].voice_id) m[l] = c[l].voice_id;
-  return Object.keys(m).length ? { clones: m } : {};
+  return c && c[ANY] && c[ANY].use !== false && c[ANY].voice_id ? { clones: { all: c[ANY].voice_id } } : {};
 }
 export function clonesLine(c) {
-  const parts = LANGS.filter((l) => c && c[l]).map((l) => `${l}=${c[l].use !== false ? "on" : "off"}`);
-  return `CLONES: ${parts.length ? parts.join(" ") : "none"}`;
+  return `CLONES: ${c && c[ANY] ? `my voice ${c[ANY].use !== false ? "on (all languages)" : "off"}` : "none"}`;
 }
 
 // The server's `cloning` block, read tolerantly. null = no cloning on this server.
 export function normalizeCloning(raw) {
   try {
     if (!raw || typeof raw !== "object") return null;
-    const txt = (o) => { const r = {}; if (o && typeof o === "object") for (const l of LANGS) if (typeof o[l] === "string") r[l] = o[l].slice(0, 600); return r; };
+    const txt = (o) => { const r = {}; if (o && typeof o === "object") for (const l of TEXT_LANGS) if (typeof o[l] === "string") r[l] = o[l].slice(0, 600); return r; };
     const num = (v, d) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : d);
     return {
       enabled: raw.enabled === true, min: num(raw.min_secs, 10), max: num(raw.max_secs, 20), ttl: num(raw.ttl_hours, 24),

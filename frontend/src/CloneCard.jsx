@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { createClone, deleteClone, playClonePreview, stopClonePreview, startRecorder } from "./clone.js";
+import { ANY, createClone, deleteClone, playClonePreview, stopClonePreview, startRecorder } from "./clone.js";
 
 // "My voice" for one language: a guided enrol-once flow. Steps: quiet place -> OK -> read aloud -> listen back -> saved.
 const I = (d, extra = {}) => <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...extra}><path d={d} /></svg>;
@@ -11,7 +11,7 @@ const SPIN = <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" 
 const LOCKI = I("M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z");
 const STEPS = ["quiet", "ok", "read", "check"];
 
-export default function CloneCard({ botUrl, lang, langName, cloning, clone, locked, t, onSaved, onUse, onDelete }) {
+export default function CloneCard({ botUrl, lang, hint = "en", cloning, clone, locked, t, onSaved, onUse, onDelete }) {
   const [step, setStep] = useState(clone ? "ready" : "idle"); // idle | quiet | ok | read | recording | check | saving | ready
   const [agreed, setAgreed] = useState(false);
   const [secs, setSecs] = useState(0);
@@ -27,8 +27,8 @@ export default function CloneCard({ botUrl, lang, langName, cloning, clone, lock
   useEffect(() => { if (clone && (step === "idle")) setStep("ready"); if (!clone && step === "ready") setStep("idle"); }, [clone]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { if (take && take.url) { try { URL.revokeObjectURL(take.url); } catch { /* ignore */ } } }, [take]);
 
-  const consentText = cloning.consent[lang] || cloning.consent.en || t("clConsentDefault");
-  const passage = cloning.passage[lang] || cloning.passage.en || "";
+  const consentText = cloning.consent[lang] || cloning.consent.en || t("clConsentDefault"); // lang = the screen language here
+  const passage = ""; // update GB: nothing to read; the person says anything, in any language
   const stepNo = Math.max(0, STEPS.indexOf(step === "recording" ? "read" : step === "saving" ? "check" : step)) + 1;
   const reasonKey = { bad: "clBad", short: "clShort", long: "clLong", silent: "clSilent", consent: "clNoConsentErr", slow: "clSlow", daily: "clDaily", off: "clOffErr", failed: "clFailed", offline: "clOffline", mic: "clNoMic" };
   const fail = (r) => { if (alive.current) setErr(t(reasonKey[r] || "clFailed")); };
@@ -62,16 +62,16 @@ export default function CloneCard({ botUrl, lang, langName, cloning, clone, lock
   const save = async () => {
     if (!wavRef.current) return;
     setErr(""); setStep("saving");
-    const r = await createClone(botUrl, wavRef.current, lang);
+    const r = await createClone(botUrl, wavRef.current, hint);
     if (!alive.current) return;
     if (!r.ok) { fail(r.reason); setStep(r.reason === "short" || r.reason === "silent" || r.reason === "bad" || r.reason === "long" ? "read" : "check"); return; }
     wavRef.current = null; setTake(null);
-    onSaved(lang, r.clone, r.ttl);
+    onSaved(ANY, r.clone, r.ttl);
     setStep("ready");
   };
   const del = async () => {
     stopClonePreview();
-    const c = clone; onDelete(lang); setStep("idle");
+    const c = clone; onDelete(ANY); setStep("idle");
     if (c) deleteClone(botUrl, c);
   };
   const hear = async () => {
@@ -87,10 +87,10 @@ export default function CloneCard({ botUrl, lang, langName, cloning, clone, lock
 
   return (
     <fieldset className="vp-group cl-card" data-step={step}>
-      <legend><span className="vp-lang" lang={lang}>{langName}</span><small>{t("clWho")}</small></legend>
+      <legend><span className="vp-lang">{t("clTitle")}</span><small>{t("clWho")}</small></legend>
       {step === "idle" && (
         <div className="cl-idle">
-          <p className="cl-line">{t("clIntro")}</p>
+          <p className="cl-line">{t("clIntro", { n: cloning.min })}</p>
           <button type="button" className="cl-btn main" onClick={begin} disabled={locked}>{locked ? LOCKI : MIC}<span>{locked ? t("clLocked") : t("clSetUp")}</span></button>
         </div>
       )}
@@ -110,13 +110,12 @@ export default function CloneCard({ botUrl, lang, langName, cloning, clone, lock
             <div className="cl-actions"><button type="button" className="cl-btn" onClick={cancel}>{t("clCancel")}</button><button type="button" className="cl-btn main" disabled={!agreed} onClick={() => setStep("read")}>{t("clNext")}</button></div>
           </>)}
           {step === "read" && (<>
-            <p className="cl-big">{t("clRead", { n: cloning.min })}</p>
-            {passage && <blockquote className="cl-passage" lang={lang}>{passage}</blockquote>}
+            <p className="cl-big">{t("clSayAny", { n: cloning.min })}</p>
+            <p className="cl-line">{t("clSayAnyHint")}</p>
             <div className="cl-actions"><button type="button" className="cl-btn" onClick={cancel}>{t("clCancel")}</button><button type="button" className="cl-btn rec" onClick={record} disabled={locked}>{MIC}<span>{t("clRecord")}</span></button></div>
           </>)}
           {step === "recording" && (<>
             <p className="cl-big" role="status"><span className="cl-dot" aria-hidden="true" />{t("clRecording")}</p>
-            {passage && <blockquote className="cl-passage" lang={lang}>{passage}</blockquote>}
             {meter}
             <div className="cl-prog" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={t("clRecording")}><i style={{ width: `${pct}%` }} /></div>
             <p className="cl-line" role="status">{left > 0 ? t("clKeepGoing", { n: left }) : t("clEnough")}</p>
@@ -135,7 +134,7 @@ export default function CloneCard({ botUrl, lang, langName, cloning, clone, lock
       {step === "ready" && clone && (
         <div className="cl-ready">
           <p className="cl-big cl-ok">{CHECK}<span>{t("clReady")}</span></p>
-          <label className="cl-use"><input type="checkbox" checked={clone.use !== false} onChange={(e) => onUse(lang, e.target.checked)} /><span>{t("clUse")}</span></label>
+          <label className="cl-use"><input type="checkbox" checked={clone.use !== false} onChange={(e) => onUse(ANY, e.target.checked)} /><span>{t("clUse")}</span></label>
           <div className="cl-actions">
             <button type="button" className="cl-btn" onClick={hear} disabled={hearing}>{hearing ? SPIN : PLAYI}<span>{t("clHear")}</span></button>
             <button type="button" className="cl-btn danger" onClick={del}>{TRASH}<span>{t("clDelete")}</span></button>

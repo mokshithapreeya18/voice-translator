@@ -300,6 +300,7 @@ def audio(seconds=0.02):
     return InputAudioRawFrame(audio=b"\x07\x07" * int(16000 * seconds), sample_rate=16000, num_channels=1)
 
 
+@pytest.mark.usefixtures("no_keep")
 def test_microphone_is_closed_while_the_translation_plays_and_open_with_headphones():
     seat = c.Seat(lang="en")
     now = [100.0]
@@ -2016,3 +2017,23 @@ def test_the_slow_settings_keep_a_minimum_wait_and_the_fast_ones_do_not():
     assert d.finished_wait() < 1.0
     d.scale = 5.0  # turn timer 1 s
     assert d.finished_wait() >= d.SLOW_MIN_FINISHED
+
+
+def test_one_pause_a_finished_looking_sentence_adds_no_wait_of_its_own_in_any_language_even_after_cuts():
+    """Update FY: a real call showed "Hi." waiting 0.5 s in the Dispatcher because of what was 'learned' from an earlier cut sentence."""
+    for lang in ("en", "hi", "te"):
+        d = c.Dispatcher(c.Seat(lang=lang, hears="en" if lang != "en" else "hi"), after_stop=0.1, extra=0.05, one_pause=True)
+        d.learned = 2.0  # a speaker who carried on after pauses before
+        for scale in (0.5, 1.0, 2.5):
+            d.scale = scale
+            assert d.finished_wait() == 0.0
+    d.scale = 5.0
+    assert d.finished_wait() >= d.SLOW_MIN_FINISHED  # the very slow settings keep their minimum
+    d.scale = 1.0
+    assert d.mid_sentence_wait() > 0  # an unfinished sentence still waits
+
+
+@pytest.fixture
+def no_keep(monkeypatch):
+    """The behaviour before update GA (KEEP_SPEECH=0): what is said while the voice plays is not kept and the person is told."""
+    monkeypatch.setattr(c, "KEEP_SPEECH", False)

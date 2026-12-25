@@ -1,4 +1,4 @@
-/* Update FY: the look of the whole app, in one place (loaded last). Idea: an interpreter's booth. Warm dark booth, one amber "on air" colour for
+/* Update GB: the look of the whole app, in one place (loaded last). Idea: an interpreter's booth. Warm dark booth, one amber "on air" colour for
    what you can press and what is live, a colour per language for who is speaking. Flat surfaces, no glass, no gradient washes. */
 :root {
   --accent: #ffb81c;           /* the "on air" lamp: buttons, the live state */
@@ -60,7 +60,7 @@ html.app-wide .duo-hero.wide .dh-bubble { font-size: clamp(1.6rem, calc(var(--ap
 html:not(.app-wide) .showcase { display: none !important; }
 
 
-/* Update FY: conversation bubbles are flat panels with a stripe in the speaker's language colour (no tinted blue or salmon blocks). */
+/* Update GB: conversation bubbles are flat panels with a stripe in the speaker's language colour (no tinted blue or salmon blocks). */
 .turn { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--c, var(--accent)); border-radius: 14px; }
 .turn[data-side="a"] { border-bottom-left-radius: 4px; }
 .turn[data-side="b"] { border-bottom-right-radius: 4px; }
@@ -96,7 +96,7 @@ html:not(.app-wide) .showcase { display: none !important; }
 .tb-custom { display: flex; align-items: center; gap: 8px; padding: 8px 12px; }
 .timer-ms input { color: #f4f3ee !important; -webkit-text-fill-color: #f4f3ee; background: #1e2223 !important; border: 1px solid rgba(255,255,255,.2) !important; }
 
-/* Update FY: voice chooser (gender filter), voice and model chips, call-bar items, narrow-area layout */
+/* Update GB: voice chooser (gender filter), voice and model chips, call-bar items, narrow-area layout */
 .vp-gender-bar { display: flex; gap: 8px; margin: 4px 0 12px; flex-wrap: wrap; }
 .vp-gchip { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line, #2c3234); background: var(--panel-2, #1e2223); color: inherit; font: inherit; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
 .vp-gchip.on { border-color: var(--accent, #ffb81c); color: var(--accent, #ffb81c); background: rgba(255, 184, 28, .1); }
@@ -112,7 +112,7 @@ html:not(.app-wide) .showcase { display: none !important; }
 .tb-menu li button[disabled] { opacity: .45; cursor: not-allowed; }
 .tb-menu li .why { display: block; font-size: 12px; opacity: .7; }
 
-/* Update FY: the Voice window, the call-bar menus and the call bar itself follow the booth colours; the call bar fits a phone */
+/* Update GB: the Voice window, the call-bar menus and the call bar itself follow the booth colours; the call bar fits a phone */
 .hist { background: var(--panel, #171a1b) !important; border-color: var(--line, #2c3234) !important; color: var(--ink, #f4f3ee) !important; }
 .hist-back { background: rgba(0, 0, 0, .62) !important; }
 .vp-tab { color: var(--ink, #f4f3ee) !important; border-color: var(--line, #2c3234) !important; }
@@ -138,3 +138,13 @@ html:not(.app-wide) .showcase { display: none !important; }
   .callbar .cb-end, .callbar .cb-leave { flex: 0 0 auto; margin-left: 4px; }
   .callbar .end-word { padding: 0 14px !important; }
 }
+
+/* Update GB: the Voice window says plainly: record your own voice, or pick a ready one */
+.vp-choose { margin: 0 0 12px; font-size: 1rem; color: var(--ink, #f4f3ee); font-weight: 600; }
+.vp-sec { margin: 18px 0 8px; font-size: 1.05rem; font-weight: 700; color: var(--ink, #f4f3ee); }
+.vp-dim { opacity: .5; }
+.vp-own-on { display: flex; align-items: center; gap: 8px; color: var(--accent, #ffb81c); }
+.vp-own-on svg { flex: none; }
+.cl-btn.main { background: var(--accent, #ffb81c) !important; color: var(--accent-ink, #1a1500) !important; border-color: transparent !important; }
+.cl-line, .cl-big, .cl-ok { color: var(--ink, #f4f3ee) !important; }
+.cl-card legend small { display: block; }

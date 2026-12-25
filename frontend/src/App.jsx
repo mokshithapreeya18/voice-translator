@@ -797,7 +797,7 @@ export default function App() {
     return () => window.removeEventListener("pagehide", flush);
   }, []);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 26 Dec 2026, update FY (voices for every language, model switch in a call, 82 languages, layout fix)";
+  const PAGE_STAMP = "Page version: 26 Dec 2026, update GB (one voice recording for every language, clearer Voice window)";
   useEffect(() => {
     if (!log.length || !pipeline) { repId.current = null; return undefined; }
     // One report per CONVERSATION (not per page visit): a second call in the same visit no longer overwrites the first.
@@ -1809,7 +1809,7 @@ export default function App() {
   const tellClone = async (lang, voiceId) => {
     if (!live) return;
     try {
-      const res = await clientRef.current?.sendClientRequest("set-voice", { engine: "standard", clone: { lang, voice_id: voiceId } }, 6000);
+      const res = await clientRef.current?.sendClientRequest("set-voice", { engine: "standard", clone: { lang: lang === "any" ? "all" : lang, voice_id: voiceId } }, 6000); // update GB: the one voice is used for every language
       const applies = res && (res.applies ?? res.data?.applies);
       setVoiceApply(t(applies === "next_connection" ? "voiceAppliesLive" : "voiceAppliesNext"));
     } catch { setVoiceApply(t("voiceNextCall")); }
@@ -2173,7 +2173,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 26 Dec 2026, update FY (voices for every language, model switch in a call, 82 languages, layout fix)</p>
+          <p className="build-stamp">Page version: 26 Dec 2026, update GB (one voice recording for every language, clearer Voice window)</p>
     </details>
   );
   // Every alert can be closed. A closed alert stays closed while its cause lasts and comes back if the cause goes away and happens again.
@@ -2292,6 +2292,7 @@ export default function App() {
           prefs={voicePrefs}
           onPick={pickVoice}
           clones={clones}
+          uiLang={uiLanguage}
           onCloneSaved={cloneSaved}
           onCloneUse={cloneUse}
           onCloneDelete={cloneDelete}
@@ -2339,7 +2340,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={debugSpeed}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 26 Dec 2026, update FY (voices for every language, model switch in a call, 82 languages, layout fix)"
+          stamp="Page version: 26 Dec 2026, update GB (one voice recording for every language, clearer Voice window)"
           voices={voiceLine}
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
@@ -2717,7 +2718,7 @@ export default function App() {
         </button>
       )}
 
-      {!live && <p className="build-stamp">Page version: 26 Dec 2026, update FY (voices for every language, model switch in a call, 82 languages, layout fix)</p>}
+      {!live && <p className="build-stamp">Page version: 26 Dec 2026, update GB (one voice recording for every language, clearer Voice window)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (
