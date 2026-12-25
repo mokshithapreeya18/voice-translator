@@ -93,6 +93,15 @@ _ROWS = [
     ("my", "Burmese", "မြန်မာ", Language.MY, "Burmese in Myanmar script", "myanmar", "my-MM-NilarNeural", False),
     ("mt", "Maltese", "Malti", Language.MT, "Maltese", "latin", "mt-MT-GraceNeural", False),
     ("su", "Sundanese", "Basa Sunda", Language.SU, "Sundanese", "latin", "su-ID-TutiNeural", False),
+    # Update FY: languages Gemini Live Translate lists that the table did not have yet (Live voice only; no recogniser or voice of ours ever speaks them,
+    # so the Pipecat value is never used where there is no member for the language, and there is no Edge voice).
+    ("eu", "Basque", "Euskara", Language.EU, "Basque", "latin", "", False),
+    ("be", "Belarusian", "Беларуская", Language.BE, "Belarusian in Cyrillic script", "cyrillic", "", False),
+    ("ha", "Hausa", "Hausa", Language.HA, "Hausa", "latin", "", False),
+    ("jv", "Javanese", "Basa Jawa", Language.JV, "Javanese", "latin", "", False),
+    ("sd", "Sindhi", "سنڌي", Language.SD, "Sindhi in Arabic script", "arabic", "", False),
+    ("ak", "Akan", "Akan", Language.EN, "Akan", "latin", "", False),
+    ("rw", "Kinyarwanda", "Kinyarwanda", Language.EN, "Kinyarwanda", "latin", "", False),
 ]
 
 _LIVE_OVERRIDE = {c.strip() for c in os.getenv("DEEPGRAM_LANGS", "").split(",") if c.strip()}
@@ -197,3 +206,23 @@ def fix_sibling_script(text: str, expected: str | None) -> str:
 # The languages the Standard (step by step) engine offers for now: Sarvam listens, translates and speaks all of them.
 # Any other language is Live voice only. Mirrors STANDARD_CODES in frontend/src/languages.js (a test compares them).
 STANDARD_LANGUAGES = ("en", "hi", "te", "ta", "bn", "mr", "gu", "kn", "ml", "pa", "or")
+
+
+# Update FY: which languages each speech-to-speech model takes. From the models' own pages (read 26 Dec 2026):
+#  - Gemini 4 Live Translate: 70+ languages, the same list for listening and speaking (Chinese as zh-Hans, Filipino as fil, which is our Tagalog).
+#  - OpenAI gpt-realtime-translate: over 70 languages in, only 13 out (es pt fr ja ru zh de ko hi id vi it en).
+# Odia, Bosnian, Pashto, Welsh, Somali and Maltese are not on Gemini's list: Live voice does not offer them (Standard has Odia).
+GEMINI_LIVE = frozenset(
+    "af am ar hy az eu be bn bg my ca zh hr cs da nl en et tl fi fr gl ka de el gu ha he hi hu is id it ja jv kn kk km rw ko lo lv lt mk ms ml mr mn ne no fa pl pt pa ro ru sr sd si sk sl es su sw sv ta te th tr uk ur uz vi zu ak sq".split()
+) & frozenset(c for c, *_ in _ROWS)
+OPENAI_OUT = frozenset("es pt fr ja ru zh de ko hi id vi it en".split()) & frozenset(c for c, *_ in _ROWS)
+OPENAI_IN = frozenset(
+    "ar af az be bn bs bg ca zh hr cs da nl en et eu fa fi tl fr gl de el gu he hi hu hy id it ja jv ka kk ko lv lt mk ms ml mi mn my ne no pl pt pa ro ru sr sk sl sq es sw sv te th tr uk uz vi cy".split()
+) & frozenset(c for c, *_ in _ROWS)
+
+
+def live_pair_ok(model: str, source: str, target: str) -> bool:
+    """Can this speech-to-speech model listen to `source` and speak `target`? (model: "gemini" or "openai")"""
+    if model == "openai":
+        return source in OPENAI_IN and target in OPENAI_OUT
+    return source in GEMINI_LIVE and target in GEMINI_LIVE

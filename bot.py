@@ -63,7 +63,7 @@ from pipecat.turns.user_start import TranscriptionUserTurnStartStrategy, VADUser
 from pipecat.turns.user_turn_strategies import UserTurnStrategies
 from pipecat.workers.runner import WorkerRunner
 
-from languages import LANGUAGES as LANGUAGE_TABLE, WHISPER_NAMES
+from languages import LANGUAGES as LANGUAGE_TABLE, WHISPER_NAMES, live_pair_ok
 from conversation import SUPPORTED, CleanTranslation, Dispatcher, DropAudio, EngineMismatch, Gate, Handoff, HalfDuplex, Hub, Narrator, RoomFull, RoomGone, ECHO_TAIL_SECS, CONTINUE_CONTEXT, Seat, clean_code, clean_name, clear_stuck_flags, next_speaker, pass_due, sentence_in_flight  # noqa: F401  (SUPPORTED is used by the tests)
 import clone as clone_module
 import voices as voice_catalog
@@ -93,10 +93,10 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-BACKEND_VERSION = "26 Dec 2026, update FW (11 languages all on Sarvam, other languages Live voice only, new design)"
+BACKEND_VERSION = "26 Dec 2026, update FY (voices for every language, model switch in a call, 82 languages, layout fix)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 # Turn timer choices the page offers (ids): 0 = 0.3 s, 1 = 0.5 s (the default), 2 = 0.9 s, 4 = 1.4 s, 5 = 2 s of pause; the number scales every wait. 3 = tap Done.
-PATIENCE = {0: 0.6, 1: 1.0, 2: 1.8, 3: 1.0, 4: 2.8, 5: 4.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
+PATIENCE = {0: 0.5, 1: 1.0, 2: 2.5, 3: 1.0, 4: 5.0, 5: 10.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
 CONNECT_TIMEOUT_SECS = int(os.getenv("CONNECT_TIMEOUT_SECS", "60"))
 GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 # Used automatically when the main model refuses because its free allowance is used up (each Groq model has its own
@@ -104,10 +104,10 @@ GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 GROQ_BACKUP_MODEL = os.getenv("GROQ_BACKUP_MODEL", "openai/gpt-oss-20b")
 BACKUP_HOURS = 6.0  # how long new calls keep using the backup model after the main one ran out
 LLM_SWITCH = {"at": None}
-INDIC_EXTRA_WAIT = float(os.getenv("INDIC_EXTRA_WAIT", "0.2"))  # extra wait after a pause for Hindi and Telugu speakers
+INDIC_EXTRA_WAIT = float(os.getenv("INDIC_EXTRA_WAIT", "0.05"))  # extra wait after a pause for Hindi and Telugu speakers
 INCOMPLETE_WAIT = float(os.getenv("INCOMPLETE_WAIT", "1.5"))  # extra wait when the words stop in the middle of a sentence
-AFTER_STOP_SECS = float(os.getenv("AFTER_STOP_SECS", "0.2"))  # first short wait after the voice stops
-PAUSE_SECS = float(os.getenv("PAUSE_SECS", "0.5"))  # silence that ends a turn; longer = patient with pauses (scaled by the page's speed setting, see turn_timer_secs)
+AFTER_STOP_SECS = float(os.getenv("AFTER_STOP_SECS", "0.1"))  # first short wait after the voice stops
+PAUSE_SECS = float(os.getenv("PAUSE_SECS", "0.2"))  # silence that ends a turn; longer = patient with pauses (scaled by the page's speed setting, see turn_timer_secs)
 # How long the voice detector (Silero) needs silence before it says "the person stopped" (Pipecat's own default is 0.2 s).
 # Shorter = the translation starts sooner, but a breath inside a sentence can look like a stop. Both engines 0.2 (Pipecat default; the latency plan of 25 Dec said leave it);
 # 0.2 because its hold clock starts from this stop. Set VAD_STOP_SECS to change both engines.
@@ -124,8 +124,11 @@ def make_vad(direct: bool):
     return SileroVADAnalyzer(params=VADParams(stop_secs=vad_stop_secs(direct)))
 
 
+CUSTOM_TIMER_MS = (100, 3000)  # the person may type their own turn timer between these milliseconds
+
+
 def turn_timer_secs(scale: float) -> float:
-    """Pipecat's turn timer (silence that ends a turn) for the page's speed setting: 0.3 s to 2 s, default 0.5 s."""
+    """Pipecat's turn timer (silence that ends a turn) for the page's setting: 0.1 s to 2 s in the list, or any value from 0.1 s to 3 s the person types; default 0.2 s."""
     return round(PAUSE_SECS * scale, 3)
 # Direct voice (optional second engine): the speech goes to Google's live translation model and the translated voice
 # comes back, with no separate recogniser, translator and voice. Needs GEMINI_API_KEY; without it the page falls back to
@@ -1044,7 +1047,7 @@ def make_speechify(key: str, voices: dict, first: str, lang):
 # the three below are the ones Sarvam's own best-practice page lists for English, Hindi and Telugu (SARVAM_VOICE_EN / _HI / _TE change them).
 # SARVAM_MODEL=bulbul:v3 goes back to the old model, which uses the one voice SARVAM_VOICE for every language.
 SARVAM_MODEL = os.getenv("SARVAM_MODEL", "bulbul:v4-flash")
-SARVAM_VOICES_V4 = {"en": "aparna_en_companion", "hi": "aparna_hi_customer", "te": "kavitha_te_conversation"}
+SARVAM_VOICES_V4 = dict(voice_catalog.STANDARD_DEFAULTS)  # update FY: one named default for each of the 11 languages (voices.py)
 
 
 SARVAM_TRANSLATES = frozenset({"en", "hi", "bn", "ta", "te", "gu", "kn", "ml", "mr", "pa", "or"})  # the 11 languages Sarvam lists for sarvam-105b (10 Indian + English)
@@ -1323,7 +1326,9 @@ def live_sessions(main: str, seat):
     def switched(name):
         seat.live_provider = name  # the Developer panel names the model that is really answering
 
-    return FailoverSessions([(name, makers[name]()) for name in order], on_switch=switched)
+    sessions = FailoverSessions([(name, makers[name]()) for name in order], on_switch=switched)
+    seat.live_sessions = sessions  # update FY: so a model chosen during the call can be put first
+    return sessions
 
 
 LIVE_BACKUP = os.getenv("LIVE_BACKUP", "1") != "0"  # LIVE_BACKUP=0: Live voice never moves to the other speech-to-speech model by itself
@@ -1366,7 +1371,7 @@ def pipeline_info(seat, provider: str, direct: bool, tts, model: str) -> dict:
         "engine": "direct" if direct else "standard",
         "provider": "gemini" if direct else provider,
         "voices": ({"live": voice_catalog.chosen_live(seat, HUB), "chosen": getattr(seat, "live_voice", None) is not None}
-                   if direct else {"standard": {lang: (voice_catalog.chosen_standard(seat, HUB, lang) or sarvam_voice_for(lang, SARVAM_MODEL)) for lang in ("en", "hi", "te")},
+                   if direct else {"standard": {lang: (voice_catalog.chosen_standard(seat, HUB, lang) or sarvam_voice_for(lang, SARVAM_MODEL)) for lang in voice_catalog.STANDARD_LANGS},
                                    "chosen": sorted((getattr(seat, "voices", None) or {}).keys())}),  # update FJ: the voices in use ("chosen" = the ones the person picked; the rest are defaults)
         "cloning": {"enabled": clone_module.status()[0], "reason": clone_module.status()[1], "languages": sorted((getattr(seat, "clones", None) or {}).keys()),
                     "used": getattr(seat, "clone_used", 0), "fallbacks": getattr(seat, "clone_fallbacks", 0), "characters": getattr(seat, "clone_chars", 0)},  # update FK
@@ -1858,6 +1863,24 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         else:
             await handle_client_message(rtvi, msg)
 
+    async def live_language_guard(source, hears):
+        """Update FY: a language chosen during a Live voice call must be one the speech model in use can take (Gemini has no Odia; OpenAI speaks only
+        13 languages). When the other model can take the pair it is used from the next sentence (and the page is told); when neither can, the change is refused."""
+        provider = getattr(seat, "live_provider", None) or "gemini"
+        pairs = lambda m: live_pair_ok(m, source, hears) and live_pair_ok(m, hears, source)  # noqa: E731
+        if pairs(provider):
+            return
+        sessions = getattr(seat, "live_sessions", None)
+        for other in live_providers():
+            if other != provider and pairs(other) and isinstance(sessions, FailoverSessions):
+                sessions.prefer(other)
+                seat.live_provider = other
+                interpreter.retire_links()
+                logger.info(f"LIVE MODEL: {provider} cannot take {source}/{hears}; {other} is used from the next sentence")
+                await notify({"type": "live_model_changed", "model": other, "reason": "languages"})
+                return
+        raise ValueError("Live voice cannot translate between these two languages. Choose another pair, or use the standard voice for them.")
+
     async def handle_client_message(rtvi, msg):
         if msg.type == "force-language":
             # One device: the person tapped a language because the app picked the wrong one for the next sentence.
@@ -1882,11 +1905,31 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                 ok, answer = (False, "wrong_engine") if direct else clone_module.apply_clone(seat, msg.data)
             else:
                 ok, answer = voice_catalog.apply_set_voice(seat, direct, msg.data)
+            if ok and direct and interpreter is not None and not (isinstance(msg.data, dict) and "clone" in msg.data):
+                interpreter.retire_links()  # update FY: a Live voice is fixed inside a connection, so the connections are replaced at the next sentence
             if ok:
                 logger.info(f"VOICE: chosen during the call: {answer.get('lang') or 'Live'} {answer.get('voice') or ('copied voice ' + ('on' if answer.get('clone') else 'off'))}")
                 await rtvi.send_server_response(msg, answer)
             else:
                 await rtvi.send_error_response(msg, answer)
+            return
+        if msg.type == "set-live-model":
+            # Update FY: the person picked the other speech-to-speech model (Gemini or OpenAI) during a Live voice call. Only when the call has both
+            # models set up and the model can take the languages in use; the new model is used from the person's next sentence.
+            wanted = (msg.data if isinstance(msg.data, dict) else {}).get("model")
+            sessions = getattr(seat, "live_sessions", None)
+            if not direct or not isinstance(sessions, FailoverSessions):
+                await rtvi.send_error_response(msg, "no_other_model")
+            elif wanted not in live_providers():
+                await rtvi.send_error_response(msg, "unknown_model")
+            elif not all(live_pair_ok(wanted, a, b) for a, b in ((seat.lang, seat.hears), (seat.hears, seat.lang)) if a and b):
+                await rtvi.send_error_response(msg, "languages_not_supported")
+            else:
+                sessions.prefer(wanted)
+                seat.live_provider = wanted
+                marked = interpreter.retire_links() if interpreter is not None else 0
+                logger.info(f"LIVE MODEL: chosen during the call: {wanted} ({marked} connection(s) replaced at the next sentence)")
+                await rtvi.send_server_response(msg, {"ok": True, "model": wanted, "applies": "next_sentence"})
             return
         if msg.type == "bye":
             seat.bye = True  # End or a closed page: the other person is told "left", not "connection lost"
@@ -1974,16 +2017,20 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                     hears = validate_language(other)
                     if hears == source:
                         raise ValueError("The two languages must be different.")
+                if direct and hears:
+                    await live_language_guard(source, hears)
                 seat.auto, seat.hears = auto, hears  # only after every check passed: a rejected request changes nothing
                 seat.heard = None
             seat.pass_pending = False  # a tap decides: do not pass the turn over it
             seat.detect_until = 0.0
-            if isinstance(data.get("patience"), int) and data["patience"] in PATIENCE:
-                pacer.scale = PATIENCE[data["patience"]]
+            _p = data.get("patience")
+            if isinstance(_p, int) and not isinstance(_p, bool) and (_p in PATIENCE or CUSTOM_TIMER_MS[0] <= _p <= CUSTOM_TIMER_MS[1]):
+                # 0 to 5: a choice from the list. 100 to 3000: the person's own turn timer in milliseconds (the other waits scale with it, as with the list).
+                pacer.scale = PATIENCE[_p] if _p in PATIENCE else _p / 1000 / PAUSE_SECS
                 _ts = turn_timer.get("strategy")
                 if _ts is not None and hasattr(_ts, "_user_speech_timeout"):
                     _ts._user_speech_timeout = turn_timer_secs(pacer.scale)  # Pipecat's turn timer follows the speed setting too, live
-                seat.manual = data["patience"] == 3  # one device: 3 = the person ends each turn by tapping the card again; 0 to 2 = by itself after a pause (the mic stays on)
+                seat.manual = _p == 3  # one device: 3 = the person ends each turn by tapping the card again; 0 to 2 = by itself after a pause (the mic stays on)
             seat.headphones = bool(data.get("headphones", False))
             seat.same_room = bool(data.get("same_room", False))
             if changed_speaker:

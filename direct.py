@@ -83,7 +83,7 @@ LEAD_MAX_SECS = 0.8  # ...but never waits longer than this for that
 MIC_GONE_SECS = 1.5  # no microphone sound for this long while "talking" means the microphone went away
 HOLD_MAX_ROOM_SECS = 8.0  # two devices only: a very long speech is not held longer than this (nothing can be heard back there)
 # Codes the model uses that differ from the app's own
-GEMINI_CODES = {"zh": "zh-Hans"}
+GEMINI_CODES = {"zh": "zh-Hans", "tl": "fil"}  # Gemini names Chinese zh-Hans and Filipino (our Tagalog) fil
 FAILURES = (  # (patterns for the error text, reason shown to the person). Whole words only: "generate" must not look like "rate".
     (("location is not supported", "not supported in your", "failed_precondition"), "region"),
     (("api key", "api_key", "permission", "unauthenticated", r"\b403\b", r"\b401\b"), "key"),
@@ -102,6 +102,7 @@ def base_code(raw) -> str | None:
     if not raw:
         return None
     base = str(raw).replace("_", "-").split("-")[0].lower()
+    base = {"fil": "tl"}.get(base, base)
     return base if base in LANGUAGES else None
 
 
@@ -641,6 +642,16 @@ class DirectInterpreter(FrameProcessor):
             return [c for c in (seat.lang, seat.hears) if c]  # both languages: whichever is spoken, the other one answers
         target = self.hub.target(seat)
         return [target] if target and not self.hub.blocked(seat) else []
+
+    def retire_links(self) -> int:
+        """Update FY: a new voice or another speech model was chosen during the call. Every open connection is replaced the next time the person
+        speaks (never in the middle of a sentence), so the choice takes effect from their next sentence. Returns how many connections were marked."""
+        n = 0
+        for link in self.links.values():
+            if link.state in ("open", "connecting"):
+                link._retire = True
+                n += 1
+        return n
 
     def _link(self, target: str) -> GeminiLink:
         link = self.links.get(target)

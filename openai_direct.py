@@ -215,6 +215,22 @@ class FailoverSessions:
                 return True
         return False
 
+    def prefer(self, name: str) -> bool:
+        """Update FY: the person chose this model during the call. New connections start with it (and stay on it until it fails). False when
+        the model is not one of ours."""
+        for index, (model, _factory) in enumerate(self.models):
+            if model == name:
+                self._order = [index] + [i for i in range(len(self.models)) if i != index]
+                self._sticky_until = float("inf")
+                self._failed_at.pop(name, None)
+                if name != self.current:
+                    self.current = name
+                    if self._on_switch:
+                        with contextlib.suppress(Exception):
+                            self._on_switch(name)
+                return True
+        return False
+
     def __call__(self, target: str, source: str | None = None):
         return _FailoverConnect(self, target, source)
 

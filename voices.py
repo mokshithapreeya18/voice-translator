@@ -32,34 +32,66 @@ from loguru import logger
 
 # --- The lists --------------------------------------------------------------------------------------------------------
 # (id, name shown, style, gender where the Sarvam docs state it, else "")
-_STANDARD = {
-    "en": [
-        ("aparna_en_companion", "Aparna", "companion", "female"),
-        ("sunny_en_social", "Sunny", "social", "male"),
-    ],
-    "hi": [
-        ("aparna_hi_customer", "Aparna", "customer care", "female"),
-        ("shubh_hi_customer", "Shubh", "customer care", "male"),
-    ],
-    # Sarvam's docs do not state the gender of the Telugu voices: Kavitha and Tarun are the two the docs name for conversation and narration; listen to confirm.
-    "te": [
-        ("kavitha_te_conversation", "Kavitha", "conversation", ""),
-        ("tarun_te_narration", "Tarun", "narration (reads like a story)", ""),
-    ],
+_F, _M = "female", "male"
+# Update FY: every Standard language has voices of both kinds where Sarvam lists them. The ids are the "Bulbul v4 Flash" catalogue on Sarvam's Voices page
+# (read 26 Dec 2026). For English and Hindi the gender is the one Sarvam's own cards state. For the other nine languages the page lists the voices
+# without a gender, so it is taken from the person's first name (clear names only; an unclear one has no gender and appears under "Any"): the
+# preview is there so the ear decides.
+_STANDARD_RAW = {
+    "en": [("aparna_en_companion", "companion", _F), ("sanchita_en_companion", "companion", _F), ("shalini_en_companion", "companion", _F),
+           ("sunny_en_social", "social", _M), ("shubh_en_narration", "narration", _M), ("varun_en_ads", "ads", _M)],
+    "hi": [("aparna_hi_customer", "customer care", _F), ("roopa_hi_companion", "companion", _F),
+           ("shubh_hi_customer", "customer care", _M), ("shubh_hi_ecomm", "shopping", _M), ("ashok_hi_news", "news", _M), ("anand_hi_documentary", "documentary", _M)],
+    "te": [("kavitha_te_conversation", "conversation", _F), ("pooja_te_conversation", "conversation", _F), ("sravani_te_companion", "companion", _F), ("bindu_te_customer", "customer care", _F),
+           ("tarun_te_narration", "narration", _M), ("charan_te_companion", "companion", _M), ("srinath_te_customer", "customer care", _M), ("venkat_te_narration", "narration", _M)],
+    "ta": [("nila_ta_customer", "customer care", _F), ("meenakshi_ta_narration", "narration", _F), ("thenmozhi_ta_customer", "customer care", _F),
+           ("arun_ta_customer", "customer care", _M), ("vijay_ta_narration", "narration", _M), ("senthil_ta_documentary", "documentary", _M)],
+    "bn": [("roopa_bn_conversational", "conversation", _F), ("arnab_bn_conversation", "conversation", _M), ("bimal_bn_suspense", "suspense", _M)],
+    "mr": [("ishita_mr_conversational", "conversation", _F), ("neha_mr_narration", "narration", _F), ("rupali_mr_stories", "stories", _F),
+           ("nilesh_mr_conversation", "conversation", _M), ("soham_mr_narration", "narration", _M), ("mukul_mr_stories", "stories", _M)],
+    "gu": [("pooja_gu_conversational", "conversation", _F), ("bhavik_gu_conversation", "conversation", _M)],
+    "kn": [("chaitra_kn_conversation", "conversation", _F), ("sahana_kn_customer", "customer care", _F), ("suchitra_kn_narration", "narration", _F),
+           ("chetan_kn_conversation", "conversation", _M), ("darshan_kn_customer", "customer care", _M), ("prajwal_kn_narration", "narration", _M)],
+    "ml": [("nimisha_ml_companion", "companion", _F), ("anagha_ml_companion", "companion", _F), ("midhun_ml_companion", "companion", _M), ("sreejith_ml_customer", "customer care", _M)],
+    "pa": [("anand_pa_conversation", "conversation", _M), ("jaspal_pa_banking", "banking", _M), ("harpreet_pa_narration", "narration", "")],
+    "or": [("ipsita_or_customer", "customer care", _F), ("rashmita_or_companion", "companion", _F), ("snigdha_or_customer", "customer care", _F),
+           ("manas_or_customer", "customer care", _M), ("niranjan_or_companion", "companion", _M), ("prasanta_or_documentary", "documentary", _M)],
 }
-STANDARD_DEFAULTS = {"en": "aparna_en_companion", "hi": "aparna_hi_customer", "te": "kavitha_te_conversation"}
+_STANDARD = {
+    lang: [(vid, vid.split("_")[0].capitalize(), style, gender) for vid, style, gender in rows] for lang, rows in _STANDARD_RAW.items()
+}
+STANDARD_DEFAULTS = {
+    "en": "aparna_en_companion", "hi": "aparna_hi_customer", "te": "kavitha_te_conversation", "ta": "nila_ta_customer", "bn": "roopa_bn_conversational",
+    "mr": "ishita_mr_conversational", "gu": "pooja_gu_conversational", "kn": "chaitra_kn_conversation", "ml": "nimisha_ml_companion",
+    "pa": "anand_pa_conversation", "or": "ipsita_or_customer",
+}
+STANDARD_LANGS = tuple(_STANDARD)
+# Sarvam's language_code for each (Odia is "od-IN" although its voice ids say "or")
+SARVAM_CODES = {"en": "en-IN", "hi": "hi-IN", "te": "te-IN", "ta": "ta-IN", "bn": "bn-IN", "mr": "mr-IN", "gu": "gu-IN", "kn": "kn-IN", "ml": "ml-IN", "pa": "pa-IN", "or": "od-IN"}
 
 # Gemini Live preset voices: the 30 names on Google's "Configure language and voice" page with the word Google gives each one.
-_LIVE = [("Kore", "Firm"), ("Puck", "Upbeat")]  # two of Google's preset voices (Google does not state a gender: listen to choose)
+_LIVE_GENDER = {  # Google's "Gemini-TTS" page lists the 30 preset voices with a gender (read 26 Dec 2026)
+    **{n: _F for n in "Achernar Aoede Autonoe Callirrhoe Despina Erinome Gacrux Kore Laomedeia Leda Pulcherrima Sulafat Vindemiatrix Zephyr".split()},
+    **{n: _M for n in "Achird Algenib Algieba Alnilam Charon Enceladus Fenrir Iapetus Orus Puck Rasalgethi Sadachbia Sadaltager Schedar Umbriel Zubenelgenubi".split()},
+}
+_LIVE = [(n, g) for n, g in sorted(_LIVE_GENDER.items(), key=lambda kv: (kv[1] != _F, kv[0]))]  # (name, gender), women first
 LIVE_NAMES = {name for name, _ in _LIVE}
 COPY = "copy"  # Live voice: no preset voice, the model copies each speaker's own voice (the model's own default)
 
 # The line spoken in a preview, in the language of the voice. Short on purpose (about 45 characters: a preview costs about Rs 0.1 once).
-# The Hindi and Telugu lines were written by Claude: a native speaker should read them.
+# Every line except the English one was written by Claude: a native speaker should read them.
 SAMPLES = {
     "en": "Hello! This is how I will sound. Do you like it?",
     "hi": "नमस्ते! मैं ऐसी सुनाई दूँगी। क्या आपको पसंद आई?",
     "te": "నమస్కారం! నేను ఇలా వినిపిస్తాను. మీకు నచ్చిందా?",
+    "ta": "வணக்கம்! நான் இப்படி ஒலிப்பேன். உங்களுக்குப் பிடித்திருக்கிறதா?",
+    "bn": "নমস্কার! আমি এভাবে শোনাব। আপনার কি পছন্দ হয়েছে?",
+    "mr": "नमस्कार! मी असा ऐकू येईन. तुम्हाला आवडला का?",
+    "gu": "નમસ્તે! હું આવો સંભળાઈશ. તમને ગમ્યો?",
+    "kn": "ನಮಸ್ಕಾರ! ನಾನು ಹೀಗೆ ಕೇಳಿಸುತ್ತೇನೆ. ನಿಮಗೆ ಇಷ್ಟವಾಯಿತೇ?",
+    "ml": "നമസ്കാരം! ഞാൻ ഇങ്ങനെയാണ് കേൾക്കുക. നിങ്ങൾക്ക് ഇഷ്ടമായോ?",
+    "pa": "ਸਤ ਸ੍ਰੀ ਅਕਾਲ! ਮੈਂ ਇਸ ਤਰ੍ਹਾਂ ਸੁਣਾਈ ਦੇਵਾਂਗਾ। ਕੀ ਤੁਹਾਨੂੰ ਪਸੰਦ ਆਇਆ?",
+    "or": "ନମସ୍କାର! ମୁଁ ଏହିପରି ଶୁଭିବି। ଆପଣଙ୍କୁ ଭଲ ଲାଗିଲା କି?",
 }
 
 _bad: set[tuple[str, str]] = set()  # (engine, voice) a vendor refused: not offered and not used again until the server restarts
@@ -162,7 +194,7 @@ def apply_set_voice(seat, direct: bool, data) -> tuple[bool, dict | str]:
         if not valid_live(voice):
             return False, "unknown_voice"
         seat.live_voice = voice
-        return True, {"ok": True, "applies": "next_connection", "voice": voice}
+        return True, {"ok": True, "applies": "next_sentence", "voice": voice}
     if not (isinstance(lang, str) and valid_standard(lang, voice)):
         return False, "unknown_voice"
     seat.voices = {**seat.voices, lang: voice}
@@ -180,13 +212,13 @@ def catalog() -> dict:
         for lang, rows in _STANDARD.items()
     }
     live = [{"id": COPY, "name": "Same as the speaker", "style": "copies each speaker's own voice", "default": default_live() == COPY}] + [
-        {"id": n, "name": n, "style": s, "default": default_live() == n} for n, s in _LIVE if not is_bad("gemini", n)
+        {"id": n, "name": n, "style": "", "gender": g, "default": default_live() == n} for n, g in _LIVE if not is_bad("gemini", n)
     ]
     return {
         "standard": standard,
         "live": live,
         "preview": {"standard": preview_enabled("standard"), "live": preview_enabled("live")},
-        "note": "Voice names come from the services' own documentation. Hindi and Telugu sample lines need a native speaker's check.",
+        "note": "Voice names come from the services' own documentation. Sample lines (except English) need a native speaker's check; the gender of the voices for the nine Indian languages other than Hindi comes from their first names.",
     }
 
 
@@ -213,7 +245,7 @@ async def sarvam_preview(voice: str, lang: str, text: str) -> tuple[bytes, str]:
 
     body = {
         "text": text,
-        "language_code": {"en": "en-IN", "hi": "hi-IN", "te": "te-IN"}[lang],
+        "language_code": SARVAM_CODES[lang],
         "speaker": voice,
         "model": os.getenv("SARVAM_MODEL", "bulbul:v4-flash"),
         "speech_sample_rate": 24000,
@@ -321,6 +353,8 @@ class Previewer:
         return self.dir / f"{key}.audio"
 
     async def get(self, engine: str, lang: str, voice: str, ip: str = "unknown") -> Result:
+        if engine == "live" and lang not in SAMPLES:
+            lang = "en"  # update FY: a Live voice speaks any language; the sample is in English when we have no line for the language
         if engine not in ("standard", "live") or lang not in SAMPLES:
             return Result.error(400, "bad_request")
         valid = valid_standard(lang, voice) if engine == "standard" else (valid_live(voice) and voice != COPY)

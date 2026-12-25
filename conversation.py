@@ -1054,7 +1054,7 @@ class Dispatcher(FrameProcessor):
     # Even a sentence that ends in a full stop may be only the first part of a longer thought: the recogniser puts a
     # full stop at every pause. So a finished-looking sentence also waits a little (scaled by the person's setting)
     # before it is sent, otherwise a speaker who pauses 1.5 s between two halves gets two translations.
-    FINISHED_WAIT = float(os.getenv("FINISHED_WAIT", "0.8"))
+    FINISHED_WAIT = float(os.getenv("FINISHED_WAIT", "0.1"))
 
     def __init__(
         self,
@@ -1132,7 +1132,7 @@ class Dispatcher(FrameProcessor):
         else:
             self._arm(self.fallback * self.scale)  # (scaled by the speed setting) restart the "no more words" wait for every new piece
 
-    SLOW_FROM_SCALE = 1.5  # the "Slow" setting is 1.8
+    SLOW_FROM_SCALE = 5.0  # the slow settings: a turn timer of 1 s or more (scale 5 and 10; update FW moved the scale, the list is now 0.1, 0.2, 0.5, 1 and 2 s)
     SLOW_MIN_FINISHED = 1.7  # in "Slow" a finished-looking sentence waits at least this long after the voice stopped, in every language
 
     def finished_wait(self) -> float:
