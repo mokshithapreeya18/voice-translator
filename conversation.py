@@ -84,8 +84,8 @@ ECHO_WINDOW = 40.0  # seconds after a translation was played during which that c
 SAVE_MAX_SECS = 60.0  # most that is kept of what someone says while the other person has the floor
 # What someone says while it is not their turn (the other person has the floor, or a translation is playing) used to be
 # kept and translated afterwards. That loses the context: the answer arrives after the conversation has moved on. So by
-# default nothing is kept: it is not heard, and the person is told so. Set KEEP_SPEECH=1 to bring the old behaviour back.
-KEEP_SPEECH = os.getenv("KEEP_SPEECH", "0") == "1"
+# default nothing is kept: it is not heard, and the person is told so. UPDATE GA: kept again by default, in every mode (one device, two devices, Live voice).
+KEEP_SPEECH = os.getenv("KEEP_SPEECH", "1") == "1"  # update GA: back ON by default (see the note above: the person asked that talking while a translation plays is recorded and translated right after, with no "please wait" alert). KEEP_SPEECH=0 gives the 2nd behaviour
 PREROLL_FRAMES = 25  # the moments just before they were heard speaking, so the first word is not lost  # ...and cannot claim the floor for this long
 
 
@@ -1055,6 +1055,7 @@ class Dispatcher(FrameProcessor):
     # full stop at every pause. So a finished-looking sentence also waits a little (scaled by the person's setting)
     # before it is sent, otherwise a speaker who pauses 1.5 s between two halves gets two translations.
     FINISHED_WAIT = float(os.getenv("FINISHED_WAIT", "0.1"))
+    ONE_PAUSE_FINISHED_WAIT = float(os.getenv("ONE_PAUSE_FINISHED_WAIT", "0.0"))
 
     def __init__(
         self,
@@ -1066,12 +1067,14 @@ class Dispatcher(FrameProcessor):
         max_hold: float = 8.0,
         hub: Hub | None = None,
         settle: float | None = None,
+        one_pause: bool = False,
         **kwargs,
     ):
         super().__init__(**kwargs)
         if settle is not None:
             self.FINISHED_WAIT = settle  # how long a finished-looking sentence waits (tests use 0)
         self.seat, self.after_stop, self.fallback, self.patience = seat, after_stop, fallback, patience
+        self.one_pause = one_pause  # update FY: the person's pause setting is the whole wait for a finished-looking sentence (the live app); tests of the older design leave it off
         self.hub = hub  # in a room: where the floor (who may speak) is kept
         self.extra = extra  # added to the wait after a pause when the speaker is not speaking English
         self.max_hold = max_hold  # longest to wait for words while the voice detector still says "speaking"
@@ -1137,12 +1140,18 @@ class Dispatcher(FrameProcessor):
 
     def finished_wait(self) -> float:
         """How long to wait after the voice stopped and the words look like a finished sentence."""
-        wait = (
-            self.after_stop * self.scale
-            + self.FINISHED_WAIT * self.scale
-            + self.learned * 0.5
-            + (self.extra * self.scale if self.seat.speaking != "en" else 0.0)  # the speed setting shortens or lengthens this too
-        )
+        if self.one_pause:
+            # Update FY: the person's one pause setting (the turn timer) already is the wait after they stop. A sentence that looks finished adds
+            # (almost) nothing on top of it: no "after stop" step, no extra for Hindi or Telugu, and nothing "learned" from earlier cut sentences
+            # (that learned part made "Hi." wait 0.5 s in a real call). The longer wait is kept only for a sentence that is NOT finished.
+            wait = self.ONE_PAUSE_FINISHED_WAIT * self.scale
+        else:
+            wait = (
+                self.after_stop * self.scale
+                + self.FINISHED_WAIT * self.scale
+                + self.learned * 0.5
+                + (self.extra * self.scale if self.seat.speaking != "en" else 0.0)  # the speed setting shortens or lengthens this too
+            )
         if self.scale >= self.SLOW_FROM_SCALE:
             # Found by simulation (update DA): English in "Slow" waited only 1.28 s while Hindi and Telugu waited 2.09 s, so a slow English
             # speaker who paused 1.7 s in the middle of a sentence was cut in two. "Slow" now means the same patience in every language.
@@ -1763,7 +1772,7 @@ class HalfDuplex(FrameProcessor):
                 if not self._closed and self._saved:
                     await self._replay(frame)
                     return
-            keeps = self.seat.room is None and (self.seat.auto or self.seat.alternate or self.seat.keep_early)  # one device, old two-language mode (or the other card was tapped early): nothing said is lost
+            keeps = self.seat.room is None and (KEEP_SPEECH or self.seat.auto or self.seat.alternate or self.seat.keep_early)  # one device, old two-language mode (or the other card was tapped early): nothing said is lost
             if (
                 (self.seat.room is None or self.seat.same_room)
                 and not self.seat.headphones

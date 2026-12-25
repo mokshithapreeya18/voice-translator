@@ -1675,3 +1675,17 @@ Checked and fine: no undefined names in the Python files or in the page (lint), 
 - Languages: 82 (added Basque, Belarusian, Hausa, Javanese, Sindhi, Akan, Kinyarwanda). Gemini Live takes 76 of them; OpenAI listens to 63 and speaks 13, so with OpenAI only those 13 are offered. Odia is Standard only.
 - Layout follows the width the app really has (Developer panel open, tablet, phone); call bar fits 390 px.
 - Not proven live: real calls on any of this, Sarvam voice ids for the new languages, Gemini preview for many languages, model switch mid-call.
+
+## Update FZ (26 Dec 2026)
+- A real report (update FY) showed the Dispatcher waiting 0.5 s on "Hi." The cause was the part it "learns" from earlier cut sentences (plus an extra step after the stop and an extra for non-English). In the live app (`one_pause=True`) a sentence that looks finished now adds no wait of its own: the person's pause setting is the whole wait. The longer wait stays only for a sentence that is not finished (e.g. ends on "I", "and"). The setting is renamed "Wait after I pause".
+- Not proven live: the new number in a real report. The remaining delay is mostly Sarvam recognition (about 0.85 s), which this does not change.
+
+## Update GA (26 Dec 2026)
+- Speaking while a translation plays (one device, two devices, Standard and Live voice): the live microphone stays silent while the voice plays (so the voice is not heard back), but what the person says meanwhile is recorded (up to 60 s) and played into the pipeline right after the voice, so it is translated next. No "Please wait" alert and no beep any more (`KEEP_SPEECH` is on by default; `KEEP_SPEECH=0` brings the old behaviour back). The small note now says "Recording what you say. It is translated right after."
+- One case still shows a notice: two devices, when the other person has taken the floor while your kept part was waiting, so it would arrive after the conversation moved on (it is dropped, and you are told).
+- Not proven live: echo (the saved copy can contain the translation heard by the microphone on speakers without headphones; the existing echo check drops words that copy the translation), and the 2x replay speed in Standard / 1.25x in Live voice on a real call.
+
+## Update GB (26 Dec 2026)
+- "My voice": one recording, said in any language (nothing to read), is used for every language of the standard engine, on one device and on two devices (the page sends the key `all`; the server expands it to the 11 languages and `set-voice` accepts `lang: all`). The recording is labelled with the person's current language when it is sent. Shown in the developer report as `CLONES: my voice on (all languages)`. Live voice still copies each speaker's own voice by itself.
+- The Voice window now says it plainly: "Pick a ready voice, or record your own", with "Your own voice" first and "Ready voices" below it (dimmed while the own voice is on).
+- Not proven live: whether Sarvam's clone sounds right in the other languages (its page says a clone can speak a language the clip was not recorded in); whether a clip in a language other than the label is accepted and transcribed well.

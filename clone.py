@@ -35,7 +35,9 @@ from pathlib import Path
 from loguru import logger
 
 CLONE_ID = re.compile(r"^svc-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
-BCP47 = {"en": "en-IN", "hi": "hi-IN", "te": "te-IN"}
+# Update GB: one recording, spoken in any language, is used for every language the standard engine speaks (Sarvam clones across languages).
+BCP47 = {"en": "en-IN", "hi": "hi-IN", "te": "te-IN", "ta": "ta-IN", "bn": "bn-IN", "mr": "mr-IN", "gu": "gu-IN", "kn": "kn-IN", "ml": "ml-IN", "pa": "pa-IN", "or": "od-IN"}
+ALL = "all"  # the page's key for "this one voice for every language"
 API = "https://api.sarvam.ai"
 
 # The sentence the person reads (about 12 seconds) and the agreement they accept. The Hindi and Telugu lines were written by Claude:
@@ -318,6 +320,8 @@ class CloneService:
         on, why = status()
         if not on:
             return Reply.error(503, "off" if why == "switched_off" else "no_key")
+        if language in ("any", "", None):
+            language = "en"  # the person may speak in any language; the language only labels the recording for the service
         if language not in BCP47:
             return Reply.error(400, "bad_request")
         if not consent:
@@ -467,10 +471,13 @@ def clean_clones(obj, log: bool = True, registry: Registry | None = None) -> dic
         return out
     reg = registry or service().registry
     for lang, vid in obj.items():
-        if lang not in BCP47 or vid is None:
+        if (lang not in BCP47 and lang != ALL) or vid is None:
             continue
         if isinstance(vid, str) and CLONE_ID.match(vid) and reg.has(vid):
-            out[lang] = vid
+            if lang == ALL:
+                out.update({code: vid for code in BCP47})  # one voice for every language
+            else:
+                out[lang] = vid
         elif log:
             logger.info("CLONE: a voice copy from the page was ignored (unknown or badly formed)")
     return out if status()[0] else {}
@@ -482,18 +489,21 @@ def apply_clone(seat, data) -> tuple[bool, dict | str]:
     if not isinstance(clone, dict) or data.get("engine") != "standard":
         return False, "unknown_voice"
     lang, vid = clone.get("lang"), clone.get("voice_id")
-    if lang not in BCP47:
+    if lang not in BCP47 and lang != ALL:
         return False, "unknown_voice"
     clones = dict(getattr(seat, "clones", None) or {})
+    targets = list(BCP47) if lang == ALL else [lang]
     if vid is None:
-        clones.pop(lang, None)
+        for code in targets:
+            clones.pop(code, None)
         seat.clones = clones
         return True, {"ok": True, "applies": "next_sentence", "lang": lang, "clone": None}
     if not status()[0]:
         return False, "cloning_off"
     if not (isinstance(vid, str) and CLONE_ID.match(vid) and service().registry.has(vid)):
         return False, "unknown_voice"
-    clones[lang] = vid
+    for code in targets:
+        clones[code] = vid
     seat.clones = clones
     seat.clone_failures = 0
     return True, {"ok": True, "applies": "next_sentence", "lang": lang, "clone": vid}
