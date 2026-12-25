@@ -129,3 +129,73 @@ The screen language and the language you speak are separate (see the "Screen" bu
 | Two devices, live | ![](screenshots/preview-en-two-devices-live.png) | ![](screenshots/preview-hi-two-devices-live.png) | ![](screenshots/preview-te-two-devices-live.png) |
 
 Desktop: ![](screenshots/preview-en-desktop-two-devices.png)
+
+## Conversation history and the developer drawer
+
+**History (built, unit-tested, checked in the browser with the demo page).** Every call is saved in this browser as it happens (key `convHistory`, in `localStorage`): date and time, engine, languages, and every sentence with who said it, the original and the translation. It is written about a second after each sentence and again when the page closes. It never blocks a call (all writes are in try/catch), keeps the newest 60 conversations (400 sentences each, about 1.5 MB in all) and drops the oldest first. The clock icon in the header opens the list (also in the More menu of a two-device call). One conversation can be read, copied, downloaded as a text file or JSON, or deleted; "Delete all" asks once. It survives a reload. It is separate from the developer reports, which keep only numbers.
+
+**Developer drawer (built).** A small tab with the pulse icon is always on the right edge. Wide screens (1100 px and up): the panel opens on the right and pushes the page aside, so the call carries on beside it. Phones and tablets: a bottom sheet with a drag handle (drag down, tap the cross or press Escape to close) that stops above the call controls, so Stop and the microphones are never covered. Open or closed is remembered. The old pop-up and the header pulse button are gone, so there is one way in (the "Latency inspector" button in the technical settings opens the same drawer).
+
+**Developer panel recheck.** Live voice no longer shows the Standard waits (silence, after stop, finished sentence), it shows its own (voice hold, lead); the "our own waiting" note is not shown for Live voice or in "I tap Done"; the first number is labelled "after your tap" when the delay is counted from the tap; a custom speed is shown as a multiplier; the Dispatcher row and the voice detector's setting follow what the server sends. Needs from the server are in `BACKEND_NEEDS.md`. Hindi and Telugu texts of the new buttons still need a native speaker's check.
+
+Screenshots: `docs/screenshots/history-*.png` and `drawer-*.png` (phone, tablet and desktop; English, Hindi, Telugu).
+
+## Developer reports kept per conversation, and the two engines told apart
+
+- **Why earlier reports seemed missing:** a report was saved under one id per page visit, so a second call in the same visit replaced the first. Now each conversation is its own saved report (up to 60, oldest dropped), saved about a second after each sentence and when the page closes. Reports are kept in this browser only (a different browser or device, or cleared site data, starts empty).
+- **Two engines, never mixed:** Standard (cascading: a chain-of-steps icon, violet) and Live voice (speech to speech: one waveform icon, coral). The same badge shows in the drawer header, each saved report, History, and the first lines of the copied report (`ENGINE: ...`). The Saved tab has All / Standard / Live voice filters with counts. The Saved tab hides the live numbers so the list has room on a phone.
+- Screenshots: `docs/screenshots/engines-*.png`.
+
+## One device: one automatic microphone (update FI)
+
+**What changed.** On one device there used to be two big mic cards: tap the one of whoever speaks, speak, tap again. That needed the people to take turns by hand and could not follow a sudden change of language. Now there is **one microphone that listens from the moment the call starts**. The server works out which of the two chosen languages was spoken, per sentence, and translates into the other one. Nobody taps who speaks.
+
+| Before | Now |
+| --- | --- |
+| Two mic cards, tap to speak, tap when done | One mic, listening from the start |
+| "I tap Stop myself" speed option | Removed (only Fast / Normal / Slowly remain, same as in a room) |
+| Card tap flips the direction | The server decides from the language heard; the swap button only swaps which language is which |
+| Ghost "translating" bubble and a "tap when done" hint | The mic itself shows the state |
+
+**The microphone shows five states** (colour + icon + one short word, so it does not depend on colour alone): Listening (violet, two soft rings), Hearing you (coral, the rings swell with your voice, from a copy of the call's own audio track; the track is only measured here, nothing is sent), Translating (violet, dashed ring turning), Speaking (coral, ring breathing while the translation plays), Muted (calm grey, slashed mic, no rings). With "reduce motion" on, the rings stay still and the level meter is not started.
+
+**Mute** is the one control. Tap the mic, press Space (when the focus is not in a field), or use the button. If someone is half-way through a sentence when it is muted, that sentence is still sent, then the microphone closes. A muted microphone stays muted after a reconnect. Speaking while muted shows the existing "Your mic is muted" note with an Unmute button. After 4 minutes of nobody speaking it mutes itself and says so (my own choice, to keep a forgotten phone from listening all night; `?recidle=` seconds changes it for testing).
+
+**While the translation plays**, the server keeps the microphone input from being translated twice (the existing half-duplex gate). The page does not close the mic: it shows "Speaking" and the existing "kept for after" note if you talk over it.
+
+**Which language was heard** is shown by the existing language label on each bubble (original and translation) and by a soft glow on the matching language picker for a few seconds, from the server's `speaker` message.
+
+**Not one of the two languages** (the server sends `dropped` with reason `not_in_pair`): nothing is translated and a note says "Didn't catch that. Please speak English or Hindi." with the two names.
+
+**Where each thing is:** language pickers and swap button sit above the mic (they stay editable during the call, same as before); History, the developer drawer, speed, settings, network and Stop are unchanged. Live voice uses the same screen.
+
+Screenshots: `docs/screenshots/onedevice-auto-*.png` (phone: listening, hearing in Hindi, translating in Telugu, muted, "didn't catch that", Live voice; tablet: speaking; desktop: listening).
+
+**Checked:** 8 states × 3 screen languages × 3 sizes (360 px phone, tablet, desktop): axe 0 violations, no sideways scroll, no console errors. A real call against the server with fake vendors: the call connects in "pair" mode, the mic is open from the start, a click mutes, Space unmutes, a sentence is translated by itself, mute and listening both survive a reconnect.
+**Not proven:** a real microphone with real vendors, and the server side of the direction decision (the parallel backend change).
+
+
+## Voice choice and preview (update FJ)
+
+The person can choose the voice that speaks the translation, and hear it first.
+
+- **Where:** one speaker icon with the word "Voice" in the header, next to History. It is there before the call and during it (on a phone the word hides and only the icon stays). It opens a window like History.
+- **What is listed:** two tabs, Standard and Live voice (the running engine is marked). Standard: one group per language of the current pair, named in its own script ("Hindi", "हिन्दी"), because the voice speaks THAT language to the other person. Two devices: only the person's own language (that is what their phone speaks). Live voice: one list for every language. Each row: play button, name, short style, a gender icon only when the server states it, a "default" tag, and a radio.
+- **Preview:** one tap = one request, no autoplay, one sample at a time, a spinner while it is made, tap again to stop. A voice already heard in this visit plays from memory (no second request). While a translation is being spoken or made the play buttons show a lock and a one-line reason, so a sample never talks over the conversation.
+- **Messages** (plain, en/hi/te): "Wait a moment" (too many a minute), "Samples are used up for today", "Listening is limited", "Listening is off right now" (and the play buttons disappear), "That voice is not available" (the list is reloaded), "No internet", "Could not play it".
+- **Saved in this browser** (`voicePrefs`): only voices the person picked; everything else stays default. A saved voice the server no longer lists is forgotten. During a call the choice is sent as `set-voice` and the window says "From the next sentence." (Live voice: "..., after a short pause.").
+- **Reports:** the Developer report and each saved conversation start with a line `VOICES: standard en=... hi=... te=... | live ...`, so a bad-sounding call can be tied to the voice that was used.
+- **If the list cannot be loaded:** the window says so in one line, and the default voices keep working.
+- **Checks:** axe 0 violations and no sideways scroll on phone, tablet and desktop in English, Hindi and Telugu (with the lock state); the screenshots are `docs/screenshots/voice-picker-*.png`. Hindi and Telugu texts need a native speaker's check.
+
+## My voice (hear the translation in your own voice): update FK
+
+Lives in the Voice window, Standard tab, under the voice lists, as its own "My voice" section. One card per speaker language (one device: both languages of the pair; two devices: only the person's own language). Live voice needs nothing: its tab says in one line that each speaker's voice is copied automatically.
+
+- **Four dots, one thing at a time:** 1 find a quiet place; 2 your OK (a tick box with the server's consent sentence in the screen language; Next stays off until it is ticked, and a line with a lock says the recording is not kept and the copy is deleted after the server's hours, or when the person deletes it); 3 read the shown text aloud (Record; level bar, a progress bar to the minimum length, Stop is enabled only after the minimum, it stops by itself at the maximum); 4 listen back, then Save (or Again).
+- **The microphone is asked for only when Record is tapped.** Echo cancellation and noise suppression are off while recording (they smear the voice); only automatic gain stays on. The recording is turned into a 16 kHz mono WAV in the browser and sent once; it is not stored in the page.
+- **Ready:** "Use my voice" (on/off, also during a call: the next sentence of that speaker), "Hear it" (one short sample from the server), "Delete" (deletes on the server and on this device; the voice also disappears by itself after the server's hours).
+- **During a call** recording is disabled with a lock and one line ("Record before a call starts"); switching on/off and deleting still work.
+- **Plain error lines** (en/hi/te): no microphone permission, nothing heard, too short, too long, unreadable, tick the box, slow down, today's limit, off, could not save, no internet. A failed upload keeps the recording so Save can be tried again; the normal voice always speaks if anything goes wrong.
+- **Saved in this browser** (`voiceClones`: voice id, delete token, time, on/off). Expired voices are forgotten when the list loads. The start request carries `clones: {lang: voice_id}` for voices switched on; a call in progress gets `set-voice {engine:"standard", clone:{lang, voice_id|null}}`. Reports and history carry a `CLONES: en=on hi=off` line.
+- **Checks:** axe 0 violations (apart from the existing alert pop-up's own Dismiss button) and no sideways scroll on phone, tablet and desktop in English, Hindi and Telugu, for: not set up, steps 1 to 4, recording, ready, error and the locked state. Screenshots: `docs/screenshots/clone-*.png`. The Hindi and Telugu texts (screen strings, and the sample passage and consent sentence sent by the server) need a native speaker's check.

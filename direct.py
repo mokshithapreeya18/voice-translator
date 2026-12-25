@@ -21,6 +21,7 @@ How it differs from the standard engine, and why it is built this way:
 import asyncio
 import contextlib
 import os
+import wave
 import re
 import time
 from array import array
@@ -53,9 +54,12 @@ from pipecat.processors.frame_processor import FrameProcessor
 import conversation as conv
 from languages import LANGUAGES, fix_sibling_script
 
+DEBUG_SAVE_VOICE = os.getenv("DEBUG_SAVE_VOICE", "0") == "1"  # for finding where a broken voice comes from: the last 40 s of voice are saved as sound files (see _save_debug)
+DEBUG_VOICE_SECS = 40
 INPUT_RATE = 16000  # what the model wants: 16-bit mono PCM at 16 kHz, sent in chunks of about 100 ms
 OUTPUT_RATE = 24000  # what it returns
 CHUNK_BYTES = INPUT_RATE // 10 * 2
+SENTENCE_GAP_SECS = 0.8  # a pause this long before a capital letter, after a word without punctuation, means a new sentence began (the model left out the full stop)
 AUDIBLE_PEAK = 150  # (of 32767) a piece of the model's voice whose loudest sample is below this is padding, not speech
 QUIET_PEAK = 40  # (of 32767) one device: a frame whose loudest sample is below this is a closed microphone, not speech
 PREROLL_SECS = 0.5  # (a short burst: the model is known to garble the start of a sentence when it gets much audio at once) kept before the voice detector says "speech": its first word is not lost
@@ -142,6 +146,7 @@ class Segmenter:
         self.interim: dict[str, str] = {}
         self.langs: dict[str, str | None] = {}
         self.out: dict[str, list[str]] = {}
+        self.out_at: dict[str, float] = {}  # when the last piece of the translation arrived
         self.owner: str | None = None
         self.last: float | None = None
         self.turn_done = False
@@ -177,7 +182,15 @@ class Segmenter:
         if self.owner is None:
             self.owner = target
         if target == self.owner:
-            self.out.setdefault(target, []).append(text)
+            pieces = self.out.setdefault(target, [])
+            # The model often leaves out the full stop between two sentences ("Mokshita It's nice"). A new piece that starts with a capital letter, after
+            # a real pause and after a word that has no punctuation, is the start of a new sentence: the stop is put in.
+            before = _join(pieces)
+            if (before and now - self.out_at.get(target, now) >= SENTENCE_GAP_SECS and before[-1].isalnum()
+                    and text.lstrip()[:1].isupper()):
+                pieces.append(".")
+            pieces.append(text)
+            self.out_at[target] = now
         self.last = now
 
     def add_audio(self, target: str, now: float) -> bool:
@@ -504,8 +517,17 @@ class HintedConnect:
                 text = f"{type(e).__name__} {e}".lower()
                 if (hinted or voiced) and any(w in text for w in self.BAD_CONFIG):
                     if voiced and (not hinted or any(w in text for w in self.VOICE_WORDS)):
-                        self._state["voice"] = False
-                        logger.warning(f"DIRECT: the preset voice was refused ({type(e).__name__}: {e}); connecting without it from now on")
+                        refused = self._state.get("last_voice")
+                        try:
+                            from voices import default_live, mark_bad
+
+                            if refused:
+                                mark_bad("gemini", refused)  # a voice the person chose and Google refused: the default speaks from the next connection on
+                        except Exception:  # noqa: BLE001
+                            default_live = None
+                        if not refused or (default_live is not None and refused == default_live()):
+                            self._state["voice"] = False  # the server's own voice was refused: connect without a preset voice from now on
+                        logger.warning(f"DIRECT: the preset voice was refused ({type(e).__name__}: {e}); connecting with the default instead")
                     else:
                         self._state["hints"] = False
                         logger.warning(f"DIRECT: the language hint was refused ({type(e).__name__}: {e}); connecting without it from now on")
@@ -518,22 +540,31 @@ class HintedConnect:
         return await self._cm.__aexit__(*exc) if self._cm is not None else False
 
 
-def google_sessions(api_key: str, model: str, voice: str | None = None, hint: bool = False):
-    """The real `open_session`: a Google Live connection that translates everything it hears into `target`."""
+def google_sessions(api_key: str, model: str, voice=None, hint: bool = False):
+    """The real `open_session`: a Google Live connection that translates everything it hears into `target`.
+    `voice` is a preset voice name, None / "copy" (the model copies each speaker's voice), or a function returning one of those: it is called
+    every time a connection opens, so a voice chosen during the call is used from the next connection on (Google: a voice cannot change
+    inside a running connection)."""
     from google import genai
     from google.genai import types
 
     client = genai.Client(api_key=api_key, http_options=types.HttpOptions(api_version="v1beta"))
     state: dict = {}
 
+    def current_voice():
+        name = voice() if callable(voice) else voice
+        return None if (not name or str(name).lower() in ("copy", "clone")) else name
+
     def open_session(target: str, source: str | None = None):
         # The language hint (`language_codes`) is on by default (GEMINI_HINT=0 turns it off): Google's own SDK describes it as hints about the languages in the
         # audio, and without it the model writes Telugu speech in Kannada script. Google's page for this model does not document it, so a refusal at connect
         # time opens the connection again without it (HintedConnect).
-        return HintedConnect(lambda hinted, voiced=False: connect(target, source if hinted else None, voiced), bool(source and hint), state, voiced=bool(voice))
+        return HintedConnect(lambda hinted, voiced=False: connect(target, source if hinted else None, voiced), bool(source and hint), state, voiced=bool(current_voice()))
 
     def connect(target: str, source: str | None, voiced: bool = True):
         speech = None
+        voice = current_voice()
+        state["last_voice"] = voice if (voice and voiced) else None
         if voice and voiced:  # without one, the model copies each speaker's own voice (the default of this model, "instant voice replication")
             speech = types.SpeechConfig(voice_config=types.VoiceConfig(prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=voice)))
         logger.info(f"DIRECT [{target}]: opening ({model}, voice {voice if speech is not None else 'copied from the speaker'}, language hint {source if source else 'off'})")
@@ -570,6 +601,7 @@ class DirectInterpreter(FrameProcessor):
         self._tts_open = False
         self.hold_secs = HOLD_SECS
         self.lead_secs = LEAD_SECS
+        self._dump: dict[str, bytearray] = {"raw": bytearray(), "played": bytearray()}  # only used when DEBUG_SAVE_VOICE=1
         self._v: dict = {}  # how this sentence's voice arrived and played (for the Developer report)
         self._last_audio_at = 0.0  # when the last microphone frame arrived (a muted page sends none)
         self._held: list[bytes] = []  # the model's voice, kept back while the person is still talking (see `_voice`)
@@ -872,6 +904,8 @@ class DirectInterpreter(FrameProcessor):
             conv.set_stage(self.seat, "translating")
         elif kind == "audio":
             audio = data["data"]
+            if DEBUG_SAVE_VOICE:
+                self._save_debug("raw", audio)
             if self._peak(audio) < AUDIBLE_PEAK:
                 # Padding: Google may send quiet pieces after (or between) the words. They are not voice: they must not count as "the voice is still
                 # coming", and they must not sit in the speaker's queue in front of the "finished" signal. A pause inside a sentence is kept (played
@@ -988,7 +1022,27 @@ class DirectInterpreter(FrameProcessor):
                             await self.on_latency(lat, basis="start", parts=parts)
                     except Exception as e:  # measuring the delay must never cost the person their translation
                         logger.warning(f"DIRECT: could not report the delay: {type(e).__name__}: {e}")
+        if DEBUG_SAVE_VOICE:
+            self._save_debug("played", audio)
         await self.push_frame(TTSAudioRawFrame(audio=audio, sample_rate=OUTPUT_RATE, num_channels=1))
+
+    def _save_debug(self, which: str, audio: bytes):
+        """DEBUG_SAVE_VOICE=1 only. `raw` = every piece of voice exactly as Google sent it (quiet pieces too); `played` = what is given to the speaker.
+        Both are written as /tmp/last_voice_raw.wav and /tmp/last_voice_played.wav (the last 40 s). If `raw` is already broken or robotic, the voice
+        comes from the model; if `raw` is clean and `played` is not, our code damaged it; if both are clean, the damage happens afterwards (network, browser)."""
+        try:
+            buf = self._dump[which]
+            buf += audio[: len(audio) // 2 * 2]
+            keep = DEBUG_VOICE_SECS * OUTPUT_RATE * 2
+            if len(buf) > keep:
+                del buf[: len(buf) - keep]
+            with wave.open(f"/tmp/last_voice_{which}.wav", "wb") as w:
+                w.setnchannels(1)
+                w.setsampwidth(2)
+                w.setframerate(OUTPUT_RATE)
+                w.writeframes(bytes(buf))
+        except Exception as e:  # a debugging aid must never cost the person their translation
+            logger.warning(f"DIRECT: could not save the debug voice: {type(e).__name__}: {e}")
 
     def _voice_summary(self) -> dict | None:
         """How this sentence's voice arrived and played, for the Developer report: pieces, seconds of sound, breaks in it (the
@@ -1038,7 +1092,7 @@ class DirectInterpreter(FrameProcessor):
             return
         self._mute_count += 1
         logger.warning(f"DIRECT: the model heard words but returned no translation ({self._mute_count} in a row); opening a new connection")
-        self.seat.marks["why"] = f"speech to speech: Google heard the words but returned no translation ({self._mute_count} in a row)"
+        self.seat.marks["why"] = f"speech to speech: the model heard the words but returned no translation ({self._mute_count} in a row)"
         for link in mute:
             await link.close()
             link.state = "idle"
@@ -1055,6 +1109,9 @@ class DirectInterpreter(FrameProcessor):
             first = first and self._net_fails >= 3
         else:
             first = True
+        if reason in ("key", "limit", "model", "region") and hasattr(self._open, "mark_failed") and self._open.mark_failed(reason):
+            logger.warning(f"DIRECT: {reason}: the other speech-to-speech model takes over (update FP)")
+            return  # not "unavailable": the next speech opens its connections on the other model
         if (first or reason in ("key", "limit", "model", "region", "silent")) and not self._failed:
             self._failed = True
             logger.warning(f"DIRECT: unavailable ({reason}): {error}")
@@ -1161,7 +1218,7 @@ class DirectInterpreter(FrameProcessor):
             return  # a cough or room noise: nothing was really said
         self._silent_runs += 1
         logger.warning(f"DIRECT: nothing at all came back for {sent:.1f} s of speech ({self._silent_runs} in a row). {self._turn_summary()}")
-        seat.marks["why"] = f"speech to speech: Google returned nothing for {sent:.1f} s of speech ({self._silent_runs} in a row)"
+        seat.marks["why"] = f"speech to speech: the model returned nothing for {sent:.1f} s of speech ({self._silent_runs} in a row)"
         notify = getattr(seat, "notify", None)
         if notify is not None:
             try:
@@ -1258,6 +1315,7 @@ class DirectInterpreter(FrameProcessor):
                 await self.push_frame(TTSStoppedFrame())
             return
         seat.turn_target = bubble.target
+        seat.targets.clear()  # this engine labels each bubble itself
         seat.voice_stats = summary
         language = LANGUAGES[bubble.heard]["language"] if bubble.heard in LANGUAGES else None
         await self.push_frame(TranscriptionFrame(text=bubble.text, user_id="", timestamp=_stamp(), language=language))

@@ -1,0 +1,11 @@
+# What the voice picker (frontend, update FJ) needs from the server
+
+Nothing is required that the backend fork's FRONTEND_NEEDS4.md does not already promise. The page was written against that contract (and against the shorter one in the task). Items to confirm in a real call:
+
+1. `GET /voices` answers with `name`, `style`, `gender` ("female" / "male" / ""), `default: true` on exactly one row per list, and `preview.{standard,live}`. The page also accepts `label` instead of `name`, and an optional `defaults` block. The Live list may start with `copy` ("Same as the speaker"): the page shows it as a normal choice but without a play button (the server has no sample for it).
+2. `GET /voice-preview?engine=standard|live&voice=<id>&lang=<code>`: the page ALWAYS sends `lang`. Standard: the voice's own language. Live: the language the person translates into (one device: the target; two devices: the person's own language).
+3. Errors are read by status and `error` code: 429 `slow_down` ("wait a moment"), 429 `daily_limit` ("used up for today"), any other 429 (general "limited"), 503 (hides that engine's play buttons for the visit), 502 `voice_refused` or 400 (reloads `/voices`, the row is gone), anything else "could not play". The page never retries and never fetches the same voice twice in a visit.
+4. `set-voice` is sent with `sendClientRequest` (it waits up to 6 s for the answer) as `{engine:"standard", lang, voice}` or `{engine:"live", voice}`. The page reads `applies` from the answer (`next_sentence` / `next_connection`) to say "From the next sentence." or "..., after a short pause."; an error or a timeout says "Used from the next call." and the choice is still saved and sent in the next start request.
+5. Start request body: `voices: {en?, hi?, te?}` (only chosen languages) and `live_voice` (only if chosen). Voices the page forgot (not in the catalog any more) are never sent.
+6. The Developer report prints `pipeline.voices` (as JSON, one line "voices (server): ...") and, above it, the page's own `VOICES: ...` line (what the person chose, with defaults marked). If the server's `pipeline.voices` is missing the line is simply left out.
+7. Not verified from here: browser CORS on `/voices` and `/voice-preview` with the real Vercel origin; the playback of `audio/mpeg` and `audio/wav` samples in Safari (Chrome tested with a WAV).

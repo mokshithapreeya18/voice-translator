@@ -112,6 +112,30 @@ def _lang_prefix(value) -> str:
     return str(raw).split("-")[0].lower()
 
 
+_AVAILABLE: dict | None = None  # Edge's own voice list (short name -> locale), loaded once; None until then, {} if it could not be loaded
+
+
+async def _checked_voice(voice: str) -> str:
+    """The table's voice names come from documentation and were not all heard. Edge's own list is read once; a name that is not in it is
+    swapped for another voice of the same language (a female one first), so a wrong name never means silence. If the list cannot be
+    read, the table's name is used as it is."""
+    global _AVAILABLE
+    if _AVAILABLE is None:
+        try:
+            _AVAILABLE = {v["ShortName"]: v.get("Gender", "") for v in await edge_tts.list_voices()}
+        except Exception as e:  # no network to the list: trust the table
+            logger.warning(f"EDGE VOICES: could not read the voice list ({type(e).__name__}); using the table as it is")
+            _AVAILABLE = {}
+    if not _AVAILABLE or voice in _AVAILABLE:
+        return voice
+    prefix = voice.split("-")[0].lower()
+    same = sorted((n for n in _AVAILABLE if n.split("-")[0].lower() == prefix), key=lambda n: (_AVAILABLE[n] != "Female", n))
+    if same:
+        logger.warning(f"EDGE VOICES: {voice} is not in Edge's list; using {same[0]}")
+        return same[0]
+    return voice
+
+
 class EdgeTTSService(TTSService):
     Settings = TTSSettings
     _settings: Settings
@@ -133,8 +157,21 @@ class EdgeTTSService(TTSService):
     def language_to_service_language(self, language) -> str | None:
         return str(getattr(language, "value", language))
 
-    def _voice_for_current_language(self) -> str:
-        return VOICES.get(_lang_prefix(self._settings.language), VOICES["en"])
+    def _voice_for_current_language(self, text: str = "") -> str:
+        code = _lang_prefix(self._settings.language)
+        # This service is the last one in the chain and may have missed language updates made while another voice was speaking. When the words are
+        # written in a script the current language does not use (Telugu letters while the setting still says English), the script picks the voice.
+        try:
+            from languages import LANGUAGES, candidates, script_of
+
+            script = script_of(text) if text else None
+            if script and script != "latin" and (code not in LANGUAGES or LANGUAGES[code]["script"] != script):
+                found = candidates(script)
+                if found:
+                    code = found[0]
+        except Exception:  # noqa: BLE001  (never let a lookup stop the voice)
+            pass
+        return VOICES.get(code, VOICES["en"])
 
     async def _fetch_mp3(self, text: str, voice: str) -> bytes:
         """Ask Edge for the sentence. The library already retries a dropped socket twice; one more try
@@ -196,7 +233,7 @@ class EdgeTTSService(TTSService):
 
     @traced_tts
     async def run_tts(self, text: str, context_id: str) -> AsyncGenerator[Frame, None]:
-        voice = self._voice_for_current_language()
+        voice = await _checked_voice(self._voice_for_current_language(text))
         logger.debug(f"{self}: speaking [{text}] with {voice}")
         try:
             await self.start_tts_usage_metrics(text)

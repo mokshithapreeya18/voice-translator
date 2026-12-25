@@ -70,6 +70,7 @@ END_TURN_WAIT_SECS = 3.0  # Stop was tapped but the recogniser has not delivered
 END_TURN_MORE_SECS = 2.0  # ...and when some words are here but the voice went on after them (a second piece is still being recognised): this long
 END_TURN_SETTLE_SECS = 0.3  # words that arrived this recently may be followed by more pieces of the same breath: wait for them to stop
 MANUAL_FALLBACK_SECS = 20.0  # "I will tap Done" mode: if they forget to tap, it is sent after this long
+CONTINUE_CONTEXT = os.getenv("CONTINUE_CONTEXT", "0") == "1"  # off: a new piece after a sentence went to translation is a NEW sentence, never added to the one in flight
 CONTINUE_SECS = 12.0  # a piece that follows an unfinished one within this long is translated as its continuation
 CUT_GAP_SECS = 2.5  # no microphone audio for this long when a sentence is about to be sent: it was cut, not finished
 LINK_BAD_SECS = 4.0  # no microphone audio from a person for this long: their connection is poor
@@ -97,6 +98,15 @@ def script_language(text: str) -> str | None:
     return options[0] if options else None
 
 
+def script_mismatch(text: str, target: str | None) -> bool:
+    """True when a translation is written in a script that is not the one of the language it was asked for (Hindi asked, Latin letters
+    came back). Only for the Developer report: it never changes or blocks anything and costs no call. Too few letters = no verdict."""
+    if not target or len(text.strip()) < 12:
+        return False
+    options = candidates(script_of(text))
+    return bool(options) and target not in options
+
+
 def settle_language(detected: str | None, text: str, pair: tuple) -> str | None:
     """Which of the two languages of a conversation a sentence was spoken in. The recogniser's answer wins when it is
     one of the two. Otherwise (Whisper sometimes names a neighbouring language) the letters decide, if only one of the
@@ -110,6 +120,44 @@ def settle_language(detected: str | None, text: str, pair: tuple) -> str | None:
     if detected in pair:
         return detected
     return here[0] if len(here) == 1 else None
+
+
+def pair_language(said: str | None, text: str, pair: tuple, previous: str | None = None) -> str | None:
+    """One device, automatic direction (update FI): which of the TWO chosen languages a sentence was spoken in, or None when it was
+    spoken in neither. The letters decide first (Devanagari = Hindi, Telugu script = Telugu, as one of the pair), the recogniser's
+    own label only breaks ties where the letters cannot (Latin letters: English, or Hindi/Telugu written in Latin letters).
+    Text with no letters at all (numbers) keeps the language of the sentence before it."""
+    if len(pair) != 2:
+        return None
+    script = script_of(text)
+    if script is None:
+        return previous if previous in pair else pair[0]
+    here = [code for code in pair if code in candidates(script)]
+    if script != "latin":
+        if len(here) == 1:
+            return here[0]
+        if len(here) > 1:  # both languages share this script: the recogniser's label chooses
+            return said if said in here else here[0]
+        return None  # a script that neither language uses (Tamil letters, or Hindi when the pair is English and Telugu)
+    if said in pair:
+        return said  # Latin letters, and the recogniser says it was one of the two: Hindi or Telugu written in Latin letters stays that language
+    return here[0] if len(here) == 1 else None  # Latin letters and English is one of the pair: English; otherwise English was spoken and it is not in the pair
+
+
+def sentence_language(seat, text: str) -> str | None:
+    """Automatic direction: the language a whole sentence (all the pieces the Dispatcher joined) was spoken in, decided when it is sent.
+    Letters of a clear script decide. Latin letters are English, Hindi or Telugu written in Latin letters: there the labels the pieces got
+    when they were heard decide (the one with most letters), not what happens to be heard next."""
+    pair = (seat.lang, seat.hears)
+    if script_of(text) not in (None, "latin"):
+        return pair_language(None, text, pair, seat.heard)
+    votes: dict = {}
+    for piece, lang in seat.pieces:
+        if piece and lang in pair and piece in text:
+            votes[lang] = votes.get(lang, 0) + sum(1 for ch in piece if ch.isalpha())
+    if votes:
+        return max(votes, key=votes.get)
+    return pair_language(None, text, pair, seat.heard)
 
 
 def language_code(language) -> str | None:
@@ -300,13 +348,24 @@ def echo_overlap(heard: str, played: str) -> float:
     return sum(b.size for b in blocks if b.size >= 3) / len(words)
 
 
+_UNSET = object()  # "no language was passed" (None is a real answer: not known)
+
+
 @dataclass(eq=False)
 class Seat:
     lang: str = "en"  # the language this person speaks (one device: "language 1")
     hears: str | None = "hi"  # one device only: "language 2". None = learn it from the first other-language speech
     auto: bool = False  # one device only: work out from each sentence who is speaking
     can_detect: bool = False  # the speech recogniser in use can tell which language was spoken
+    strict_pair: bool = False  # one device, automatic direction (update FI): speech in neither of the two languages is not translated
+    pair_multi: bool = False  # ... and it is heard by ONE Deepgram multilingual connection that is told the two languages as hints
+    hint_set: tuple = ()  # the languages that connection was last given as hints
+    pieces: list = field(default_factory=list)  # automatic direction: (words, language they were heard in) of the latest pieces, to settle a joined sentence
+    force_lang: str | None = None  # a manual correction (force-language): the next sentence is taken as this language
+    outside_at: float = -1e9  # when the "that language is not in your pair" notice was last sent
     provider: str = ""  # which speech recogniser this call uses
+    voices: dict = field(default_factory=dict)  # update FJ: the voice this person chose for each language they hear in the Standard engine ({"hi": "aarti_hi_customer"}); empty = defaults
+    live_voice: str | None = None  # update FJ: the Live voice this person chose (a Gemini preset name or "copy"); None = the server default
     engine: str = "standard"  # "standard" (recogniser, translator, voice) or "direct" (one speech-to-speech model)
     marks: dict = field(default_factory=dict)  # when each stage of the sentence in flight finished (see Handoff)
     last_thought: str = ""  # the whole thought of the last sentence when it was said in pieces (a pause in the middle), so it can be translated again as one
@@ -316,6 +375,13 @@ class Seat:
     headphones: bool = False  # True lets the person interrupt a translation; False keeps the microphone closed while it plays
     heard: str | None = None  # language detected in the latest sentence
     turn_target: str | None = None  # language the current sentence is being translated into
+
+    @property
+    def speaking(self) -> str:
+        """The language being spoken now: what was heard when the direction is automatic, else the language of the person."""
+        return self.heard if (self.room is None and self.auto and self.heard) else self.lang
+    mismatches: int = 0  # translations whose letters did not match the language they were asked for (only counted, for the Developer report)
+    targets: list = field(default_factory=list)  # one entry per translation request on its way: the language IT goes into (the next sentence may already be gated)
     voice: str | None = None  # language the voice was last set to
     playing_until: float = 0.0  # when the translated voice now playing to this person ends
     alternate: bool = False  # one device, tap-to-speak: after a translation has played, the other card gets the turn
@@ -517,25 +583,30 @@ class Hub:
     def partner(self, seat: Seat) -> Seat | None:
         return next((s for s in self.rooms.get(seat.room, []) if s is not seat), None)
 
-    def target(self, seat: Seat) -> str | None:
-        """The language the current speech of this seat is translated into. None when it cannot be known yet."""
+    def target(self, seat: Seat, heard=_UNSET) -> str | None:
+        """The language the current speech of this seat is translated into. None when it cannot be known yet.
+        `heard` = the language the sentence was really spoken in (the Dispatcher passes it when it sends the sentence)."""
         if seat.room is not None:
             other = self.partner(seat)
             return other.lang if other else None
         if not seat.auto:
             return seat.hears
-        spoken = seat.heard
+        spoken = seat.heard if heard is _UNSET else heard
         if spoken is None or spoken == seat.lang:
             return seat.hears  # language 1 was spoken: translate into language 2 (None until it is learned)
         return seat.lang  # language 2 (or any other language) was spoken: translate into language 1
 
-    def blocked(self, seat: Seat) -> str | None:
+    def blocked(self, seat: Seat, heard=_UNSET) -> str | None:
         """Why a translation would be pointless: "alone" (nobody to hear it), "unknown" (language 2 is not
-        known yet) or "same" (the same language on both sides)."""
-        target = self.target(seat)
+        known yet), "same" (the same language on both sides) or "other_language" (automatic direction: it was
+        spoken in neither of the two languages)."""
+        _heard = seat.heard if heard is _UNSET else heard
+        target = self.target(seat, heard)
         if target is None:
             return "unknown" if seat.room is None else "alone"
-        spoken = seat.lang if (seat.room is not None or not seat.auto or seat.heard is None) else seat.heard
+        if seat.room is None and seat.auto and seat.strict_pair and _heard is not None and seat.hears and _heard not in (seat.lang, seat.hears):
+            return "other_language"
+        spoken = seat.lang if (seat.room is not None or not seat.auto or _heard is None) else _heard
         return "same" if target == spoken else None
 
     def state(self, seat: Seat) -> dict:
@@ -671,6 +742,21 @@ class Narrator(FrameProcessor):
         except Exception as e:
             logger.warning(f"TRANSLATION: could not tell the page: {type(e).__name__}: {e}")
 
+    async def _outside_pair(self, text: str, said: str | None) -> None:
+        """Automatic direction: the words are in neither of the two chosen languages (or the recogniser could not tell). They are not translated.
+        Only real speech earns a notice (a cough or a short noise is dropped quietly), and at most one notice every 20 seconds."""
+        seat = self.seat
+        letters = sum(1 for ch in text if ch.isalpha())
+        found = script_language(text)
+        logger.info(f"Ignored words in a language outside the pair ({seat.lang}, {seat.hears}): heard as {said or found or 'unknown'}")
+        if letters < 6 or not seat.notify:
+            return
+        now = self.hub.clock()
+        if now - seat.outside_at < 20:
+            return
+        seat.outside_at = now
+        await seat.notify({"type": "dropped", "reason": "no_translation", "why": "other_language", "lang": (said or found or ""), "pair": [seat.lang, seat.hears], "text": text[:300]})
+
     async def process_frame(self, frame, direction):
         await super().process_frame(frame, direction)
         if self.kind == "original":
@@ -700,22 +786,46 @@ class Narrator(FrameProcessor):
                 if self.seat.room is None and self.seat.auto:
                     pair = tuple(code for code in (self.seat.lang, self.seat.hears) if code)
                     said = language_code(getattr(frame, "language", None))
-                    spoken = (
-                        settle_language(said, text, pair) if len(pair) == 2 else None
-                    ) or said or script_language(text) or self.seat.lang
+                    if self.seat.strict_pair and len(pair) == 2:
+                        # One device, automatic direction: the letters (and, to break a tie, the recogniser) say which of the TWO languages this was.
+                        forced, self.seat.force_lang = self.seat.force_lang, None
+                        if forced in pair:
+                            spoken = forced  # the person corrected the direction by hand: the next sentence goes as they said
+                        else:
+                            spoken = pair_language(said, text, pair, self.seat.heard)
+                        if spoken is None:
+                            await self._outside_pair(text, said)
+                            return
+                    else:
+                        spoken = (
+                            settle_language(said, text, pair) if len(pair) == 2 else None
+                        ) or said or script_language(text) or self.seat.lang
                     self.seat.heard = spoken
                     if self.seat.notify and spoken in SUPPORTED:
                         await self.seat.notify({"type": "speaker", "lang": spoken})  # the card of the language that was heard lights up
                     if self.seat.hears is None and spoken != self.seat.lang and spoken in SUPPORTED:
                         self.seat.hears = spoken  # learned the other person's language
                         logger.info(f"Learned the other language: {spoken}")
+                wrong_script = False
+                if not (self.seat.room is None and self.seat.auto) and script_mismatch(text, spoken):
+                    # The card says one language but the letters are clearly another (English words came out of a Hindi listener, say). The bubble
+                    # is labelled with the language it is really written in; the direction of the translation is left as the person chose it.
+                    wrong_script = True
+                    real = script_language(text)
+                    self.seat.mismatches += 1
+                    logger.warning(f"LANGUAGE CHECK: the words heard look like {real}, not {spoken} (count {self.seat.mismatches})")
+                    if real in SUPPORTED:
+                        spoken = real
+                if self.seat.strict_pair and self.seat.room is None:
+                    self.seat.pieces.append((text, spoken))
+                    del self.seat.pieces[:-12]
                 logger.info(f"HEARD ({spoken}): {text if self.show_text else str(len(text.split())) + ' words'}")
                 self.seat.spoken.append(text)
                 self.seat.said.append(text)
                 del self.seat.said[:-10]
                 if self.seat.on_words:
                     self.seat.on_words()
-                await self.hub.publish(self.seat, {"type": "original", "lang": spoken, "text": text})
+                await self.hub.publish(self.seat, {"type": "original", "lang": spoken, "text": text, **({"script_mismatch": True} if wrong_script else {})})
                 if self.seat.room is None and self.seat.auto and self.seat.notify:
                     await self.seat.notify(self.hub.state(self.seat))
             elif isinstance(frame, InterimTranscriptionFrame) and frame.text.strip() and self.seat.notify:
@@ -733,6 +843,7 @@ class Narrator(FrameProcessor):
             elif isinstance(frame, LLMFullResponseEndFrame):
                 text = "".join(self._parts).strip()
                 self._parts = []
+                label = self.seat.targets.pop(0) if self.seat.targets else None  # the language THIS answer was asked for, not the next sentence's
                 if text:
                     other = self.hub.partner(self.seat) if self.seat.room is not None else None
                     if other is not None:
@@ -743,10 +854,14 @@ class Narrator(FrameProcessor):
                     self.seat.last_translation = text
                     logger.info(f"TRANSLATED: {text if self.show_text else str(len(text.split())) + ' words'}")
                     note = {"voice": self.seat.voice_stats} if self.seat.voice_stats else {}
+                    if script_mismatch(text, label or self.seat.turn_target):
+                        self.seat.mismatches += 1
+                        note["script_mismatch"] = True
+                        logger.warning(f"LANGUAGE CHECK: the translation does not look like {label or self.seat.turn_target} (count {self.seat.mismatches})")
                     self.seat.voice_stats = None
                     await self.hub.publish(
                         self.seat,
-                        {"type": "translation", "lang": self.seat.turn_target or self.hub.target(self.seat), "text": text, **note},
+                        {"type": "translation", "lang": label or self.seat.turn_target or self.hub.target(self.seat), "text": text, **note},
                     )
                 elif self.seat.last_source and not self.seat.last_translation:
                     # The translator finished and gave no words (an error, a refusal, or only tags). Until now the page said "translating"
@@ -1015,7 +1130,7 @@ class Dispatcher(FrameProcessor):
             # words often arrive after the stop): no reason to wait the long "more words may come" time.
             self._arm(self.finished_wait(), credit=True)
         else:
-            self._arm(self.fallback)  # restart the "no more words" wait for every new piece
+            self._arm(self.fallback * self.scale)  # (scaled by the speed setting) restart the "no more words" wait for every new piece
 
     SLOW_FROM_SCALE = 1.5  # the "Slow" setting is 1.8
     SLOW_MIN_FINISHED = 1.7  # in "Slow" a finished-looking sentence waits at least this long after the voice stopped, in every language
@@ -1023,10 +1138,10 @@ class Dispatcher(FrameProcessor):
     def finished_wait(self) -> float:
         """How long to wait after the voice stopped and the words look like a finished sentence."""
         wait = (
-            self.after_stop
+            self.after_stop * self.scale
             + self.FINISHED_WAIT * self.scale
             + self.learned * 0.5
-            + (self.extra * self.scale if self.seat.lang != "en" else 0.0)  # the speed setting shortens or lengthens this too
+            + (self.extra * self.scale if self.seat.speaking != "en" else 0.0)  # the speed setting shortens or lengthens this too
         )
         if self.scale >= self.SLOW_FROM_SCALE:
             # Found by simulation (update DA): English in "Slow" waited only 1.28 s while Hindi and Telugu waited 2.09 s, so a slow English
@@ -1038,7 +1153,7 @@ class Dispatcher(FrameProcessor):
         """Does the recogniser put full stops at all for this speaker? Some (Hindi and Telugu especially) often write a
         whole sentence with none. If nothing it has returned in this call ever ended with one, a missing full stop
         says nothing about whether the sentence is finished."""
-        return self._pieces == 0 or self._punctuated > 0 or (self.seat.lang == "en" and self._pieces < 2)
+        return self._pieces == 0 or self._punctuated > 0 or (self.seat.speaking == "en" and self._pieces < 2)
 
     def _finished_text(self, text: str) -> bool:
         text = text.strip()
@@ -1275,7 +1390,7 @@ class Dispatcher(FrameProcessor):
         context = LLMContext()
         seat = self.seat
         now = time.monotonic()
-        _continues = bool(self._sent_unfinished and seat.last_source and seat.last_translation and now - seat.last_sent_at < CONTINUE_SECS)
+        _continues = bool(CONTINUE_CONTEXT and self._sent_unfinished and seat.last_source and seat.last_translation and now - seat.last_sent_at < CONTINUE_SECS)
         seat.last_thought = f"{seat.last_thought} {text}".strip() if _continues and seat.last_thought else (f"{seat.last_source} {text}".strip() if _continues else text)
         if _continues:
             # The speaker paused in the middle of a thought and went on: the model is shown the piece before and its
@@ -1288,7 +1403,17 @@ class Dispatcher(FrameProcessor):
         out = LLMContextFrame(context)
         # The direction is decided NOW, as the person meant it. On one device the other card may be tapped a moment later (the
         # languages then change while this sentence is still on its way to the translator); it must still go the way it was said.
-        out.pinned_target = self.hub.target(self.seat) if self.hub is not None else None
+        _heard = _UNSET
+        if self.hub is not None and seat.room is None and seat.auto and seat.strict_pair and seat.hears:
+            # Automatic direction: the language of the WHOLE sentence (the letters of all its pieces, a mixed sentence goes by the majority),
+            # decided now, so a next sentence heard a moment later cannot turn this one round.
+            _heard = sentence_language(seat, text)
+        _block = _UNSET
+        if _heard is None:  # automatic direction and it is in neither of the two languages: it is not translated (the Gate skips it)
+            _heard, _block = _UNSET, "other_language"
+        out.pinned_target = self.hub.target(self.seat, _heard) if self.hub is not None else None
+        out.pinned_block = (_block if _block is not _UNSET else self.hub.blocked(self.seat, _heard)) if self.hub is not None else None
+        out.pinned_heard = None if _heard is _UNSET else _heard
         seat.last_target = out.pinned_target or ""
         await self.push_frame(out)
 
@@ -1352,7 +1477,7 @@ class Gate(FrameProcessor):
     async def process_frame(self, frame, direction):
         await super().process_frame(frame, direction)
         if isinstance(frame, LLMContextFrame):
-            reason = self.hub.blocked(self.seat)
+            reason = getattr(frame, "pinned_block", None) if hasattr(frame, "pinned_block") else self.hub.blocked(self.seat)
             if reason:
                 logger.info(f"Skipped a translation ({reason})")
                 if reason == "alone":
@@ -1360,6 +1485,13 @@ class Gate(FrameProcessor):
                     self.seat.spoken.clear()
                 set_stage(self.seat, "")
                 self.hub.release_floor(self.seat)
+                if reason == "other_language" and self.seat.notify:
+                    # Never lose words silently: the sentence was joined from pieces that no longer fit the two languages (the pair was changed meanwhile).
+                    try:
+                        said = str(frame.context.messages[-1].get("content", ""))[:300]
+                    except Exception:
+                        said = ""
+                    await self.seat.notify({"type": "dropped", "reason": "no_translation", "why": "other_language", "lang": "", "pair": [self.seat.lang, self.seat.hears], "text": said})
                 if self.seat.notify:
                     await self.seat.notify(self.hub.state(self.seat))
                 return

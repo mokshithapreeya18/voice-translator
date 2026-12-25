@@ -51,6 +51,12 @@ app.add_middleware(
     max_lookups_per_min=int(os.getenv("MAX_ROOM_LOOKUPS_PER_MIN", "60")),  # one network address cannot use up the free allowances
     trust_cloudflare=os.getenv("TRUST_CLOUDFLARE_IP", "0") == "1",
 )
+from voices import VoiceRoutes  # noqa: E402
+
+app.add_middleware(VoiceRoutes, trust_cloudflare=os.getenv("TRUST_CLOUDFLARE_IP", "0") == "1")  # GET /voices and /voice-preview (update FJ)
+from clone import CloneRoutes  # noqa: E402
+
+app.add_middleware(CloneRoutes, trust_cloudflare=os.getenv("TRUST_CLOUDFLARE_IP", "0") == "1")  # POST /voice-clone/create, DELETE /voice-clone/<id>, POST /voice-clone/preview (update FK)
 app.add_middleware(Landing, room_info=bot_module.HUB.info)  # the server address shows a short page that links to the app, not Pipecat's test page
 
 if __name__ == "__main__":

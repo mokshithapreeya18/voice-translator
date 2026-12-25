@@ -71,7 +71,7 @@ Why both: the assignment asks for a working low-latency experience and a Pipecat
 | Speech to text, two devices English/Hindi | Deepgram Nova-3 streaming | Streams words while the person is still speaking; free credit with no card; very fast in my report: English recognition 0.14 to 0.26 s [Measured]. | Hindi accuracy on real speakers. |
 | Speech to text, Telugu and one device | Sarvam Saaras | Built for Indian languages and can be told the spoken language live, which one device needs. Final words arrive about 0.7 to 0.9 s after the voice stops [Measured]. | Accuracy on real Telugu speakers. |
 | Translation | Sarvam `sarvam-105b`, reasoning off | Trained for Indian languages, where Telugu and Hindi quality matters most. Reasoning off because thinking time is delay: translation takes about 0.2 s [Measured]. | **Not compared with Groq on real sentences yet**; `scripts/compare_translation.py` and `scripts/benchmark_translation.py` exist for that. A native speaker must judge Hindi and Telugu quality. |
-| Voice | Sarvam Bulbul v3 (voice `shubh`), then Piper | Sarvam runs in India (shortest trip); Piper is open source on my own server: free, no key, cannot run out. Cartesia was dropped when its free allowance ended in 2 to 3 days; Speechify streams from US East. If the first voice fails, the next takes over by itself (Pipecat `ServiceSwitcher`). | Voice quality judged by a native speaker. |
+| Voice | Sarvam Bulbul v4 Flash (one voice per language), then Piper | Sarvam runs in India (shortest trip); Piper is open source on my own server: free, no key, cannot run out. Cartesia was dropped when its free allowance ended in 2 to 3 days; Speechify streams from US East. If the first voice fails, the next takes over by itself (Pipecat `ServiceSwitcher`). | Voice quality judged by a native speaker. |
 | Voice detector | Silero, stop 0.2 s | Pipecat's default and documented recommendation; runs in under 1 ms per chunk [Source: `docs/COMPARISON.md`]. | Noise robustness on real phones. |
 | Backend host | Oracle Cloud VM in Hyderabad, Podman, Caddy (HTTPS), DuckDNS name | The free Render machine (0.1 CPU) was the measured bottleneck for two-person calls (`docs/PERFORMANCE.md`). My phone-to-server ping is 43 ms [Measured]. | Trial credit ends 19 Jan 2027. |
 | Frontend host | Vercel (Vite + React) | Free, builds from GitHub, holds no secrets, only the backend's address. | |
@@ -180,6 +180,12 @@ API keys live only in server environment variables (a file with permission 600 o
 * **Not tested with real audio from here:** real Hindi and Telugu speech, real recogniser punctuation, real phones and networks. Everything real-world comes from your Developer reports. This is stated, not hidden.
 
 ---
+
+## 12b. Voice copy (update FK): the talking point
+
+"The translation can be spoken in a copy of your own voice. You record 10 seconds once, before the call, and tick that it is your voice. I did not clone in the middle of the call, because
+a few seconds of speech is too short and the first sentence would come out in a stranger's voice. Copies are deleted after 24 hours, a person can make 3 an hour, the server 20 a day,
+and if the copy fails the normal voice speaks. It uses Sarvam's beta Instant Voice Cloning; I have only tested it with fakes, not with a real call." Say the last sentence out loud.
 
 ## 13. Honest limitations (say these first; they build trust)
 

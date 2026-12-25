@@ -1448,3 +1448,188 @@ Audit of Live voice against every language-change case. Fixed: changing language
 as Standard (it was only for Standard). Not possible: repeating a finished sentence in the new language (Live voice is audio in, audio out, there is no text step);
 the table in docs/LANGUAGE_CHANGE.md says so case by case. Seen in a real report (not changed): a 0.12 s noise after a language change was translated as "Uh, huh?".
 Unit-tested only; not proven with real devices.
+
+## Update FE: full stop in Live voice text
+
+Gemini leaves out the full stop between two English sentences ("Mokshita It's nice"). The text now gets one when a piece starting with a capital letter comes after a pause of 0.8 s or more and the text before it has no punctuation (SENTENCE_GAP_SECS in direct.py). Only the written text changes, never the voice. Unit-tested; not proven with real Gemini.
+
+## Update FF: newest versions of what we use (checked 25 Dec 2026)
+
+| Part | Used now | Newest found | Action |
+|---|---|---|---|
+| Voice (Sarvam) | `bulbul:v4-flash`, one voice per language (en `aparna_en_companion`, hi `aparna_hi_customer`, te `kavitha_te_conversation`, from Sarvam's best-practice page) | v4 Flash | Switched from v3 (v3 is the fallback with `SARVAM_MODEL=bulbul:v3`). Sarvam's site lists v4 Flash at ₹20 per 10,000 characters against ₹30 for v3. The voice follows the language when the direction changes |
+| Listening (Sarvam) | `saaras:v4` | `saaras:v4` | already newest |
+| Translation (Sarvam) | `sarvam-105b` | the only supported Sarvam chat model | already newest |
+| Listening (Deepgram) | Nova-3 | Nova-3 is the newest Nova; Flux STT is a newer family built for voice agents with its own turn detection | NOT switched: it changes how turns are detected and was not tested; Flux Multilingual lists Hindi and English but not Telugu |
+| Live voice (Gemini) | `gemini-4-live-translate` | same | default changed from the 3.5 preview (it was already tested on the server) |
+| Python packages | pipecat-ai 1.19.0, google-genai 3.12.0, others | same | already newest; loguru 0.8.0 exists but Pipecat 1.19.0 requires 0.7.x, so it stays |
+| Page packages | React 19.3.1, Vite 8.4.6, plugin-react 6.4.0, Pipecat client 1.20.0 | same | refreshed |
+| Server image | Python 3.12 | newer Python versions exist | NOT changed: 3.12 is supported and a change could break the wheels (onnx, Piper) |
+
+Not tested with the real services: the v4 voices (Sarvam answers 400 and the free Piper voice takes over if a voice name is wrong).
+
+
+## Update FG (backend): speed setting, voice detector, no merging
+
+Nothing here was measured on a live call; unit-tested only.
+
+**1. The speed setting (Fast / Normal / Slow = 0.7 / 1.0 / 1.8) now scales every wait, live, also when changed during a call.** Before, the short wait after the voice stops (`AFTER_STOP_SECS` 0.2) and the "no more words" fallback (`PAUSE_SECS + 0.4`) did not scale, and Pipecat's turn timer (`PAUSE_SECS` 0.5) was fixed.
+
+| Wait | Fast 0.7 | Normal 1.0 | Slow 1.8 |
+|---|---|---|---|
+| Pipecat turn timer | 0.35 s | 0.50 s | 0.90 s |
+| After the voice stops | 0.14 s | 0.20 s | 0.36 s |
+| Finished-looking sentence waits (English, total) | 0.70 s | 1.00 s | 1.80 s |
+| Hindi / Telugu (extra 0.2 times the setting) | 0.84 s | 1.20 s | 2.16 s |
+| Words stop mid-sentence (extra) | 1.05 s | 1.50 s | 2.70 s (cap 6 s) |
+
+Side effects: Fast is 0.06 s quicker than before, Slow 0.1 to 0.16 s more patient. The percentage tables in `docs/PAUSE_RESEARCH.md` were computed before this and are not recomputed (the tests carry the new numbers). The Developer report `waits` has `by_speed` with these numbers, `vad_stop` and `continue_context`.
+
+**2. No merging after a sentence went to translation.** `CONTINUE_CONTEXT` is off by default: a piece said after a sentence was sent is a new sentence, translated alone, never given the earlier one as context. Words that come BEFORE the sentence is sent are still joined (that is the pause waiting above). Trade-off: a speaker who pauses longer than the wait gets two translations, the second a fragment. Side effect: when the other person changes language, "say it again" re-translates the last sentence only (not the earlier pieces). Set `CONTINUE_CONTEXT=1` for the old behaviour.
+Two devices: the existing rule is kept. While the sentence is translated and played to the other person, the speaker's mic is kept open by the page; their continuing speech is recognised-safe (saved, up to 60 s) and translated right after as its own sentence, never lost, but not in parallel: it waits for the first translation to finish playing. Real parallel recognition with a queued dispatch was NOT built: per-seat state (`seat.said`, stage, Handoff, `LatestOnly`) assumes one sentence in flight, and a mistake there could drop or double-play sentences. One device: echo protection is kept (mic closed while the voice plays without headphones), speech said meanwhile is kept and translated afterwards.
+
+**3. `VAD_STOP_SECS`** (Silero silence before "stopped"): Standard 0.1 s (Pipecat default 0.2), Live voice 0.2 s. Range 0.05 to 1.0. Effect: the translation can start up to 0.1 s sooner; a breath inside a sentence is more likely to look like a stop (the Dispatcher's finished-wait is counted from the stop and Pipecat's turn timer still protects). Latency "after you stopped" is counted from the VAD stop minus its silence, so the number gets honest, not smaller by magic.
+
+**4. Latency ≤ 1 s (Standard).** Not claimed. Done: VAD 0.1 s; Fast now 0.14 s + 0.56 s waits; Bulbul v4 Flash (Sarvam says under 250 ms to first audio). Optional, off: `SARVAM_MIN_BUFFER` / `SARVAM_MAX_CHUNK` (Pipecat defaults 50 and 150 characters; text shorter than the buffer is only spoken at the end of the sentence). With Normal, the waits alone are 1.0 s, so under 1 s total needs Fast: that is the honest limit.
+
+## Update FH (language mismatch hunt)
+
+Report: "sometimes the language chosen does not match the translation". Found by reading the code paths (not reproduced on a live call):
+
+1. **Translation bubble label could name the NEXT sentence's language.** The Gate sets `turn_target` for sentence 2 while sentence 1's answer is still arriving (more likely now that new speech is never merged). Every translation request now queues the language it was asked for (`seat.targets`, filled in `LatestOnly`, taken in the translation `Narrator`), so each bubble names its own language. Retries on the backup model re-queue the same entry; the queue is capped at 8.
+2. **Original bubble label followed the card, not the letters** (two devices and one device with a tapped card): English words heard by a Hindi listener were labelled Hindi. The label now follows the script when it is clearly different (12+ letters); the direction of the translation is NOT changed.
+3. **One device: if the separate recogniser for a tapped language cannot be used**, the active one is set to the new language and a `LANGUAGE CHECK` line is logged (before it was silent).
+4. **Safety net, log only, no extra call, no credit:** a translation whose script does not match the language asked for (Hindi asked, Latin letters back) is counted in `seat.mismatches`, logged as `LANGUAGE CHECK`, and the `translation`/`original` message carries `script_mismatch: true`. Nothing is blocked or altered.
+
+Checked and found correct: the direction is pinned when the sentence is sent (`pinned_target`), so a card tap a moment later does not turn it round; the TTS language update travels in order behind the earlier sentence; Live voice labels each bubble with its own connection's target.
+
+Limits: unit-tested with fakes only, not on a live call. A sentence that mixes two languages is judged by its majority script. Latin script for Hindi (Hinglish typed in English letters) is flagged as a mismatch on purpose.
+
+## Update FI (one device, automatic direction)
+
+**What the person gets (Standard, one device):** one microphone that is simply listening. Nothing is tapped. Whichever of the two chosen languages is spoken, the
+sentence is translated into the other one. A different language than the two chosen is not translated and earns one short notice. (Live voice already worked
+like this: both languages are heard at once and the model answers whichever was spoken.)
+
+**How it works (the page starts the call in mode `pair`; the server does the rest):**
+1. **Listening:** ONE Deepgram Nova-3 streaming connection with `language=multi` and `language_hint=<the two languages>` (Deepgram: hints bias, they do not
+   restrict, and they stay fixed for the life of a connection). Its own free credit, no Sarvam call. Names given by the person go in as `keyterm` (Deepgram's keyterm page
+   says Nova-3 takes them in multilingual mode too; `DEEPGRAM_MULTI_KEYTERMS=0` leaves them out). `AUTO_STT=sarvam` uses Sarvam Saaras (`language=None`) instead,
+   with the same rules below.
+2. **Direction per sentence = the letters first** (`conversation.pair_language`): Devanagari = Hindi, Telugu letters = Telugu, Latin = English, as far as that
+   language is one of the two. The recogniser's own label only breaks ties the letters cannot (Latin letters can be English, or Hindi/Telugu written in Latin
+   letters: if the recogniser says it is one of the pair, it is that language). A mixed sentence goes by most of its letters. Numbers only: the language of the
+   sentence before.
+3. **Decided when the sentence is sent** (`Dispatcher.flush_with` -> `sentence_language`): the whole sentence (all the pieces joined) is judged then, from its letters and the
+   labels its own pieces got. The result (target, "skip" reason) travels with the request, so the next sentence heard a moment later cannot turn this one round.
+4. **Not in the pair:** speech in neither language (Tamil letters; Hindi while the pair is English + Telugu; English while the pair is Hindi + Telugu) is NOT
+   translated and no bubble is made. One notice goes to the page (`dropped`, reason `no_translation`, `why: "other_language"`, at most one every 20 s); a short noise
+   (under 6 letters) is dropped quietly. Words that were heard before the pair was changed and no longer fit are announced the same way (never lost silently).
+5. **Changing the pair live:** a pair with the same two languages swapped changes nothing in Deepgram. A different pair (English + Hindi -> English + Telugu) sends the
+   new hints, which makes Deepgram reconnect once: the microphone is closed meanwhile (the existing `switching` / `lang_ready` messages) and speech kept while it was
+   closed is replayed.
+6. **Safety:** `MultilingualDeepgramSTTService` cleans Deepgram's language tags (`hi-Latn` -> `hi`) before Pipecat reads them, because an unknown tag would otherwise throw
+   the whole result away. `force-language` still works as a manual correction for the next sentence. Mute (`mic-state`) is unchanged. Echo protection, the Dispatcher, the turn timer by speed,
+   no-merge-after-send, History and the language-check from update FH all stay.
+
+**Built and unit-tested (43 tests, `tests/test_auto_direction.py`, fakes only):** letter rules for en/hi/te/mixed/Latin-Hindi/numbers; a third language is refused with one notice
+and no translation; the direction is pinned at send time; a swap does not change Deepgram's hints but a new pair does; the Deepgram query really contains `language=multi` and the
+hints (inspected on the service object); keyterms reach it; the tapping and two-device recognisers are unchanged; Live voice objects untouched; an unfamiliar language tag does not lose a result.
+
+**NOT proven live (needs real calls):** how well Deepgram's multilingual model hears **Telugu** (the docs list it among 55 languages, nobody here has measured it) and whether
+the `languages` label it returns is reliable on short sentences; **Hinglish** (English and Hindi in one sentence, and Hindi written in Latin letters); **Hindi against Telugu**
+(the pair most likely to be mixed up: the letters decide, so a misheard Telugu sentence that is written in Devanagari would go as Hindi); the effect of the hints; how long the
+reconnect gap is when a different pair is chosen; and Deepgram's recommended `endpointing=100` for code-switching (not set: Pipecat's voice detector sends the end of speech).
+
+**A short real test (8 sentences, one device, English + Hindi first, then English + Telugu):**
+1. English: "Where is the nearest railway station?"  2. Hindi: "मुझे पानी चाहिए" (no tapping between them: the direction must flip by itself).
+3. Hindi with an English word: "मैं कल office जाऊँगा".  4. Hindi in Latin letters: "kya aap mujhe sun sakte hain".
+5. Numbers: "my number is nine eight seven six five four three two one zero".  6. Change to English + Telugu while the call runs, then Telugu: "నేను ఇంటికి వెళ్తున్నాను".
+7. Say a Hindi sentence while the pair is English + Telugu: it must NOT be translated, one notice.  8. Mute the microphone, speak, unmute, speak: only the second is translated.
+Switch with `AUTO_STT=sarvam` (and `restart`) and repeat 6 and 7 if Telugu sounds wrong with Deepgram.
+
+
+## Update FJ (voice choice and preview)
+
+The person can choose the voice that speaks the translation and listen to a short sample before choosing. Backend only; the page's side is in `FRONTEND_NEEDS4.md`.
+
+**What was built (and unit-tested with fakes: `tests/test_voices.py`, 24 tests)**
+- `voices.py` (new): the lists, a strict whitelist, the preview maker with its disk cache, and two web routes (`GET /voices`, `GET /voice-preview`).
+- **Standard:** the call body may carry `voices` = `{"en": id, "hi": id, "te": id}`. Each choice is kept only if it is on the list *for that language*. The voice a person hears is the **listener's** choice (in a room the speaker's pipeline makes the sound, so it reads the other person's choice). Order of preference: the listener's choice, then `SARVAM_VOICE_<LANG>` from the environment, then the built-in default (en `aparna_en_companion`, hi `aparna_hi_customer`, te `kavitha_te_conversation`: the same voices as before).
+- **During the call:** `set-voice` changes one language's voice. It is applied at the **start of the next sentence**, never inside one (tested). No language change is needed.
+- **Live voice:** the call body may carry `live_voice` (one of 30 Google preset names, or `copy`). Google says a voice cannot change inside a running connection (live-translate page), so a voice chosen during the call is used the **next time a connection opens** (after a quiet moment, or when the languages change). The default stays what `GEMINI_VOICE` says, else `copy` (the model copies each speaker's voice, its own default).
+- **Never silence:** a name that is not on the list never reaches a vendor. A name that is on the list but the service refuses (Sarvam error text naming the speaker, Google refusing the voice at connect, a preview answered 400) is remembered as bad (`mark_bad`), dropped from the list, and the default voice speaks from the next sentence on. The sentence where Sarvam refused still goes through the existing failover (Piper/Edge), so it is spoken. Tested for Sarvam, for Google's connect and for the preview.
+- The Developer report (`pipeline`) has a new `voices` field: the voice used for each language (or the Live voice), and which ones the person chose.
+
+**Preview and its cost**
+- Sample line per language (about 45 characters). Made once with the same Sarvam call the app uses, then stored in `VOICE_PREVIEW_DIR` (default `/tmp/voice-preview`). Every later play is free. Cost of one new Sarvam preview is about **Rs 0.1** (45 characters at Sarvam's listed Rs 20 per 10,000). All 23 Standard voices once is about Rs 2.3. The folder is inside the container: rebuilding the container empties it (each voice is then made once more).
+- Limits: 10 previews per minute per address (`x-forwarded-for` like the other routes), at most `VOICE_PREVIEW_DAILY_MAX` (default 60) **new** Sarvam previews per day, counted in a small file so a restart does not reset it; failing calls count too, so a failing paid service cannot be hit in a loop. `VOICE_PREVIEW=0` turns all previews off. Without `SARVAM_API_KEY` the answer is 503, never a crash.
+- **Live voice previews** use Google's text-to-speech model `gemini-3.8-flash-tts` (changeable with `GEMINI_PREVIEW_MODEL`). Google's pricing page (25 Dec 2026) lists both input and output as "Free of charge" on the free tier (the free tier may use the sample text to improve Google's products; the text is only the fixed sample line). If the key's project were on a paid tier, the same page prices audio at $9 per million tokens (25 tokens per second): a 4-second sample is under Rs 0.1. Capped at `VOICE_PREVIEW_LIVE_DAILY_MAX` (30). `GEMINI_PREVIEW=0` turns it off.
+- `copy` (the model's own voice copying) has no preview: it sounds like the person who is speaking.
+
+**Not proven live. Be honest about these**
+- Every voice name comes from the vendors' documentation (Sarvam "Voices" and "Best practices", Google "Configure language and voice", 25 Dec 2026). None was played against the real services from here. The catalog is a **curated subset** (9 English, 11 Hindi, 3 Telugu); Sarvam lists 200+ and its full catalog page is interactive, so I could not read it automatically.
+- Gender is shown only where Sarvam's own best-practice tables state it (aparna, sanchita, simran, zarina, aarti female; shubh, sunny, ratan male). Other names have no gender label on purpose. `tarun_te_narration` is narration style (it reads like a story) and is labelled so.
+- Whether Sarvam's REST endpoint accepts `language_code` exactly as written on its API page (the older SDK used `target_language_code`) is untested: if it answers 422/400 the preview marks the voice bad. If every preview fails this way, look at the log line `VOICE: sarvam voice ... was refused` and tell Claude.
+- Whether Gemini Live Translate accepts every one of the 30 names is untested (its own page only shows `Kore`); the refusal path is handled.
+- The Hindi and Telugu **sample sentences were written by Claude** and need a native speaker's check (`SAMPLES` in `voices.py`).
+- A voice picked during a Live voice call is heard only after the next connection opens; the page should say "from the next sentence or after a short pause" without promising more.
+- Voice names in a room: the choice of the **listener** is used; a person who joins late with no choice hears the defaults.
+
+### Update FJ, later the same day: two voices per language
+At the user's request the voice choice was cut to one female and one male voice per language (Standard) and Kore and Puck (Live voice) plus "Same as the speaker". Standard: English Aparna (female) and Sunny (male), Hindi Aparna (female) and Shubh (male) (genders as stated in Sarvam's docs), Telugu Kavitha and Tarun (Sarvam's docs do not state their gender: listen to confirm). Google does not state a gender for Kore and Puck. A voice saved earlier that is no longer on the list is forgotten by the page and the default speaks.
+
+### Update FK: voice copy, enrol once (backend)
+**What it does.** Before a call the person records 8 to 20 seconds (a passage in their language is shown) and agrees it is their own voice. `POST /voice-clone/create?language=<en|hi|te>&consent=yes` (body: a mono 16-bit WAV, 8 to 48 kHz) is checked here first (length, not silent, size), then sent to Sarvam `POST /voices/create`. The answer is a voice id `svc-<uuid>` and a secret delete token. The page then sends `clones: {lang: id}` when the call starts (or `set-voice` `{engine:"standard", clone:{lang, voice_id|null}}` during it). A sentence is spoken in the copy of the person who SPOKE it, in the TARGET language (Sarvam's copy speaks any supported language). One device: the two languages of the pair, each can have a copy. Two devices: each page sends its own copy.
+**Limits.** `VOICE_CLONING=0` or no `SARVAM_API_KEY`: off, the page is told why. 3 copies per hour per address, `CLONE_DAILY_MAX` (20) per day, counted before the vendor call (a failing paid call cannot loop). `CLONE_CALL_MAX_CHARS` (3000) characters per call in a copied voice, then the normal voice. Copies deleted after `CLONE_TTL_HOURS` (24) by a background cleanup (runs at most every 15 min, when the server is used); a failed deletion is retried 5 times and then logged to be removed by hand in Sarvam's dashboard. A voice id this server did not make is ignored.
+**Failure.** A request that fails before any audio: the normal voice speaks that sentence (`VOICE: clone fallback`); after 2 failures in a row the copy is left alone for the rest of the call. Failing in the middle of a sentence: the rest of that sentence is not spoken (Sarvam's stream cannot be resumed) and it is logged. `VOICE: clone used` is logged per sentence; the Developer report's pipeline info has `cloning: {enabled, languages, used, fallbacks, characters}`.
+**Voice discovery.** Once per server run (first page load) and at most weekly, ONE request with a wrong speaker name and the text "a" makes Sarvam answer 400 with the list of real speaker names. The line `VOICES: sarvam v4 te: [...] hi: [...] en: [...]` is logged and stored; `GET /voices?all=1` returns it under `discovered`. Whether Sarvam bills a refused request is NOT verified (it makes no audio). `VOICE_DISCOVERY=0` turns it off. Use it to pick the Telugu voices from the real list: Sarvam publishes no ranking for Telugu.
+**Built and unit-tested (fakes only):** recording checks, consent, limits, registry and delete token (stored as a hash), cleanup and retry, id validation, mapping by speaker language, fallback and no-retry, character cap, preview cache, discovery parsing, routes, `/voices` carries `cloning`.
+**NOT proven live:** whether Sarvam's create call is free or what it costs (price not published; speaking is about Rs 2 per 1,000 characters per the pricing page), first-audio delay of the copy stream, how natural Hindi and Telugu sound in a copy of an English speaker's voice, that the API behaves as documented (it is beta), and the Hindi and Telugu passage and consent lines (written by Claude, need a native speaker). Consent and privacy: the recording goes to Sarvam; the copy is deleted after 24 h; nobody can use a copy without its id.
+
+## Update FL (turn timer choice)
+- "How I speak" (Fast / Normally / Slowly) is replaced by a **Turn timer** picker, like video quality: 0.3 s, **0.5 s (default)**, 0.9 s, 1.4 s, 2 s. The number is the pause that ends a turn; the server's other waits (finished-sentence wait, hold of the Live voice) scale with it. Saved in the browser; the "translated before I finished" tip suggests the next longer value.
+- Ids sent to the server: 0, 1, 2, 4, 5 (3 stays the old "tap Done" mode). Developer report names it "turn timer 0.5 s (default)" and lists `by_speed` per value.
+- Silero stop stays 0.2 s for both engines (VAD_STOP_SECS to change).
+- No latency numbers are claimed here: read them from the Developer report after 5 tests per language.
+
+## Update FM (75 languages)
+- 75 languages are offered (the old 25 plus 50 from Deepgram Nova-3's published list that also have a free Edge voice). English, Hindi and Telugu were designed and checked most; **the rest are not proven live**. Everything except the first 25 is new and unheard.
+- Speech recognition: Deepgram where its docs list the language (flag `live`), otherwise Whisper on Groq (Somali, Khmer, Lao, Burmese, Maltese, Irish, Javanese, Sundanese and the Indian ones Deepgram does not list live).
+- Voices: Sarvam speaks only English, Hindi, Telugu (we only have voice names for those); other languages use Edge's free voices. Edge is now also the last fallback in every call. At the first sentence the server reads Edge's own voice list and swaps a table name that does not exist for another voice of the same language (log line `EDGE VOICES:`). `EDGE_LAST_RESORT=0` removes the fallback.
+- New scripts recognised for one-device direction: Greek, Hebrew, Armenian, Georgian, Ethiopic, Sinhala, Khmer, Lao, Myanmar.
+- Missing on purpose (no free Edge voice found): Basque, Belarusian, Punjabi, Odia, Assamese, Konkani and others.
+- Voice window and cloning stay English, Hindi, Telugu. Page text exists in English, Hindi, Telugu only (others show English). Native names of the new languages need a native-speaker look.
+- `LANGUAGES_ENABLED=en,hi,te` on the server narrows the list; the page list is in `frontend/src/languages.js`.
+
+## Update FN (OpenAI speech to speech)
+- Live voice can now run on **OpenAI `gpt-realtime-translate`** as well as Gemini. Set `OPENAI_API_KEY` in `~/translator.env` (never in GitHub) and restart; with both keys the page shows a "Speech model" choice (Gemini / OpenAI) under Live voice. With one key the page uses that one. Choice is remembered in the browser; the server falls back to the other model if the asked one has no key.
+- How: `openai_direct.py` opens OpenAI's translation WebSocket (one session per target language, as OpenAI documents) and turns its events (`session.input_transcript.delta`, `session.output_transcript.delta`, `session.output_audio.delta`) into the messages the existing Live voice code already reads, so bubbles, the voice hold, reconnect and the Developer report work the same. Audio is resampled 16 kHz to 24 kHz (what OpenAI wants). Expiry: the session's `expires_at` is watched and a fresh connection opens at the next speech.
+- Voice: OpenAI's own page says this model has no voice or prompt setting, so there is **no voice choice and no voice copy** with it (Gemini keeps "Same as the speaker"). The Voice window's Live list applies to Gemini only.
+- One device runs a connection per language and both hear everything: a connection stays silent when the words just heard were written in its own language (Telugu/Hindi script). Same-script pairs such as Spanish and French cannot be told apart this way and are **not proven**.
+- Not proven live: the real event stream, delay, voice quality, cost (OpenAI lists $0.034 per minute of audio).
+- Note on sending audio: Live voice sends the microphone to the model while you speak (plus a short lead-in of 0.5 s and a short tail), not as a never-ending stream with silence. OpenAI recommends sending silence too; if the last words of a sentence come late, say so and the tail can be lengthened.
+
+## Update FO (bug check after FN)
+Found and fixed by reading the code, linting the page and building every kind of call (7 engine/mode/language combinations are now a test, `tests/test_run_bot_smoke.py`, and the OpenAI link runs through the real Live voice link in `tests/test_openai_direct.py`):
+- Irish and Javanese removed: Whisper (the fallback recogniser) does not offer Irish, and Javanese is `jw` in Whisper, not `jv`. 73 languages remain.
+- Whisper names "myanmar", "castilian", "flemish" now map to the right language.
+- Edge voice (the last fallback): picks the voice from the script of the words when its language setting is stale (a call that changed language while another voice was speaking).
+- Crash screen style had three duplicate keys (harmless, removed). The "Slowly" hint under the turn timer was out of date: reworded in English, Hindi and Telugu.
+- Live voice messages no longer say "Google" when OpenAI is the model.
+Checked and fine: no undefined names in the Python files or in the page (lint), no hook-order errors, all 73 languages build a valid prompt, voice chain and recogniser choice.
+
+## Update FP/FQ (backups)
+- **Speech recognition:** when Deepgram or Sarvam refuses us (key refused, credit or free allowance used up, too many requests, or 3 connection failures in 90 s) it is remembered for 30 minutes (`STT_BAD_SECS`). If it was the one hearing the call, the line is ended and the page reconnects by itself; the new call listens with **Whisper on Groq** (needs `GROQ_API_KEY`). Calls started meanwhile do the same. An idle recogniser that fails (say Sarvam while everyone speaks English) is only remembered, the call is not ended. Log lines: `STT [..]: connection error`, `STT BACKUP`.
+- **Live voice:** with both keys, a model that cannot connect (or is refused after connecting: limit, key, region) is replaced by the other one (Gemini <-> OpenAI) for 10 minutes, then the main one is tried first again; the Developer panel names the model that is really answering. If both are refused the call falls back to the standard engine as before. `LIVE_BACKUP=0` turns it off.
+- **Not backed up:** the Oracle server itself (one machine). Not proven live: the reconnect after a refused recogniser, and the switch between the two speech models.
+- **Translation (update FQ):** the backups are now other companies, because the usual reason for a backup is that the Sarvam credit is gone (Sarvam's own second model shares that credit, so it is off by default: `SARVAM_SECOND_MODEL=gemma4` turns it on). Order: 1) Sarvam 105B, 2) Google Gemini 3.5 Flash-Lite (free tier, needs `GEMINI_API_KEY`; `GEMINI_BACKUP_MODEL`; the bigger Flash is not used because its free tier allows about 20 requests a day), 3) Groq gpt-oss (free tier, outside India: Groq lists no India data centre). When the Sarvam credit runs out, new calls start on step 2 for 6 hours.
+- **Listening backup order:** Deepgram (India endpoint) <-> Sarvam Saaras when the other one hears the language (Saaras: Indian languages + English), then Whisper on Groq. Voice: Sarvam -> Piper (runs on the same server) -> Edge (every language).
+- Not proven live: Gemini Flash-Lite model id (from a third-party list), a real credit-out switch, Gemini's region (the free tier does not let you choose; not guaranteed India).
+
+
+## Update FR (who listens to which language)
+- Evidence: the Voice of India benchmark (arXiv 2604.19151, spontaneous phone speech) reports word error of 13.0% (Hindi) and 43.1% (Telugu) for Deepgram Nova-3 against 6.2% and 18.9% for Sarvam Saarika 2.5 and 5.0% / 18.2% for Sarvam Audio. It tested those Sarvam models, not Saaras v4, and phone speech, not live streaming: not proven for this app.
+- Now: Sarvam listens to Hindi, Telugu and the other Indian languages Saaras hears; Deepgram (India endpoint) listens to English and every other language. One device with an automatic pair that includes an Indian language is heard by Sarvam (it detects which of the two was spoken). Two devices and one device with a tapped language use the same rule.
+- Cost: Sarvam listening is paid from the Sarvam credit; Deepgram has its own free credit. Hindi now uses the Sarvam credit too.
+- Backup when Sarvam is refused: Deepgram (the best free streaming listener we have for Hindi, weak for Telugu), then Whisper on Groq. Better backups are still being researched.

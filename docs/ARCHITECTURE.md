@@ -91,7 +91,7 @@ Covered by an offline test.
 | Audio transport | WebRTC (Pipecat SmallWebRTC) | Low-delay audio both ways, echo cancellation in the browser. A TURN relay (free, from Hugging Face) lets audio cross different networks |
 | Speech to text | Deepgram Nova-3 for English and Hindi; Sarvam Saaras for Telugu, and for all three languages on one device, when `SARVAM_API_KEY` is set; Whisper on Groq or Soniox by setting | Deepgram streams words while the person is still speaking and has a free credit with no card; in Pipecat's own published table its time-to-final-transcript is among the lowest of the services compared (see COMPARISON.md). Deepgram listens in one language at a time, so the direction comes from the selectors. Sarvam is made for Indian languages and can be told the spoken language live, which one device needs. Whisper on Groq is the fallback without a Sarvam key (sends each sentence after a pause, slower). Soniox was dropped because it asks for a card. The Sarvam paths are built and tested with simulated audio only |
 | Translation | Sarvam `sarvam-105b` with reasoning off (Groq `gpt-oss-120b` when there is no Sarvam key) | Sarvam is trained for Indian languages, which is where Telugu and Hindi quality matters most; the choice among models is compared in COMPARISON.md and scripts/benchmark_translation.py. Not yet measured against Groq on real calls. Sarvam's free credit is shared with Telugu listening |
-| Voice | Sarvam Bulbul v3 first (voice `shubh`), then Piper (open source, runs on the server) | Sarvam's voice runs in India, so the trip is shortest; Piper needs no key and has no limit, so the app can always speak, though it sounds plainer. Cartesia's free allowance (20,000 characters a month) ran out in 2-3 days of testing; Speechify's streaming runs in US East, far from India, so it is off unless added to `TTS_ORDER`. Edge TTS is used only if nothing else is set up. Voice quality in Telugu has not been judged by a native speaker |
+| Voice | Sarvam Bulbul v4 Flash first (one voice per language), then Piper (open source, runs on the server) | Sarvam's voice runs in India, so the trip is shortest; Piper needs no key and has no limit, so the app can always speak, though it sounds plainer. Cartesia's free allowance (20,000 characters a month) ran out in 2-3 days of testing; Speechify's streaming runs in US East, far from India, so it is off unless added to `TTS_ORDER`. Edge TTS is used only if nothing else is set up. Voice quality in Telugu has not been judged by a native speaker |
 | Backend hosting | Oracle Cloud VM (E3.Flex, 1 OCPU, 4 GB, on the free-trial credit) running the Docker image with Podman, at a fixed free DuckDNS name with HTTPS from Caddy; Render free Web Service kept as a fallback | The free Render machine (0.1 CPU) was the measured bottleneck for two-person calls (see PERFORMANCE.md). Oracle's Always Free machines were out of capacity in the chosen region. The trial credit ends on a set date, and if the VM ever gets a new IP the DuckDNS entry must be updated: see docs/ORACLE.md |
 | Frontend hosting | Vercel (Vite and React) | Free, builds from GitHub. Netlify was dropped after its free credits ran out. The page holds no secrets, only the backend address |
 
@@ -188,6 +188,13 @@ recording. After Stop the page sends `end-turn` 0.45 s later (so the last sound 
 - **Old modes.** The server can still do automatic detection (`mode: "pair"`) and turn passing (`alternate`); the page does not
   offer them, and they stay in the code with their tests.
 
+## One device, automatic direction (update FI)
+
+On one device the page starts the call in mode `pair` and sends nothing about who speaks. The listening step is ONE Deepgram Nova-3 multilingual connection
+(`language=multi`, the two chosen languages as `language_hint`s; `AUTO_STT=sarvam` is the switch to Sarvam's own detection). The direction of each sentence comes from the letters it
+is written in (`pair_language`), the recogniser's label only breaks ties, and it is decided and pinned when the Dispatcher sends the sentence. Speech in neither language is not
+translated (one notice). See docs/SCENARIOS.md, update FI, for what is proven and what still needs a real call.
+
 ## Languages (3 on, 22 ready)
 
 Only English, Hindi and Telugu are offered for now (`LANGUAGES_ENABLED`, default `en,hi,te`, and `ENABLED` in
@@ -268,3 +275,24 @@ Every wait in the app, with the research behind it, is in `docs/WAIT_TIMES.md`. 
 
 
 **One device (update EZ).** English and Hindi are heard by Deepgram, Telugu by Sarvam: three recognisers sit behind one `ServiceSwitcher` and the tapped card picks the active one. Set `SOLO_DEEPGRAM=0` to let Sarvam hear all three again.
+
+### Voice choice (update FJ)
+The person can pick the voice of the translation and hear a sample first. `voices.py` holds the lists (Sarvam Bulbul v4 Flash personas for en/hi/te, 30 Gemini preset voices plus "copy the speaker"), a whitelist (a name from the page is never sent to a vendor unless it is on the list), the preview maker (one short sample per voice, kept on disk so each costs once, rate limited, capped per day) and two routes: `GET /voices` and `GET /voice-preview`. The choice arrives in the connect body (`voices`, `live_voice`) or as the `set-voice` message and is applied at the start of the next sentence (Standard) or the next Gemini connection (Live voice). A voice a service refuses is dropped for the default; the sentence still goes through the existing voice failover.
+
+## Voice copy, enrol once (update FK)
+
+`clone.py` (middleware routes `/voice-clone/create`, `/voice-clone/<id>`, `/voice-clone/preview`) sends a checked 8 to 20 second WAV to Sarvam's Instant Voice Cloning and keeps only
+the returned `svc-<uuid>` and a hash of the delete token. In a call, a sentence is read out by `MultiVoiceSarvamTTSService._speak_clone` (Sarvam `/voices/clone/stream`, raw 16-bit audio
+at the service's own rate, target language set) when the SPEAKER's language has a copy; any failure before audio speaks with the normal Sarvam voice (then Piper, as before), never
+silence and never a retry loop. Copies are deleted after `CLONE_TTL_HOURS`. Standard engine only: Live voice has its own "same as the speaker" voice copying.
+
+
+## Backups: what takes over, and why it is the second best
+
+| Step | Main | Backup (in order) | Why it is second best / region |
+|---|---|---|---|
+| Listening | Deepgram Nova-3, India endpoint (or Sarvam Saaras for Telugu) | the other of the two, if it hears the language; then Whisper on Groq | Both are streaming and the Deepgram endpoint and Sarvam run in India; Whisper answers after each pause and Groq has no India data centre, so it is last |
+| Translation | Sarvam 105B (India) | Gemini 3.5 Flash-Lite (free tier), then Groq gpt-oss | A backup must be another company: the usual reason is that the Sarvam credit is gone, and Sarvam's own models share it. Gemini is strong in Hindi and Telugu; its free tier has no region choice. Groq is last: fast but outside India |
+| Voice | Sarvam Bulbul v4 Flash (en/hi/te) | Piper (on the server), then Edge | Piper runs next to the app, no network trip, plain voice; Edge covers every language, Microsoft cloud, unofficial service |
+| Live voice | chosen model (Gemini or OpenAI) | the other one, then Standard | same job, different company |
+| Hosting | Oracle VM, Hyderabad | none (free tier has one home region); UptimeRobot only alerts | a second free India server is not available |
