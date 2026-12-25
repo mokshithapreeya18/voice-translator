@@ -1,7 +1,7 @@
 // Developer panel: where the time goes, service by service. Everything shown is measured by the server on this call
 // (its own marks, plus the timings Pipecat takes of each service) or read from the code's settings and labelled so.
 // English only, on purpose: it is a tool for the people who debug the app, and for the report they can copy from it.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 const STAGES = [
@@ -25,8 +25,11 @@ const DIRECT_RAW = [
   { key: "first_sound", label: "First translated sound", note: "from the start of your speech" },
   { key: "connection_set_up", label: "Opening the connection", note: "only when the first sentence after a pause had to open it; counted from the start of your speech" },
 ];
-const SPEED_SCALE = { 0: 0.7, 1: 1.0, 2: 1.8 };
-const SPEED_NAME = { 0: "Fast", 1: "Normally", 2: "Slowly", 3: "I tap Done" };
+const SPEED_SCALE = { 0: 0.6, 1: 1.0, 2: 1.8, 4: 2.8, 5: 4.0 };
+// A number outside the three named settings (a custom speed) is the multiplier itself; "I tap Done" (3) uses no waits.
+const scaleOf = (speed) => (SPEED_SCALE[speed] != null ? SPEED_SCALE[speed] : typeof speed === "number" && speed > 5 ? speed : 1);
+const SPEED_NAME = { 0: "turn timer 0.3 s", 1: "turn timer 0.5 s (default)", 2: "turn timer 0.9 s", 4: "turn timer 1.4 s", 5: "turn timer 2 s", 3: "I tap Done" };
+const speedName = (s) => SPEED_NAME[s] ?? (typeof s === "number" ? `custom (x${s})` : String(s));
 
 const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const fmt = (v, d = 2) => (num(v) == null ? "n/a" : `${v.toFixed(d)} s`);
@@ -75,6 +78,11 @@ const CHAIN = [
   { key: "translate", name: "Translation", what: "sentence sent, until the first translated words", who: "service", color: "#8f7bff" },
   { key: "voice", name: "Voice", what: "first translated words, until the first sound", who: "service", color: "#3ddc97" },
 ];
+// The rows that exist on this server: the Dispatcher row goes away when the server says it has none (pipeline.dispatcher === false),
+// and the voice detector's setting is read from the server when it sends it (pipeline.vad_stop_secs).
+export const chainFor = (p) => CHAIN
+  .filter((c) => !(c.key === "dispatch" && p?.dispatcher === false))
+  .map((c) => (c.key === "vad" && num(p?.vad_stop_secs) != null ? { ...c, what: `confirms that you stopped (a setting: ${p.vad_stop_secs} s of silence)` } : c));
 export function chainOf(parts) {
   const t = parts && parts.t;
   if (!t || num(t.audio) == null || num(t.sent) == null || num(t.translated) == null) return null;
@@ -99,7 +107,7 @@ export function metricStats(svc) {
 
 const FIXES = {
   recognise: (v) => `Speech recognition (${v}): slow to return words after you stop. Check: the language (Hindi and Telugu are slower), the connection, or try another recogniser (Sarvam) and compare here.`,
-  wait: () => "Built-in wait: this is our own code waiting on purpose. Lower it with the speed setting (Fast), or replace the fixed timers with a model that decides when you are finished (Pipecat Smart Turn). Trade-off: a sentence may be cut in two if you pause to think.",
+  wait: () => "Built-in wait: this is our own code waiting on purpose. Lower it with the Turn timer (0.3 s), or replace the fixed timers with a model that decides when you are finished (Pipecat Smart Turn). Trade-off: a sentence may be cut in two if you pause to think.",
   translate: (v) => `Translation (${v}): the time until the first translated words came back. Check: a smaller or faster model, a provider closer to India, the free plan's rate limits, and a shorter instruction prompt.`,
   voice: (v) => `Voice (${v}): from the first translated words to the first sound. It includes the translator finishing its first sentence (the voice is only started on a whole sentence) and then the voice service's first byte (Pipecat's own timing for it is in Components). Check: that first-byte time, which voice took over after a failure, and the network distance.`,
 };
@@ -114,7 +122,7 @@ export function debugHints(st, pipeline, speed) {
     const mw = st.dstage.model_wait, hd = st.dstage.held;
     if (mw.n && hd.n) {
       out.push(`It splits into Gemini's own time ${fmt(mw.avg)} and our deliberate hold ${fmt(hd.avg)}.`);
-      if ((hd.avg || 0) > 0.4) out.push(`The hold is set in our code (${pipeline?.direct_waits ? fmt(pipeline.direct_waits.hold, 1) + " of quiet, times the speed setting" : "a fixed wait"}). Quick test: set "My speed" to Fast and make another call; the hold should shrink. Trade-off: the voice may start before a slow speaker has finished.`);
+      if ((hd.avg || 0) > 0.4) out.push(`The hold is set in our code (${pipeline?.direct_waits ? fmt(pipeline.direct_waits.hold, 1) + " of quiet, times the turn timer" : "a fixed wait"}). Quick test: set the Turn timer to 0.3 s and make another call; the hold should shrink. Trade-off: the voice may start before a slow speaker has finished.`);
       if ((mw.avg || 0) > 0.8) out.push("Gemini's own time is the larger part. We cannot change it from our side: it depends on the model and the distance to Google's servers. The only choice is the Standard engine.");
     }
     const hear = st.dstage.hears_first_words.avg, text = st.dstage.first_translated_text.avg, sound = st.dstage.first_sound.avg, talked = st.dstage.you_talked.avg;
@@ -130,15 +138,15 @@ export function debugHints(st, pipeline, speed) {
   if (!st.withParts.length) return ["No sentence has been measured yet. Say a sentence and wait for its translation."];
   const names = st.vendors || {};
   if (st.chains.length) {
-    const big = CHAIN.map((c) => ({ ...c, avg: st.chain[c.key].avg || 0 })).sort((a, b) => b.avg - a.avg)[0];
+    const big = chainFor(pipeline).map((c) => ({ ...c, avg: st.chain[c.key].avg || 0 })).sort((a, b) => b.avg - a.avg)[0];
     out.push(`Largest single component on average: ${big.name} (${big.who}), ${fmt(big.avg)}.`);
-    if ((st.chain.timer.avg || 0) + (st.chain.dispatch.avg || 0) > 0.8) out.push(`Our own waiting (turn timer ${fmt(st.chain.timer.avg)} + dispatcher ${fmt(st.chain.dispatch.avg)}) is the biggest cost. It is set in our code, so it can be lowered directly.`);
+    if ((st.chain.timer.avg || 0) + (pipeline?.dispatcher === false ? 0 : st.chain.dispatch.avg || 0) > 0.8) out.push(`Our own waiting (turn timer ${fmt(st.chain.timer.avg)}${pipeline?.dispatcher === false ? "" : ` + dispatcher ${fmt(st.chain.dispatch.avg)}`}) is the biggest cost. It is set in our code, so it can be lowered directly.`);
     if (st.lastServer && st.lastServer.lag_ms > 150) out.push(`The server was busy (a ${st.lastServer.lag_ms} ms stall). On a small free server this slows every stage.`);
   }
   if (st.tap && st.tap.n) out.push(`"I tap when done" mode: the delay is counted from your tap. Your own time between the end of your voice and the tap (${fmt(st.tap.avg)} on average) is not counted.`);
   const big = STAGES.map((s) => ({ ...s, avg: st.stage[s.key].avg || 0 })).sort((a, b) => b.avg - a.avg)[0];
   if (big && big.avg > 0) out.push(`${FIXES[big.key](names[big.key] || "?")} It is the largest of the four stages on average (${fmt(big.avg)}).`);
-  if (speed !== 0 && big && big.key === "wait") out.push('Quick test: set "My speed" to Fast and make another call. The built-in wait should drop.');
+  if (speed !== 0 && speed !== 3 && big && big.key === "wait") out.push('Quick test: set the Turn timer to 0.3 s and make another call. The built-in wait should drop.');
   return out;
 }
 
@@ -155,15 +163,35 @@ export function scriptMix(text) {
   return parts.length ? parts.map(([k, n]) => `${k} ${n}`).join(", ") : "empty";
 }
 
-export function debugReport({ stats, cuts, metrics, pipeline, ping, link, quality, mode, speed, langs, stamp, log, lastError }) {
+// Two engines, never mixed: each has its own icon, colour and name everywhere (header, saved list, copied report).
+export const ENGINES = {
+  standard: { name: "Standard", how: "cascading: listen, translate, speak", line: "ENGINE: Standard (cascading: listen, translate, speak)" },
+  direct: { name: "Live voice", how: "speech to speech: one model", line: "ENGINE: Live voice (speech to speech: one model)" },
+};
+export const engineOf = (e) => (e === "direct" ? "direct" : "standard");
+export function EngineIcon({ engine, size = 14 }) {
+  const common = { viewBox: "0 0 24 24", width: size, height: size, "aria-hidden": "true", fill: "none", stroke: "currentColor", strokeWidth: 2.2, strokeLinecap: "round", strokeLinejoin: "round" };
+  return engineOf(engine) === "direct"
+    ? <svg {...common}><path d="M4 12v0M8 8v8M12 4v16M16 8v8M20 12v0" /></svg>  // one waveform = one model
+    : <svg {...common}><circle cx="5" cy="12" r="2.2" /><circle cx="12" cy="12" r="2.2" /><circle cx="19" cy="12" r="2.2" /><path d="M7.2 12h2.6M14.2 12h2.6" /></svg>; // a chain of steps
+}
+export function EngineBadge({ engine, long = false }) {
+  const k = engineOf(engine);
+  return <span className={`eng-badge eng-${k}`} title={ENGINES[k].how}><EngineIcon engine={k} />{ENGINES[k].name}{long && <small>{ENGINES[k].how}</small>}</span>;
+}
+
+export function debugReport({ stats, cuts, metrics, pipeline, ping, link, quality, mode, speed, langs, stamp, log, lastError, voices }) {
   const L = [];
   const direct = pipeline?.engine === "direct";
   L.push("DEVELOPER REPORT");
+  L.push(ENGINES[direct ? "direct" : "standard"].line);
   L.push(`page: ${stamp || "?"}`);
+  if (voices) L.push(voices);
   L.push(`server: ${pipeline?.version || "not received yet"} | pipecat ${pipeline?.pipecat || "?"} | engine ${pipeline?.engine || "?"}`);
-  L.push(`call: ${mode} | speaking ${langs?.from || "?"} to ${langs?.to || "?"} | speed ${SPEED_NAME[speed] ?? speed}`);
+  L.push(`call: ${mode} | speaking ${langs?.from || "?"} to ${langs?.to || "?"} | speed ${speedName(speed)}`);
   L.push(`connection: signal ${quality} | ping last ${ping?.last != null ? Math.round(ping.last) + " ms" : "n/a"}, median ${ping?.median != null ? Math.round(ping.median) + " ms" : "n/a"}`);
   L.push(`voice path: round trip ${link?.rtt_ms != null ? link.rtt_ms + " ms" : "n/a"} | playback buffer ${link?.buffer_ms != null ? link.buffer_ms + " ms" : "n/a"} | jitter ${link?.jitter_ms != null ? link.jitter_ms + " ms" : "n/a"} | route ${link?.path || "n/a"}`);
+  if (pipeline?.voices) L.push(`voices (server): ${JSON.stringify(pipeline.voices)}`);
   L.push("delay: from when you stop (one device, I tap when done: from the tap) to the first translated sound leaving the server");
   if (!direct && cuts) L.push(`possible cut sentences (Standard): likely ${cuts.likely} (you carried on within 4 s after we sent a sentence that did not look finished) | maybe ${cuts.maybe} (you carried on within 2 s after a finished-looking sentence, often just the next sentence) | sentences measured ${stats?.std?.length ?? "?"}`);
   if (direct) L.push("possible cut sentences: not counted for Live voice (Gemini decides where sentences end)");
@@ -173,7 +201,10 @@ export function debugReport({ stats, cuts, metrics, pipeline, ping, link, qualit
   L.push("");
   L.push("PIPELINE (in order)");
   (pipeline?.components || []).forEach((c, i) => L.push(`${i + 1}. [${c.who}] ${c.name}: ${c.detail}`));
-  if (pipeline?.waits) {
+  if (direct && pipeline?.direct_waits) {
+    const w = pipeline.direct_waits;
+    L.push(`built-in waits (settings, Live voice): voice held until ${w.hold} s of quiet x speed${w.lead != null ? `, lead ${w.lead} s (at most ${w.lead_max} s)` : ""}${w.room_max != null ? `, two devices at most ${w.room_max} s` : ""}`);
+  } else if (!direct && pipeline?.waits) {
     const w = pipeline.waits;
     L.push(`built-in waits (settings): silence ${w.pause} s, after stop ${w.after_stop} s, finished-sentence wait ${w.finished} s x speed, extra for non-English ${w.extra_other_languages} s, unfinished sentence ${w.incomplete} s`);
   }
@@ -188,7 +219,7 @@ export function debugReport({ stats, cuts, metrics, pipeline, ping, link, qualit
     L.push(`SENTENCES: ${stats.std.length} | median ${fmt(stats.median)}${(() => { const h = heardEstimate(stats.median, link); return h ? ` (estimated heard ${fmt(h.secs)})` : ""; })()} | mean ${fmt(stats.mean)} | fastest ${fmt(stats.fastest)} | slowest ${fmt(stats.slowest)} | over 3 s ${stats.over3}`);
     if (stats.chains.length) {
       L.push("EVERY COMPONENT ON THE PATH (seconds after you stopped; averages over the sentences)");
-      CHAIN.forEach((c) => { const a = stats.chain[c.key]; L.push(`${c.name} [${c.who}] ${c.what}: last ${fmt(a.last)} | avg ${fmt(a.avg)} | max ${fmt(a.max)}`); });
+      chainFor(pipeline).forEach((c) => { const a = stats.chain[c.key]; L.push(`${c.name} [${c.who}] ${c.what}: last ${fmt(a.last)} | avg ${fmt(a.avg)} | max ${fmt(a.max)}`); });
       if (stats.lastServer) L.push(`server: busiest delay ${stats.lastServer.lag_ms} ms | app used ${stats.lastServer.cpu_pct == null ? "n/a" : stats.lastServer.cpu_pct + "%"} of one processor | ${stats.lastServer.cpus} cores`);
       L.push("");
     }
@@ -230,13 +261,13 @@ function Tag({ who }) {
 export function measureLines({ direct, mode, speed }) {
   const two = mode === "two devices";
   const common = [
-    "Start: the real end of your speech (the voice detector's stop, minus its 0.2 s of confirming silence). How long you talked is never counted.",
+    "Start: the real end of your speech (the voice detector's stop, minus the short silence it waits for to be sure; see Silero VAD in Components). How long you talked is never counted.",
     "End: the first translated sound leaves our server. Hearing it takes a little longer (see the estimate under the waterfall). The rest of a long sentence's voice plays after that and is not part of the delay.",
     "These numbers are speed only. They say nothing about whether the translation was right. A sentence cut in two shows a good delay for its first half, so read them together with Possible cuts (Standard).",
   ];
   const engine = direct ? [
     "Live voice is one model (Gemini). It listens while you talk and starts translating before you finish, so its first text can appear before you stop.",
-    "After you stopped = Gemini's own time (until its first voice reached us) + our deliberate hold (the voice waits until you have been quiet a moment, scaled by My speed, and until a little of it is ready, so it does not play in pieces).",
+    "After you stopped = Gemini's own time (until its first voice reached us) + our deliberate hold (the voice waits until you have been quiet a moment, scaled by the turn timer, and until a little of it is ready, so it does not play in pieces).",
     "The first sentence after a pause also opens the connection to Gemini; that time sits inside Gemini's own time and is shown separately.",
   ] : [
     "Standard is a chain: voice detector, turn timer, speech recognition, our dispatcher (decides the sentence is finished), translation, voice. The waterfall shows each part from your stop.",
@@ -349,7 +380,7 @@ function Waterfall({ wf, direct, link }) {
 
 // Saved reports: kept in this browser (localStorage), so closing the app does not lose them.
 const KEY = "dbgReports";
-const MAX_SAVED = 40;
+const MAX_SAVED = 60;
 export function loadSaved() {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) || "[]");
@@ -376,22 +407,66 @@ const when = (at) => new Date(at).toLocaleString([], { day: "numeric", month: "s
 
 const TABS = [["saved", "Saved"], ["timeline", "Timeline"], ["components", "Components"], ["sentences", "Sentences"], ["system", "System"], ["findings", "Findings"]];
 
-export default function DebugPanel({ onClose, log, pipeline, svc, ping, link, cuts, quality, mode, speed, langs, stamp, onCopy, copied, saved = [], sessionId, onDeleteSaved, onClearSaved }) {
-  const [tab, setTab] = useState("timeline");
+// The inspector is a drawer, not a pop-up: an edge tab is always visible; the call carries on underneath.
+// Wide screens: a panel on the right that pushes the page aside. Phones and tablets: a bottom sheet with a drag handle
+// that stops above the call controls, so Stop and the microphone are never covered.
+export default function DebugPanel({ open, onToggle, label, live, ...rest }) {
+  return createPortal(
+    <>
+      <button type="button" className={`dev-handle ${open ? "on" : ""}`} onClick={onToggle} aria-expanded={!!open} aria-controls="dev-drawer" aria-label={label} title={label}>
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4" /></svg>
+      </button>
+      {open && <DebugBody {...rest} live={live} onClose={onToggle} />}
+    </>,
+    document.body
+  );
+}
+
+function DebugBody({ live, onClose, log, pipeline, svc, ping, link, cuts, quality, mode, speed, langs, stamp, voices, onCopy, copied, saved = [], sessionId, onDeleteSaved, onClearSaved }) {
+  const [tab, setTab] = useState(() => (log && log.length ? "timeline" : "saved"));
+  const [engFilter, setEngFilter] = useState("all");
+  const panel = useRef(null);
+  // Phone and tablet: the sheet stops above the call controls (the mic buttons and Stop), whatever their height is.
+  const [gap, setGap] = useState(null);
+  useEffect(() => {
+    if (!live) { setGap(null); return undefined; }
+    const measure = () => { const el = document.querySelector(".app.is-live > .controls"); setGap(el ? Math.ceil(el.getBoundingClientRect().height) + 6 : null); };
+    measure();
+    const el = document.querySelector(".app.is-live > .controls");
+    const ro = typeof ResizeObserver !== "undefined" && el ? new ResizeObserver(measure) : null;
+    if (ro) ro.observe(el);
+    window.addEventListener("resize", measure);
+    return () => { if (ro) ro.disconnect(); window.removeEventListener("resize", measure); };
+  }, [live]);
+  const drag = useRef(null);
+  useEffect(() => {
+    const k = (e) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [onClose]);
+  // Phone sheet: drag the handle down to close.
+  const gripDown = (e) => { drag.current = { y: e.clientY, dy: 0 }; try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* old browser */ } };
+  const gripMove = (e) => { const d = drag.current; if (!d || !panel.current) return; d.dy = Math.max(0, e.clientY - d.y); panel.current.style.transform = `translateY(${d.dy}px)`; };
+  const gripUp = () => { const d = drag.current; drag.current = null; if (panel.current) panel.current.style.transform = ""; if (d && d.dy > 70) onClose(); };
   const [openId, setOpenId] = useState(null);
   const [sure, setSure] = useState(false);
   const [pick, setPick] = useState(null);
+  const cnt = { standard: saved.filter((r) => engineOf(r.engine) === "standard").length, direct: saved.filter((r) => engineOf(r.engine) === "direct").length };
+  const shown = engFilter === "all" ? saved : saved.filter((r) => engineOf(r.engine) === engFilter);
   const st = debugStats(log);
   const metrics = metricStats(svc);
   const direct = pipeline?.engine === "direct";
   const names = st.vendors || {};
   const waits = pipeline?.waits;
   const otherLang = langs?.from && langs.from !== "en";
-  const floor = waits ? waits.pause + waits.after_stop + waits.finished * (SPEED_SCALE[speed] ?? 1) + (otherLang ? waits.extra_other_languages * (SPEED_SCALE[speed] ?? 1) : 0) : null;
+  const bySpeed = waits?.by_speed?.[{ 0: "0.3s", 1: "0.5s", 2: "0.9s", 4: "1.4s", 5: "2s" }[speed]];  // the server's own numbers for the chosen speed (turn timer and waits scale together)
+  const floor = waits && !direct && speed !== 3
+    ? (bySpeed ? bySpeed.turn_timer + bySpeed.after_stop + bySpeed.finished : waits.pause + waits.after_stop + waits.finished * scaleOf(speed)) + (otherLang ? waits.extra_other_languages * scaleOf(speed) : 0)
+    : null;
   const ttsMetric = metrics.find((m) => /TTS/i.test(m.service) && /byte|ttfb|first/i.test(m.kind || ""));
   const ttsFirst = ttsMetric && num(ttsMetric.avg) != null ? ttsMetric.avg : null;
   const hints = debugHints(st, pipeline, speed);
-  const report = debugReport({ stats: st, metrics, pipeline, ping, link, quality, mode, speed, langs, stamp, log });
+  const report = debugReport({ stats: st, metrics, pipeline, ping, link, quality, mode, speed, langs, stamp, log, voices });
 
   const list = direct ? st.direct : st.withParts;
   const sel = list.length ? (pick != null && list[pick] ? pick : list.length - 1) : -1;
@@ -403,15 +478,16 @@ export default function DebugPanel({ onClose, log, pipeline, svc, ping, link, cu
   const slow = totals.length ? Math.max(...totals) : null;
   const fast = totals.length ? Math.min(...totals) : null;
 
-  return createPortal(
-    <div className="dbg-back" role="dialog" aria-modal="true" aria-label="Latency inspector" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="dbg">
-        <header className="dbg-head">
+  return (
+    <>
+      <div className={`dbg dbg-drawer ${live ? "live" : ""}`} id="dev-drawer" role="complementary" aria-label="Latency inspector" ref={panel} style={gap ? { "--dev-gap": `${gap}px` } : undefined}>
+        <div className="dbg-grip" onPointerDown={gripDown} onPointerMove={gripMove} onPointerUp={gripUp} onPointerCancel={gripUp} aria-hidden="true"><i /></div>
+        <div className="dbg-head">
           <div className="dbg-title">
             <h2>Latency inspector</h2>
-            <div className="dbg-badges">
+            <div className="dbg-badges" tabIndex={0}>
               <span className={`dbg-badge ${pipeline ? "live" : ""}`}><i />{pipeline ? "Connected to server" : "Waiting for server"}</span>
-              <span className="dbg-badge">{direct ? "Speech to speech" : "Cascading"}</span>
+              <EngineBadge engine={direct ? "direct" : "standard"} long />
               {pipeline?.pipecat && <span className="dbg-badge">Pipecat {pipeline.pipecat}</span>}
             </div>
           </div>
@@ -420,10 +496,10 @@ export default function DebugPanel({ onClose, log, pipeline, svc, ping, link, cu
             <button type="button" className="dbg-copy" onClick={() => onCopy(report)}>{copied ? "Copied" : "Copy report"}</button>
             <button type="button" className="dbg-x" onClick={onClose} aria-label="Close">×</button>
           </div>
-        </header>
+        </div>
 
-        <div className="dbg-kpis">
-          <div className="dbg-kpi"><small>Selected sentence</small><b>{row ? fmtT(afterStop(row)) : "n/a"}</b><span>{row ? "after you stopped" : "No data"}</span></div>
+        <div className="dbg-kpis" tabIndex={0} hidden={tab === "saved"}>
+          <div className="dbg-kpi"><small>Selected sentence</small><b>{row ? fmtT(afterStop(row)) : "n/a"}</b><span>{row ? (!direct && speed === 3 ? "after your tap" : "after you stopped") : "No data"}</span></div>
           <div className="dbg-kpi"><small>Median</small><b>{fmtT(med)}</b><span>{totals.length} sentences</span></div>
           <div className="dbg-kpi"><small>Slowest</small><b>{fmtT(slow)}</b><span>of {totals.length} sentences</span></div>
           <div className="dbg-kpi"><small>Fastest</small><b>{fmtT(fast)}</b><span>of {totals.length} sentences</span></div>
@@ -451,8 +527,10 @@ export default function DebugPanel({ onClose, log, pipeline, svc, ping, link, cu
                 <p className="dbg-empty">{st.std.length && !direct ? "This sentence has a total but no breakdown (the clock could not be matched)." : "Say a sentence and wait for its translation. Its waterfall appears here."}</p>
               )}
               {!direct && floor != null && (
-                <p className="dbg-note">Our own waiting (turn timer + dispatcher) is set in code to about <b>{fmtT(floor)}</b> at speed "{SPEED_NAME[speed] ?? speed}" ({waits.pause} s silence + {waits.after_stop} s + {(waits.finished * (SPEED_SCALE[speed] ?? 1)).toFixed(2)} s{otherLang ? ` + ${(waits.extra_other_languages * (SPEED_SCALE[speed] ?? 1)).toFixed(2)} s for this language` : ""}). This is calculated from the settings, not measured.</p>
+                <p className="dbg-note">Our own waiting (turn timer{pipeline?.dispatcher === false ? "" : " + dispatcher"}) is set in code to about <b>{fmtT(floor)}</b> at speed "{speedName(speed)}" ({waits.pause} s silence + {waits.after_stop} s + {(waits.finished * scaleOf(speed)).toFixed(2)} s{otherLang ? ` + ${(waits.extra_other_languages * scaleOf(speed)).toFixed(2)} s for this language` : ""}). This is calculated from the settings, not measured.</p>
               )}
+              {!direct && speed === 3 && <p className="dbg-note">"I tap Done": the sentence is sent at your tap, so the turn timer and the dispatcher add no wait here.</p>}
+              {direct && pipeline?.direct_waits && <p className="dbg-note">Our own waiting (Live voice): the voice is held until <b>{pipeline.direct_waits.hold} s</b> of quiet{speed === 3 ? "" : ` times the turn timer (x${scaleOf(speed)})`}. This is read from the settings, not measured; the measured part is "Held on purpose" in the waterfall.</p>}
               <details className="dbg-what">
                 <summary>What this measures ({direct ? "Live voice" : "Standard"}, {mode})</summary>
                 <ul>{measureLines({ direct, mode, speed }).map((l, k) => <li key={k}>{l}</li>)}</ul>
@@ -462,13 +540,23 @@ export default function DebugPanel({ onClose, log, pipeline, svc, ping, link, cu
 
           {tab === "saved" && (
             <>
-              <p className="dbg-note">Every conversation is saved here automatically, in this browser, a few seconds after each sentence. Closing the app does not lose it. Clearing the browser's site data does.</p>
+              <p className="dbg-note">Every conversation is saved here as its own report (the numbers, not the words), in this browser, about a second after each sentence. Closing the app does not lose it. Clearing the browser's site data does. The sentences themselves are in History.</p>
+              {saved.length > 0 && (
+                <div className="eng-tabs" role="tablist" aria-label="Engine">
+                  {[["all", saved.length], ["standard", cnt.standard], ["direct", cnt.direct]].map(([k, n]) => (
+                    <button key={k} type="button" role="tab" aria-selected={engFilter === k} className={`${engFilter === k ? "on" : ""} ${k !== "all" ? "eng-" + k : ""}`} onClick={() => { setEngFilter(k); setOpenId(null); }}>
+                      {k !== "all" && <EngineIcon engine={k} />}{k === "all" ? "All" : ENGINES[k].name}<em>{n}</em>
+                    </button>
+                  ))}
+                </div>
+              )}
               {saved.length === 0 && <p className="dbg-empty">Nothing saved yet. Have a conversation and it appears here.</p>}
-              {saved.map((r) => (
-                <div key={r.id} className={`dbg-saved ${openId === r.id ? "open" : ""}`}>
+              {saved.length > 0 && shown.length === 0 && <p className="dbg-empty">None for this engine yet.</p>}
+              {shown.map((r) => (
+                <div key={r.id} className={`dbg-saved eng-card-${engineOf(r.engine)} ${openId === r.id ? "open" : ""}`}>
                   <button type="button" className="dbg-saved-row" onClick={() => setOpenId(openId === r.id ? null : r.id)} aria-expanded={openId === r.id}>
                     <b>{when(r.at)}{r.id === sessionId ? " (this one, live)" : ""}</b>
-                    <span>{r.engine === "direct" ? "Speech to speech" : "Cascading"} | {r.mode} | {r.n} sentence{r.n === 1 ? "" : "s"}{r.median != null ? ` | median ${fmtT(r.median)}` : ""}</span>
+                    <span className="dbg-saved-meta"><EngineBadge engine={r.engine} /> <span>{r.mode} | {r.n} sentence{r.n === 1 ? "" : "s"}{r.median != null ? ` | median ${fmtT(r.median)}` : ""}</span></span>
                   </button>
                   {openId === r.id && (
                     <>
@@ -494,9 +582,9 @@ export default function DebugPanel({ onClose, log, pipeline, svc, ping, link, cu
                   <table className="dbg-t">
                     <thead><tr><th>Component</th><th>Last</th><th>Avg</th><th>Max</th><th>Share</th></tr></thead>
                     <tbody>
-                      {CHAIN.map((c) => {
+                      {chainFor(pipeline).map((c) => {
                         const a = st.chain[c.key];
-                        const total = CHAIN.reduce((x, k) => x + (st.chain[k.key].avg || 0), 0) || 1;
+                        const total = chainFor(pipeline).reduce((x, k) => x + (st.chain[k.key].avg || 0), 0) || 1;
                         const nm = c.key === "stt" ? names.recognise || c.name : c.key === "translate" ? names.translate || c.name : c.key === "voice" ? names.voice || c.name : c.name;
                         return (
                           <tr key={c.key}>
@@ -570,7 +658,7 @@ export default function DebugPanel({ onClose, log, pipeline, svc, ping, link, cu
                 <div><dt>Ping (last)</dt><dd>{ping?.last != null ? `${Math.round(ping.last)} ms` : "n/a"}</dd></div>
                 <div><dt>Ping (median)</dt><dd>{ping?.median != null ? `${Math.round(ping.median)} ms` : "n/a"}</dd></div>
                 <div><dt>Call</dt><dd>{mode}</dd></div>
-                <div><dt>Speed setting</dt><dd>{SPEED_NAME[speed] ?? speed}</dd></div>
+                <div><dt>Speed setting</dt><dd>{speedName(speed)}</dd></div>
                 <div><dt>Languages</dt><dd>{langs?.from || "?"} to {langs?.to || "?"}</dd></div>
               </dl>
               <p className="dbg-note">Ping is the page asking the server a tiny question over plain HTTP. The voice itself travels over WebRTC; its own numbers are below.</p>
@@ -597,7 +685,17 @@ export default function DebugPanel({ onClose, log, pipeline, svc, ping, link, cu
                 <div><dt>Server</dt><dd>{pipeline?.version || "not received yet"}</dd></div>
                 <div><dt>Page</dt><dd>{stamp}</dd></div>
               </dl>
-              {waits && (
+              {direct && pipeline?.direct_waits && (
+                <>
+                  <h3>Built-in waits, Live voice (settings in the code)</h3>
+                  <dl className="dbg-kv">
+                    <div><dt>Voice held until quiet</dt><dd>{pipeline.direct_waits.hold} s × speed</dd></div>
+                    {pipeline.direct_waits.lead != null && <div><dt>Lead</dt><dd>{pipeline.direct_waits.lead} s (max {pipeline.direct_waits.lead_max} s)</dd></div>}
+                    {pipeline.direct_waits.room_max != null && <div><dt>Two devices, at most</dt><dd>{pipeline.direct_waits.room_max} s</dd></div>}
+                  </dl>
+                </>
+              )}
+              {!direct && waits && (
                 <>
                   <h3>Built-in waits (settings in the code)</h3>
                   <dl className="dbg-kv">
@@ -621,7 +719,6 @@ export default function DebugPanel({ onClose, log, pipeline, svc, ping, link, cu
           )}
         </div>
       </div>
-    </div>,
-    document.body
+    </>
   );
 }

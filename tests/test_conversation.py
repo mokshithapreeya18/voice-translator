@@ -1016,7 +1016,9 @@ def test_sentences_cannot_end_on_words_that_leave_the_thought_open():
         assert not d._ends_on_connector_text(text), text
 
 
-def test_a_piece_after_an_unfinished_one_is_translated_as_its_continuation():
+def test_a_piece_after_an_unfinished_one_is_translated_as_its_continuation(monkeypatch):
+    monkeypatch.setattr(c, "CONTINUE_CONTEXT", True)  # the old behaviour, now only on with CONTINUE_CONTEXT=1
+
     async def run():
         seat = c.Seat(lang="en", hears="hi", auto=True)
         d = c.Dispatcher(seat, settle=0.0)
@@ -1402,9 +1404,9 @@ def test_slow_setting_is_as_patient_in_english_as_in_hindi_and_the_other_setting
         return d.finished_wait()
 
     assert wait("en", 1.8) >= 1.7 and wait("hi", 1.8) >= 1.7 and wait("te", 1.8) >= 1.7
-    assert abs(wait("hi", 1.8) - (0.2 + 0.8 * 1.8 + 0.45 * 1.8)) < 1e-9  # Hindi and Telugu in Slow: not changed
-    assert abs(wait("en", 1.0) - 1.0) < 1e-9 and abs(wait("en", 0.7) - 0.76) < 1e-9  # English Normal and Fast (update DO: FINISHED_WAIT 0.8)
-    assert abs(wait("hi", 1.0) - 1.45) < 1e-9 and abs(wait("hi", 0.7) - 1.075) < 1e-9
+    assert abs(wait("hi", 1.8) - (0.2 * 1.8 + 0.8 * 1.8 + 0.45 * 1.8)) < 1e-9  # Hindi and Telugu in Slow (update FG: the short wait after the stop scales too)
+    assert abs(wait("en", 1.0) - 1.0) < 1e-9 and abs(wait("en", 0.7) - 0.70) < 1e-9  # English Normal and Fast (update DO: FINISHED_WAIT 0.8)
+    assert abs(wait("hi", 1.0) - 1.45) < 1e-9 and abs(wait("hi", 0.7) - 1.015) < 1e-9
 
 
 def test_one_device_automatic_mode_sends_by_itself_after_a_pause_and_the_next_speech_is_a_new_sentence():
@@ -1861,7 +1863,9 @@ def test_a_service_problem_is_reported_once_in_a_while_with_the_stage():
     assert told == [("translation", False), ("voice", True)]
 
 
-def test_the_whole_thought_is_remembered_when_it_was_said_in_pieces_and_resend_translates_it_as_one():
+def test_the_whole_thought_is_remembered_when_it_was_said_in_pieces_and_resend_translates_it_as_one(monkeypatch):
+    monkeypatch.setattr(c, "CONTINUE_CONTEXT", True)  # only with CONTINUE_CONTEXT=1; by default each piece is its own sentence
+
     async def run():
         seat = c.Seat(lang="en", hears="hi", auto=True)
         d = c.Dispatcher(seat, settle=0.0)
@@ -1899,3 +1903,105 @@ def test_a_switched_off_microphone_is_not_a_weak_connection():
     seat.mic_off = False
     asyncio.run(hub.check_link(seat, 100.0 + c.LINK_BAD_SECS + 30 + c.LINK_BAD_SECS + 1))
     assert seat.link == "bad"  # a microphone that is on and silent for that long is a real problem
+
+
+def test_by_default_a_new_piece_is_a_new_sentence_never_added_to_one_already_sent():
+    async def run():
+        seat = c.Seat(lang="en", hears="hi", auto=True)
+        d = c.Dispatcher(seat, settle=0.0)
+        sent = []
+
+        async def cap(f, direction=None):
+            sent.append(f)
+
+        d.push_frame = cap
+        await d.flush_with("Hi. My name is")
+        seat.last_translation = "x"
+        await d.flush_with("Mokshita.")
+        return sent
+
+    first, second = asyncio.run(run())
+    assert c.CONTINUE_CONTEXT is False
+    assert [m["role"] for m in second.context.messages] == ["user"]
+    assert second.context.messages[0]["content"] == "Mokshita."
+
+
+def test_the_speed_setting_scales_every_wait_of_the_dispatcher():
+    seat = c.Seat(lang="en", hears="hi", auto=True)
+    d = c.Dispatcher(seat, after_stop=0.2, fallback=0.9, patience=1.5, settle=0.8)
+    d.scale = 1.0
+    normal = d.finished_wait()
+    d.scale = 0.7
+    fast = d.finished_wait()
+    assert fast < normal
+    assert abs(fast - (0.2 * 0.7 + 0.8 * 0.7)) < 1e-9 and abs(normal - 1.0) < 1e-9
+    assert d.mid_sentence_wait() == 1.5 * 0.7
+
+
+def test_translation_bubble_keeps_the_language_it_was_asked_for_even_if_next_sentence_is_gated():
+    """One device, no merging: sentence 2 passes the Gate (turn_target changes) before sentence 1's answer has ended.
+    Sentence 1's bubble must still say the language sentence 1 was translated into."""
+    hub = c.Hub()
+    seat = c.Seat(lang="en", hears="hi")
+    got = []
+    seat.notify = lambda m: _append(got, m)
+
+    async def run():
+        said = c.Narrator(seat, hub, "translation")
+        said.push_frame = lambda *args, **kw: _noop()
+        seat.targets[:] = ["hi", "te"]  # what LatestOnly queued for two sentences
+        seat.turn_target = "te"  # the Gate has already moved on to sentence 2
+        await said.process_frame(LLMTextFrame("नमस्ते"), None)
+        await said.process_frame(LLMFullResponseEndFrame(), None)
+        await said.process_frame(LLMTextFrame("నమస్తే"), None)
+        await said.process_frame(LLMFullResponseEndFrame(), None)
+
+    asyncio.run(run())
+    labels = [m["lang"] for m in got if m.get("type") == "translation"]
+    assert labels == ["hi", "te"]
+
+
+def test_script_mismatch_is_only_flagged_for_a_clear_wrong_script():
+    assert c.script_mismatch("This is plainly English words only", "hi") is True
+    assert c.script_mismatch("यह एक हिंदी वाक्य है जो ठीक है", "hi") is False
+    assert c.script_mismatch("यह एक हिंदी वाक्य है जो ठीक है", "en") is True
+    assert c.script_mismatch("హలో ఇది తెలుగు వాక్యం", "te") is False
+    assert c.script_mismatch("ok", "hi") is False  # too short to judge
+    assert c.script_mismatch("anything at all here", None) is False
+
+
+def test_a_wrong_script_translation_is_counted_and_flagged_but_still_shown():
+    hub = c.Hub()
+    seat = c.Seat(lang="en", hears="hi")
+    got = []
+    seat.notify = lambda m: _append(got, m)
+
+    async def run():
+        said = c.Narrator(seat, hub, "translation")
+        said.push_frame = lambda *args, **kw: _noop()
+        seat.targets[:] = ["hi"]
+        await said.process_frame(LLMTextFrame("this stayed in English text"), None)
+        await said.process_frame(LLMFullResponseEndFrame(), None)
+
+    asyncio.run(run())
+    msg = [m for m in got if m.get("type") == "translation"][0]
+    assert msg["text"] == "this stayed in English text" and msg["script_mismatch"] is True and seat.mismatches == 1
+
+
+def test_original_bubble_is_labelled_with_the_language_it_is_written_in():
+    hub = c.Hub()
+    seat = c.Seat(lang="hi", hears="en")  # the Hindi card is chosen, but English words came out
+    got = []
+    seat.notify = lambda m: _append(got, m)
+
+    async def run():
+        heard = c.Narrator(seat, hub, "original")
+        heard.push_frame = lambda *args, **kw: _noop()
+        await heard.process_frame(TranscriptionFrame(text="please say this in English", user_id="u", timestamp="t"), None)
+        await heard.process_frame(TranscriptionFrame(text="यह हिंदी में बोला गया वाक्य है", user_id="u", timestamp="t"), None)
+
+    asyncio.run(run())
+    originals = [m for m in got if m.get("type") == "original"]
+    assert originals[0]["lang"] == "en" and originals[0]["script_mismatch"] is True
+    assert originals[1]["lang"] == "hi" and "script_mismatch" not in originals[1]
+    assert seat.mismatches == 1

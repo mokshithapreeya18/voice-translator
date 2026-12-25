@@ -3,6 +3,11 @@ import { alertBeep, unlockAlert } from "./alert.js";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { PipecatClient } from "@pipecat-ai/client-js";
 import { SmallWebRTCTransport, WavMediaManager } from "@pipecat-ai/small-webrtc-transport";
+import History, { HISTORY_ICON } from "./History.jsx";
+import VoicePicker, { VOICE_ICON } from "./VoicePicker.jsx";
+import { loadClones, saveClones, cloneBody, clonesLine } from "./clone.js";
+import { loadVoicePrefs, saveVoicePrefs, voiceBody, pruneVoicePrefs, voicesLine, fetchCatalog } from "./voice.js";
+import { loadHistory, saveConversation, deleteConversation, clearHistory, buildRecord } from "./history.js";
 import DebugPanel, { debugReport, debugStats, metricStats, loadSaved, saveReport, deleteSaved, clearSaved } from "./DebugPanel.jsx";
 import { tr } from "./strings.js";
 import { LANGUAGES, colorOf, isLive, nameOf, nativeOf } from "./languages.js";
@@ -26,7 +31,6 @@ const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 // One device: the language being spoken now and the language it is translated into. Two cards, and the person taps
 // the card of whoever is about to speak: the same as the talk buttons on Google Translate and Pocketalk.
-const speakingPair = (l) => (l.side === 1 ? [l.target, l.source] : [l.source, l.target]);
 
 // One language list for every picker (see languages.js). A dropdown scales to any number of languages, and the
 // phone's own list opens for it. Each language has its own colour, used again on the speaker buttons and the bubbles.
@@ -47,13 +51,6 @@ function LangSelect({ label, value, onPick, allow, glyph }) {
     </label>
   );
 }
-
-const MIC = (
-  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-    <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" stroke="none" />
-    <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-  </svg>
-);
 
 const icon = (d) => (<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="currentColor"><path d={d} /></svg>);
 // One shape per state, so the meaning never depends on colour or on being able to read.
@@ -263,16 +260,22 @@ async function readLink(client) {
   } catch { return null; }
 }
 
+// Turn timer choices (like video quality: one default, the person can change it). The number is how long a pause must last before
+// the sentence is sent for translation; the levels are the ids the server knows (3 is the old "tap Done" mode, not shown here).
+const SPEED_LEVELS = [0, 1, 2, 4, 5];
+const TIMER_SECS = { 0: "0.3", 1: "0.5", 2: "0.9", 4: "1.4", 5: "2" };
+const timerLabel = (level, t) => `${TIMER_SECS[level] ?? "0.5"} s${level === 1 && t ? " · " + t("timerDefault") : ""}`;
+const nextLevel = (level) => { const i = SPEED_LEVELS.indexOf(level); return i >= 0 && i < SPEED_LEVELS.length - 1 ? SPEED_LEVELS[i + 1] : null; };
+
 export default function App() {
   const [mode, setMode] = useState(() => (urlRoom() || urlWantsRoom() ? "room" : "solo"));
   const [source, setSource] = useState(startSource);
   const [target, setTarget] = useState(startTarget); // one device: the right-hand card. Two devices: not used (the other person's language comes from the server)
   const [patience, setPatience] = useState(() => {
-    try { const v = localStorage.getItem("patience"); return v === "0" ? 0 : v === "2" ? 2 : 1; } catch { return 1; }
+    try { const v = localStorage.getItem("patience"); return SPEED_LEVELS.includes(Number(v)) ? Number(v) : 1; } catch { return 1; }
   }); // how long to wait when the speaker pauses: 0 short, 1 normal, 2 long. People speak at very different speeds.
-  // One device: how a turn ends. Default: by itself, a short pause after the person stops (the mic stays on and opens again after the translation).
-  // Or "I tap Stop myself" (soloTap): nothing is sent until the tap, so a long pause to think can never cut the person off.
-  const [soloTap, setSoloTap] = useState(() => { try { return localStorage.getItem("soloTap") === "1"; } catch { return false; } });
+  // One device: the microphone listens by itself and a turn ends by itself, a short pause after the person stops (the speed is the same
+  // Fast / Normal / Slowly as in a room). The old "I tap Stop myself" way was removed: nothing is tapped on one device any more except Mute.
   const [engine, setEngine] = useState(() => {
     if (import.meta.env.DEV && new URLSearchParams(window.location.search).get("engine") === "direct") return "direct"; // development preview only
     return "standard"; // never remembered: every visit starts with Cascading, and speech-to-speech only runs if it is tapped this time
@@ -281,7 +284,8 @@ export default function App() {
     import.meta.env.DEV && new URLSearchParams(window.location.search).get("notice") ? tr("en", "directFailed_limit") : ""
   ); // why the engine is not the one that was chosen
   const [inApp, setInApp] = useState(inAppBrowser);
-  const [side, setSide] = useState(0); // one device: which card is speaking now. 0 = left ("I speak"), 1 = right ("They speak")
+  const [heard, setHeard] = useState(null); // one device: the language the server last heard ({ lang, at }); lights up that language
+  const [voiceOn, setVoiceOn] = useState(false); // the server hears the person making sound right now
   const [myName, setMyName] = useState(() => { try { return (localStorage.getItem("myName") || "").slice(0, 24); } catch { return ""; } }); // two devices: shown to the other person
   const myNameRef = useRef(myName);
   // Names and special words the speech recogniser should listen for ("Radhika, Hyderabad"). Remembered on this device; sent with the start and with every language change.
@@ -334,9 +338,7 @@ export default function App() {
   const recRef = useRef(null); // a copy of `rec`, for code that runs later (what was recording when the connection dropped)
   recRef.current = rec;
 
-  const [finishing, setFinishing] = useState(false); // after Stop: the translation is being made and played
   const recTimers = useRef([]);
-  const sawBusy = useRef(false);
   const [quality, setQuality] = useState("good"); // my connection to the server: good | fair | weak | offline (two devices only)
   const [weakWarn, setWeakWarn] = useState(false);
   const [signalTip, setSignalTip] = useState(false);
@@ -355,7 +357,32 @@ export default function App() {
   const [cuts, setCuts] = useState({ likely: 0, maybe: 0 }); // sentences the server saw you carry on after (Standard); see the Developer panel
   const [latQ, setLatQ] = useState([]); // delay measurements that arrived before their line on screen
   const [link, setLink] = useState(null); // the voice path itself (WebRTC): round trip, playback buffer, route. null = not available
-  const [debugOpen, setDebugOpen] = useState(false);
+  // The developer drawer: always reachable from its edge tab; open or closed is remembered.
+  const [debugOpen, setDebugOpen] = useState(() => { try { return localStorage.getItem("devDrawer") === "1"; } catch { return false; } });
+  useEffect(() => {
+    try { localStorage.setItem("devDrawer", debugOpen ? "1" : "0"); } catch { /* private mode */ }
+    document.documentElement.classList.toggle("dev-open", debugOpen);
+  }, [debugOpen]);
+  // Past conversations, saved in this browser as they happen.
+  const [histOpen, setHistOpen] = useState(false);
+  // Voice choice: what the person picked (only explicit choices) and the server's catalog once the picker has loaded it.
+  const [voiceOpen, setVoiceOpen] = useState(false);
+  const [voicePrefs, setVoicePrefs] = useState(() => loadVoicePrefs());
+  const [voiceCat, setVoiceCat] = useState(null);
+  useEffect(() => { let off = false; fetchCatalog(BOT_URL).then((c) => { if (!off) setVoiceCat((p) => p || c); }).catch(() => { /* no list yet: the Voice window tries again */ }); return () => { off = true; }; }, []);
+  // Live voice can run on Gemini or OpenAI (update FN); the server says which of the two have a key. The choice is remembered in the browser.
+  const [liveProvider, setLiveProvider] = useState(() => { try { return localStorage.getItem("liveProvider") === "openai" ? "openai" : "gemini"; } catch { return "gemini"; } });
+  const liveProviderRef = useRef(liveProvider);
+  liveProviderRef.current = liveProvider;
+  const chooseLiveProvider = (value) => { setLiveProvider(value); liveProviderRef.current = value; try { localStorage.setItem("liveProvider", value); } catch { /* not remembered */ } };
+  const [clones, setClones] = useState(() => loadClones());
+  const clonesRef = useRef(clones);
+  clonesRef.current = clones;
+  const voicePrefsRef = useRef(voicePrefs);
+  voicePrefsRef.current = voicePrefs;
+  const [histItems, setHistItems] = useState(() => loadHistory());
+  const convId = useRef(null);
+  const histNow = useRef(null);
   const [techOpen, setTechOpen] = useState(false); // the "technical details" window opened from the gear in the header (before a call)
   useEffect(() => {
     if (!techOpen) return undefined;
@@ -366,6 +393,8 @@ export default function App() {
   const [savedReports, setSavedReports] = useState(() => loadSaved());
   const sessionId = useRef(Date.now()).current;
   const saveNow = useRef(null);
+  const repId = useRef(null);
+  const [liveRepId, setLiveRepId] = useState(null);
   const [svc, setSvc] = useState({}); // Pipecat's own timing of each service (developer panel)
   const [sayAgain, setSayAgain] = useState(false); // a language was changed while this person was speaking: the half sentence is sent as it was, they are asked to say the rest again
   const sayAgainTimer = useRef(null);
@@ -446,6 +475,7 @@ export default function App() {
   const recovering = useRef(false);// a forced reconnect is running
   const downCount = useRef(0);     // restarts in a row because the speech recogniser stopped for good (reset by the first sentence that works)
   const replayCount = useRef(0);   // lines a two-person catch-up delivered after a reconnect
+  const mutedAtDrop = useRef(false); // one device: the microphone was muted when the connection dropped: it stays muted after the reconnect
   const afterBack = useRef(null);  // set on every render: opens a card's microphone again (the callbacks of a connection are older than the page)
 
   const wasLive = useRef(false);   // a call is (or was a moment ago) running: used to reconnect as soon as the network is back
@@ -459,14 +489,11 @@ export default function App() {
   // Said twice in one call: the translator started before the person finished (the server saw them carry on right after a sentence that did not
   // look finished). One gentle suggestion, once per call: a longer wait. Only where the setting is automatic and not already the longest.
   useEffect(() => {
-    if (cutTipShown.current || cuts.likely < 2 || soloTap || patience >= 2) return;
+    if (cutTipShown.current || cuts.likely < 2 || nextLevel(patience) == null) return;
     cutTipShown.current = true;
-    setCutTip(patience + 1);
-  }, [cuts.likely, soloTap, patience]);
-  const debugSpeed = !inRoom && soloTap ? 3 : patience; // what the developer panel calls the speed: 3 = "I tap when done"
-  const autoSolo = !inRoom && !soloTap; // one device, the translation starts by itself after a pause
-  const autoSoloRef = useRef(false);
-  autoSoloRef.current = autoSolo;
+    setCutTip(nextLevel(patience));
+  }, [cuts.likely, patience]);
+  const debugSpeed = patience; // what the developer panel calls the speed
   const wordsPending = useRef(false); // one device: something was said that has not been sent for translation yet
   uiLang = uiLanguage;
   const [server, setServer] = useState("waking"); // check the server as soon as the page opens (a sleeping free fallback host can take up to a minute)
@@ -517,7 +544,6 @@ export default function App() {
     if (!import.meta.env.DEV || !new URLSearchParams(window.location.search).get("demo") || idRef.current > 0) return;
     setServer("ready");
     setConn("connected");
-    setSide(1);
     const demoDirect = new URLSearchParams(window.location.search).get("demo") === "direct";
     if (demoDirect) { engineRef.current = "direct"; setEngine("direct"); if (modeRef.current !== "room") setRoomState({ type: "room", engine: "direct" }); }
     if (modeRef.current === "room") { setRoom("K7M2QX"); roomRef.current = "K7M2QX"; setRoomState({ type: "room", partner: true, partner_lang: "hi", partner_name: new URLSearchParams(window.location.search).get("peername") || "" }); const dn = new URLSearchParams(window.location.search).get("myname"); if (dn) changeName(dn); }
@@ -567,7 +593,12 @@ export default function App() {
     if (q.get("problem")) setNotice(tr(uiLang, q.get("problem") === "voice" ? "problemVoice" : q.get("problem") === "backup" ? "problemTranslationBackup" : "problemTranslation"));
     if (q.get("stalled")) { setNotice(tr(uiLang, "stalled")); setRetrying(1); }
     if (q.get("miclost")) setTimeout(() => setMicLost(true), 900);
+    if (modeRef.current !== "room") setTimeout(() => { setRec(q.get("muted") ? null : 0); setMicOn(!q.get("muted")); }, 300); // one device: the microphone is listening from the start (demo: after the page is "live")
     if (q.get("muted")) setMicOn(false);
+    if (q.get("phase") === "processing" || q.get("phase") === "speaking") setPhase(q.get("phase")); // demo only: shows the microphone while translating / playing
+    if (q.get("hearing")) { setVoiceOn(true); setInterim("Where is the nearest"); }
+    if (q.get("heard")) setHeard({ lang: q.get("heard"), at: Date.now() + 600000 }); // demo only: which language was heard last
+    if (q.get("notinpair")) setDropped((d) => [...d, { id: 9005, text: q.get("notinpair") === "1" ? "" : q.get("notinpair"), kind: "notinpair" }]);
     if (q.get("mutedspeech")) setTimeout(() => setMutedSpeech(true), 900);
   }, []);
   // Messages are stored as finished text in the language that was on screen when they appeared: when the screen language changes, drop them
@@ -586,7 +617,7 @@ export default function App() {
   const myWho = myName.trim() ? t("youNamed", { name: myName.trim() }) : t("you");
   const sameSolo = !inRoom && source === target; // one device: both sides picked the same language (a draft, see commit)
   if (!sameSolo) lastOk.current = { source, target };
-  langsRef.current = { source: lastOk.current.source, target: lastOk.current.target, side, sameRoom, patience, soloTap };
+  langsRef.current = { source: lastOk.current.source, target: lastOk.current.target, sameRoom, patience };
   modeRef.current = mode;
   engineRef.current = engine;
 
@@ -622,21 +653,45 @@ export default function App() {
     }
     if (changed) setLatQ(left);
   }, [latQ, log]);
-  // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 24 Dec 2026, update FD (final check of everything)";
+  // Every call is one history record: it starts with its first sentence and is kept up to date as sentences arrive.
   useEffect(() => {
-    if (!log.length || !pipeline) return undefined;
+    if (!log.length) { convId.current = null; histNow.current = null; return undefined; }
+    if (!convId.current) convId.current = log[0].at || Date.now();
+    const id = convId.current;
+    const write = () => {
+      try {
+        const eng = log[log.length - 1]?.engine || engine;
+        setHistItems(saveConversation(buildRecord({ id, log, engine: eng, mode, from: source, to: inRoom ? null : target, me: myName.trim(), peer: peerName, voices: `${voicesLine(voicePrefsRef.current, null)}\n${clonesLine(clonesRef.current)}` })));
+      } catch { /* saving must never disturb a call */ }
+    };
+    histNow.current = write;
+    const timer = setTimeout(write, 1200);
+    return () => clearTimeout(timer);
+  }, [log, engine, mode, source, target, inRoom, myName, peerName]);
+  useEffect(() => {
+    const flush = () => { if (histNow.current) histNow.current(); };
+    window.addEventListener("pagehide", flush);
+    return () => window.removeEventListener("pagehide", flush);
+  }, []);
+  // Every conversation is saved for the developer panel, so closing the app does not lose its report.
+  const PAGE_STAMP = "Page version: 25 Dec 2026, update FR (Sarvam listens to Hindi and Telugu, Deepgram to English)";
+  useEffect(() => {
+    if (!log.length || !pipeline) { repId.current = null; return undefined; }
+    // One report per CONVERSATION (not per page visit): a second call in the same visit no longer overwrites the first.
+    if (!repId.current) repId.current = log[0].at || Date.now();
+    const id = repId.current;
+    setLiveRepId(id);
     const write = () => {
       try {
         const stats = debugStats(log);
         const direct = pipeline.engine === "direct";
-        const text = debugReport({ stats, cuts, metrics: metricStats(svc), pipeline, ping, link, quality, mode: inRoom ? "two devices" : "one device", speed: debugSpeed, langs: { from: source, to: inRoom ? null : target }, stamp: PAGE_STAMP, log, lastError: lastErrorDetail });
-        const rec = { id: sessionId, at: sessionId, engine: pipeline.engine, mode: inRoom ? "two devices" : "one device", n: direct ? stats.direct.length : stats.std.length, median: direct ? stats.directMedian : stats.median, text };
+        const text = debugReport({ stats, cuts, metrics: metricStats(svc), pipeline, ping, link, quality, mode: inRoom ? "two devices" : "one device", speed: debugSpeed, langs: { from: source, to: inRoom ? null : target }, stamp: PAGE_STAMP, log, lastError: lastErrorDetail, voices: voiceLine });
+        const rec = { id, at: id, end: Date.now(), engine: pipeline.engine === "direct" ? "direct" : "standard", from: source, to: inRoom ? null : target, mode: inRoom ? "two devices" : "one device", n: direct ? stats.direct.length : stats.std.length, median: direct ? stats.directMedian : stats.median, text };
         setSavedReports(saveReport(rec));
       } catch { /* saving the report must never disturb a conversation */ }
     };
     saveNow.current = write;
-    const timer = setTimeout(write, 2500);
+    const timer = setTimeout(write, 1200);
     return () => clearTimeout(timer);
   }, [log, pipeline, svc, ping, link, quality, inRoom, debugSpeed, source, target, sessionId]);
   useEffect(() => {
@@ -738,8 +793,8 @@ export default function App() {
     if (modeRef.current === "room") {
       return { source: l.source, terms: termsList(), patience: l.patience, headphones: false, same_room: l.sameRoom, name: myNameRef.current.trim(), client_id: TAB_ID, since: lastN.current, ...(freshRef.current ? { fresh: true } : {}), ...(withRoom ? { room: roomRef.current, create: createRef.current, ...(engineFailed.current ? { engine_failed: true } : {}) } : {}) };
     }
-    const [from, to] = speakingPair(l);
-    return { source: from, target: to, terms: termsList(), patience: l.soloTap ? 3 : l.patience, auto: false, headphones: false }; // 3 = manual: the person ends each turn by tapping the card again; 0 to 2 = by itself after a pause
+    // One device: always the pair as chosen (source = the first language, target = the second). The server tells which of the two was spoken, per sentence.
+    return { source: l.source, target: l.target, terms: termsList(), patience: l.patience, auto: true, headphones: false };
   };
 
   // Plays the translated voice. Browsers may refuse to start sound on their own; then the person gets a button,
@@ -772,6 +827,7 @@ export default function App() {
       engine: engineRef.current,
     });
     resumeRef.current = { plan, recWas: recRef.current, at: Date.now(), mic: micOnRef.current || aloneMuted.current };
+    mutedAtDrop.current = modeRef.current !== "room" && recRef.current === null; // one device: the person had muted the microphone when the line dropped
   };
   const continueUnfinished = async (client) => {
     const r = resumeRef.current;
@@ -790,7 +846,6 @@ export default function App() {
         await client.sendClientRequest("resend", { text: plan.text }, 8000);
         resent = true;
         setDropped((d) => [...d.slice(-2), { id: ++idRef.current, text: plan.text.slice(0, 300), kind: "resent" }]);
-        if (solo) { stopTappedAt.current = Date.now(); sawBusy.current = false; setFinishing(true); if (mic !== null) setQueued(mic); } // the card gets its microphone back after the voice
       } catch {
         plan = { ...plan, kind: "repeat" }; // an older server, or the person started talking again: ask instead
       }
@@ -829,7 +884,7 @@ export default function App() {
   }, []);
 
   const connect = useCallback(async (isRetry = false) => {
-    if (isRetry !== true) { retries.current = 0; setRetrying(0); resumeRef.current = null; lastN.current = 0; engineFailed.current = false; engineSwitched.current = false; }
+    if (isRetry !== true) { retries.current = 0; setRetrying(0); resumeRef.current = null; mutedAtDrop.current = false; lastN.current = 0; engineFailed.current = false; engineSwitched.current = false; }
     if (isRetry !== true) {
       // A new conversation starts clean: nothing from the last one stays on the screen or is replayed from the server.
       unlockAlert();
@@ -862,7 +917,7 @@ export default function App() {
       return;
     }
 
-    startedLive.current = isLive(modeRef.current === "room" ? langsRef.current.source : speakingPair(langsRef.current)[0]);
+    startedLive.current = isLive(langsRef.current.source);
     const client = new PipecatClient({
       transport: new SmallWebRTCTransport(TEST_WAV ? { mediaManager: new WavMediaManager() } : undefined),
       enableMic: true,
@@ -1010,24 +1065,26 @@ export default function App() {
             sayAgainTimer.current = setTimeout(() => setSayAgain(false), 10000);
           } else if (m.type === "lang_ready") { setSwitching(false); clearTimeout(switchTimer.current);
           } else if (m.type === "speaker") {
-            // One device: the server passed the turn to the other card after a translation was spoken.
+            // One device: the server says which of the two languages it heard in the last sentence. The page only shows it (the direction is the server's).
             const l = langsRef.current;
-            const next = m.lang === l.source ? 0 : m.lang === l.target ? 1 : null;
-            if (next !== null && next !== l.side) {
-              langsRef.current = { ...l, side: next };
-              setSide(next);
-            }
+            if (m.lang === l.source || m.lang === l.target) setHeard({ lang: m.lang, at: Date.now() });
           } else if (m.type === "call_end") endReason.current = m.reason === "idle" ? "idle" : "max";
           else if (m.type === "peer_cut") {
             dispatch({ type: "dropHalf", who: "peer" });
             setDropped((d) => [...d.slice(-2), { id: ++idRef.current, text: "", kind: "peercut" }]);
           } else if (m.type === "peer_link") setPeerLink(m.state === "bad" ? "bad" : "good");
-          else if (m.type === "voice") { if (m.state === "started") { voiceStartedAt.current = Date.now(); wordsPending.current = true; } else if (m.state === "stopped") voiceStoppedAt.current = Date.now(); } // speech to speech: when the server hears the person start or stop
+          else if (m.type === "voice") { if (m.state === "started") { voiceStartedAt.current = Date.now(); wordsPending.current = true; setVoiceOn(true); } else if (m.state === "stopped") { voiceStoppedAt.current = Date.now(); setVoiceOn(false); } } // speech to speech: when the server hears the person start or stop
           else if (m.type === "live_translation") {
             const text = typeof m.text === "string" ? m.text.slice(0, 600) : "";
             setLiveTr(text);
             clearTimeout(liveTrTimer.current);
             if (text) liveTrTimer.current = setTimeout(() => setLiveTr(""), 8000); // if the server never clears it, it does not stay for ever
+          }
+          else if (m.type === "dropped" && (m.reason === "not_in_pair" || (m.reason === "no_translation" && m.why === "other_language"))) {
+            // One device: the sentence was in neither of the two chosen languages: nothing was translated, and the person is told which two to use.
+            setLiveTr("");
+            setPhase((p) => (p === "processing" ? "listening" : p));
+            setDropped((d) => [...d.slice(-2), { id: ++idRef.current, text: typeof m.text === "string" ? m.text.slice(0, 300) : "", kind: "notinpair" }]);
           }
           else if (m.type === "dropped" && m.reason === "no_translation") {
             // Something was said and nothing came back: say so, instead of "translating" and then silence.
@@ -1087,9 +1144,10 @@ export default function App() {
             playVoice();
           }
         },
-        onUserStartedSpeaking: () => { voiceStartedAt.current = Date.now(); wordsPending.current = true; setPhase("listening"); },
+        onUserStartedSpeaking: () => { voiceStartedAt.current = Date.now(); wordsPending.current = true; setVoiceOn(true); setPhase("listening"); },
         onUserStoppedSpeaking: () => {
           voiceStoppedAt.current = Date.now();
+          setVoiceOn(false);
           setPhase("processing");
           // If no translated voice ever comes (a failed translation, nothing to hear), do not stay on "Processing".
           clearTimeout(waitTimer.current);
@@ -1117,18 +1175,27 @@ export default function App() {
           transport: "webrtc",
           // Pipecat hands the bot only what is inside `body`. Fields placed next to it never reach the bot.
           body: {
-            source: modeRef.current === "room" ? langsRef.current.source : speakingPair(langsRef.current)[0],
-            mode: modeRef.current === "room" ? "room" : "solo",
+            source: langsRef.current.source,
+            mode: modeRef.current === "room" ? "room" : "pair", // one device: "pair" = two languages, the server decides the direction of each sentence
             engine: engineRef.current === "direct" ? "direct" : "standard",
+            live_provider: liveProviderRef.current,
             terms: termsList(),
-            target: modeRef.current === "room" ? roomTarget(langsRef.current.source) : speakingPair(langsRef.current)[1],
+            ...cloneBody(clonesRef.current), // "My voice": the voices this person enrolled and switched on
+            ...voiceBody(voicePrefsRef.current), // only voices the person chose; the server uses its own defaults for the rest
+            target: modeRef.current === "room" ? roomTarget(langsRef.current.source) : langsRef.current.target,
           },
         },
       })]);
       setMicOn(true);
       // Two devices: a person who had muted themselves stays muted after a reconnect (the microphone is never opened behind their back).
       if (modeRef.current === "room" && isRetry === true && resumeRef.current && resumeRef.current.mic === false) { try { clientRef.current?.enableMic(false); } catch { /* not connected */ } setMicOn(false); }
-      if (modeRef.current !== "room") { try { clientRef.current?.enableMic(false); } catch { /* not connected */ } setMicOn(false); } // one device: no microphone is open until a mic is tapped
+      if (modeRef.current !== "room") {
+        // One device: the microphone listens from the start. Only a person who had muted it stays muted after a reconnect.
+        const stayMuted = isRetry === true && mutedAtDrop.current;
+        mutedAtDrop.current = false;
+        if (stayMuted) { try { clientRef.current?.enableMic(false); } catch { /* not connected */ } setMicOn(false); setRec(null); }
+        else { try { clientRef.current?.enableMic(true); } catch { /* not connected */ } setMicOn(true); recStart.current = Date.now(); setRec(0); }
+      }
       callStart.current = Date.now();
     } catch (e) {
       console.error("Connect failed:", e);
@@ -1246,132 +1313,47 @@ export default function App() {
     if (modeRef.current === "room") setEnded(info); // one device is not a call: after Stop the page is simply ready again
   };
 
-  // One device: the person taps the card of whoever speaks. That card stays selected (the turn is never passed by itself, the app
-  // does not guess who speaks) until the other card is tapped. Tapping the selected card pauses or resumes the microphone.
+  // One device: the microphone is open from the start and listens by itself. The only control is Mute. `rec` is 0 while the microphone is
+  // listening and null while it is muted. Nobody taps who speaks: the server works out the language of each sentence (and so the direction).
   const clearRecTimers = () => { recTimers.current.forEach(clearTimeout); recTimers.current = []; };
   const recStart = useRef(0);
-  const stopTappedAt = useRef(0); // one device: when the person last tapped Stop (a translation is only "late" counted from then, not from when the words first appeared)
   const voiceStartedAt = useRef(0), voiceStoppedAt = useRef(0); // when the server last heard the person start / stop making sound
-  const [early, setEarly] = useState(false); // one device: the other card was tapped while a translation was still on its way: it listens at once, and what it hears is translated right after that voice
-  const [queued, setQueued] = useState(null); // one device: the other card was tapped while a translation was still playing: it starts by itself afterwards
-  const [tapHint, setTapHint] = useState(false); // one device: the person has gone quiet but the mic is still open
-  const stopRecording = (nothingToSend = false) => {
-    // A mic tapped by accident (nothing heard, tapped off again at once): close it, and do not make the person wait for a translation.
-    // `nothingToSend`: the page itself closes a microphone nobody spoke into for a minute.
-    const accidental = nothingToSend === true || (autoSoloRef.current && phaseRef.current === "listening" && !wordsPending.current) || (!interimRef.current && phaseRef.current === "listening" && Date.now() - recStart.current < 1500);
-    // The microphone stays open for a moment more, so the last words reach the recogniser; then the turn is ended and the microphone closed.
+  const openMic = () => {
+    clearRecTimers();
+    try { clientRef.current?.enableMic(true); } catch { /* not connected */ }
+    setMicOn(true);
+    recStart.current = Date.now();
+    setRec(0);
+  };
+  // Mute. If the person was in the middle of a sentence, that sentence is still sent (a moment later, so the last words arrive), then the microphone closes.
+  const muteMic = (nothingToSend = false) => {
+    const midSentence = nothingToSend !== true && phaseRef.current === "listening" && (wordsPending.current || !!interimRef.current || voiceStartedAt.current > voiceStoppedAt.current);
     setRec(null);
-    stopTappedAt.current = Date.now();
-    setFinishing(!accidental);
-    sawBusy.current = false;
     clearRecTimers();
-    // The tap always comes after the last word, so the only thing left to wait for is sound already on its way to the server (the browser's audio
-    // buffer and the network). 0.45 s covers that; words still being recognised are then waited for by the server, not by a fixed timer here.
-    recTimers.current.push(setTimeout(() => { try { clientRef.current?.sendClientMessage("end-turn", {}); } catch { /* not connected */ } }, END_TURN_PAGE_MS));
-    recTimers.current.push(setTimeout(() => { try { clientRef.current?.enableMic(false); } catch { /* not connected */ } setMicOn(false); }, END_TURN_PAGE_MS + 400));
+    const close = () => { try { clientRef.current?.enableMic(false); } catch { /* not connected */ } setMicOn(false); };
+    if (midSentence) {
+      recTimers.current.push(setTimeout(() => { try { clientRef.current?.sendClientMessage("end-turn", {}); } catch { /* not connected */ } }, END_TURN_PAGE_MS));
+      recTimers.current.push(setTimeout(close, END_TURN_PAGE_MS + 400));
+    } else close();
   };
-  const chooseSide = (i) => {
-    if (sameSolo && rec !== i) return; // same language on both sides: nothing starts (a turn already being recorded can still be ended)
-    if (!live) {
-      // Before the call: tapping a card starts the call, and that card is the first one speaking.
-      if (retrying > 0 && conn !== "connecting") { // reconnecting, between two attempts: a tap is "try now" (the transcript stays)
-        clearTimeout(retryTimer.current);
-        if (navigator.onLine === false) { setOffline(true); alertBeep(); return; } // still no network: the offline note says so
-        connectRef.current?.(true);
-        return;
-      }
-      if (busy) return;
-      langsRef.current = { ...langsRef.current, side: i };
-      setSide(i);
-      connect();
-      return;
-    }
-    if (queued !== null && i === queued) { setQueued(null); return; } // tapping the waiting card again takes the turn back
-    if (finishing) { // the translation is being made or played
-      if (i !== side) { switchNow(i, false); return; } // the other person starts at once: what they say meanwhile is kept and translated right after the voice
-      setWaitAlert("solo"); alertBeep(); // the same person tapped again: say so, with a beep, instead of doing nothing
-      clearTimeout(waitAlertTimer.current);
-      waitAlertTimer.current = setTimeout(() => setWaitAlert(null), readMs(t("waitSolo"), uiLang));
-      return;
-    }
-    if (rec !== null) { // tapping the card that is recording stops it; tapping the other card closes this one and starts that one at once
-      if (i === rec) stopRecording(); else switchNow(i, true);
-      return;
-    }
-    startSide(i);
-  };
-  // One device: the other card is tapped while this one is recording or its translation is still on its way. The new card listens AT ONCE (nobody has
-  // to know that a voice is still playing): what the first person said is sent as they meant it, the microphone simply stays on, and the server keeps
-  // what the new speaker says until the first voice has ended, then translates it. `closing`: the first card was still recording.
-  const switchNow = (i, closing) => {
-    const inFlight = phaseRef.current !== "listening";
-    const nothingPending = closing && ((autoSoloRef.current && phaseRef.current === "listening" && !wordsPending.current) || (!interimRef.current && phaseRef.current === "listening" && Date.now() - recStart.current < 1500));
-    clearRecTimers();
-    setQueued(null);
-    setFinishing(false);
-    langsRef.current = { ...langsRef.current, side: i };
-    setSide(i);
-    if (closing && !nothingPending) {
-      // The first person's last words may still be on their way to the server (0.45 s): then "that is all", and only then the new speaker.
-      stopTappedAt.current = Date.now();
-      sawBusy.current = false;
-      recTimers.current.push(setTimeout(() => {
-        try { clientRef.current?.sendClientMessage("end-turn", {}); } catch { /* not connected */ }
-        send();
-      }, END_TURN_PAGE_MS));
-    } else {
-      send();
-    }
-    setEarly(inFlight || (closing && !nothingPending));
-    try { clientRef.current?.enableMic(true); } catch { /* not connected */ }
-    setMicOn(true);
-    recStart.current = Date.now();
-    setRec(i);
-  };
-  useEffect(() => { if (phase === "listening" || rec === null) setEarly(false); }, [phase, rec]);
-  const startSide = (i) => {
-    clearRecTimers();
-    if (i !== langsRef.current.side) { langsRef.current = { ...langsRef.current, side: i }; setSide(i); send(); }
-    try { clientRef.current?.enableMic(true); } catch { /* not connected */ }
-    setMicOn(true);
-    recStart.current = Date.now();
-    setRec(i);
-  };
-  afterBack.current = (i) => startSide(i);
-  // The card that was tapped during a translation starts as soon as the cards are free.
-  useEffect(() => {
-    if (queued === null) return;
-    if (!live || inRoom) { setQueued(null); return; }
-    if (!finishing && rec === null) { const i = queued; setQueued(null); startSide(i); }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [queued, finishing, rec, live, inRoom]);
-  // One device: the person stopped talking but forgot to tap the mic again. After 4 s of quiet the button says so, instead of leaving them to wait
-  // (the server only sends by itself after a long safety wait).
-  useEffect(() => {
-    if (rec === null || inRoom || autoSolo) { setTapHint(false); return undefined; }
-    const id = setInterval(() => {
-      const quiet = voiceStoppedAt.current > voiceStartedAt.current && voiceStoppedAt.current > recStart.current;
-      setTapHint(quiet && Date.now() - voiceStoppedAt.current >= 4000);
-    }, 500);
-    return () => { clearInterval(id); setTapHint(false); };
-  }, [rec, inRoom, autoSolo]);
+  const toggleSoloMic = () => { if (!live || inRoom) return; if (rec === null) openMic(); else muteMic(); };
+  afterBack.current = () => openMic(); // a microphone that was open when the connection dropped is open again: nothing to tap
   // One device, automatic: words recognised mean something is waiting to be sent; once the translation starts, nothing is waiting. After every
   // translation the clock for the 5 minute limit starts again (the limit is for a microphone left open for ever, not for a long conversation).
   useEffect(() => { if (interim) wordsPending.current = true; }, [interim]);
   useEffect(() => {
     if (phase !== "listening") wordsPending.current = false;
-    else if (autoSolo) recStart.current = Date.now();
-  }, [phase, autoSolo]);
-  // One device: a microphone nobody closed. Two limits, so a forgotten tap can never keep it open (and keep sending sound to the listening service,
-  // which is paid by the hour) for ever. (1) Nobody spoke for REC_IDLE_MS: it closes by itself, nothing to translate. (2) It has been open for
-  // REC_MAX_MS: a television or people talking in the room keep it "speaking" for ever, so what was said is sent and it closes. Both are my own
-  // choices, not research: 60 s is three times the 20 s the server waits before it sends a forgotten sentence; 5 minutes is the server's idle limit.
-  // `?recidle=` and `?recmax=` (seconds) change them for testing.
+    else if (!inRoom) recStart.current = Date.now();
+  }, [phase, inRoom]);
+  // One device: a microphone nobody muted. It listens for ever, so one limit keeps a forgotten phone from sending sound to the listening service
+  // (paid by the hour) all night: if nobody spoke and nothing was translated for REC_IDLE seconds, it mutes itself and says so. 4 minutes is my own
+  // choice (the server's own idle limit is 5 minutes). A television or people talking in the room count as speaking, so there is no maximum.
+  // `?recidle=` (seconds) changes it for testing.
   const lastActive = useRef(0);
   useEffect(() => {
     if (rec === null || inRoom) return undefined;
     const q = new URLSearchParams(window.location.search);
-    const idleMs = (Number(q.get("recidle")) || 60) * 1000, maxMs = (Number(q.get("recmax")) || 300) * 1000;
+    const idleMs = (Number(q.get("recidle")) || 240) * 1000;
     lastActive.current = Date.now();
     let seenInterim = interimRef.current;
     const id = setInterval(() => {
@@ -1380,63 +1362,20 @@ export default function App() {
       if (interimRef.current !== seenInterim) { seenInterim = interimRef.current; lastActive.current = now; } // words are still being recognised
       if (voiceStartedAt.current > voiceStoppedAt.current) lastActive.current = now; // the person is speaking right now
       else lastActive.current = Math.max(lastActive.current, Math.min(voiceStoppedAt.current, now));
-      if (now - recStart.current >= maxMs) { stopRecording(); setNotice(tr(uiLang, "micMaxOff")); alertBeep(); }
-      else if (now - lastActive.current >= idleMs) { stopRecording(true); setNotice(tr(uiLang, "micIdleOff")); }
+      if (now - lastActive.current >= idleMs) { muteMic(true); setNotice(tr(uiLang, "micIdleOff")); }
     }, 1000);
     return () => clearInterval(id);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rec, inRoom]);
-  // After Stop, the cards wait until the translation has been played. If nothing came back, they are free again quickly.
+  // One device: the microphone is open only while it is listening (not muted), also after a reconnect. Not while a mute is still sending the last words.
   useEffect(() => {
-    if (!finishing) return undefined;
-    if (phase !== "listening") sawBusy.current = true;
-    else if (sawBusy.current) { setFinishing(false); return undefined; }
-    const quick = setTimeout(() => { if (!sawBusy.current) setFinishing(false); }, 7000);
-    // Never stuck forever: 45 s after the last change. While the translated voice is playing it is real work (a long speech is a long voice), so
-    // that wait is much longer; the microphone is closed on the server meanwhile in any case.
-    const hard = setTimeout(() => setFinishing(false), phase === "speaking" ? 300000 : 45000);
-    return () => { clearTimeout(quick); clearTimeout(hard); };
-  }, [finishing, phase]);
-  // Back-up for the cards: if the page's own events are late or lost, the sound itself decides. After Stop, once the translated voice has
-  // been heard coming out of this speaker and then 1.8 s of silence follow, the translation is over and the cards are free.
-  useEffect(() => {
-    if (!finishing || inRoom) return undefined;
-    const el = audioRef.current;
-    const stream = el?.srcObject;
-    if (!stream || typeof stream.getAudioTracks !== "function" || !stream.getAudioTracks().length) return undefined;
-    let ctx = null, timer = null;
-    try {
-      ctx = new (window.AudioContext || window.webkitAudioContext)();
-      const an = ctx.createAnalyser();
-      an.fftSize = 1024;
-      ctx.createMediaStreamSource(stream).connect(an); // listens only; the audio element keeps playing as before
-      const buf = new Float32Array(an.fftSize);
-      let heard = 0, quietSince = 0;
-      timer = setInterval(() => {
-        an.getFloatTimeDomainData(buf);
-        let sum = 0;
-        for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
-        const rms = Math.sqrt(sum / buf.length), now = Date.now();
-        if (rms > 0.01) { heard += 50; quietSince = 0; return; }
-        if (heard < 300) return; // the voice has not really started yet
-        if (!quietSince) quietSince = now;
-        else if (now - quietSince >= 1800) { clearInterval(timer); setFinishing(false); } // longer than the gap between two sentences of a voice
-      }, 50);
-    } catch { /* no way to listen: the page's own events decide, as before */ }
-    return () => {
-      clearInterval(timer);
-      try { ctx?.close(); } catch { /* already closed */ }
-    };
-  }, [finishing, inRoom]);
-  // One device: the microphone is open only while a card is recording (also after a reconnect).
-  useEffect(() => {
-    if (!live || inRoom || rec !== null || finishing) return;
+    if (!live || inRoom || rec !== null || recTimers.current.length) return;
     if (micOn) { try { clientRef.current?.enableMic(false); } catch { /* not connected */ } setMicOn(false); }
-  }, [live, inRoom, rec, finishing, micOn]);
-  useEffect(() => { if (!live) { setRec(null); setFinishing(false); clearRecTimers(); } }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [live, inRoom, rec, micOn]);
+  useEffect(() => { if (!live) { setRec(null); clearRecTimers(); } }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // How long this line has been waiting for its translation (one device: counted from the Stop tap, not from when the words first appeared).
-  const waitedFor = (x) => now - (!inRoom && x.id === log[log.length - 1]?.id ? Math.max(x.at, stopTappedAt.current) : x.at);
+  // How long this line has been waiting for its translation.
+  const waitedFor = (x) => now - x.at;
   const chatText = () =>
     log.map((x) => {
       const who = inRoom ? (x.who === "me" ? (myName.trim() || "Me") : (peerName || "Other")) + " (" + nameOf(x.from) + ")" : nameOf(x.from);
@@ -1519,9 +1458,10 @@ export default function App() {
   useEffect(() => {
     // Space is push-to-talk everywhere except where it already means something else (typing, other buttons). On the mic button itself it is
     // push-to-talk too, so it does not depend on where the focus happens to be.
-    const typing = (el) => el && (/^(INPUT|SELECT|TEXTAREA|SUMMARY)$/.test(el.tagName) || (el.tagName === "BUTTON" && !el.classList.contains("cb-mic") && !el.classList.contains("mic")));
-    const down = (e) => { if (e.code === "Space" && !e.repeat && !typing(e.target)) { e.preventDefault(); pttStart(0); } };
-    const up = (e) => { if (e.code === "Space" && !typing(e.target)) { e.preventDefault(); pttEnd(); } };
+    const typing = (el) => el && (/^(INPUT|SELECT|TEXTAREA|SUMMARY)$/.test(el.tagName) || (el.tagName === "BUTTON" && !el.classList.contains("cb-mic") && !el.classList.contains("mic") && !el.classList.contains("automic")));
+    // One device: Space is Mute / Unmute (there is no push to talk: the microphone is already open). Two devices: push to talk as before.
+    const down = (e) => { if (e.code === "Space" && !e.repeat && !typing(e.target)) { e.preventDefault(); if (modeRef.current !== "room") toggleSoloMic(); else pttStart(0); } };
+    const up = (e) => { if (e.code === "Space" && !typing(e.target)) { e.preventDefault(); if (modeRef.current === "room") pttEnd(); } };
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
     return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); };
@@ -1591,7 +1531,7 @@ export default function App() {
   // device: the sound is measured here and never sent anywhere. It uses its own short microphone stream (echo cancelled), because
   // the call's own stream is switched off while muted. iPhones and iPads are left out: a second stream can interrupt the call there.
   const mutedHintAt = useRef(0);
-  const voicePlaying = !inRoom && finishing && phase === "speaking"; // one device: the translated voice is coming out of this speaker
+  const voicePlaying = !inRoom && phase === "speaking"; // one device: the translated voice is coming out of this speaker
   const [rearm, setRearm] = useState(0); // the detector stops after it fires; this starts it again once the pause is over
   useEffect(() => {
     const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -1645,10 +1585,9 @@ export default function App() {
     const solo = modeRef.current !== "room";
     if (!live || holding || (solo ? (rec !== null || voicePlaying) : (floor !== "free" && floor !== "you"))) setMutedSpeech(false);
   }, [live, holding, floor, rec, voicePlaying]);
-  useEffect(() => { if (!finishing) setWaitAlert((w) => (w === "solo" ? null : w)); }, [finishing]); // the mic is free again: the "please wait" goes
   useEffect(() => {
     if (!mutedSpeech) return undefined;
-    const id = setTimeout(() => setMutedSpeech(false), readMs(t(inRoom ? "mutedSpeak" : finishing ? "waitSolo" : "soloSpeak"), uiLang));
+    const id = setTimeout(() => setMutedSpeech(false), readMs(t("mutedSpeak"), uiLang));
     return () => clearTimeout(id);
   }, [mutedSpeech]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (micOn) setMutedSpeech(false); }, [micOn]);
@@ -1673,6 +1612,43 @@ export default function App() {
     const id = setTimeout(dismissHint, 20000);
     return () => clearTimeout(id);
   }, [live, hintSeen]);
+  // A voice was picked: remember it, and tell the server so the NEXT sentence uses it (a call in progress is never interrupted).
+  const [voiceApply, setVoiceApply] = useState("");
+  const pickVoice = async (eng, lang, voice) => {
+    setVoicePrefs((p) => {
+      const n = eng === "live" ? { ...p, live: voice } : { ...p, standard: { ...p.standard, [lang]: voice } };
+      return saveVoicePrefs(n);
+    });
+    setVoiceApply("");
+    if (!live) return; // before a call the choice travels in the start request
+    try {
+      const res = await clientRef.current?.sendClientRequest("set-voice", eng === "live" ? { engine: "live", voice } : { engine: "standard", lang, voice }, 6000);
+      const applies = res && (res.applies ?? res.data?.applies);
+      setVoiceApply(t(applies === "next_connection" ? "voiceAppliesLive" : "voiceAppliesNext"));
+    } catch { setVoiceApply(t("voiceNextCall")); } // not connected, or the server could not change it now: used from the next call
+  };
+  // "My voice": remember it on this device, and (mid-call) tell the server so the NEXT sentence of that speaker uses it.
+  const tellClone = async (lang, voiceId) => {
+    if (!live) return;
+    try {
+      const res = await clientRef.current?.sendClientRequest("set-voice", { engine: "standard", clone: { lang, voice_id: voiceId } }, 6000);
+      const applies = res && (res.applies ?? res.data?.applies);
+      setVoiceApply(t(applies === "next_connection" ? "voiceAppliesLive" : "voiceAppliesNext"));
+    } catch { setVoiceApply(t("voiceNextCall")); }
+  };
+  const cloneSaved = (lang, c) => { setClones((p) => saveClones({ ...p, [lang]: c })); tellClone(lang, c.voice_id); };
+  const cloneUse = (lang, on) => {
+    setClones((p) => (p[lang] ? saveClones({ ...p, [lang]: { ...p[lang], use: on } }) : p));
+    const c = clonesRef.current[lang]; if (c) tellClone(lang, on ? c.voice_id : null);
+  };
+  const cloneDelete = (lang) => { setClones((p) => { const n = { ...p }; delete n[lang]; return saveClones(n); }); tellClone(lang, null); };
+  const onVoiceCatalog = (cat) => {
+    setVoiceCat(cat);
+    if (cat && cat.cloning && cat.cloning.ttl) setClones((p) => { const n = loadClones(cat.cloning.ttl); return Object.keys(n).length === Object.keys(p).length ? p : saveClones(n); }); // expired on the server: forget
+    const { prefs, changed } = pruneVoicePrefs(voicePrefsRef.current, cat); // a saved voice the server no longer has is forgotten
+    if (changed) setVoicePrefs(saveVoicePrefs(prefs));
+  };
+  const voiceLine = `${voicesLine(voicePrefs, voiceCat)}\n${clonesLine(clones)}`;
   const openSettings = () => {
     const el = document.getElementById("settings-panel");
     if (!el) return;
@@ -1747,15 +1723,6 @@ export default function App() {
     try { localStorage.setItem("patience", String(level)); } catch { /* private mode: it just is not remembered */ }
     send();
   };
-  // One device: "I tap Stop myself" (on = true) or one of the three automatic speeds (the speed is the same Fast / Normal / Slow as in a room).
-  const chooseSend = (tap, level) => {
-    const nextLevel = level === undefined ? patience : level;
-    langsRef.current = { ...langsRef.current, soloTap: tap, patience: nextLevel };
-    setSoloTap(tap);
-    setPatience(nextLevel);
-    try { localStorage.setItem("soloTap", tap ? "1" : "0"); localStorage.setItem("patience", String(nextLevel)); } catch { /* private mode: it just is not remembered */ }
-    send();
-  };
   const chooseEngine = (value) => {
     if (live || busy || value === engine) return;
     engineRef.current = value;
@@ -1804,7 +1771,7 @@ export default function App() {
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
-  }, [log, interim, finishing, phase]);
+  }, [log, interim, phase]);
 
   useEffect(() => {
     const leave = () => { try { clientRef.current?.sendClientMessage("bye", {}); } catch { /* ignore */ } clientRef.current?.disconnect(); };
@@ -1916,7 +1883,50 @@ export default function App() {
   const name = nameOf;
 
   // The bar across the top of the page: whose turn it is (two devices) or what the app is doing (one device).
-  const [speaking, hearing] = speakingPair({ side, source, target }); // one device: who talks now, and the language it becomes
+  const heardRecently = !!heard && (phase !== "listening" || now - heard.at < 4000);
+  const spoke = heard && heard.lang === target ? target : source; // one device: the language of the last sentence, as the server heard it
+  const [speaking, hearing] = spoke === source ? [source, target] : [target, source]; // who talked, and the language it becomes
+  // One device: what the single microphone shows. Muted comes first (it is the only thing the person controls), then what the app is doing.
+  const micStateKey = !live || inRoom ? "off" : rec === null ? "muted" : phase === "speaking" ? "speaking" : phase === "processing" ? "translating" : (voiceOn || interim) ? "hearing" : "listening";
+  const micStateText = { muted: t("micMutedNow"), speaking: t("playingNow"), translating: t("translatingNow"), hearing: t("hearingNow"), listening: t("listeningNow"), off: "" }[micStateKey];
+  // The ring around the microphone follows how loud the person is, from a copy of the call's own audio track (it listens only; nothing is sent
+  // anywhere). Skipped when the person asked for less motion, or when the browser gives no track: the ring then pulses by state alone.
+  const levelEl = useRef(null);
+  useEffect(() => {
+    if (!live || inRoom || rec === null) return undefined;
+    if (typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
+    let track = null, ctx = null, raf = 0, stopped = false, clone = null;
+    try {
+      track = clientRef.current?.tracks?.()?.local?.audio || null;
+      if (!track || typeof track.clone !== "function" || track.readyState !== "live") return undefined;
+      clone = track.clone();
+      clone.enabled = true;
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const an = ctx.createAnalyser();
+      an.fftSize = 512;
+      ctx.createMediaStreamSource(new MediaStream([clone])).connect(an);
+      const buf = new Float32Array(an.fftSize);
+      let level = 0;
+      const tick = () => {
+        if (stopped) return;
+        an.getFloatTimeDomainData(buf);
+        let sum = 0;
+        for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+        const rms = Math.sqrt(sum / buf.length);
+        level = level * 0.7 + Math.min(1, rms * 9) * 0.3;
+        levelEl.current?.style.setProperty("--lvl", level.toFixed(3));
+        raf = requestAnimationFrame(tick);
+      };
+      tick();
+    } catch { /* no level: the ring pulses by state alone */ }
+    return () => {
+      stopped = true;
+      cancelAnimationFrame(raf);
+      try { clone?.stop(); } catch { /* already stopped */ }
+      try { ctx?.close(); } catch { /* already closed */ }
+      levelEl.current?.style.setProperty("--lvl", "0");
+    };
+  }, [live, inRoom, rec !== null]); // eslint-disable-line react-hooks/exhaustive-deps
   const waiting = floor === "you_wait" || floor === "them_wait"; // a sentence is being translated or played: the bar shows work in progress
   const barState = !live ? "off" : inRoom ? (waiting ? "processing" : floor) : phase;
   const barLang = !live
@@ -1932,7 +1942,7 @@ export default function App() {
     <label className="opt">
       <span className="opt-cap">{t("patienceLabel")}</span>
       <select value={patience} onChange={(e) => choosePatience(Number(e.target.value))} aria-label={t("patienceLabel")} title={t("patienceLabel")}>
-        {[0, 1, 2].map((level) => <option key={level} value={level}>{t(`patience${level}`)}</option>)}
+        {SPEED_LEVELS.map((level) => <option key={level} value={level}>{timerLabel(level, t)}</option>)}
       </select>
     </label>
   );
@@ -1983,11 +1993,11 @@ export default function App() {
           <p className="note">
             {directOn
               ? "Delay is measured on the server: from the moment you stopped speaking to the moment the first translated sound leaves it. Live voice translates while you talk, so part of the wait is the model's own time and part is a short hold so the voice does not play in pieces. Network time is not included (the Developer panel estimates it)."
-              : `Delay is measured on the server: from the moment you ${soloTap && !inRoom ? "tapped Done" : "stopped speaking (including the short wait to be sure you finished)"} to the moment the translated voice leaves it. Network time is not included (the Developer panel estimates it).`}
+              : `Delay is measured on the server: from the moment you stopped speaking (including the short wait to be sure you finished) to the moment the translated voice leaves it. Network time is not included (the Developer panel estimates it).`}
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 24 Dec 2026, update FD (final check of everything)</p>
+          <p className="build-stamp">Page version: 25 Dec 2026, update FR (Sarvam listens to Hindi and Telugu, Deepgram to English)</p>
     </details>
   );
   // Every alert can be closed. A closed alert stays closed while its cause lasts and comes back if the cause goes away and happens again.
@@ -2053,15 +2063,18 @@ export default function App() {
             {["en", "hi", "te"].map((c) => <option key={c} value={c}>{nativeOf(c)}</option>)}
           </select>
         </label>
+        <button type="button" className="tech-btn hist-btn-top" aria-label={t("historyTitle")} title={t("historyTitle")} onClick={() => setHistOpen(true)}>
+          {HISTORY_ICON}<span className="hist-lbl">{t("historyBtn")}</span>
+        </button>
+        <button type="button" className="tech-btn hist-btn-top voice-btn-top" aria-label={t("voiceTitle")} title={t("voiceTitle")} onClick={() => setVoiceOpen(true)}>
+          {VOICE_ICON}<span className="hist-lbl">{t("voiceBtn")}</span>
+        </button>
         <span className={`status ${conn}`} role="status" aria-live="polite">
           <i aria-hidden="true" />
           <span className="st">{t(conn)}</span>
         </span>
         {!live && (
           <span className="tech-wrap">
-            <button type="button" className="tech-btn health-btn" aria-label={t("devPanelLabel")} title={t("devPanelLabel")} onClick={() => setDebugOpen(true)}>
-              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4" /></svg>
-            </button>
             <button type="button" className="tech-btn" aria-haspopup="dialog" aria-expanded={techOpen} aria-label={t("techDetails")} title={t("techDetails")} onClick={() => setTechOpen(!techOpen)}>{ICONS.gear}</button>
             {techOpen && (
               <>
@@ -2109,9 +2122,47 @@ export default function App() {
         </section>,
         document.body
       )}
-      {debugOpen && (
+      {voiceOpen && (
+        <VoicePicker
+          botUrl={BOT_URL}
+          prefs={voicePrefs}
+          onPick={pickVoice}
+          clones={clones}
+          onCloneSaved={cloneSaved}
+          onCloneUse={cloneUse}
+          onCloneDelete={cloneDelete}
+          onClose={() => setVoiceOpen(false)}
+          onCatalog={onVoiceCatalog}
+          applyNote={voiceApply}
+          t={t}
+          nameOf={(c) => (c ? nativeOf(c) : "")}
+          langs={{ source, target }}
+          inRoom={inRoom}
+          startEngine={live ? (directOn ? "direct" : "standard") : engine}
+          liveCall={live}
+          busy={(live && (phase === "speaking" || phase === "processing")) || (import.meta.env.DEV && new URLSearchParams(window.location.search).get("voicebusy") === "1")}
+        />
+      )}
+      {histOpen && (
+        <History
+          items={histItems}
+          onClose={() => setHistOpen(false)}
+          onDelete={(id) => setHistItems(deleteConversation(id))}
+          onClear={() => setHistItems(clearHistory())}
+          onCopy={(text) => copy("history", text)}
+          copied={copied === "history"}
+          t={t}
+          nameOf={(c) => (c ? nameOf(c) : "")}
+          lang={uiLanguage}
+        />
+      )}
+      {true && (
         <DebugPanel
+          open={debugOpen}
+          live={live}
+          label={t(debugOpen ? "devDrawerClose" : "devDrawerOpen")}
           onClose={() => setDebugOpen(false)}
+          onToggle={() => setDebugOpen((v) => !v)}
           log={log}
           pipeline={pipeline}
           svc={svc}
@@ -2122,11 +2173,12 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={debugSpeed}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 24 Dec 2026, update FD (final check of everything)"
+          stamp="Page version: 25 Dec 2026, update FR (Sarvam listens to Hindi and Telugu, Deepgram to English)"
+          voices={voiceLine}
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
           saved={savedReports}
-          sessionId={sessionId}
+          sessionId={liveRepId}
           onDeleteSaved={(id) => setSavedReports(deleteSaved(id))}
           onClearSaved={() => setSavedReports(clearSaved())}
         />
@@ -2155,12 +2207,12 @@ export default function App() {
             <button className="x" onClick={() => setMicLost(false)} aria-label={t("dismiss")} title={t("dismiss")}>{t("closeSheet")}</button>
           </p>
         )}
-        {live && cutTip != null && patience < 2 && (
+        {live && cutTip != null && nextLevel(patience) != null && (
           <p className="pop wait tip" role="status">
             <span className="ico" aria-hidden="true">{ICONS.pause}</span>
-            <span>{t("cutTip", { level: t(`patience${cutTip}`) })}</span>
+            <span>{t("cutTip", { level: timerLabel(cutTip) })}</span>
             <button className="x" onClick={() => setCutTip(null)} aria-label={t("dismiss")} title={t("dismiss")}>{t("closeSheet")}</button>
-            <button type="button" className="act" onClick={() => { choosePatience(cutTip); setCutTip(null); }}>{t("cutTipBtn", { level: t(`patience${cutTip}`) })}</button>
+            <button type="button" className="act" onClick={() => { choosePatience(cutTip); setCutTip(null); }}>{t("cutTipBtn", { level: timerLabel(cutTip) })}</button>
           </p>
         )}
         {waitAlert && (
@@ -2288,6 +2340,14 @@ export default function App() {
           </button>
         ))}
       </div>
+      {engine === "direct" && (voiceCat?.providers?.length ?? 0) > 1 && (
+        <div className="opts live-model">
+          <span className="opt-cap">{t("liveModel")}</span>
+          <select value={voiceCat.providers.includes(liveProvider) ? liveProvider : voiceCat.providers[0]} onChange={(e) => chooseLiveProvider(e.target.value)} disabled={live || busy} aria-label={t("liveModel")} title={t("liveModel")}>
+            {voiceCat.providers.map((p) => <option key={p} value={p}>{p === "openai" ? "OpenAI" : "Gemini"}</option>)}
+          </select>
+        </div>
+      )}
       {engineLocked && (
         <p className="engine-lock locked" role="status">{t("engineLocked", { engine: engine === "direct" ? t("engineDirect") : t("engineStandard") })}</p>
       )}
@@ -2296,7 +2356,7 @@ export default function App() {
       )}
       {live && !hintSeen && inRoom && micOn && (
         <div className="auto-hint" role="note">
-          <span>{t(inRoom ? "autoHint" : "autoHintSolo")}</span>
+          <span>{t("autoHint")}</span>
           <button type="button" onClick={dismissHint}>{t("hintGotIt")}</button>
         </div>
       )}
@@ -2312,8 +2372,8 @@ export default function App() {
       {live && mutedSpeech && !micOn && !aloneNow && (
         <div className="muted-speech" role="alert">
           <span className="ico" aria-hidden="true">{ICONS.micOff}</span>
-          <strong>{t(inRoom ? "mutedSpeak" : finishing ? "waitSolo" : "soloSpeak")}</strong>
-          {inRoom && <button type="button" onClick={() => { setMutedSpeech(false); toggleMic(); }}>{t("mutedUnmute")}</button>}
+          <strong>{t("mutedSpeak")}</strong>
+          <button type="button" onClick={() => { setMutedSpeech(false); if (inRoom) toggleMic(); else openMic(); }}>{t("mutedUnmute")}</button>
         </div>
       )}
       {live && saved && <p className="note kept" role="status" aria-live="polite">{saved === "full" ? t("keptFull", { s: savedMax }) : t(inRoom ? "keptSavingRoom" : "keptSavingSolo", { s: savedMax })}</p>}
@@ -2341,7 +2401,7 @@ export default function App() {
         </section>
       )}
       <section className={`sides ${inRoom ? "room" : "solo"} `} aria-label={t("regionLanguages")} hidden={live}>
-        <div className={`side ${!inRoom && !directOn && live && side === 0 ? "active" : ""}`} data-lang={source} style={colorOf(source)}>
+        <div className="side" data-lang={source} style={colorOf(source)}>
           <LangSelect
             label={inRoom && myName.trim() ? myWho : t("iSpeak")}
             glyph={ICONS.mic}
@@ -2366,7 +2426,7 @@ export default function App() {
         ) : (
           <>
           {!live && <button type="button" className="swap-btn" onClick={() => commit(target, source)} disabled={busy} aria-label={t("swapLabel")} title={t("swapLabel")}>{ICONS.swap}</button>}
-          <div className={`side ${!directOn && live && side === 1 ? "active" : ""}`} data-lang={target} style={colorOf(target)}>
+          <div className="side" data-lang={target} style={colorOf(target)}>
             <LangSelect label={t("theySpeak")} glyph={ICONS.speaker} value={target} onPick={pickTarget} />
           </div>
           </>
@@ -2451,8 +2511,6 @@ export default function App() {
                 <p className="orig" lang={x.from || undefined}><small lang="en">{name(x.from)}</small>{x.original}</p>
                 {x.translated ? (
                   <p className="trans" lang={x.to || undefined}><small lang="en">{name(x.to)}</small>{x.translated}</p>
-                ) : !inRoom && x.engine === "standard" && rec !== null && x.id === log[log.length - 1]?.id ? (
-                  <p className="trans pending waiting" role="status">{t("waitTap")}</p>
                 ) : inRoom && x.who === "peer" && !roomState?.partner ? (
                   <p className="trans pending failed"><span className="ico" aria-hidden="true">{ICONS.wifiOff}</span>{t("pendingPeerLost", { name: peerWho })}</p>
                 ) : x.engine === "standard" && waitedFor(x) > 30000 ? (
@@ -2478,29 +2536,10 @@ export default function App() {
           )}
           {dropped.map((d) => (
             <p key={d.id} className="dropped" role="status">
-              {t(d.kind === "resent" ? "resumeResent" : d.kind === "lost" ? "resumeLost" : d.kind === "repeat" ? (d.text ? "resumeRepeat" : "resumeRepeatBlind") : d.kind === "peercut" ? "peerCut" : d.kind === "notranslation" ? (d.text ? "noTranslation" : "noTranslationBlind") : "droppedEcho", { text: d.text })}
+              {t(d.kind === "resent" ? "resumeResent" : d.kind === "lost" ? "resumeLost" : d.kind === "repeat" ? (d.text ? "resumeRepeat" : "resumeRepeatBlind") : d.kind === "peercut" ? "peerCut" : d.kind === "notinpair" ? "notInPair" : d.kind === "notranslation" ? (d.text ? "noTranslation" : "noTranslationBlind") : "droppedEcho", { text: d.text, a: nameOf(source), b: nameOf(target) })}
               <button type="button" onClick={() => setDropped((list) => list.filter((x) => x.id !== d.id))} aria-label={t("dismiss")} title={t("dismiss")}>×</button>
             </p>
           ))}
-          {!inRoom && live && finishing && (() => {
-            // One device: the translation is on its way. Like a chat app's "typing" bubble: the person sees that something is happening, into which
-            // language, and why the microphone is resting.
-            const [from, to] = speakingPair(langsRef.current);
-            const glyph = (c) => ({ en: "A", hi: "\u0905", te: "\u0C05" }[c] || (nativeOf(c) || c || "?").slice(0, 1));
-            const talking = phase === "speaking";
-            return (
-              <article className={`turn solo ghost${talking ? " talking" : ""}`} style={colorOf(to)} role="status" aria-live="polite">
-                <p className="ghost-line">
-                  {talking
-                    ? <span className="geq" aria-hidden="true"><i /><i /><i /><i /><i /></span>
-                    : <span className="gmorph" aria-hidden="true"><b>{glyph(from)}</b><b>{glyph(to)}</b></span>}
-                  <span lang={to}>{t(talking ? "ghostSpeaking" : "ghostTranslating", { lang: nativeOf(to) })}</span>
-                  {!talking && <span className="gdots" aria-hidden="true"><i /><i /><i /></span>}
-                </p>
-                <p className="ghost-hint">{t("ghostMic")}</p>
-              </article>
-            );
-          })()}
           {interim && <p className="interim">{interim}</p>}
           {liveTr && <p className="interim live-tr" aria-live="off">{t("liveTranslation", { text: liveTr })}</p>}
         </div>
@@ -2512,7 +2551,7 @@ export default function App() {
         </button>
       )}
 
-      {!live && <p className="build-stamp">Page version: 24 Dec 2026, update FD (final check of everything)</p>}
+      {!live && <p className="build-stamp">Page version: 25 Dec 2026, update FR (Sarvam listens to Hindi and Telugu, Deepgram to English)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (
@@ -2556,30 +2595,34 @@ export default function App() {
           <>
             {!inRoom && sameSolo && <p className="warn same-note" role="alert">{t("sameSolo", { lang: nameOf(source) })}</p>}
             {!inRoom && (
-              <div className="dock" role="group" aria-label={t("callControls")}>
-                {[source, target].map((lang, i) => {
-                  const recording = rec === i;
-                  // One device is manual: tap a mic, speak, tap it again to stop. Nothing is assumed about who speaks first.
-                  const label = queued === i ? t("nextUp") : recording && early && phase !== "listening" ? t("earlyListen") : recording ? (autoSolo ? (phase === "speaking" ? t("playingNow") : phase === "processing" ? t("translatingNow") : t("recAuto")) : t(tapHint ? "recDone" : "recTap")) : finishing ? (phase === "speaking" ? t("playingNow") : t("translatingNow")) : t("tapToSpeak");
-                  return (
-                    <div className="talk-col" key={i} data-lang={lang} style={colorOf(lang)}>
-                      <button
-                        type="button"
-                        className={`talk ${recording ? "armed" : ""} ${recording && tapHint ? "nudge" : ""} ${finishing ? "paused" : ""}`}
-                        style={colorOf(lang)}
-                        aria-pressed={recording}
-                        aria-label={`${nativeOf(lang)}: ${label}`}
-                        disabled={busy || (sameSolo && rec !== i)}
-                        aria-disabled={finishing || undefined}
-                        onClick={() => chooseSide(i)}
-                      >
-                        {recording ? MIC : ICONS.mic}
-                        {(recording || finishing || queued === i) && <span>{label}</span>}
-                      </button>
-                      <LangSelect label={i === 0 ? t("iSpeak") : t("theySpeak")} glyph={i === 0 ? ICONS.mic : ICONS.speaker} value={lang} onPick={i === 0 ? pickSource : pickTarget} />
-                    </div>
-                  );
-                })}
+              <div className={`solo-auto ${micStateKey}`} role="group" aria-label={t("callControls")}>
+                <div className="pair-row">
+                  <div className={`pair-side${heardRecently && heard.lang === source ? " heard" : ""}`} data-lang={source} style={colorOf(source)}>
+                    <LangSelect label={t("iSpeak")} glyph={ICONS.mic} value={source} onPick={pickSource} />
+                  </div>
+                  <button type="button" className="swap-btn live-swap" onClick={() => commit(target, source)} aria-label={t("swapLabel")} title={t("swapLabel")}>{ICONS.swap}</button>
+                  <div className={`pair-side${heardRecently && heard.lang === target ? " heard" : ""}`} data-lang={target} style={colorOf(target)}>
+                    <LangSelect label={t("theySpeak")} glyph={ICONS.speaker} value={target} onPick={pickTarget} />
+                  </div>
+                </div>
+                <div className="auto-mic">
+                  <button
+                    type="button"
+                    className={`automic ${micStateKey}`}
+                    style={{ "--lvl": 0 }}
+                    ref={levelEl}
+                    aria-pressed={rec === null}
+                    aria-label={`${rec === null ? t("cbUnmute") : t("cbMute")}. ${micStateText}`}
+                    title={rec === null ? t("cbUnmute") : t("cbMute")}
+                    disabled={busy || sameSolo}
+                    onClick={toggleSoloMic}
+                  >
+                    <span className="ring" aria-hidden="true" />
+                    <span className="ring r2" aria-hidden="true" />
+                    <span className="disc" aria-hidden="true">{rec === null ? ICONS.micOff : ICONS.mic}</span>
+                  </button>
+                  <p className="mic-status" role="status" aria-live="polite">{micStateText}</p>
+                </div>
               </div>
             )}
             <nav className="callbar" aria-label={t("callControls")}>
@@ -2600,9 +2643,9 @@ export default function App() {
                 <span className="cb-label">{holding ? t("cbTalking") : micOn ? t("cbMute") : t("cbUnmute")}</span>
               </button>
               )}
+              {menu && <div className="tb-scrim" onClick={() => setMenu(null)} />}
               {inRoom && (
                 <>
-                  {menu && <div className="tb-scrim" onClick={() => setMenu(null)} />}
                   <span className="cb-wrap">
                     <button type="button" className="cb" aria-haspopup="listbox" aria-expanded={menu === "lang"} onClick={() => setMenu(menu === "lang" ? null : "lang")} title={t("myLang")} aria-label={t("myLang")}>
                       <span className="disc code" lang={source}>{{ en: "EN", hi: "हिं", te: "తె" }[source] || String(source).toUpperCase()}</span>
@@ -2619,52 +2662,25 @@ export default function App() {
                   ))}
                 </ul>)}
                   </span>
+                </>
+              )}
                   <span className="cb-wrap">
-                    <button type="button" className="cb" aria-haspopup="listbox" aria-expanded={menu === "pause"} onClick={() => setMenu(menu === "pause" ? null : "pause")} title={t("waitAfter")} aria-label={t("waitAfter")}>
+                    <button type="button" className="cb" aria-haspopup="listbox" aria-expanded={menu === "pause"} onClick={() => setMenu(menu === "pause" ? null : "pause")} title={t("waitAfter")} aria-label={`${t("cbSpeed")}: ${t("waitAfter")}`}>
                       <span className="disc">{ICONS.timer}</span>
                       <span className="cb-label">{t("cbSpeed")}</span>
                     </button>
                     {menu === "pause" && (<ul className="tb-menu up right" role="listbox" aria-label={t("waitAfter")}>
                   <li className="tb-head">{t("patienceLabel")}</li>
-                  {[0, 1, 2].map((level) => (
+                  {SPEED_LEVELS.map((level) => (
                     <li key={level}>
                       <button type="button" role="option" aria-selected={patience === level} className={patience === level ? "on" : ""} onClick={() => choosePatience(level)}>
-                        <span className="tick" aria-hidden="true">{patience === level ? "✓" : ""}</span>{t(`patience${level}`)}<small>{t(`speedTip${level}`)}</small>
+                        <span className="tick" aria-hidden="true">{patience === level ? "✓" : ""}</span>{timerLabel(level, t)}
                       </button>
                     </li>
                   ))}
                   <li className="tb-done"><button type="button" onClick={() => setMenu(null)}>{t("menuDone")}</button></li>
                 </ul>)}
                   </span>
-                </>
-              )}
-              {!inRoom && (
-                <>
-                  {menu && <div className="tb-scrim" onClick={() => setMenu(null)} />}
-                  <span className="cb-wrap">
-                    <button type="button" className="cb" aria-haspopup="listbox" aria-expanded={menu === "pause"} onClick={() => setMenu(menu === "pause" ? null : "pause")} title={t("soloSendLabel")} aria-label={t("soloSendLabel")}>
-                      <span className="disc">{ICONS.timer}</span>
-                      <span className="cb-label">{soloTap ? t("soloTapShort") : t("soloAutoShort")}</span>
-                    </button>
-                    {menu === "pause" && (<ul className="tb-menu up right" role="listbox" aria-label={t("soloSendLabel")}>
-                      <li className="tb-head" aria-hidden="true">{t("soloSendLabel")}</li>
-                      {[0, 1, 2].map((level) => (
-                        <li key={level}>
-                          <button type="button" role="option" aria-selected={!soloTap && patience === level} className={!soloTap && patience === level ? "on" : ""} onClick={() => chooseSend(false, level)}>
-                            <span className="tick" aria-hidden="true">{!soloTap && patience === level ? "✓" : ""}</span>{t(`patience${level}`)}<small>{t(`speedTip${level}`)}</small>
-                          </button>
-                        </li>
-                      ))}
-                      <li>
-                        <button type="button" role="option" aria-selected={soloTap} className={soloTap ? "on" : ""} onClick={() => chooseSend(true)}>
-                          <span className="tick" aria-hidden="true">{soloTap ? "✓" : ""}</span>{t("soloTapOpt")}<small>{t("soloTapTip")}</small>
-                        </button>
-                      </li>
-                      <li className="tb-done"><button type="button" onClick={() => setMenu(null)}>{t("menuDone")}</button></li>
-                    </ul>)}
-                  </span>
-                </>
-              )}
               {inRoom && room && (
                 <button className="cb" onClick={openInvite} title={t("tipShare")} aria-label={t("tipShare")}>
                   <span className="disc">{ICONS.invite}</span>
@@ -2679,6 +2695,7 @@ export default function App() {
                   </button>
                   {menu === "more" && (
                     <ul className="tb-menu up right" role="menu" aria-label={t("cbMore")}>
+                      <li><button type="button" role="menuitem" onClick={() => { setMenu(null); setHistOpen(true); }}><span className="tick" aria-hidden="true" />{t("historyTitle")}</button></li>
                       {log.length > 0 && <li><button type="button" role="menuitem" onClick={() => { copy("chat", chatText()); setMenu(null); }}><span className="tick" aria-hidden="true" />{t("copyChat")}</button></li>}
                       <li><button type="button" role="menuitemcheckbox" aria-checked={sameRoom} className={sameRoom ? "stack on" : "stack"} onClick={() => toggleSameRoom(!sameRoom)}><span className="tick" aria-hidden="true">{sameRoom ? "✓" : ""}</span>{t("sameRoom")}<small>{t("sameRoomTip")}</small></button></li>
                       <li><button type="button" role="menuitemcheckbox" aria-checked={bigText} className={bigText ? "on" : ""} onClick={() => setBigText(!bigText)}><span className="tick" aria-hidden="true">{bigText ? "✓" : ""}</span>{t("bigText")}</button></li>
@@ -2687,14 +2704,14 @@ export default function App() {
                   )}
                 </span>
               ) : (
-              <button className="cb" onClick={openSettings} title={t("tipSettings")} aria-label={t("tipSettings")}>
+              <button className="cb" onClick={openSettings} title={t("tipSettings")} aria-label={`${t("settings")}: ${t("tipSettings")}`}>
                 <span className="disc">{ICONS.gear}</span>
                 <span className="cb-label">{t("settings")}</span>
               </button>
               )}
               {!inRoom && (
               <span className="cb-wrap">
-                <button className="cb cb-net" onClick={() => setSignalTip(true)} title={t(`signal_${quality}`)} aria-label={t(`signal_${quality}`)}>
+                <button className="cb cb-net" onClick={() => setSignalTip(true)} title={t(`signal_${quality}`)} aria-label={`${t("cbNetwork")}: ${t(`signal_${quality}`)}`}>
                   <span className="disc"><span className={`signal ${quality}`} aria-hidden="true"><i /><i /><i /><i /></span></span>
                   <span className="cb-label">{t("cbNetwork")}</span>
                 </button>
@@ -2793,10 +2810,10 @@ export default function App() {
             <label className="dlg-field">
               <span className="picker-label">{t("patienceLabel")}</span>
               <select value={speedDraft} onChange={(e) => setSpeedDraft(Number(e.target.value))} aria-label={t("patienceLabel")}>
-                {[0, 1, 2].map((level) => <option key={level} value={level}>{t(`patience${level}`)}</option>)}
+                {SPEED_LEVELS.map((level) => <option key={level} value={level}>{timerLabel(level, t)}</option>)}
               </select>
             </label>
-            {speedDraft === 2 && <small className="soft">{t("speedHint")}</small>}
+            {speedDraft >= 2 && <small className="soft">{t("speedHint")}</small>}
             {invite?.state === "waiting" && invite.partner_lang === langDraft && <small className="need-note" role="status">{t("sameLangHint", { who: invite.partner_name || t("otherPerson"), lang: name(langDraft) })}</small>}
             <div className="leave-actions">
               <button type="submit" className="go" disabled={!nameDraft.trim() || (invite?.state === "waiting" && invite.partner_lang === langDraft)}>{t("nameContinue")}</button>

@@ -2056,3 +2056,47 @@ def test_a_language_change_does_not_close_a_connection_that_is_in_the_middle_of_
 
     kept_open, moved = asyncio.run(run())
     assert kept_open and moved
+
+
+def test_a_missing_full_stop_between_two_sentences_is_put_in_after_a_pause():
+    from direct import Segmenter
+
+    seg = Segmenter()
+    seg.add_output("en", "Hello, my name is", 0.0)
+    seg.add_output("en", " Mokshita", 0.3)
+    seg.add_output("en", " It's nice to meet you", 2.0)  # a pause, then a capital: a new sentence
+    assert seg.live_translation()[0] == "Hello, my name is Mokshita. It's nice to meet you"
+    seg2 = Segmenter()
+    seg2.add_output("en", "My name is", 0.0)
+    seg2.add_output("en", " Mokshita", 0.3)  # a capital letter without a pause: a name, nothing is added
+    seg2.add_output("en", " and I", 0.5)
+    assert seg2.live_translation()[0] == "My name is Mokshita and I"
+    seg3 = Segmenter()
+    seg3.add_output("en", "Hello.", 0.0)
+    seg3.add_output("en", " It was nice", 3.0)  # already has its stop: not doubled
+    assert seg3.live_translation()[0] == "Hello. It was nice"
+
+
+def test_debug_voice_files_are_written_when_switched_on(tmp_path, monkeypatch):
+    import wave as _wave
+    import direct as d
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(d, "DEBUG_VOICE_SECS", 1)
+
+    class Fake:
+        _dump = {"raw": bytearray(), "played": bytearray()}
+
+    real_open = _wave.open
+    paths = []
+
+    def fake_open(path, mode):
+        paths.append(path)
+        return real_open(str(tmp_path / path.split("/")[-1]), mode)
+
+    monkeypatch.setattr(d.wave, "open", fake_open)
+    f = Fake()
+    d.DirectInterpreter._save_debug(f, "raw", b"\x01\x00" * 24000 * 2)  # 2 s: only the last 1 s is kept
+    assert paths == ["/tmp/last_voice_raw.wav"]
+    with real_open(str(tmp_path / "last_voice_raw.wav"), "rb") as w:
+        assert w.getframerate() == 24000 and w.getnframes() == 24000

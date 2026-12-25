@@ -14,7 +14,7 @@ def test_valid_language():
     assert set(bot.LANGUAGES) == set(bot.SUPPORTED)
 
 
-@pytest.mark.parametrize("code", [None, "", "xx", "sv", 5])
+@pytest.mark.parametrize("code", [None, "", "xx", "qq", 5])
 def test_invalid_language(code):
     with pytest.raises(ValueError):
         bot.validate_language(code)
@@ -96,7 +96,7 @@ def test_voice_order_cartesia_sarvam_edge(monkeypatch):
     for k, v in (("CARTESIA_API_KEY", "x"), ("CARTESIA_VOICE_ID", "y"), ("SARVAM_API_KEY", "z")):
         monkeypatch.setenv(k, v)
     monkeypatch.setenv("TTS_ORDER", "cartesia,sarvam,edge")
-    assert _voice_names(bot.build_tts()) == ["CartesiaTTSService", "SarvamTTSService", "EdgeTTSService"]
+    assert _voice_names(bot.build_tts()) == ["CartesiaTTSService", "MultiVoiceSarvamTTSService", "EdgeTTSService"]
 
 
 def test_sarvam_without_cartesia_still_has_edge_backup(monkeypatch):
@@ -104,7 +104,7 @@ def test_sarvam_without_cartesia_still_has_edge_backup(monkeypatch):
     monkeypatch.delenv("CARTESIA_VOICE_ID", raising=False)
     monkeypatch.setenv("SARVAM_API_KEY", "z")
     monkeypatch.setenv("TTS_ORDER", "sarvam,edge")
-    assert _voice_names(bot.build_tts()) == ["SarvamTTSService", "EdgeTTSService"]
+    assert _voice_names(bot.build_tts()) == ["MultiVoiceSarvamTTSService", "EdgeTTSService"]
 
 
 def test_tts_order_edge_saves_credits(monkeypatch):
@@ -414,7 +414,7 @@ def test_many_languages_each_with_a_voice_a_script_and_a_recogniser_choice(monke
 
     assert len(L.CODES) >= 25
     for code, info in L.LANGUAGES.items():
-        assert info["edge"].startswith(code), code  # the backup voice speaks this language
+        assert info["edge"].startswith(code) or code in ("no", "tl"), code  # (Norwegian is nb-NO, Tagalog is fil-PH at Edge)  # the backup voice speaks this language
         assert info["write"] and info["native"] and info["language"], code
     # two devices: Deepgram only where it is trusted, Whisper (language fixed) everywhere else
     monkeypatch.setattr(bot, "STT_PROVIDER", "deepgram")
@@ -434,23 +434,27 @@ def test_the_page_offers_exactly_the_languages_the_server_knows():
     js = (Path(__file__).resolve().parents[1] / "frontend" / "src" / "languages.js").read_text(encoding="utf-8")
     on_page = re.findall(r'code:\s*"([a-z]{2})"', js)
     assert on_page == list(L.CODES)  # the whole table (tests switch every language on)
-    shown = re.search(r'ENABLED\s*=\s*\[(.*?)\]', js).group(1)
-    assert re.findall(r'"([a-z]{2})"', shown) == ["en", "hi", "te"]  # what the page offers today
+    assert "ENABLED = ALL.map((l) => l.code)" in js  # the page offers every language in its list (update FM)
     live = re.findall(r'code:\s*"([a-z]{2})".*?live:\s*(true|false)', js)
     assert {c for c, v in live if v == "true"} == {c for c, i in L.LANGUAGES.items() if i["live"]}
 
 
-def test_only_english_hindi_and_telugu_are_offered_by_default():
+def test_every_language_is_offered_by_default_and_can_be_narrowed():
     import importlib
     import os
     import languages as L
 
-    old = os.environ.pop("LANGUAGES_ENABLED")
+    old = os.environ.pop("LANGUAGES_ENABLED", None)
     try:
+        importlib.reload(L)
+        assert tuple(L.LANGUAGES) == L.CODES and len(L.LANGUAGES) == len(L._ROWS)
+        os.environ["LANGUAGES_ENABLED"] = "en,hi,te"
         importlib.reload(L)
         assert tuple(L.LANGUAGES) == ("en", "hi", "te")
     finally:
-        os.environ["LANGUAGES_ENABLED"] = old
+        os.environ.pop("LANGUAGES_ENABLED", None)
+        if old is not None:
+            os.environ["LANGUAGES_ENABLED"] = old
         importlib.reload(L)
 
 
@@ -660,7 +664,9 @@ def test_telugu_goes_to_sarvam_only_when_it_is_set_up(monkeypatch):
     assert bot.provider_for_language("te", "room") == "deepgram"  # no key: nothing changes
     monkeypatch.setattr(bot, "SARVAM_KEY", True)
     assert bot.provider_for_language("te", "room") == "sarvam"
-    assert bot.provider_for_language("hi", "room") == "deepgram"  # English and Hindi keep the main recogniser
+    assert bot.provider_for_language("hi", "room") == "sarvam"  # Hindi too: about half Deepgram's mistakes in the Voice of India test
+    assert bot.provider_for_language("ta", "room") == "sarvam"
+    assert bot.provider_for_language("fr", "room") == "deepgram"  # languages Sarvam does not hear stay with Deepgram
     assert bot.provider_for_language("en", "room") == "deepgram"
     monkeypatch.setattr(bot, "STT_TELUGU_PROVIDER", "")
     assert bot.provider_for_language("te", "room") != "sarvam"
@@ -760,7 +766,7 @@ def test_default_voice_order_is_sarvam_then_piper_and_speechify_stays_off_even_w
     async def build():
         return _voice_names(bot.build_tts("te"))
 
-    assert asyncio.run(build()) == ["SarvamTTSService", "MultiVoicePiper"]
+    assert asyncio.run(build()) == ["MultiVoiceSarvamTTSService", "MultiVoicePiper", "EdgeTTSService"]  # Edge last (update FM)
 
 
 def test_edge_is_used_only_when_no_other_voice_is_available(tmp_path, monkeypatch):
@@ -772,6 +778,7 @@ def test_edge_is_used_only_when_no_other_voice_is_available(tmp_path, monkeypatc
 
 
 def test_speechify_can_use_a_different_voice_in_each_language(monkeypatch):
+    monkeypatch.setenv("EDGE_LAST_RESORT", "0")  # these look at one service only
     monkeypatch.setenv("TTS_ORDER", "speechify")
     monkeypatch.setenv("SPEECHIFY_API_KEY", "FAKE-TEST-VALUE")
     monkeypatch.setenv("SPEECHIFY_VOICE", "common")
@@ -787,6 +794,7 @@ def test_speechify_can_use_a_different_voice_in_each_language(monkeypatch):
 
 
 def test_speechify_voice_follows_the_language_when_it_changes_mid_call(monkeypatch):
+    monkeypatch.setenv("EDGE_LAST_RESORT", "0")  # these look at one service only
     """One device flips direction with every tap: the voice must change with the language, not stay on the first one."""
     monkeypatch.setenv("TTS_ORDER", "speechify")
     monkeypatch.setenv("SPEECHIFY_API_KEY", "FAKE-TEST-VALUE")
@@ -847,7 +855,7 @@ def test_groq_is_not_needed_once_a_sarvam_key_exists():
         fresh = importlib.reload(bot)
         assert fresh.TRANSLATE_PROVIDER == "sarvam" and fresh.PAIR_PROVIDER == "sarvam"
         assert fresh.provider_for_language("te", "two") == "sarvam"
-        assert fresh.provider_for_language("hi", "two") == "deepgram" and fresh.provider_for_language("en", "two") == "deepgram"
+        assert fresh.provider_for_language("hi", "two") == "sarvam" and fresh.provider_for_language("en", "two") == "deepgram"
         del os.environ["SARVAM_API_KEY"]
         fresh = importlib.reload(bot)
         assert fresh.TRANSLATE_PROVIDER == "groq" and fresh.PAIR_PROVIDER == "groq"
@@ -1278,7 +1286,7 @@ def test_the_developer_report_does_not_blame_the_connection_for_the_time_you_tal
     assert "setSvc({});" in app  # the service timings of an earlier call (another engine) do not leak into this call's report
 
 
-def test_one_device_english_and_hindi_are_heard_by_deepgram_and_telugu_by_sarvam(monkeypatch):
+def test_one_device_english_is_heard_by_deepgram_and_hindi_and_telugu_by_sarvam(monkeypatch):
     import bot
 
     monkeypatch.setenv("DEEPGRAM_API_KEY", "x")
@@ -1287,7 +1295,7 @@ def test_one_device_english_and_hindi_are_heard_by_deepgram_and_telugu_by_sarvam
     monkeypatch.setattr(bot, "SEAMLESS_STT", True)
     monkeypatch.setattr(bot, "SOLO_DEEPGRAM", True)
     assert bot.provider_for_language("en", "solo") == "deepgram"
-    assert bot.provider_for_language("hi", "solo") == "deepgram"
+    assert bot.provider_for_language("hi", "solo") == "sarvam"  # Hindi too (Voice of India benchmark: far fewer mistakes than Deepgram)
     assert bot.provider_for_language("te", "solo") == "sarvam"
     # the switch back to the old behaviour, and the cases where Deepgram is not available
     monkeypatch.setattr(bot, "SOLO_DEEPGRAM", False)
@@ -1298,3 +1306,103 @@ def test_one_device_english_and_hindi_are_heard_by_deepgram_and_telugu_by_sarvam
     monkeypatch.setenv("DEEPGRAM_API_KEY", "x")
     monkeypatch.setattr(bot, "SEAMLESS_STT", False)
     assert bot.provider_for_language("hi", "solo") == bot.PAIR_PROVIDER
+
+
+def test_sarvam_voice_follows_the_language_and_the_model(monkeypatch):
+    import asyncio
+    import bot
+    from pipecat.services.sarvam.tts import SarvamTTSService
+    from pipecat.transcriptions.language import Language
+
+    monkeypatch.setattr(bot, "SARVAM_MODEL", "bulbul:v4-flash")
+    assert bot.sarvam_voice_for("hi") == "aparna_hi_customer"
+    assert bot.sarvam_voice_for("te") == "kavitha_te_conversation"
+    monkeypatch.setenv("SARVAM_VOICE_TE", "tarun_te_narration")
+    assert bot.sarvam_voice_for("te") == "tarun_te_narration"
+    assert bot.sarvam_voice_for("hi", "bulbul:v3") == "shubh"  # the old model keeps its one voice
+
+    svc = bot.make_sarvam_voice("key", "en", Language.EN_IN)
+    assert svc._settings.model == "bulbul:v4-flash" and svc._settings.voice == "aparna_en_companion"
+    seen = []
+
+    async def fake_send():
+        seen.append(svc._settings.voice)
+
+    svc._send_config = fake_send
+    asyncio.run(svc._update_settings(SarvamTTSService.Settings(language=Language.HI_IN)))
+    assert svc._settings.voice == "aparna_hi_customer" and seen == ["aparna_hi_customer"]
+    asyncio.run(svc._update_settings(SarvamTTSService.Settings(language=Language.TE_IN)))
+    assert svc._settings.voice == "tarun_te_narration"
+
+
+def test_vad_stop_secs_defaults_per_engine_and_can_be_set(monkeypatch):
+    import bot
+    monkeypatch.delenv("VAD_STOP_SECS", raising=False)
+    assert bot.vad_stop_secs(False) == 0.2 and bot.vad_stop_secs(True) == 0.2
+    monkeypatch.setenv("VAD_STOP_SECS", "0.3")
+    assert bot.vad_stop_secs(False) == 0.3 and bot.vad_stop_secs(True) == 0.3
+    monkeypatch.setenv("VAD_STOP_SECS", "banana")
+    assert bot.vad_stop_secs(False) == 0.2
+    monkeypatch.setenv("VAD_STOP_SECS", "0.0")
+    assert bot.vad_stop_secs(False) == 0.05  # never lower than 50 ms
+    monkeypatch.setenv("VAD_STOP_SECS", "0.1")
+    assert bot.make_vad(False)._params.stop_secs == 0.1
+
+
+def test_turn_timer_follows_the_speed_setting():
+    import bot
+    assert bot.turn_timer_secs(0.7) < bot.turn_timer_secs(1.0) < bot.turn_timer_secs(1.8)
+    assert bot.turn_timer_secs(1.0) == bot.PAUSE_SECS
+
+
+def test_sarvam_buffer_settings_are_only_changed_when_asked(monkeypatch):
+    import bot
+    from pipecat.transcriptions.language import Language
+
+    monkeypatch.delenv("SARVAM_MIN_BUFFER", raising=False)
+    monkeypatch.delenv("SARVAM_MAX_CHUNK", raising=False)
+    default = bot.make_sarvam_voice("key", "en", Language.EN_IN)
+    monkeypatch.setenv("SARVAM_MIN_BUFFER", "30")
+    changed = bot.make_sarvam_voice("key", "en", Language.EN_IN)
+    assert changed._settings.min_buffer_size == 30
+    assert default._settings.min_buffer_size != 30
+
+
+def test_translation_has_three_steps_main_then_first_backup_then_last_resort(monkeypatch):
+    from pipecat.frames.frames import ErrorFrame
+
+    monkeypatch.setattr(bot, "LLM_SWITCH", {"at": None})
+    gemma, groq = object(), object()
+    pushed = []
+
+    async def run():
+        latest = bot.LatestOnly(bot.Seat(), backup_service=gemma, later_services=[groq])
+        latest._last = "the sentence"
+
+        async def capture(frame, direction=None):
+            pushed.append(frame)
+
+        latest.push_frame = capture
+        first = await latest._switch_to_backup(ErrorFrame(error="429 rate limit"))
+        remembered_after_first = bot.LLM_SWITCH["at"]
+        second = await latest._switch_to_backup(ErrorFrame(error="402 insufficient_quota_error"))
+        third = await latest._switch_to_backup(ErrorFrame(error="402 insufficient_quota_error"))
+        return first, second, third, remembered_after_first
+
+    first, second, third, remembered_after_first = asyncio.run(run())
+    assert (first, second, third) == (True, True, False)
+    assert [f.service for f in pushed if hasattr(f, "service")] == [gemma, groq]
+    assert remembered_after_first is not None  # a limit is remembered: new calls start on the backup for a few hours
+    assert bot.LLM_SWITCH["at"] is not None
+
+
+def test_listening_backup_is_the_other_india_hosted_streaming_recogniser_first(monkeypatch):
+    monkeypatch.setattr(bot, "STT_BAD", {})
+    monkeypatch.setattr(bot, "SARVAM_KEY", "x")
+    monkeypatch.setenv("DEEPGRAM_API_KEY", "x")
+    monkeypatch.setenv("GROQ_API_KEY", "x")
+    assert bot.stt_alternative("deepgram", "te", "room") == "sarvam"
+    assert bot.stt_alternative("deepgram", "fr", "room") == "groq"  # Sarvam does not hear French: Whisper is the last resort
+    assert bot.stt_alternative("sarvam", "te", "room") == "deepgram"
+    monkeypatch.delenv("GROQ_API_KEY")
+    assert bot.stt_alternative("deepgram", "fr", "room") is None
