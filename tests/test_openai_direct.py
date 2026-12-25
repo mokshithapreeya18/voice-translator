@@ -245,3 +245,21 @@ def test_sarvam_refused_is_replaced_by_deepgram_for_the_languages_deepgram_strea
     assert bot.note_stt_error("sarvam", "HTTP 402 insufficient credit") is True
     assert bot.provider_for_language("hi", "room") == "deepgram"
     assert bot.provider_for_language("te", "room") == "deepgram"
+
+
+def test_a_model_chosen_during_the_call_is_put_first_and_stays_first():
+    from openai_direct import FailoverSessions
+
+    seen = []
+    sessions = FailoverSessions([("gemini", lambda t, s: None), ("openai", lambda t, s: None)], on_switch=seen.append)
+    assert sessions.prefer("openai") and sessions.current == "openai" and sessions._ordered() == [1, 0] and seen == ["openai"]
+    assert sessions.prefer("gemini") and sessions._ordered() == [0, 1]
+    assert sessions.prefer("nothing") is False
+
+
+def test_live_language_lists_say_which_model_can_take_a_pair():
+    import languages as L
+
+    assert L.live_pair_ok("gemini", "te", "hi") and not L.live_pair_ok("gemini", "or", "en")  # Odia is not on Gemini's list
+    assert L.live_pair_ok("openai", "te", "en") and not L.live_pair_ok("openai", "en", "te")  # OpenAI listens to Telugu but cannot speak it
+    assert L.live_pair_ok("gemini", "eu", "ha")  # languages added in update FY

@@ -78,6 +78,13 @@ const ALL = [
   { code: "my", name: "Burmese", native: "မြန်မာ", live: false },
   { code: "mt", name: "Maltese", native: "Malti", live: false },
   { code: "su", name: "Sundanese", native: "Basa Sunda", live: false },
+  { code: "eu", name: "Basque", native: "Euskara", live: false },
+  { code: "be", name: "Belarusian", native: "Беларуская", live: false },
+  { code: "ha", name: "Hausa", native: "Hausa", live: false },
+  { code: "jv", name: "Javanese", native: "Basa Jawa", live: false },
+  { code: "sd", name: "Sindhi", native: "سنڌي", live: false },
+  { code: "ak", name: "Akan", native: "Akan", live: false },
+  { code: "rw", name: "Kinyarwanda", native: "Kinyarwanda", live: false },
 ];
 
 // Every language in the list is offered (update FM).
@@ -101,3 +108,16 @@ export function colorOf(code) {
   const i = LANGUAGES.findIndex((l) => l.code === code);
   return { "--c": BRAND[code] || `hsl(${(i * 47 + 20) % 360} 58% 38%)` };
 }
+
+// Which languages each Live voice (speech to speech) model takes (update FY; mirrors GEMINI_LIVE, OPENAI_IN and OPENAI_OUT in languages.py, a test compares them).
+// Gemini: the same list to listen and to speak. OpenAI: many in, only 13 out.
+export const GEMINI_LIVE = ["en", "hi", "te", "ta", "bn", "mr", "gu", "kn", "ml", "pa", "ur", "es", "fr", "de", "it", "pt", "nl", "ru", "ja", "ko", "zh", "ar", "tr", "id", "pl", "th", "af", "sq", "am", "hy", "az", "bg", "ca", "hr", "cs", "da", "et", "fi", "gl", "ka", "el", "he", "hu", "is", "kk", "lv", "lt", "mk", "ms", "mn", "ne", "no", "fa", "ro", "sr", "si", "sk", "sl", "sw", "sv", "tl", "uk", "uz", "vi", "zu", "km", "lo", "my", "su", "eu", "be", "ha", "jv", "sd", "ak", "rw"];
+export const OPENAI_IN = ["en", "hi", "te", "bn", "gu", "ml", "pa", "es", "fr", "de", "it", "pt", "nl", "ru", "ja", "ko", "zh", "ar", "tr", "id", "pl", "th", "af", "sq", "hy", "az", "bs", "bg", "ca", "hr", "cs", "da", "et", "fi", "gl", "ka", "el", "he", "hu", "kk", "lv", "lt", "mk", "ms", "mn", "ne", "no", "fa", "ro", "sr", "sk", "sl", "sw", "sv", "tl", "uk", "uz", "vi", "cy", "my", "eu", "be", "jv"];
+export const OPENAI_OUT = ["en", "hi", "es", "fr", "de", "it", "pt", "ru", "ja", "ko", "zh", "id", "vi"];
+// May this language be chosen with this engine? engine: "standard" | "direct"; model: "gemini" | "openai".
+// Every language in a conversation is both heard and spoken (each person speaks, and hears the other), so OpenAI, which speaks only 13, is limited to those 13.
+export function offeredIn(code, engine, model) {
+  if (engine !== "direct") return STANDARD_CODES.includes(code);
+  return model === "openai" ? OPENAI_OUT.includes(code) : GEMINI_LIVE.includes(code);
+}
+export const pairOkFor = (model, a, b) => offeredIn(a, "direct", model) && offeredIn(b, "direct", model);

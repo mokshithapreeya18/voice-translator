@@ -2,7 +2,8 @@
 // catalog shape must never disturb a call (the server then simply uses its default voices).
 import { normalizeCloning } from "./clone.js";
 const KEY = "voicePrefs";
-export const STD_LANGS = ["en", "hi", "te"];
+export const STD_LANGS = ["en", "hi", "te", "ta", "bn", "mr", "gu", "kn", "ml", "pa", "or"]; // the eleven languages of the standard engine (update FY)
+export const CLONE_LANGS = ["en", "hi", "te"];                                                  // the languages a voice copy can speak
 
 // What the person chose: { standard: { en?: id, hi?: id, te?: id }, live?: name }. Only explicit choices are stored, so "default" stays default.
 export function loadVoicePrefs() {
@@ -161,7 +162,7 @@ export async function playPreview(botUrl, engine, lang, voice) {
   }
 }
 
-// One line for the reports: VOICES: standard en=aparna_en_companion hi=aarti_hi_customer te=default | live Kore (default)
+// One line for the reports: VOICES: standard en=aparna_en_companion hi=... (all eleven) | live Kore (default)
 export function voicesLine(p, cat) {
   const one = (chosen, def) => (chosen ? chosen : def ? `${def} (default)` : "default");
   const std = STD_LANGS.map((l) => `${l}=${one(p?.standard?.[l], cat?.defaults?.standard?.[l])}`).join(" ");

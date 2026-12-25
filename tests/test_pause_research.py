@@ -11,7 +11,7 @@ import pause_model as pm  # noqa: E402
 
 def _waits(lang, scale, extra=0.2):
     seat = c.Seat(lang=lang, hears="hi" if lang == "en" else "en")
-    d = c.Dispatcher(seat, after_stop=0.2, fallback=0.9, patience=1.2, extra=extra, max_hold=15.0)
+    d = c.Dispatcher(seat, after_stop=0.2, fallback=0.9, patience=1.2, extra=extra, max_hold=15.0, settle=0.8)  # settle 0.8 = the research default (the app default is lower since update FW)
     d.scale = scale
     return d.finished_wait(), d.finished_wait() + d.mid_sentence_wait()
 
@@ -33,7 +33,7 @@ def test_the_documented_learned_wait_table():
     for scale, rows in expected.items():
         for learned, (first, second) in zip((0.0, 0.8, 1.6), rows):
             seat = c.Seat(lang="en", hears="hi")
-            d = c.Dispatcher(seat, after_stop=0.2, fallback=0.9, patience=1.2, extra=0.2, max_hold=15.0)
+            d = c.Dispatcher(seat, after_stop=0.2, fallback=0.9, patience=1.2, extra=0.2, max_hold=15.0, settle=0.8)
             d.scale, d.learned = scale, learned
             assert d.finished_wait() == pytest.approx(first, abs=0.005)
             assert d.finished_wait() + d.mid_sentence_wait() == pytest.approx(second, abs=0.005)

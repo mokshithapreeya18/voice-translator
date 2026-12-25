@@ -10,7 +10,7 @@ import { loadVoicePrefs, saveVoicePrefs, voiceBody, pruneVoicePrefs, voicesLine,
 import { loadHistory, saveConversation, deleteConversation, clearHistory, buildRecord } from "./history.js";
 import DebugPanel, { debugReport, debugStats, metricStats, loadSaved, saveReport, deleteSaved, clearSaved } from "./DebugPanel.jsx";
 import { tr } from "./strings.js";
-import { LANGUAGES, STANDARD_CODES, needsLive, colorOf, isLive, nameOf, nativeOf } from "./languages.js";
+import { LANGUAGES, STANDARD_CODES, needsLive, offeredIn, pairOkFor, colorOf, isLive, nameOf, nativeOf } from "./languages.js";
 import { MAX_RETRIES, retryDelayMs } from "./timing.js";
 import { CLOSE_MAX_MS, CONNECT_MAX_MS, linkState, micAfterBack, planBack, planDrop, slowNote } from "./recovery.js";
 const END_TURN_PAGE_MS = 450; // one device: how long after a Stop tap the page says "end of turn" (keep in step with END_TURN_PAGE_SECS in conversation.py)
@@ -342,16 +342,43 @@ async function readLink(client) {
 // Turn timer choices (like video quality: one default, the person can change it). The number is how long a pause must last before
 // the sentence is sent for translation; the levels are the ids the server knows (3 is the old "tap Done" mode, not shown here).
 const SPEED_LEVELS = [0, 1, 2, 4, 5];
-const TIMER_SECS = { 0: "0.3", 1: "0.5", 2: "0.9", 4: "1.4", 5: "2" };
-const timerLabel = (level, t) => `${TIMER_SECS[level] ?? "0.5"} s${level === 1 && t ? " · " + t("timerDefault") : ""}`;
+const TIMER_SECS = { 0: "0.1", 1: "0.2", 2: "0.5", 4: "1", 5: "2" };
+const CUSTOM_MIN = 100, CUSTOM_MAX = 3000; // the person may type their own turn timer, in milliseconds (a saved level of 100 or more is such a value)
+const isCustom = (level) => Number.isInteger(level) && level >= CUSTOM_MIN && level <= CUSTOM_MAX;
+const timerLabel = (level, t) => isCustom(level) ? `${level} ms` : `${TIMER_SECS[level] ?? "0.2"} s${level === 1 && t ? " · " + t("timerDefault") : ""}`;
 const nextLevel = (level) => { const i = SPEED_LEVELS.indexOf(level); return i >= 0 && i < SPEED_LEVELS.length - 1 ? SPEED_LEVELS[i + 1] : null; };
+
+// The turn timer: a list of choices plus "Custom", where the person types the milliseconds themselves.
+function CustomMs({ value, onChange, t }) {
+  const [text, setText] = useState(String(isCustom(value) ? value : 300));
+  useEffect(() => { if (isCustom(value)) setText(String(value)); }, [value]);
+  const commitText = () => { const n = Math.round(Number(text)); const v = Number.isFinite(n) && n > 0 ? Math.min(CUSTOM_MAX, Math.max(CUSTOM_MIN, n)) : 300; setText(String(v)); onChange(v); };
+  return (
+    <span className="timer-ms">
+      <input type="number" inputMode="numeric" min={CUSTOM_MIN} max={CUSTOM_MAX} step="50" value={text} aria-label={t("timerCustomMs")} onChange={(e) => setText(e.target.value)} onBlur={commitText} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commitText(); } }} />
+      <em>ms</em>
+    </span>
+  );
+}
+function TimerSelect({ value, onChange, t, label }) {
+  const custom = isCustom(value);
+  return (
+    <span className="timer-select">
+      <select value={custom ? "custom" : value} onChange={(e) => { const v = e.target.value; onChange(v === "custom" ? 300 : Number(v)); }} aria-label={label} title={label}>
+        {SPEED_LEVELS.map((level) => <option key={level} value={level}>{timerLabel(level, t)}</option>)}
+        <option value="custom">{t("timerCustom")}</option>
+      </select>
+      {custom && <CustomMs value={value} onChange={onChange} t={t} />}
+    </span>
+  );
+}
 
 export default function App() {
   const [mode, setMode] = useState(() => (urlRoom() || urlWantsRoom() ? "room" : "solo"));
   const [source, setSource] = useState(startSource);
   const [target, setTarget] = useState(startTarget); // one device: the right-hand card. Two devices: not used (the other person's language comes from the server)
   const [patience, setPatience] = useState(() => {
-    try { const v = localStorage.getItem("patience"); return v !== null && SPEED_LEVELS.includes(Number(v)) ? Number(v) : 1; } catch { return 1; }
+    try { const v = localStorage.getItem("patience"); return v !== null && (SPEED_LEVELS.includes(Number(v)) || isCustom(Number(v))) ? Number(v) : 1; } catch { return 1; }
   }); // how long to wait when the speaker pauses: 0 short, 1 normal, 2 long. People speak at very different speeds.
   // One device: the microphone listens by itself and a turn ends by itself, a short pause after the person stops (the speed is the same
   // Fast / Normal / Slowly as in a room). The old "I tap Stop myself" way was removed: nothing is tapped on one device any more except Mute.
@@ -453,7 +480,24 @@ export default function App() {
   const [liveProvider, setLiveProvider] = useState(() => { try { return localStorage.getItem("liveProvider") === "openai" ? "openai" : "gemini"; } catch { return "gemini"; } });
   const liveProviderRef = useRef(liveProvider);
   liveProviderRef.current = liveProvider;
+  // The layout follows the width the app really has (the Developer panel narrows it), not the width of the window: phone under 700, tablet 700-999, wide from 1000.
+  useEffect(() => {
+    const root = document.getElementById("root"), html = document.documentElement;
+    const set = () => {
+      const w = Math.round((root || html).clientWidth || window.innerWidth);
+      html.style.setProperty("--app-w", `${w}px`);
+      html.classList.toggle("app-wide", w >= 1000);
+      html.classList.toggle("app-tab", w >= 700 && w < 1000);
+    };
+    set();
+    let ro = null;
+    try { if (root && window.ResizeObserver) { ro = new ResizeObserver(set); ro.observe(root); } } catch { /* the window event below is enough */ }
+    window.addEventListener("resize", set);
+    return () => { try { ro && ro.disconnect(); } catch { /* ignore */ } window.removeEventListener("resize", set); };
+  }, []);
+  const chooseLiveProviderRef = useRef(null);
   const chooseLiveProvider = (value) => { setLiveProvider(value); liveProviderRef.current = value; try { localStorage.setItem("liveProvider", value); } catch { /* not remembered */ } };
+  chooseLiveProviderRef.current = chooseLiveProvider;
   const [clones, setClones] = useState(() => loadClones());
   const clonesRef = useRef(clones);
   clonesRef.current = clones;
@@ -753,7 +797,7 @@ export default function App() {
     return () => window.removeEventListener("pagehide", flush);
   }, []);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 26 Dec 2026, update FW (11 languages all on Sarvam, other languages Live voice only, new design)";
+  const PAGE_STAMP = "Page version: 26 Dec 2026, update FY (voices for every language, model switch in a call, 82 languages, layout fix)";
   useEffect(() => {
     if (!log.length || !pipeline) { repId.current = null; return undefined; }
     // One report per CONVERSATION (not per page visit): a second call in the same visit no longer overwrites the first.
@@ -867,7 +911,23 @@ export default function App() {
     if (forcedLive && engineRef.current !== "direct") { autoMoved.current = true; engineRef.current = "direct"; setEngine("direct"); }
     else if (!forcedLive && autoMoved.current) { autoMoved.current = false; engineRef.current = "standard"; setEngine("standard"); }
   }, [forcedLive, live, inRoom, invite?.engine]);
-  const onlyStandardLanguages = !directOn && (live || (inRoom && !!invite?.engine)) ? (l) => STANDARD_CODES.includes(l.code) : null;
+  // Live voice has two models (Gemini, OpenAI) with their own language lists; the one in use decides which languages the pickers offer.
+  const providersList = voiceCat?.providers?.length ? voiceCat.providers : ["gemini"];
+  const liveModel = providersList.includes(liveProvider) ? liveProvider : providersList[0];
+  const modelTakes = (m) => pairOkFor(m, source, target);
+  const anyModelTakes = providersList.some(modelTakes);
+  const pairBlocked = !live && forcedLive && !anyModelTakes; // e.g. Odia with a language that only Live voice has
+  const onlyStandardLanguages = !directOn && (live || (inRoom && !!invite?.engine)) ? (l) => STANDARD_CODES.includes(l.code)
+    : directOn && (live || engine === "direct") ? (l) => offeredIn(l.code, "direct", liveModel) : null;
+  // Before a call: when the chosen model cannot take the pair but the other one can, the other one is chosen by itself; when Live voice cannot take it at all, Standard is used.
+  useEffect(() => {
+    if (live) return;
+    if (engine === "direct" && !modelTakes(liveModel)) {
+      const other = providersList.find(modelTakes);
+      if (other) { chooseLiveProvider(other); setNotice(t("voiceModelChanged")); }
+      else if (!forcedLive && !(inRoom && invite?.engine)) { autoMoved.current = false; engineRef.current = "standard"; setEngine("standard"); }
+    }
+  }, [source, target, engine, live, liveModel, providersList.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
   // A visitor (a link or a code) never chooses the engine: the person who created the room did.
   const aloneNow = inRoom && live && !roomState?.partner; // two devices: nobody else is in the room (yet, or any more)
   const sameAsPartner = inRoom && !live && invite?.state === "waiting" && !!invite.partner_lang && invite.partner_lang === source; // joining a room where the host speaks my language
@@ -1115,6 +1175,8 @@ export default function App() {
               noticed.current = true;
               setNotice(tr(uiLang, "directUnavailable")); alertBeep();
             }
+          } else if (m.type === "live_model_changed") {
+            if (m.model === "gemini" || m.model === "openai") { chooseLiveProviderRef.current?.(m.model); setNotice(tr(uiLang, "voiceModelChanged")); }
           } else if (m.type === "engine_failed") {
             // Direct voice stopped working (key refused, free limit reached, not available): carry on with Standard,
             // keeping everything said so far on the page.
@@ -1703,6 +1765,33 @@ export default function App() {
   }, [live, hintSeen]);
   // A voice was picked: remember it, and tell the server so the NEXT sentence uses it (a call in progress is never interrupted).
   const [voiceApply, setVoiceApply] = useState("");
+  // The name of the voice that is (or will be) speaking, for the Voice chip.
+  const voiceNow = (() => {
+    try {
+      if (!voiceCat) return "";
+      const direct = (live ? directOn : engine === "direct");
+      if (direct) {
+        if (liveModel === "openai") return "OpenAI";
+        const id = voicePrefs.live || voiceCat.defaults.live;
+        return voiceCat.live.find((v) => v.id === id)?.label || "";
+      }
+      const lang = target;
+      const id = voicePrefs.standard?.[lang] || voiceCat.defaults.standard?.[lang];
+      return voiceCat.standard?.[lang]?.find((v) => v.id === id)?.label || "";
+    } catch { return ""; }
+  })();
+  // Mid-call: use the other speech model (Gemini / OpenAI) from the next sentence.
+  const switchLiveModel = async (model) => {
+    setMenu(null);
+    if (model === liveModel) return;
+    if (!live) { chooseLiveProvider(model); return; }
+    if (!modelTakes(model)) { setNotice(t("modelNoPair")); return; }
+    try {
+      await clientRef.current?.sendClientRequest("set-live-model", { model }, 6000);
+      chooseLiveProvider(model);
+      setNotice(t("modelSwitched"));
+    } catch { setNotice(t("modelFailed")); }
+  };
   const pickVoice = async (eng, lang, voice) => {
     setVoicePrefs((p) => {
       const n = eng === "live" ? { ...p, live: voice } : { ...p, standard: { ...p.standard, [lang]: voice } };
@@ -2030,9 +2119,7 @@ export default function App() {
   const patienceGroup = (
     <label className="opt">
       <span className="opt-cap">{t("patienceLabel")}</span>
-      <select value={patience} onChange={(e) => choosePatience(Number(e.target.value))} aria-label={t("patienceLabel")} title={t("patienceLabel")}>
-        {SPEED_LEVELS.map((level) => <option key={level} value={level}>{timerLabel(level, t)}</option>)}
-      </select>
+      <TimerSelect value={patience} onChange={choosePatience} t={t} label={t("patienceLabel")} />
     </label>
   );
   const sameRoomOption = inRoom && (
@@ -2086,7 +2173,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 26 Dec 2026, update FW (11 languages all on Sarvam, other languages Live voice only, new design)</p>
+          <p className="build-stamp">Page version: 26 Dec 2026, update FY (voices for every language, model switch in a call, 82 languages, layout fix)</p>
     </details>
   );
   // Every alert can be closed. A closed alert stays closed while its cause lasts and comes back if the cause goes away and happens again.
@@ -2145,9 +2232,6 @@ export default function App() {
         </label>
         <button type="button" className="tech-btn hist-btn-top" aria-label={t("historyTitle")} title={t("historyTitle")} onClick={() => setHistOpen(true)}>
           {HISTORY_ICON}<span className="hist-lbl">{t("historyBtn")}</span>
-        </button>
-        <button type="button" className="tech-btn hist-btn-top voice-btn-top" aria-label={t("voiceTitle")} title={t("voiceTitle")} onClick={() => setVoiceOpen(true)}>
-          {VOICE_ICON}<span className="hist-lbl">{t("voiceBtn")}</span>
         </button>
         <span className={`status ${conn}`} role="status" aria-live="polite">
           <i aria-hidden="true" />
@@ -2220,6 +2304,8 @@ export default function App() {
           inRoom={inRoom}
           startEngine={live ? (directOn ? "direct" : "standard") : engine}
           liveCall={live}
+          lockEngine={live}
+          liveModel={liveModel}
           busy={(live && (phase === "speaking" || phase === "processing")) || (import.meta.env.DEV && new URLSearchParams(window.location.search).get("voicebusy") === "1")}
         />
       )}
@@ -2253,7 +2339,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={debugSpeed}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 26 Dec 2026, update FW (11 languages all on Sarvam, other languages Live voice only, new design)"
+          stamp="Page version: 26 Dec 2026, update FY (voices for every language, model switch in a call, 82 languages, layout fix)"
           voices={voiceLine}
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
@@ -2400,7 +2486,7 @@ export default function App() {
             data-engine={value}
             title={t(value === "direct" ? "engineLineDirect" : "engineLineStandard")}
             onClick={() => chooseEngine(value)}
-            disabled={live || busy || engineLocked}
+            disabled={live || busy || engineLocked || (value === "direct" && !anyModelTakes)}
           >
             <span className="eng-ico" aria-hidden="true">{value === "direct" ? ICONS.bolt : ICONS.lines}</span>
             <span className="eng-text">
@@ -2418,7 +2504,16 @@ export default function App() {
           </select>
         </div>
       )}
-      {forcedLive && !live && <p className="engine-lock live-only" role="status">{ICONS.bolt}<span>{t("liveOnlyHere")}</span></p>}
+      {forcedLive && !live && !pairBlocked && <p className="engine-lock live-only" role="status">{ICONS.bolt}<span>{t("liveOnlyHere")}</span></p>}
+      {pairBlocked && <p className="engine-lock live-only" role="alert">{ICONS.bolt}<span>{t("pairBlocked")}</span></p>}
+      {engine === "direct" && liveModel === "openai" && !live && <p className="engine-lock live-only" role="status"><span>{t("openaiLimit")}</span></p>}
+      {!live && (
+        <div className="setup-chips">
+          <button type="button" className="chip-btn" onClick={() => setVoiceOpen(true)} title={t("voiceTitle")} aria-label={t("voiceTitle")}>
+            {VOICE_ICON}<b>{t("voiceBtn")}</b><small>{voiceNow}</small>
+          </button>
+        </div>
+      )}
       {engineLocked && (
         <p className="engine-lock locked" role="status">{t("engineLocked", { engine: engine === "direct" ? t("engineDirect") : t("engineStandard") })}</p>
       )}
@@ -2622,7 +2717,7 @@ export default function App() {
         </button>
       )}
 
-      {!live && <p className="build-stamp">Page version: 26 Dec 2026, update FW (11 languages all on Sarvam, other languages Live voice only, new design)</p>}
+      {!live && <p className="build-stamp">Page version: 26 Dec 2026, update FY (voices for every language, model switch in a call, 82 languages, layout fix)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (
@@ -2646,7 +2741,7 @@ export default function App() {
               <button
                 className="start"
                 onClick={startFromRoom}
-                disabled={busy || !myName.trim() || sameAsPartner}
+                disabled={busy || !myName.trim() || sameAsPartner || pairBlocked}
               >
                 {busy
                   ? t("connectingLong")
@@ -2658,7 +2753,7 @@ export default function App() {
               </button>
             </>
           ) : (
-            <button className="start" onClick={connect} disabled={busy || sameSolo}>
+            <button className="start" onClick={connect} disabled={busy || sameSolo || pairBlocked}>
               {busy ? t("connectingLong") : t("startSolo")}
             </button>
           )
@@ -2723,7 +2818,7 @@ export default function App() {
                       <span className="cb-label">{t("cbLang")}</span>
                     </button>
                     {menu === "lang" && (<ul className="tb-menu up" role="listbox" aria-label={t("myLang")}>
-                  {LANGUAGES.filter((l) => directOn || STANDARD_CODES.includes(l.code) || l.code === source).map((l) => (
+                  {LANGUAGES.filter((l) => (onlyStandardLanguages ? onlyStandardLanguages(l) : true) || l.code === source).map((l) => (
                     <li key={l.code}>
                       <button type="button" role="option" aria-selected={l.code === source} className={l.code === source ? "on" : ""} onClick={() => { if (l.code !== source) pickSource(l.code); setMenu(null); }}>
                         <span className="tick" aria-hidden="true">{l.code === source ? "✓" : ""}</span>
@@ -2735,6 +2830,29 @@ export default function App() {
                   </span>
                 </>
               )}
+                  <button type="button" className="cb" onClick={() => setVoiceOpen(true)} title={t("voiceTitle")} aria-label={t("voiceTitle")}>
+                    <span className="disc">{VOICE_ICON}</span>
+                    <span className="cb-label">{t("cbVoice")}</span>
+                  </button>
+                  {directOn && providersList.length > 1 && (
+                    <span className="cb-wrap">
+                      <button type="button" className="cb" aria-haspopup="listbox" aria-expanded={menu === "model"} onClick={() => setMenu(menu === "model" ? null : "model")} title={t("liveModel")} aria-label={t("liveModel")}>
+                        <span className="disc code">{liveModel === "openai" ? "AI" : "G"}</span>
+                        <span className="cb-label">{t("cbModel")}</span>
+                      </button>
+                      {menu === "model" && (<ul className="tb-menu up" role="listbox" aria-label={t("liveModel")}>
+                        <li className="tb-head">{t("liveModel")}</li>
+                        {providersList.map((m) => (
+                          <li key={m}>
+                            <button type="button" role="option" aria-selected={m === liveModel} className={m === liveModel ? "on" : ""} disabled={!modelTakes(m)} onClick={() => switchLiveModel(m)}>
+                              <span className="tick" aria-hidden="true">{m === liveModel ? "✓" : ""}</span>
+                              {m === "openai" ? "OpenAI" : "Gemini"}{!modelTakes(m) && <span className="why">{t("modelNoPair")}</span>}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>)}
+                    </span>
+                  )}
                   <span className="cb-wrap">
                     <button type="button" className="cb" aria-haspopup="listbox" aria-expanded={menu === "pause"} onClick={() => setMenu(menu === "pause" ? null : "pause")} title={t("waitAfter")} aria-label={`${t("cbSpeed")}: ${t("waitAfter")}`}>
                       <span className="disc">{ICONS.timer}</span>
@@ -2749,6 +2867,7 @@ export default function App() {
                       </button>
                     </li>
                   ))}
+                  <li className="tb-custom"><span className="tick" aria-hidden="true">{isCustom(patience) ? "✓" : ""}</span>{t("timerCustom")} <CustomMs value={patience} onChange={choosePatience} t={t} /></li>
                   <li className="tb-done"><button type="button" onClick={() => setMenu(null)}>{t("menuDone")}</button></li>
                 </ul>)}
                   </span>
@@ -2873,18 +2992,16 @@ export default function App() {
             {invite?.state === "waiting" && <label className="dlg-field">
               <span className="picker-label">{t("iSpeak")}</span>
               <select value={langDraft} onChange={(e) => { langChangedInDialog.current = true; setLangDraft(e.target.value); }} aria-label={t("iSpeak")}>
-                {LANGUAGES.map((l) => (
+                {LANGUAGES.filter((l) => l.code === langDraft || (invite?.engine === "standard" ? STANDARD_CODES.includes(l.code) : invite?.engine === "direct" ? offeredIn(l.code, "direct", liveModel) : true)).map((l) => (
                   <option key={l.code} value={l.code}>{l.native === l.name ? l.name : `${l.native} (${l.name})`}</option>
                 ))}
               </select>
             </label>}
             <label className="dlg-field">
               <span className="picker-label">{t("patienceLabel")}</span>
-              <select value={speedDraft} onChange={(e) => setSpeedDraft(Number(e.target.value))} aria-label={t("patienceLabel")}>
-                {SPEED_LEVELS.map((level) => <option key={level} value={level}>{timerLabel(level, t)}</option>)}
-              </select>
+              <TimerSelect value={speedDraft} onChange={setSpeedDraft} t={t} label={t("patienceLabel")} />
             </label>
-            {speedDraft >= 2 && <small className="soft">{t("speedHint")}</small>}
+            {((speedDraft >= 2 && speedDraft < CUSTOM_MIN) || speedDraft >= 600) && <small className="soft">{t("speedHint")}</small>}
             {invite?.state === "waiting" && invite.partner_lang === langDraft && <small className="need-note" role="status">{t("sameLangHint", { who: invite.partner_name || t("otherPerson"), lang: name(langDraft) })}</small>}
             <div className="leave-actions">
               <button type="submit" className="go" disabled={!nameDraft.trim() || (invite?.state === "waiting" && invite.partner_lang === langDraft)}>{t("nameContinue")}</button>

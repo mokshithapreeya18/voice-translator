@@ -40,7 +40,8 @@ def test_page_wiring():
     app = (SRC / "App.jsx").read_text(encoding="utf-8")
     assert "voiceBody(voicePrefsRef.current)" in app                  # chosen voices travel in the start request
     assert '"set-voice"' in app                                        # and change the next sentence during a call
-    assert "<VoicePicker" in app and "voice-btn-top" in app            # one icon in the header, before and during a call
+    assert "<VoicePicker" in app and "voice-btn-top" not in app        # update FY: no Voice button in the header; a chip in the set-up area and a button in the call bar
+    assert "chip-btn" in app and 't("cbVoice")' in app and "set-live-model" in app
     assert 'phase === "speaking"' in app and "busy=" in app            # no previews over a spoken translation
     assert "voices: voiceLine" in app and "voices={voiceLine}" in app  # the VOICES line in saved and live developer reports
     assert "voicesLine(voicePrefsRef.current, null)" in app                                # and in the conversation history record
@@ -91,8 +92,8 @@ assert.deepEqual(V.voiceBody({ standard: {} }), {}); assert.deepEqual(V.voiceBod
 assert.deepEqual(V.voiceBody({ standard: { hi: "q" }, live: "Puck" }), { voices: { hi: "q" }, live_voice: "Puck" });
 store.voicePrefs = "{not json"; assert.deepEqual(V.loadVoicePrefs(), { standard: {} });
 // report line
-assert.equal(V.voicesLine({ standard: { en: "a_en_x" }, live: "Puck" }, cat), "VOICES: standard en=a_en_x hi=default te=k_te_c (default) | live Puck");
-assert.equal(V.voicesLine({ standard: {} }, null), "VOICES: standard en=default hi=default te=default | live default");
+assert.equal(V.voicesLine({ standard: { en: "a_en_x" }, live: "Puck" }, cat), "VOICES: standard en=a_en_x hi=default te=k_te_c (default) ta=default bn=default mr=default gu=default kn=default ml=default pa=default or=default | live Puck");
+assert.equal(V.voicesLine({ standard: {} }, null), "VOICES: standard en=default hi=default te=default ta=default bn=default mr=default gu=default kn=default ml=default pa=default or=default | live default");
 // previews: one request per voice, errors mapped, never thrown
 let calls = [];
 globalThis.URL.createObjectURL = () => "blob:x";

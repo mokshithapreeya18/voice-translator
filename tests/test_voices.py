@@ -42,14 +42,19 @@ def test_defaults_are_todays_voices(monkeypatch):
 
 def test_every_default_is_in_the_catalog_and_the_catalog_has_no_invented_gender():
     cat = voices.catalog()
-    for lang in ("en", "hi", "te"):
+    assert set(cat["standard"]) == set(voices.SARVAM_CODES) and len(voices.STANDARD_LANGS) == 11  # update FY: all eleven Standard languages
+    for lang in voices.STANDARD_LANGS:
         ids = [v["id"] for v in cat["standard"][lang]]
+        assert any(v["gender"] == "female" for v in cat["standard"][lang]) or lang in ("pa",)
+        assert any(v["gender"] == "male" for v in cat["standard"][lang]), lang
+        assert lang in voices.SAMPLES
         assert voices.STANDARD_DEFAULTS[lang] in ids
         assert len(ids) == len(set(ids)) and all(i.split("_")[1] == lang for i in ids)  # name_language_style
         assert sum(v["default"] for v in cat["standard"][lang]) == 1
-    assert len(cat["live"]) == 3 and cat["live"][0]["id"] == "copy" and sum(v["default"] for v in cat["live"]) == 1
+    assert len(cat["live"]) == 31 and cat["live"][0]["id"] == "copy" and {v["gender"] for v in cat["live"][1:]} == {"female", "male"} and sum(v["default"] for v in cat["live"]) == 1
     genders = {v["id"]: v["gender"] for rows in cat["standard"].values() for v in rows}
-    assert genders["sunny_en_social"] == "male" and genders["aparna_en_companion"] == "female" and genders["aparna_hi_customer"] == "female" and genders["shubh_hi_customer"] == "male" and genders["kavitha_te_conversation"] == "" and genders["tarun_te_narration"] == ""  # only where Sarvam's docs say it
+    assert genders["sunny_en_social"] == "male" and genders["aparna_en_companion"] == "female" and genders["aparna_hi_customer"] == "female" and genders["shubh_hi_customer"] == "male"
+    assert genders["harpreet_pa_narration"] == ""  # an unclear name gets no gender rather than a guess
 
 
 def test_a_refused_voice_is_dropped_and_not_offered_again():
@@ -446,7 +451,7 @@ def test_set_voice_message_rules():
     assert voices.apply_set_voice(seat, False, {"engine": "standard", "lang": "te", "voice": "shubh_hi_customer"}) == (False, "unknown_voice")
     assert voices.apply_set_voice(seat, False, {"engine": "live", "voice": "Puck"}) == (False, "wrong_engine")  # a Standard call cannot take a Live voice
     assert voices.apply_set_voice(seat, True, {"engine": "standard", "lang": "hi", "voice": "shubh_hi_customer"}) == (False, "wrong_engine")
-    assert voices.apply_set_voice(seat, True, {"engine": "live", "voice": "Puck"}) == (True, {"ok": True, "applies": "next_connection", "voice": "Puck"})
+    assert voices.apply_set_voice(seat, True, {"engine": "live", "voice": "Puck"}) == (True, {"ok": True, "applies": "next_sentence", "voice": "Puck"})
     assert seat.live_voice == "Puck"
     assert voices.apply_set_voice(seat, True, {"engine": "live", "voice": "Nobody"}) == (False, "unknown_voice") and seat.live_voice == "Puck"
     assert voices.apply_set_voice(seat, True, {"engine": "live", "voice": "copy"})[0] and seat.live_voice == "copy"

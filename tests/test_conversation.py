@@ -751,7 +751,7 @@ def test_a_finished_looking_sentence_waits_in_proportion_to_the_persons_setting(
         d.scale = scale
         waits[name] = d.finished_wait()
     assert waits["short"] < waits["normal"] < waits["long"]
-    assert 0.8 <= waits["normal"] <= 1.6  # long enough to bridge a breath, short enough to feel live
+    assert 0.05 <= waits["normal"] <= 0.6  # update FW: about 100 ms of our own waiting on top of the turn timer (the person can raise the timer)
     seat.lang = "hi"
     d.scale = 1.0
     assert d.finished_wait() > waits["normal"]  # Hindi and Telugu get a little more
@@ -1396,17 +1396,20 @@ def test_done_mode_never_sends_in_the_middle_of_a_long_sentence_however_the_word
     assert len(final) == 1 and "Now let me test" in final[0].context.messages[-1]["content"] and "myself Mokshita" in final[0].context.messages[-1]["content"]
 
 
-def test_slow_setting_is_as_patient_in_english_as_in_hindi_and_the_other_settings_are_unchanged():
-    """Found by simulation: English in "Slow" waited 1.28 s, Hindi and Telugu 2.09 s, so a slow English speaker who paused 1.7 s was cut in two."""
+def test_every_setting_scales_the_dispatcher_wait_the_same_in_english_and_in_hindi():
+    """Update FW: the wait is scale x (short wait after the stop + FINISHED_WAIT, plus the extra wait for Hindi and Telugu); defaults are about 0.1 s."""
+    F = c.Dispatcher.FINISHED_WAIT
+
     def wait(lang, scale):
-        d = c.Dispatcher(c.Seat(lang=lang, hears="hi" if lang == "en" else "en"), after_stop=0.2, extra=0.45)
+        d = c.Dispatcher(c.Seat(lang=lang, hears="hi" if lang == "en" else "en"), after_stop=0.1, extra=0.05)
         d.scale = scale
         return d.finished_wait()
 
-    assert wait("en", 1.8) >= 1.7 and wait("hi", 1.8) >= 1.7 and wait("te", 1.8) >= 1.7
-    assert abs(wait("hi", 1.8) - (0.2 * 1.8 + 0.8 * 1.8 + 0.45 * 1.8)) < 1e-9  # Hindi and Telugu in Slow (update FG: the short wait after the stop scales too)
-    assert abs(wait("en", 1.0) - 1.0) < 1e-9 and abs(wait("en", 0.7) - 0.70) < 1e-9  # English Normal and Fast (update DO: FINISHED_WAIT 0.8)
-    assert abs(wait("hi", 1.0) - 1.45) < 1e-9 and abs(wait("hi", 0.7) - 1.015) < 1e-9
+    assert F <= 0.15  # the Dispatcher's own wait is about 100 ms
+    for scale in (0.5, 1.0, 2.5):  # below the slow settings (turn timer 1 s or more keep a minimum wait, see SLOW_MIN_FINISHED)
+        assert abs(wait("en", scale) - scale * (0.1 + F)) < 1e-9
+        assert abs(wait("hi", scale) - scale * (0.1 + F + 0.05)) < 1e-9
+        assert abs(wait("te", scale) - wait("hi", scale)) < 1e-9
 
 
 def test_one_device_automatic_mode_sends_by_itself_after_a_pause_and_the_next_speech_is_a_new_sentence():
@@ -2005,3 +2008,11 @@ def test_original_bubble_is_labelled_with_the_language_it_is_written_in():
     assert originals[0]["lang"] == "en" and originals[0]["script_mismatch"] is True
     assert originals[1]["lang"] == "hi" and "script_mismatch" not in originals[1]
     assert seat.mismatches == 1
+
+
+def test_the_slow_settings_keep_a_minimum_wait_and_the_fast_ones_do_not():
+    d = c.Dispatcher(c.Seat(lang="en", hears="hi"), after_stop=0.1, extra=0.05)
+    d.scale = 2.5  # turn timer 0.5 s
+    assert d.finished_wait() < 1.0
+    d.scale = 5.0  # turn timer 1 s
+    assert d.finished_wait() >= d.SLOW_MIN_FINISHED

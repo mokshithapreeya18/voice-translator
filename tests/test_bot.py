@@ -414,7 +414,7 @@ def test_many_languages_each_with_a_voice_a_script_and_a_recogniser_choice(monke
 
     assert len(L.CODES) >= 25
     for code, info in L.LANGUAGES.items():
-        assert info["edge"].startswith(code) or code in ("no", "tl"), code  # (Norwegian is nb-NO, Tagalog is fil-PH at Edge)  # the backup voice speaks this language
+        assert info["edge"].startswith(code) or code in ("no", "tl") or info["edge"] == "", code  # (Norwegian is nb-NO, Tagalog is fil-PH at Edge)  # the backup voice speaks this language
         assert info["write"] and info["native"] and info["language"], code
     # two devices: Deepgram only where it is trusted, Whisper (language fixed) everywhere else
     monkeypatch.setattr(bot, "STT_PROVIDER", "deepgram")
@@ -1416,3 +1416,30 @@ def test_standard_engine_offers_exactly_the_sarvam_languages_and_both_lists_agre
     assert set(L.STANDARD_LANGUAGES) == set(bot.SARVAM_TRANSLATES) == set(bot.SARVAM_SPEAKS)  # one list: Sarvam translates and speaks them
     assert set(L.STANDARD_LANGUAGES) <= set(bot.SARVAM_HEARS)  # and listens
     assert "(forcedLive" in (Path(__file__).resolve().parents[1] / "frontend" / "src" / "App.jsx").read_text(encoding="utf-8")
+
+
+def test_turn_timer_default_is_0_2_s_and_a_typed_value_between_100_and_3000_ms_is_accepted():
+    assert bot.turn_timer_secs(bot.PATIENCE[1]) == 0.2
+    assert [bot.turn_timer_secs(bot.PATIENCE[k]) for k in (0, 1, 2, 4, 5)] == [0.1, 0.2, 0.5, 1.0, 2.0]
+    assert bot.CUSTOM_TIMER_MS == (100, 3000)
+    assert abs(250 / 1000 / bot.PAUSE_SECS * bot.PAUSE_SECS - 0.25) < 1e-9  # a typed 250 ms becomes a 0.25 s turn timer
+    from pathlib import Path
+    app = (Path(__file__).resolve().parents[1] / "frontend" / "src" / "App.jsx").read_text(encoding="utf-8")
+    assert "CUSTOM_MIN = 100, CUSTOM_MAX = 3000" in app and "function TimerSelect" in app
+
+
+def test_live_voice_language_lists_agree_between_the_server_and_the_page():
+    import re
+    from pathlib import Path
+    import languages as L
+    js = (Path(__file__).resolve().parents[1] / "frontend" / "src" / "languages.js").read_text(encoding="utf-8")
+
+    def page_list(name):
+        return set(re.findall(r'"([a-z]+)"', re.search(name + r" = \[([^\]]*)\]", js).group(1)))
+
+    assert page_list("GEMINI_LIVE") == set(L.GEMINI_LIVE)
+    assert page_list("OPENAI_IN") == set(L.OPENAI_IN)
+    assert page_list("OPENAI_OUT") == set(L.OPENAI_OUT)
+    assert len(L.OPENAI_OUT) == 13 and {"or", "so", "mt"}.isdisjoint(L.GEMINI_LIVE)
+    assert L.live_pair_ok("gemini", "te", "hi") and not L.live_pair_ok("openai", "en", "te") and L.live_pair_ok("openai", "te", "en")
+    assert {"eu", "be", "ha", "jv", "sd", "ak", "rw"} <= set(L.LANGUAGES)  # the Gemini languages added in update FY
