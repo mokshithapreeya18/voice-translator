@@ -797,7 +797,7 @@ export default function App() {
     return () => window.removeEventListener("pagehide", flush);
   }, []);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 26 Dec 2026, update GB (one voice recording for every language, clearer Voice window)";
+  const PAGE_STAMP = "Page version: 26 Dec 2026, update GD (Live voice: both languages understood on one device)";
   useEffect(() => {
     if (!log.length || !pipeline) { repId.current = null; return undefined; }
     // One report per CONVERSATION (not per page visit): a second call in the same visit no longer overwrites the first.
@@ -2173,7 +2173,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 26 Dec 2026, update GB (one voice recording for every language, clearer Voice window)</p>
+          <p className="build-stamp">Page version: 26 Dec 2026, update GD (Live voice: both languages understood on one device)</p>
     </details>
   );
   // Every alert can be closed. A closed alert stays closed while its cause lasts and comes back if the cause goes away and happens again.
@@ -2340,7 +2340,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={debugSpeed}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 26 Dec 2026, update GB (one voice recording for every language, clearer Voice window)"
+          stamp="Page version: 26 Dec 2026, update GD (Live voice: both languages understood on one device)"
           voices={voiceLine}
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
@@ -2718,7 +2718,7 @@ export default function App() {
         </button>
       )}
 
-      {!live && <p className="build-stamp">Page version: 26 Dec 2026, update GB (one voice recording for every language, clearer Voice window)</p>}
+      {!live && <p className="build-stamp">Page version: 26 Dec 2026, update GD (Live voice: both languages understood on one device)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (

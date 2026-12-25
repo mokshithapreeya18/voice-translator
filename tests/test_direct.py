@@ -111,12 +111,14 @@ class World:
     def __init__(self, fail=None):
         self.sessions = {}
         self.sources = []
+        self.alsos = []
         self.opened = []
         self.fail = fail
 
-    def open_session(self, target, source=None):
+    def open_session(self, target, source=None, also=None):
         world = self
         self.sources.append((target, source))
+        self.alsos.append((target, tuple(also or ())))
 
         @contextlib.asynccontextmanager
         async def cm():
@@ -228,7 +230,7 @@ def test_one_device_both_languages_hear_the_speech_and_one_translation_comes_out
             await interp.process_frame(pcm(100), None)
         await interp.process_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2), None)
         await settle(0.1)
-        assert world.sent("hi") == 5 * 3200 and world.sent("en") == 0  # English was tapped: only the connection into Hindi hears it, in 100 ms chunks
+        assert world.sent("hi") == 5 * 3200 and world.sent("en") == 5 * 3200  # update GC: both connections hear it (nobody is asked who speaks), in 100 ms chunks
         hi, en = world.current("hi"), world.current("en")
         hi.say(input_transcription=heard("Where is the pharmacy", "en"))
         en.say(input_transcription=heard("Where is the pharmacy", "en"))
@@ -566,7 +568,7 @@ def test_a_connection_that_never_opens_is_given_up_and_reported(monkeypatch):
     monkeypatch.setattr(d, "CONNECT_TIMEOUT", 0.2)
 
     class Hang:
-        def open_session(self, target, source=None):
+        def open_session(self, target, source=None, also=None):
             @contextlib.asynccontextmanager
             async def cm():
                 await asyncio.sleep(30)  # Google never answers
@@ -702,7 +704,7 @@ def test_garbage_messages_from_the_model_never_break_the_call():
 
 def test_stopping_the_call_while_a_connection_is_still_opening_does_not_hang():
     class Slow:
-        def open_session(self, target, source=None):
+        def open_session(self, target, source=None, also=None):
             @contextlib.asynccontextmanager
             async def cm():
                 await asyncio.sleep(30)
@@ -1005,7 +1007,7 @@ def test_each_connection_is_told_which_language_is_spoken_into_it():
     assert sorted(world.sources) == [("en", "hi"), ("hi", "en")]  # into English: Hindi is spoken; into Hindi: English is spoken
 
 
-def test_tapping_the_other_card_moves_the_sound_to_the_other_connection_without_opening_anything_new():
+def test_switching_the_languages_round_opens_nothing_new_and_both_connections_always_hear_everything():
     world = World()
 
     async def run():
@@ -1031,7 +1033,7 @@ def test_tapping_the_other_card_moves_the_sound_to_the_other_connection_without_
 
     before, after, to_hindi, to_english = asyncio.run(run())
     assert before == after  # both connections were already open and stay so
-    assert to_hindi == 3 * 3200 and to_english == 2 * 3200
+    assert to_hindi == 5 * 3200 and to_english == 5 * 3200  # update GC: nothing is routed by who was tapped: the connection into the spoken language stays quiet by itself
 
 
 def test_a_server_that_refuses_the_language_hint_is_connected_to_without_it_and_not_asked_again():
@@ -2012,7 +2014,7 @@ def test_queued_audio_of_a_connection_that_never_opened_still_gives_the_say_it_a
     monkeypatch.setattr(d, "WAIT_MODEL_SECS", 0.2)
 
     class Never:
-        def open_session(self, target, source=None):
+        def open_session(self, target, source=None, also=None):
             @contextlib.asynccontextmanager
             async def cm():
                 await asyncio.sleep(30)
@@ -2100,3 +2102,82 @@ def test_debug_voice_files_are_written_when_switched_on(tmp_path, monkeypatch):
     assert paths == ["/tmp/last_voice_raw.wav"]
     with real_open(str(tmp_path / "last_voice_raw.wav"), "rb") as w:
         assert w.getframerate() == 24000 and w.getnframes() == 24000
+
+
+# --- update GC: the second language was never understood on one device ---------------------------------------------------
+def test_spoken_in_reads_the_language_from_the_code_or_the_letters():
+    assert d.spoken_in(("en", "te"), "నమస్కారం", None) == "te"
+    assert d.spoken_in(("en", "te"), "Hello there", None) == "en"
+    assert d.spoken_in(("en", "te"), "नमस्कार", None) is None  # Devanagari is neither of the two: no verdict
+    assert d.spoken_in(("hi", "mr"), "नमस्कार", None) is None  # two languages in one script: the letters cannot tell
+    assert d.spoken_in(("hi", "mr"), "नमस्कार", "mr-IN") == "mr"  # but the code the model gave can
+    assert d.spoken_in(("en", "es"), "Hello", None) is None  # two Latin languages
+    assert d.spoken_in(None, "Hello", None) is None and d.spoken_in(("en",), "Hello", None) is None
+
+
+def test_the_connection_into_the_spoken_language_never_answers_even_when_it_answers_first():
+    s = d.Segmenter(quiet=1.0)
+    s.pair = ("en", "hi")
+    s.add_audio("hi", 0.0)  # Hindi was spoken; the Hindi-target connection repeats it, before anyone has written a word
+    s.add_output("hi", "नमस्ते मेरा नाम", 0.1)
+    s.add_input("en", "नमस्ते मेरा नाम", 0.2)  # the English-target connection writes down Hindi: Hindi was spoken
+    assert s.spoken == "hi" and s.owner is None and s.out == {}  # the repeat is thrown away
+    assert s.add_audio("hi", 0.3) is False
+    assert s.add_audio("en", 0.3) is True
+    s.add_output("en", "Hello, my name", 0.4)
+    b = s.due(3.0)
+    assert (b.target, b.translation, b.heard) == ("en", "Hello, my name", None) or b.target == "en"
+
+
+def test_one_device_speaking_the_second_language_is_answered_by_the_other_connection():
+    world = World()
+
+    async def run():
+        interp, seat, hub, pushed, *_ = build(world)  # English first, Hindi second
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        assert sorted(world.alsos) == [("en", ("en",)), ("hi", ("hi",))]  # each connection is told both languages may be spoken into it
+        await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)
+        await interp.process_frame(pcm(100), None)
+        hi, en = world.current("hi"), world.current("en")
+        assert world.sent("hi") > 0 and world.sent("en") > 0
+        hi.say(model_turn=voice(), output_transcription=heard("मुझे दवाई चाहिए"))  # the Hindi-target connection repeats the Hindi, first
+        hi.say(input_transcription=heard("मुझे दवाई चाहिए", None))
+        en.say(input_transcription=heard("मुझे दवाई चाहिए", "hi"))
+        en.say(model_turn=voice(), output_transcription=heard("I need medicine"))
+        await interp.process_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2), None)
+        await settle(0.9)
+        await interp.stop()
+        return pushed, seat
+
+    pushed, seat = asyncio.run(run())
+    assert seat.turn_target == "en"
+    assert next(f for f in pushed if isinstance(f, TranscriptionFrame)).text == "मुझे दवाई चाहिए"
+    assert [f.text for f in pushed if isinstance(f, LLMTextFrame)] == ["I need medicine"]
+
+
+def test_the_quiet_connection_is_not_reported_as_a_model_that_heard_but_did_not_translate():
+    """Update GC: on one device both connections hear everything. The one into the spoken language writes the words and says nothing, as it should."""
+    world = World()
+
+    async def run():
+        interp, seat, hub, pushed, latencies, failures = build(world)
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        for n in range(3):
+            await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)
+            for _ in range(12):
+                await interp.process_frame(pcm(100), None)
+            hi, en = world.current("hi"), world.current("en")
+            hi.say(input_transcription=heard("Where is the pharmacy", None))
+            en.say(input_transcription=heard("Where is the pharmacy", None))  # no language code from the model: only the letters say English
+            hi.say(model_turn=voice(), output_transcription=heard("फार्मेसी कहाँ है"))
+            await interp.process_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2), None)
+            await settle(0.9)
+        await interp.stop()
+        return interp, failures
+
+    interp, failures = asyncio.run(run())
+    assert interp._mute_count == 0 and failures == []

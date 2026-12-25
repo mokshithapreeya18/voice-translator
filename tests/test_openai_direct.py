@@ -53,7 +53,7 @@ def test_audio_is_sent_as_base64_24k_and_session_is_configured():
     run(s.configure())
     upd = ws.sent[0]
     assert upd["type"] == "session.update" and upd["session"]["audio"]["output"]["language"] == "hi"
-    assert upd["session"]["audio"]["input"]["transcription"]["language"] == "en"
+    assert upd["session"]["audio"] == {"output": {"language": "hi"}}  # update GC: only what OpenAI documents; no wrong-direction language hint
     run(s.send_realtime_input(audio=NS(data=b"\x01\x00" * 1600)))
     run(s.send_realtime_input(audio_stream_end=True))  # nothing is sent for the end marker
     assert len(ws.sent) == 2 and ws.sent[1]["type"] == "session.input_audio_buffer.append"
@@ -263,3 +263,16 @@ def test_live_language_lists_say_which_model_can_take_a_pair():
     assert L.live_pair_ok("gemini", "te", "hi") and not L.live_pair_ok("gemini", "or", "en")  # Odia is not on Gemini's list
     assert L.live_pair_ok("openai", "te", "en") and not L.live_pair_ok("openai", "en", "te")  # OpenAI listens to Telugu but cannot speak it
     assert L.live_pair_ok("gemini", "eu", "ha")  # languages added in update FY
+
+
+def test_the_old_transcription_block_comes_back_with_openai_transcribe(monkeypatch):
+    monkeypatch.setenv("OPENAI_TRANSCRIBE", "1")
+    ws = FakeWS([])
+    run(od.OpenAITranslateSession(ws, "hi", "en").configure())
+    assert ws.sent[0]["session"]["audio"]["input"]["transcription"] == {"model": "gpt-realtime-whisper", "language": "en"}
+
+
+def test_one_device_gives_openai_no_single_language_hint():
+    cm = od.openai_sessions("FAKE-TEST-VALUE")("hi", "en", also=("hi",))
+    assert cm.source is None  # both languages may be spoken: the model detects
+    assert od.openai_sessions("FAKE-TEST-VALUE")("hi", "en").source == "en"

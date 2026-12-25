@@ -1443,3 +1443,47 @@ def test_live_voice_language_lists_agree_between_the_server_and_the_page():
     assert len(L.OPENAI_OUT) == 13 and {"or", "so", "mt"}.isdisjoint(L.GEMINI_LIVE)
     assert L.live_pair_ok("gemini", "te", "hi") and not L.live_pair_ok("openai", "en", "te") and L.live_pair_ok("openai", "te", "en")
     assert {"eu", "be", "ha", "jv", "sd", "ak", "rw"} <= set(L.LANGUAGES)  # the Gemini languages added in update FY
+
+
+def test_sarvam_finishes_the_words_when_our_voice_detector_says_you_stopped(monkeypatch):
+    """Update GC: with manual endpointing Sarvam is told 'speech_end' by our own detector instead of waiting for its own silence window."""
+    import asyncio
+
+    from pipecat.frames.frames import VADUserStartedSpeakingFrame, VADUserStoppedSpeakingFrame
+    from pipecat.processors.frame_processor import FrameDirection
+    from pipecat.services.sarvam.stt import SarvamRealtimeSTTService
+
+    monkeypatch.delenv("SARVAM_ENDPOINTING", raising=False)
+    assert bot.sarvam_endpointing() == "manual"
+    monkeypatch.setenv("SARVAM_ENDPOINTING", "VAD")
+    assert bot.sarvam_endpointing() == "vad"
+    monkeypatch.setenv("SARVAM_ENDPOINTING", "banana")
+    assert bot.sarvam_endpointing() == "manual"
+    monkeypatch.delenv("SARVAM_ENDPOINTING", raising=False)
+    monkeypatch.setenv("SARVAM_API_KEY", "FAKE-TEST-VALUE")
+    service = bot.build_listener("sarvam", "solo", "en", [])
+    assert service._endpointing == "manual"
+    assert "silence_duration_ms" not in service._query_params()  # Sarvam's own silence window is not used any more
+    sent = []
+
+    async def fake_send(msg):
+        sent.append(msg)
+
+    async def fake_flush():
+        sent.append("flush-audio")
+
+    async def parent_does_nothing(self, frame, direction):
+        return None
+
+    from pipecat.services.stt_service import WebsocketSTTService
+
+    monkeypatch.setattr(WebsocketSTTService, "process_frame", parent_does_nothing)  # no running pipeline in this test
+
+    async def run():
+        monkeypatch.setattr(service, "_send_json", fake_send)
+        monkeypatch.setattr(service, "_flush_audio_buffer", fake_flush)
+        await service.process_frame(VADUserStartedSpeakingFrame(), FrameDirection.DOWNSTREAM)
+        await service.process_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2, timestamp=0.0), FrameDirection.DOWNSTREAM)
+
+    asyncio.run(run())
+    assert sent == [{"event": "speech_start"}, "flush-audio", {"event": "speech_end"}]
