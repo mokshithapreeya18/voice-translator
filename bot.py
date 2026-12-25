@@ -93,7 +93,7 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-BACKEND_VERSION = "26 Dec 2026, update GB (one voice recording for every language, clearer Voice window)"
+BACKEND_VERSION = "26 Dec 2026, update GD (Live voice: both languages understood on one device)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 # Turn timer choices the page offers (ids): 0 = 0.3 s, 1 = 0.5 s (the default), 2 = 0.9 s, 4 = 1.4 s, 5 = 2 s of pause; the number scales every wait. 3 = tap Done.
 PATIENCE = {0: 0.5, 1: 1.0, 2: 2.5, 3: 1.0, 4: 5.0, 5: 10.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
@@ -966,6 +966,7 @@ def build_listener(name: str, body_mode, first_source: str, terms, first_target:
         # languages was spoken, and every sentence arrives tagged with it.
         return SarvamRealtimeSTTService(
             api_key=os.environ["SARVAM_API_KEY"],
+            endpointing=sarvam_endpointing(),
             settings=SarvamRealtimeSTTService.Settings(
                 # The language of the person who speaks is known (they tapped their card, or it is their own device): telling
                 # Saaras removes the Hindi/Telugu mix-ups that its own detection (language=None) made. It changes live, without
@@ -1000,6 +1001,13 @@ def build_listener(name: str, body_mode, first_source: str, terms, first_target:
 
 SOLO_DEEPGRAM = os.getenv("SOLO_DEEPGRAM", "0") == "1"  # one device: Deepgram hears English, Sarvam hears Hindi and Telugu (0 = Sarvam hears all three)
 SEAMLESS_STT = os.getenv("SEAMLESS_STT", "1") != "0"  # two devices: both recognisers are kept ready so a language change never needs a reconnect (SEAMLESS_STT=0 goes back to reconnecting)
+
+
+def sarvam_endpointing() -> str:
+    """Update GC: who decides that a sentence has ended for Sarvam. "manual" (default): OUR voice detector (Silero, 0.2 s of silence)
+    tells Sarvam, which then finishes the words at once. "vad": Sarvam waits for its own silence window first (sarvam_silence_ms,
+    500 ms), which was most of the 0.8 s the words took to come back. SARVAM_ENDPOINTING=vad goes back to the old way without an upload."""
+    return "vad" if os.getenv("SARVAM_ENDPOINTING", "manual").strip().lower() == "vad" else "manual"
 
 
 def sarvam_silence_ms() -> int:

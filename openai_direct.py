@@ -18,6 +18,7 @@ import asyncio
 import base64
 import contextlib
 import json
+import os
 import time
 from types import SimpleNamespace as NS
 
@@ -74,10 +75,14 @@ class OpenAITranslateSession:
         self.events_seen: dict[str, int] = {}
 
     async def configure(self):
-        update = {"type": "session.update", "session": {"audio": {"output": {"language": self.target}, "input": {"transcription": {"model": "gpt-realtime-whisper"}}}}}
-        if self.source:
-            update["session"]["audio"]["input"]["transcription"]["language"] = self.source
-        await self._ws.send(json.dumps(update))
+        # Update GC: only what OpenAI's page documents (the target language). The model finds the spoken language by itself, and its source words come
+        # as session.input_transcript.delta without any setting. Before, a Whisper transcription block was added with the OTHER language of the pair
+        # as a hint: on one device that hint was wrong for every sentence spoken in the second language (words written in the wrong language, and the
+        # guard below misled). OPENAI_TRANSCRIBE=1 puts the old block back.
+        audio: dict = {"output": {"language": self.target}}
+        if os.getenv("OPENAI_TRANSCRIBE", "0") == "1":
+            audio["input"] = {"transcription": {"model": "gpt-realtime-whisper", **({"language": self.source} if self.source else {})}}
+        await self._ws.send(json.dumps({"type": "session.update", "session": {"audio": audio}}))
 
     async def send_realtime_input(self, audio=None, audio_stream_end=None, **_ignored):
         """audio: an object with `.data` (16 kHz PCM16). The end-of-speech marker is not sent: the stream is continuous and `session.close` would end the session."""
@@ -174,8 +179,8 @@ class _Connect:
 def openai_sessions(api_key: str, model: str = "gpt-realtime-translate"):
     """The `open_session` for DirectInterpreter, like google_sessions: open_session(target, source) -> async context manager that yields a session."""
 
-    def open_session(target: str, source: str | None = None):
-        src = source if source in LANGUAGES else None
+    def open_session(target: str, source: str | None = None, also=None):
+        src = None if also else (source if source in LANGUAGES else None)  # one device: both languages may be spoken, so no single-language hint
         logger.info(f"DIRECT [{target}]: opening OpenAI ({model}, source hint {src or 'off'})")
         return _Connect(api_key, model, target, src)
 
@@ -231,8 +236,8 @@ class FailoverSessions:
                 return True
         return False
 
-    def __call__(self, target: str, source: str | None = None):
-        return _FailoverConnect(self, target, source)
+    def __call__(self, target: str, source: str | None = None, also=None):
+        return _FailoverConnect(self, target, source, also)
 
     def _ordered(self):
         if self._clock() < self._sticky_until:
@@ -253,15 +258,15 @@ class FailoverSessions:
 
 
 class _FailoverConnect:
-    def __init__(self, owner: FailoverSessions, target: str, source: str | None):
-        self.owner, self.target, self.source, self._cm = owner, target, source, None
+    def __init__(self, owner: FailoverSessions, target: str, source: str | None, also=None):
+        self.owner, self.target, self.source, self.also, self._cm = owner, target, source, also, None
 
     async def __aenter__(self):
         last = None
         order = self.owner._ordered()
         for n, index in enumerate(order):
             name, factory = self.owner.models[index]
-            cm = factory(self.target, self.source)
+            cm = factory(self.target, self.source, also=self.also) if self.also else factory(self.target, self.source)
             try:
                 session = await cm.__aenter__()
             except Exception as e:  # noqa: BLE001

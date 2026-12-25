@@ -52,7 +52,7 @@ from pipecat.frames.frames import (
 from pipecat.processors.frame_processor import FrameProcessor
 
 import conversation as conv
-from languages import LANGUAGES, fix_sibling_script
+from languages import LANGUAGES, fix_sibling_script, script_of
 
 DEBUG_SAVE_VOICE = os.getenv("DEBUG_SAVE_VOICE", "0") == "1"  # for finding where a broken voice comes from: the last 40 s of voice are saved as sound files (see _save_debug)
 DEBUG_VOICE_SECS = 40
@@ -124,6 +124,22 @@ class Bubble:
     silent_input: bool = False  # the model returned no words at all for what was heard (not: words in the wrong language)
 
 
+def spoken_in(pair, text: str, lang=None) -> str | None:
+    """Update GC: which of the two languages of a one-device pair was spoken, judged from what one connection wrote down for it: the language
+    code the model gave (when it is one of the pair), else the script of the letters (Telugu letters mean Telugu; Latin letters mean English
+    when English is the only Latin-script language of the pair). None when that cannot decide (two languages in one script, no letters)."""
+    if not pair or len(pair) != 2:
+        return None
+    code = base_code(lang) if lang else None
+    if code in pair:
+        return code
+    script = script_of(text or "")
+    if script is None:
+        return None
+    found = [c for c in pair if LANGUAGES.get(c, {}).get("script") == script]
+    return found[0] if len(found) == 1 else None
+
+
 class Segmenter:
     """Collects the pieces of text the model sends while it listens and speaks, and decides when they form one
     bubble: when everything has been quiet for `quiet` seconds (and the person is not talking).
@@ -140,6 +156,7 @@ class Segmenter:
 
     def __init__(self, quiet: float = QUIET):
         self.quiet, self.scale = quiet, 1.0
+        self.pair: tuple | None = None  # one device: the two languages of the call (None with two devices)
         self._reset()
 
     def _reset(self):
@@ -149,9 +166,17 @@ class Segmenter:
         self.out: dict[str, list[str]] = {}
         self.out_at: dict[str, float] = {}  # when the last piece of the translation arrived
         self.owner: str | None = None
+        self.verdicts: dict[str, str] = {}  # update GC: what each connection's own words say was spoken (one device)
         self.last: float | None = None
         self.turn_done = False
         self.closing = False
+
+    @property
+    def spoken(self) -> str | None:
+        """Update GC: the language that was spoken this sentence, when every connection that wrote words down agrees on it (one device). The
+        connection that translates INTO it has nothing to translate and must not answer, however early it does."""
+        found = set(self.verdicts.values())
+        return next(iter(found)) if len(found) == 1 else None
 
     def close_soon(self):
         """The person tapped Stop: nothing more will be said, so the bubble does not wait the long normal time after the model's last sound."""
@@ -170,6 +195,15 @@ class Segmenter:
             return
         if lang:
             self.langs[target] = base_code(lang) or self.langs.get(target)
+        verdict = spoken_in(self.pair, text, lang)
+        if verdict:
+            self.verdicts[target] = verdict
+            if self.owner is not None and self.owner == self.spoken:
+                # An answer was taken from the connection that translates INTO the spoken language (its answer came before its own words did):
+                # that is the sentence repeated, not a translation. It is dropped, and the other connection can answer.
+                self.out.pop(self.owner, None)
+                self.out_at.pop(self.owner, None)
+                self.owner = None
         if interim:
             self.interim[target] = text
         else:
@@ -180,6 +214,8 @@ class Segmenter:
     def add_output(self, target: str, text: str, now: float):
         if not text:
             return
+        if self.spoken is not None and target == self.spoken:
+            return  # this connection translates into the language that was spoken: nothing of it is shown or played
         if self.owner is None:
             self.owner = target
         if target == self.owner:
@@ -196,6 +232,8 @@ class Segmenter:
 
     def add_audio(self, target: str, now: float) -> bool:
         """True when this connection's voice should be played (it owns the bubble)."""
+        if self.spoken is not None and target == self.spoken:
+            return False
         if self.owner is None:
             self.owner = target
         if target != self.owner:
@@ -288,9 +326,10 @@ class GeminiLink:
     unused. `open_session(target)` must return an async context manager that yields a live session (the Google SDK
     provides one; the tests provide a fake)."""
 
-    def __init__(self, target: str, open_session, on_event, clock=time.monotonic, source: str | None = None):
+    def __init__(self, target: str, open_session, on_event, clock=time.monotonic, source: str | None = None, also: tuple = ()):
         self.target, self._open, self._event, self._clock = target, open_session, on_event, clock
         self.source = source  # the language spoken into this connection (a hint for its transcription), if known
+        self.also = tuple(also)  # update GC: more languages that may be spoken into it (one device: the connection's own target language too)
         self.state = "idle"  # idle, connecting, open, closed
         self.last_used = clock()
         self.ever_opened = False
@@ -368,6 +407,8 @@ class GeminiLink:
                 logger.warning(f"DIRECT [{self.target}]: 'end of speech' was not accepted ({type(e).__name__}: {e}); the pause decides instead")
 
     def _opening(self):
+        if self.source and self.also:
+            return self._open(self.target, self.source, also=self.also)
         return self._open(self.target, self.source) if self.source else self._open(self.target)
 
     def start(self):
@@ -556,23 +597,24 @@ def google_sessions(api_key: str, model: str, voice=None, hint: bool = False):
         name = voice() if callable(voice) else voice
         return None if (not name or str(name).lower() in ("copy", "clone")) else name
 
-    def open_session(target: str, source: str | None = None):
+    def open_session(target: str, source: str | None = None, also=None):
         # The language hint (`language_codes`) is on by default (GEMINI_HINT=0 turns it off): Google's own SDK describes it as hints about the languages in the
         # audio, and without it the model writes Telugu speech in Kannada script. Google's page for this model does not document it, so a refusal at connect
         # time opens the connection again without it (HintedConnect).
-        return HintedConnect(lambda hinted, voiced=False: connect(target, source if hinted else None, voiced), bool(source and hint), state, voiced=bool(current_voice()))
+        heard = [c for c in [source, *(also or ())] if c] if source else []
+        return HintedConnect(lambda hinted, voiced=False: connect(target, heard if hinted else None, voiced), bool(source and hint), state, voiced=bool(current_voice()))
 
-    def connect(target: str, source: str | None, voiced: bool = True):
+    def connect(target: str, heard: list | None, voiced: bool = True):
         speech = None
         voice = current_voice()
         state["last_voice"] = voice if (voice and voiced) else None
         if voice and voiced:  # without one, the model copies each speaker's own voice (the default of this model, "instant voice replication")
             speech = types.SpeechConfig(voice_config=types.VoiceConfig(prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=voice)))
-        logger.info(f"DIRECT [{target}]: opening ({model}, voice {voice if speech is not None else 'copied from the speaker'}, language hint {source if source else 'off'})")
+        logger.info(f"DIRECT [{target}]: opening ({model}, voice {voice if speech is not None else 'copied from the speaker'}, language hint {','.join(heard) if heard else 'off'})")
         config = types.LiveConnectConfig(
             response_modalities=["AUDIO"],
             # Without a hint the model recognises any of 70+ languages and often picks a neighbouring one.
-            input_audio_transcription=types.AudioTranscriptionConfig(language_codes=[gemini_code(source)] if source else None),
+            input_audio_transcription=types.AudioTranscriptionConfig(language_codes=[gemini_code(c) for c in heard] if heard else None),
             output_audio_transcription=types.AudioTranscriptionConfig(),
             translation_config=types.TranslationConfig(target_language_code=gemini_code(target), echo_target_language=False),
             speech_config=speech,
@@ -643,6 +685,12 @@ class DirectInterpreter(FrameProcessor):
         target = self.hub.target(seat)
         return [target] if target and not self.hub.blocked(seat) else []
 
+    def _sync_pair(self):
+        """The segmenter judges which language was spoken from the pair of this call (one device only)."""
+        seat = self.seat
+        pair = tuple(c for c in (seat.lang, seat.hears) if c)
+        self.segmenter.pair = pair if seat.room is None and len(pair) == 2 and pair[0] != pair[1] else None
+
     def retire_links(self) -> int:
         """Update FY: a new voice or another speech model was chosen during the call. Every open connection is replaced the next time the person
         speaks (never in the middle of a sentence), so the choice takes effect from their next sentence. Returns how many connections were marked."""
@@ -656,7 +704,7 @@ class DirectInterpreter(FrameProcessor):
     def _link(self, target: str) -> GeminiLink:
         link = self.links.get(target)
         if link is None:
-            link = self.links[target] = GeminiLink(target, self._open, self._on_event, self._clock, source=self.source_for(target))
+            link = self.links[target] = GeminiLink(target, self._open, self._on_event, self._clock, source=self.source_for(target), also=self.also_for(target))
         return link
 
     def source_for(self, target: str) -> str | None:
@@ -670,6 +718,13 @@ class DirectInterpreter(FrameProcessor):
             return others[0] if len(others) == 1 else None
         return seat.lang
 
+    def also_for(self, target: str) -> tuple:
+        """Update GC: one device, either language of the pair can be spoken into either connection (the person is not asked who speaks), so the
+        language hint names both. A hint naming only the other language told the model that the audio was never in its own target language,
+        and it then translated the person's own language into itself, in garbled words, instead of staying quiet."""
+        seat = self.seat
+        return (target,) if seat.room is None and self.source_for(target) else ()
+
     def _mid_sentence(self) -> bool:
         """A sentence is being said, translated or spoken right now: a connection must not be closed under it."""
         seg = self.segmenter
@@ -679,6 +734,7 @@ class DirectInterpreter(FrameProcessor):
         """Languages or the room changed: connections for languages no longer needed are closed, the needed ones opened.
         A connection that is in the middle of a sentence is kept until the sentence has been spoken (at most REFRESH_WAIT_SECS), then
         replaced: a language change never cuts the voice off."""
+        self._sync_pair()
         wanted = set() if self._failed else set(self.targets())
         deferred = False
         for target in list(self.links):
@@ -816,8 +872,9 @@ class DirectInterpreter(FrameProcessor):
         targets = self.targets()
         if not targets or self._failed:
             return
-        if self.seat.room is None and self.seat.hears in targets:
-            targets = [self.seat.hears]  # one device: the person tapped who is speaking, so only the connection into the OTHER language hears it
+        # Update GC: one device hears the speech on BOTH connections (one translates into each language). The page does not ask who is speaking: the
+        # connection into the language that was spoken has nothing to translate and stays quiet, the other one answers. (Before, only the connection
+        # into the second language heard anything, so the second language could never be understood.)
         self._last_fed = self._clock()
         for target in targets:
             await self._link(target).feed(audio)
@@ -831,6 +888,7 @@ class DirectInterpreter(FrameProcessor):
             if old is not None:
                 await self._emit(old, now)
         self.segmenter.closing = False  # a new speech has started: "close soon" belonged to the sentence before it
+        self._sync_pair()
         self._awaiting = True
         self._speaking, seat.talking = True, True
         self._manual_wait = bool(seat.manual and seat.room is None)
@@ -1098,6 +1156,8 @@ class DirectInterpreter(FrameProcessor):
         mute = [
             l for l in self.links.values()
             if l.turn["heard"] and not l.turn["said"] and not l.turn["voice"] and l.turn["sent"] >= 1.0 and not self._spoke_target_language(l, bubble)
+            # update GC: one device, the other connection answered: this one is the silent one (it translates INTO the spoken language), not a fault
+            and not (self.seat.room is None and bubble.target is not None and bubble.translation and l.target != bubble.target)
         ]
         if not mute:
             return

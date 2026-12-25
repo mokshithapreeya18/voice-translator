@@ -1689,3 +1689,19 @@ Checked and fine: no undefined names in the Python files or in the page (lint), 
 - "My voice": one recording, said in any language (nothing to read), is used for every language of the standard engine, on one device and on two devices (the page sends the key `all`; the server expands it to the 11 languages and `set-voice` accepts `lang: all`). The recording is labelled with the person's current language when it is sent. Shown in the developer report as `CLONES: my voice on (all languages)`. Live voice still copies each speaker's own voice by itself.
 - The Voice window now says it plainly: "Pick a ready voice, or record your own", with "Your own voice" first and "Ready voices" below it (dimmed while the own voice is on).
 - Not proven live: whether Sarvam's clone sounds right in the other languages (its page says a clone can speak a language the clip was not recorded in); whether a clip in a language other than the label is accepted and transcribed well.
+
+## Update GC (26 Dec 2026)
+- Why: in the Developer report the Turn timer bar ended exactly when Sarvam's words arrived (about 0.87 s), so the wait setting could not help. Sarvam itself waited for 500 ms of silence (`SARVAM_SILENCE_MS`) on top of our own 0.2 s detector.
+- Change: Sarvam is now told "speech_end" by our own voice detector (`endpointing="manual"`, default). `SARVAM_ENDPOINTING=vad` in `~/translator.env` plus a restart goes back to the old way.
+- Expected (an estimate, not measured): the words come back up to about 0.3 s sooner. After this the "wait after I pause" setting is again the real wait before translating, so a pause longer than the setting can split a sentence (the Dispatcher joins pieces that end on a word a sentence cannot end on, and waits for unfinished sentences).
+- Not proven live: real delay, whether manual endpointing changes accuracy, split sentences on thinking pauses.
+
+## Update GD (26 Dec 2026): Live voice on one device, both directions
+- Bug: on one device only the connection that translates INTO the second language received the sound (`_send_all` narrowed it). So the first language was understood and the second never was: Telugu speech went into the Telugu connection, which wrote it in the wrong script and "translated" it into Telugu.
+- Fix 1: both connections hear everything. The connection into the language that was spoken stays quiet.
+- Fix 2: the Segmenter decides which language was spoken from the language code the model gave, else from the letters (Telugu letters = Telugu; Latin letters = English when English is the only Latin language of the pair). A connection into the spoken language is never allowed to own the answer, even when it answers first; an answer already taken from it is dropped.
+- Fix 3: Gemini's language hint now names both languages of the pair (it named only the other one, which told the model the audio was never in the connection's own language, so it never stayed quiet).
+- Fix 4: OpenAI's session now sends only the documented setting (the target language). The undocumented Whisper block with a one-language hint is off (`OPENAI_TRANSCRIBE=1` puts it back).
+- Fix 5: the quiet connection is no longer reported as "heard but returned no translation".
+- Two devices: unchanged (each person's language is known).
+- Not proven live: everything above was tested with fake connections only. OpenAI's delay (its own pages mention a delay of seconds) is not changed by this.
