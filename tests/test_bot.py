@@ -419,7 +419,7 @@ def test_many_languages_each_with_a_voice_a_script_and_a_recogniser_choice(monke
     # two devices: Deepgram only where it is trusted, Whisper (language fixed) everywhere else
     monkeypatch.setattr(bot, "STT_PROVIDER", "deepgram")
     assert bot.provider_for_language("hi", "room") == "deepgram"
-    assert bot.provider_for_language("ta", "room") == "groq"
+    assert bot.provider_for_language("so", "room") == "groq"
     assert bot.provider_for_language("ta", "pair") == bot.PAIR_PROVIDER
     # the prompt names the right language and script for any of them
     assert "Tamil in Tamil script" in bot.directive("ta")
@@ -667,7 +667,7 @@ def test_telugu_goes_to_sarvam_only_when_it_is_set_up(monkeypatch):
     assert bot.provider_for_language("hi", "room") == "sarvam"  # Hindi too: about half Deepgram's mistakes in the Voice of India test
     assert bot.provider_for_language("ta", "room") == "sarvam"
     assert bot.provider_for_language("fr", "room") == "deepgram"  # languages Sarvam does not hear stay with Deepgram
-    assert bot.provider_for_language("en", "room") == "deepgram"
+    assert bot.provider_for_language("en", "room") == "sarvam"  # English too: all 11 languages are Sarvam (Deepgram is only the backup)
     monkeypatch.setattr(bot, "STT_TELUGU_PROVIDER", "")
     assert bot.provider_for_language("te", "room") != "sarvam"
 
@@ -855,7 +855,7 @@ def test_groq_is_not_needed_once_a_sarvam_key_exists():
         fresh = importlib.reload(bot)
         assert fresh.TRANSLATE_PROVIDER == "sarvam" and fresh.PAIR_PROVIDER == "sarvam"
         assert fresh.provider_for_language("te", "two") == "sarvam"
-        assert fresh.provider_for_language("hi", "two") == "sarvam" and fresh.provider_for_language("en", "two") == "deepgram"
+        assert fresh.provider_for_language("hi", "two") == "sarvam" and fresh.provider_for_language("en", "two") == "sarvam" and fresh.provider_for_language("fr", "two") == "deepgram"
         del os.environ["SARVAM_API_KEY"]
         fresh = importlib.reload(bot)
         assert fresh.TRANSLATE_PROVIDER == "groq" and fresh.PAIR_PROVIDER == "groq"
@@ -1294,7 +1294,7 @@ def test_one_device_english_is_heard_by_deepgram_and_hindi_and_telugu_by_sarvam(
     monkeypatch.setattr(bot, "STT_PROVIDER", "deepgram")
     monkeypatch.setattr(bot, "SEAMLESS_STT", True)
     monkeypatch.setattr(bot, "SOLO_DEEPGRAM", True)
-    assert bot.provider_for_language("en", "solo") == "deepgram"
+    assert bot.provider_for_language("en", "solo") == "deepgram"  # only with SOLO_DEEPGRAM=1
     assert bot.provider_for_language("hi", "solo") == "sarvam"  # Hindi too (Voice of India benchmark: far fewer mistakes than Deepgram)
     assert bot.provider_for_language("te", "solo") == "sarvam"
     # the switch back to the old behaviour, and the cases where Deepgram is not available
@@ -1401,8 +1401,18 @@ def test_listening_backup_is_the_other_india_hosted_streaming_recogniser_first(m
     monkeypatch.setattr(bot, "SARVAM_KEY", "x")
     monkeypatch.setenv("DEEPGRAM_API_KEY", "x")
     monkeypatch.setenv("GROQ_API_KEY", "x")
-    assert bot.stt_alternative("deepgram", "te", "room") == "sarvam"
-    assert bot.stt_alternative("deepgram", "fr", "room") == "groq"  # Sarvam does not hear French: Whisper is the last resort
+    assert bot.stt_alternative("deepgram", "te", "room") is None  # Deepgram has no backup: its allowance does not run out like the Sarvam credit
+    assert bot.stt_alternative("deepgram", "fr", "room") is None  # Sarvam does not hear French, and Whisper is not a backup any more
     assert bot.stt_alternative("sarvam", "te", "room") == "deepgram"
-    monkeypatch.delenv("GROQ_API_KEY")
-    assert bot.stt_alternative("deepgram", "fr", "room") is None
+
+
+def test_standard_engine_offers_exactly_the_sarvam_languages_and_both_lists_agree():
+    import re
+    from pathlib import Path
+    import languages as L
+    js = (Path(__file__).resolve().parents[1] / "frontend" / "src" / "languages.js").read_text(encoding="utf-8")
+    codes = re.search(r"STANDARD_CODES = \[([^\]]*)\]", js).group(1)
+    assert [c.strip().strip('"') for c in codes.split(",")] == list(L.STANDARD_LANGUAGES)
+    assert set(L.STANDARD_LANGUAGES) == set(bot.SARVAM_TRANSLATES) == set(bot.SARVAM_SPEAKS)  # one list: Sarvam translates and speaks them
+    assert set(L.STANDARD_LANGUAGES) <= set(bot.SARVAM_HEARS)  # and listens
+    assert "(forcedLive" in (Path(__file__).resolve().parents[1] / "frontend" / "src" / "App.jsx").read_text(encoding="utf-8")

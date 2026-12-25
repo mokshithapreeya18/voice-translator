@@ -217,18 +217,31 @@ def test_the_other_speech_model_is_the_backup():
         pass  # both refused: the error goes up, the call falls back to the standard engine
 
 
-def test_a_refused_recogniser_is_replaced_by_whisper_for_a_while(monkeypatch):
-    monkeypatch.setenv("GROQ_API_KEY", "FAKE-TEST-VALUE")
+def test_a_refused_recogniser_is_replaced_by_the_other_one_for_a_while(monkeypatch):
+    monkeypatch.setattr(bot, "SARVAM_KEY", True)
+    monkeypatch.setenv("DEEPGRAM_API_KEY", "FAKE-TEST-VALUE")
     monkeypatch.setattr(bot, "STT_BAD", {})
     monkeypatch.setattr(bot, "STT_ERRORS", {})
     monkeypatch.setattr(bot, "_provider_for_language", lambda s, m: "deepgram")
     assert bot.provider_for_language("en", "room") == "deepgram"
     assert bot.note_stt_error("deepgram", "HTTP 402 payment required") is True
-    assert bot.provider_for_language("en", "room") == "groq"
+    assert bot.provider_for_language("en", "room") == "deepgram"  # Deepgram has no backup
+    assert bot.provider_for_language("fr", "room") == "deepgram"
     monkeypatch.setattr(bot, "STT_BAD_SECS", 0.0)  # the time is over: the main one is tried again
     assert bot.provider_for_language("en", "room") == "deepgram"
     monkeypatch.setattr(bot, "STT_BAD_SECS", 1800.0)
     monkeypatch.setattr(bot, "STT_BAD", {})
     assert [bot.note_stt_error("sarvam", "timeout") for _ in range(3)] == [False, False, True]  # three failures in a row are not a blip
-    monkeypatch.delenv("GROQ_API_KEY")
-    assert bot.provider_for_language("en", "room") == "deepgram"  # no Groq key: nothing to switch to
+
+
+def test_sarvam_refused_is_replaced_by_deepgram_for_the_languages_deepgram_streams(monkeypatch):
+    monkeypatch.setattr(bot, "SARVAM_KEY", True)
+    monkeypatch.setenv("DEEPGRAM_API_KEY", "FAKE-TEST-VALUE")
+    monkeypatch.setattr(bot, "STT_BAD", {})
+    monkeypatch.setattr(bot, "STT_ERRORS", {})
+    monkeypatch.setattr(bot, "STT_PROVIDER", "deepgram")
+    monkeypatch.setattr(bot, "STT_TELUGU_PROVIDER", "sarvam")
+    assert bot.provider_for_language("hi", "room") == "sarvam"
+    assert bot.note_stt_error("sarvam", "HTTP 402 insufficient credit") is True
+    assert bot.provider_for_language("hi", "room") == "deepgram"
+    assert bot.provider_for_language("te", "room") == "deepgram"

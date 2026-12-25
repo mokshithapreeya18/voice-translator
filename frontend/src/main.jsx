@@ -2,6 +2,7 @@ import { Component, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.jsx";
 import "./styles.css";
+import "./theme.css";
 
 // If the page itself ever fails to draw, show this instead of an empty white screen. It does not depend on the app's own code.
 const CRASH = {

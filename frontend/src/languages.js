@@ -6,12 +6,14 @@ const ALL = [
   { code: "en", name: "English", native: "English", live: true },
   { code: "hi", name: "Hindi", native: "हिन्दी", live: true },
   { code: "te", name: "Telugu", native: "తెలుగు", live: true },
-  { code: "ta", name: "Tamil", native: "தமிழ்", live: false },
-  { code: "bn", name: "Bengali", native: "বাংলা", live: false },
-  { code: "mr", name: "Marathi", native: "मराठी", live: false },
-  { code: "gu", name: "Gujarati", native: "ગુજરાતી", live: false },
+  { code: "ta", name: "Tamil", native: "தமிழ்", live: true },
+  { code: "bn", name: "Bengali", native: "বাংলা", live: true },
+  { code: "mr", name: "Marathi", native: "मराठी", live: true },
+  { code: "gu", name: "Gujarati", native: "ગુજરાતી", live: true },
   { code: "kn", name: "Kannada", native: "ಕನ್ನಡ", live: true },
-  { code: "ml", name: "Malayalam", native: "മലയാളം", live: false },
+  { code: "ml", name: "Malayalam", native: "മലയാളം", live: true },
+  { code: "pa", name: "Punjabi", native: "ਪੰਜਾਬੀ", live: false },
+  { code: "or", name: "Odia", native: "ଓଡ଼ିଆ", live: false },
   { code: "ur", name: "Urdu", native: "اردو", live: true },
   { code: "es", name: "Spanish", native: "Español", live: true },
   { code: "fr", name: "French", native: "Français", live: true },
@@ -22,12 +24,12 @@ const ALL = [
   { code: "ru", name: "Russian", native: "Русский", live: true },
   { code: "ja", name: "Japanese", native: "日本語", live: true },
   { code: "ko", name: "Korean", native: "한국어", live: true },
-  { code: "zh", name: "Chinese", native: "中文", live: false },
-  { code: "ar", name: "Arabic", native: "العربية", live: false },
+  { code: "zh", name: "Chinese", native: "中文", live: true },
+  { code: "ar", name: "Arabic", native: "العربية", live: true },
   { code: "tr", name: "Turkish", native: "Türkçe", live: true },
   { code: "id", name: "Indonesian", native: "Bahasa Indonesia", live: true },
   { code: "pl", name: "Polish", native: "Polski", live: true },
-  { code: "th", name: "Thai", native: "ไทย", live: false },
+  { code: "th", name: "Thai", native: "ไทย", live: true },
   { code: "af", name: "Afrikaans", native: "Afrikaans", live: true },
   { code: "sq", name: "Albanian", native: "Shqip", live: true },
   { code: "am", name: "Amharic", native: "አማርኛ", live: true },
@@ -81,6 +83,12 @@ const ALL = [
 // Every language in the list is offered (update FM).
 export const ENABLED = ALL.map((l) => l.code);
 export const LANGUAGES = ALL.filter((l) => ENABLED.includes(l.code));
+
+// The languages the Standard (step by step) engine offers for now: everything is Sarvam there (listening, translation, voice).
+// Live voice (speech to speech) offers the whole list.
+export const STANDARD_CODES = ["en", "hi", "te", "ta", "bn", "mr", "gu", "kn", "ml", "pa", "or"];
+export const needsLive = (a, b) => !STANDARD_CODES.includes(a) || !STANDARD_CODES.includes(b);
+export const STANDARD = LANGUAGES.filter((l) => STANDARD_CODES.includes(l.code));
 
 export const nameOf = (code) => LANGUAGES.find((l) => l.code === code)?.name ?? code;
 export const nativeOf = (code) => LANGUAGES.find((l) => l.code === code)?.native ?? code;

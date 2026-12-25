@@ -1,0 +1,92 @@
+/* Update FW: the look of the whole app, in one place (loaded last). Idea: an interpreter's booth. Warm dark booth, one amber "on air" colour for
+   what you can press and what is live, a colour per language for who is speaking. Flat surfaces, no glass, no gradient washes. */
+:root {
+  --accent: #ffb81c;           /* the "on air" lamp: buttons, the live state */
+  --accent-ink: #17130a;       /* text on the lamp */
+  --booth: #0e1011;
+  --panel: #171a1b;
+  --panel-2: #1e2223;
+  --line: rgba(255, 255, 255, .13);
+  --brand: #ffb81c; --brand2: #ffb81c;
+  --display: "Bricolage Grotesque", "Noto Sans Devanagari", "Noto Sans Telugu", system-ui, sans-serif;
+}
+body { background: var(--booth) !important; }
+.welcome { background: var(--booth) !important; }
+
+/* header: a small lamp in front of the name */
+.top h1 { background: none !important; -webkit-background-clip: border-box !important; background-clip: border-box !important; color: var(--ink) !important; display: inline-flex; align-items: center; gap: 10px; font-size: 1.2rem; letter-spacing: -.01em; }
+.top h1::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px rgba(255, 184, 28, .22), 0 0 14px 2px rgba(255, 184, 28, .55); flex: none; }
+
+/* buttons: the lamp colour, dark text */
+.start, .go, .name-dialog .go, .invite-sheet .go { background: var(--accent) !important; color: var(--accent-ink) !important; border: 0 !important; border-radius: 999px !important; font-weight: 800; box-shadow: none !important; }
+.start:hover:not(:disabled), .go:hover:not(:disabled) { background: #ffc94d !important; }
+.start:disabled, .go:disabled { background: rgba(255, 184, 28, .28) !important; color: rgba(255, 255, 255, .6) !important; }
+.leave-actions .go { background: #d32f2f !important; color: #fff !important; }
+.modes { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; }
+.modes button { border-radius: 999px; }
+.modes button.on { background: var(--accent) !important; color: var(--accent-ink) !important; box-shadow: none !important; }
+.welcome-btn.suggested, .welcome-btn:hover { border-color: var(--accent) !important; background: rgba(255, 184, 28, .12) !important; box-shadow: none !important; }
+.welcome-btn { background: var(--panel) !important; border: 1px solid var(--line) !important; box-shadow: none !important; }
+.welcome-btn .say { background: rgba(255, 255, 255, .08) !important; color: var(--accent) !important; }
+.welcome-ico { background: var(--accent) !important; color: var(--accent-ink) !important; box-shadow: none !important; }
+.welcome-search { background: var(--panel) !important; backdrop-filter: none !important; }
+.welcome-search:focus-within { border-color: var(--accent) !important; box-shadow: 0 0 0 3px rgba(255, 184, 28, .3) !important; }
+
+/* panels: flat */
+.select, .pick.fixed .select, .side, .duo-card, .app select, .app input[type="text"], .app input:not([type]) { background: var(--panel) !important; border-color: var(--line) !important; }
+.side.active { box-shadow: 0 0 0 2px var(--c) !important; background: color-mix(in srgb, var(--c) 16%, var(--panel)) !important; }
+.controls { background: linear-gradient(to top, var(--booth) 65%, rgba(14, 16, 17, 0)) !important; }
+.uilang { background: var(--panel) !important; }
+.timechip { background: var(--panel) !important; }
+
+/* home picture: two bubbles. Phone: under the header. Wide screen: in the left column under the headline. */
+.duo-hero.wide { display: none; }
+.duo-hero .dh-row.them .dh-bubble { color: #101112; }
+.duo-hero .dh-row.me .dh-bubble { background: var(--accent); color: var(--accent-ink); }
+.duo-hero .greet-count { background: var(--panel-2); }
+.showcase .show-chat { display: none; }
+.showcase h2 { color: var(--ink) !important; }
+.showcase .show-sub { color: var(--muted) !important; }
+
+@media (min-width: 1000px) {
+  main.app:not(.is-live) { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(420px, 540px); column-gap: clamp(40px, 6vw, 96px); max-width: 1280px; margin: 0 auto; align-content: start; position: static; }
+  main.app:not(.is-live) > .top { grid-column: 1 / -1 !important; }
+  main.app:not(.is-live) > .showcase { display: block !important; position: static !important; transform: none !important; grid-column: 1 !important; grid-row: 2 / span 40 !important; align-self: center; width: auto !important; left: auto !important; }
+  main.app:not(.is-live) > .duo-hero.phone, main.app:not(.is-live) > .hero { display: none !important; }
+  main.app:not(.is-live) > :not(.top):not(.showcase):not(.duo-hero) { grid-column: 2 !important; }
+  .showcase h2 { font-size: clamp(2.4rem, 4vw, 3.6rem); line-height: 1.05; letter-spacing: -.025em; max-width: 12em; margin: 0 0 12px; }
+  .showcase .show-sub { margin: 0 0 36px; font-size: 1.15rem; }
+  .duo-hero.wide { display: flex; max-width: 560px; gap: 10px; }
+  .duo-hero.wide .dh-bubble { font-size: clamp(2rem, 3.4vw, 3rem); padding: 16px 28px; }
+}
+@media (max-width: 999px) { .showcase { display: none !important; } }
+
+/* Update FW: conversation bubbles are flat panels with a stripe in the speaker's language colour (no tinted blue or salmon blocks). */
+.turn { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--c, var(--accent)); border-radius: 14px; }
+.turn[data-side="a"] { border-bottom-left-radius: 4px; }
+.turn[data-side="b"] { border-bottom-right-radius: 4px; }
+.turn small { color: var(--muted); font-weight: 500; }
+.turn p { color: var(--ink); }
+.dbg-handle, .debug-handle { background: var(--panel-2); border-color: var(--line); }
+
+/* Windows (name, share, leave, settings) are dark panels too, the same booth, with a thin line instead of a white card. */
+.name-dialog, .invite-sheet, .leave-dialog, .all-settings[open] { --ink: #f4f3ee; --muted: #a9aca4; --paper: #171a1b; --sheet: #1e2223; --rule: rgba(255, 255, 255, .16); --en: #7cc0ff; --hi: #ff9a78; --te: #2dd4bf; color: #f4f3ee; background: #171a1b; border: 1px solid var(--line); }
+.name-dialog input, .name-dialog select, .dlg-field select { background: #1e2223 !important; color: #f4f3ee !important; border: 1px solid rgba(255, 255, 255, .2) !important; }
+.name-dialog input:focus { border-color: var(--accent) !important; box-shadow: 0 0 0 3px rgba(255, 184, 28, .3) !important; outline: 0; }
+.engine-lock.live-only { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; padding: 8px 12px; border: 1px solid rgba(255, 184, 28, .45); border-radius: 12px; background: rgba(255, 184, 28, .1); color: var(--ink); font-size: .85rem; }
+.engine-lock.live-only svg { width: 18px; height: 18px; color: var(--accent); flex: none; }
+.app.is-live .turn.solo, .turn.solo { background: var(--panel) !important; border: 1px solid var(--line) !important; border-left: 4px solid var(--c, var(--accent)) !important; box-shadow: none !important; }
+.app.is-live .turn.solo[data-side="a"], .turn.solo[data-side="a"] { border-radius: 14px 14px 14px 4px; }
+.app.is-live .turn.solo[data-side="b"], .turn.solo[data-side="b"] { border-radius: 14px 14px 4px 14px; }
+.app.is-live .turn.solo .orig { color: var(--muted); }
+.app.is-live .turn.solo small { color: var(--muted); }
+.name-dialog .picker-label, .name-dialog .dlg-field span, .name-dialog label > span { color: var(--muted) !important; }
+.name-dialog .dlg-field select, .name-dialog select { color: #f4f3ee !important; background-color: #1e2223 !important; }
+.name-dialog .go:disabled, .invite-sheet .go:disabled { background: rgba(255, 184, 28, .25) !important; color: rgba(255, 255, 255, .55) !important; }
+.app.is-live > .more.all-settings[open] { --ink: #f4f3ee; --muted: #a9aca4; --rule: rgba(255, 255, 255, .16); --sheet: #1e2223; --paper: #171a1b; background: #171a1b !important; color: #f4f3ee !important; border: 1px solid var(--line) !important; }
+.leave-backdrop { background: rgba(0, 0, 0, .6) !important; }
+.app input::placeholder, .name-dialog input::placeholder { color: #8d918a !important; }
+.name-dialog select, .dlg-field select { -webkit-text-fill-color: #f4f3ee; }
+.dev-handle { background: var(--panel-2) !important; border-color: var(--line) !important; color: var(--accent) !important; }
+.engine-card.on, .engine-card.on[data-engine="direct"] { border-color: var(--accent) !important; background: rgba(255, 184, 28, .12) !important; }
+.engine-pick:has(.engine-card:only-child) { grid-template-columns: 1fr; }

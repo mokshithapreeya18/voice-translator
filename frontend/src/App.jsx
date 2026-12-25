@@ -10,7 +10,7 @@ import { loadVoicePrefs, saveVoicePrefs, voiceBody, pruneVoicePrefs, voicesLine,
 import { loadHistory, saveConversation, deleteConversation, clearHistory, buildRecord } from "./history.js";
 import DebugPanel, { debugReport, debugStats, metricStats, loadSaved, saveReport, deleteSaved, clearSaved } from "./DebugPanel.jsx";
 import { tr } from "./strings.js";
-import { LANGUAGES, colorOf, isLive, nameOf, nativeOf } from "./languages.js";
+import { LANGUAGES, STANDARD_CODES, needsLive, colorOf, isLive, nameOf, nativeOf } from "./languages.js";
 import { MAX_RETRIES, retryDelayMs } from "./timing.js";
 import { CLOSE_MAX_MS, CONNECT_MAX_MS, linkState, micAfterBack, planBack, planDrop, slowNote } from "./recovery.js";
 const END_TURN_PAGE_MS = 450; // one device: how long after a Stop tap the page says "end of turn" (keep in step with END_TURN_PAGE_SECS in conversation.py)
@@ -34,6 +34,74 @@ const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 // One language list for every picker (see languages.js). A dropdown scales to any number of languages, and the
 // phone's own list opens for it. Each language has its own colour, used again on the speaker buttons and the bubbles.
+
+// Hello in many languages, one after the other: decoration only, so a screen reader skips it. Still when the person asked for less motion.
+const GREETINGS = [
+  ["en", "Hello"], ["hi", "नमस्ते"], ["te", "నమస్కారం"], ["ta", "வணக்கம்"], ["bn", "নমস্কার"], ["mr", "नमस्कार"], ["gu", "નમસ્તે"], ["kn", "ನಮಸ್ಕಾರ"],
+  ["ml", "നമസ്കാരം"], ["ur", "السلام علیکم"], ["es", "Hola"], ["fr", "Bonjour"], ["de", "Hallo"], ["ar", "مرحبا"], ["ja", "こんにちは"], ["ko", "안녕하세요"],
+  ["zh", "你好"], ["ru", "Здравствуйте"], ["pt", "Olá"], ["tr", "Merhaba"], ["th", "สวัสดี"], ["it", "Ciao"], ["id", "Halo"], ["sw", "Habari"],
+].filter(([c]) => LANGUAGES.some((l) => l.code === c));
+
+function Greeting({ mine, where }) {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    let still = false;
+    try { still = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { /* animate */ }
+    if (still) return undefined;
+    const id = setInterval(() => setI((n) => (n + 1) % GREETINGS.length), 2600);
+    return () => clearInterval(id);
+  }, []);
+  // Top bubble: somebody says hello in a language that changes. Bottom bubble: what you hear, in the language you speak. That is the whole app in one picture.
+  const pool = GREETINGS.filter(([c]) => c !== mine);
+  const [code, word] = pool[i % pool.length] || ["en", "Hello"];
+  const heard = GREETINGS.find(([c]) => c === mine) || ["en", "Hello"];
+  return (
+    <div className={`duo-hero ${where || ""}`} aria-hidden="true">
+      <div className="dh-row them" data-lang={code} style={colorOf(code)}>
+        <span key={code} className="dh-bubble" lang={code}>{word}</span>
+        <small className="dh-name" lang={code}>{nativeOf(code)}</small>
+      </div>
+      <i className="dh-swap">{ICONS.swap}</i>
+      <div className="dh-row me" data-lang={heard[0]} style={colorOf(heard[0])}>
+        <small className="dh-name" lang={heard[0]}>{nativeOf(heard[0])}</small>
+        <span key={`${code}-${heard[0]}`} className="dh-bubble" lang={heard[0]}>{heard[1]}</span>
+      </div>
+      <small className="greet-count"><i className="gc-ico">{ICONS.globe}</i>{LANGUAGES.length}</small>
+    </div>
+  );
+}
+
+// First screen: every language the app offers, with a search box (a long list is hard to scan). The phone's language comes first.
+function WelcomePicker({ onPick, suggested }) {
+  const [q, setQ] = useState("");
+  const needle = q.trim().toLowerCase();
+  const match = (l) => !needle || l.name.toLowerCase().includes(needle) || l.native.toLowerCase().includes(needle) || l.code === needle;
+  const list = LANGUAGES.filter(match);
+  const first = !needle ? LANGUAGES.find((l) => l.code === suggested) : null;
+  const rest = first ? list.filter((l) => l.code !== first.code) : list;
+  const button = (l, big) => (
+    <button key={l.code} type="button" className={`welcome-btn ${big ? "suggested big" : "small"}`} lang={l.code} style={colorOf(l.code)} onClick={() => onPick(l.code)}>
+      <span className="say" aria-hidden="true">{ICONS.bubble}</span>
+      <strong>{l.native}</strong>
+      {l.native !== l.name && <span className="hello" lang="en">{l.name}</span>}
+    </button>
+  );
+  return (
+    <>
+      <label className="welcome-search">
+        <span className="sr">Search</span>
+        <i aria-hidden="true">{ICONS.search}</i>
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" autoComplete="off" autoCapitalize="off" spellCheck="false" enterKeyHint="search" />
+      </label>
+      <div className="welcome-list">
+        {first && button(first, true)}
+        <div className="welcome-grid">{rest.map((l) => button(l, false))}</div>
+        {list.length === 0 && <p className="welcome-none" aria-live="polite">—</p>}
+      </div>
+    </>
+  );
+}
+
 function LangSelect({ label, value, onPick, allow, glyph }) {
   const list = LANGUAGES.filter((l) => !allow || allow(l) || l.code === value);
   return (
@@ -83,6 +151,7 @@ const ICONS = {
   check: icon("M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"),
   tag: icon("M21.41 11.58l-9-9A2 2 0 0 0 11 2H4a2 2 0 0 0-2 2v7c0 .55.22 1.05.59 1.41l9 9c.36.36.86.59 1.41.59s1.05-.23 1.41-.59l7-7c.37-.36.59-.86.59-1.41s-.23-1.06-.59-1.42zM5.5 7C4.67 7 4 6.33 4 5.5S4.67 4 5.5 4 7 4.67 7 5.5 6.33 7 5.5 7z"),
   info: icon("M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"),
+  search: icon("M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"),
   globe: icon("M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zm6.93 6h-2.95a15.65 15.65 0 0 0-1.38-3.56A8.03 8.03 0 0 1 18.92 8zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.26 14C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2s.06 1.34.14 2H4.26zm.82 2h2.95c.32 1.25.78 2.45 1.38 3.56A7.987 7.987 0 0 1 5.08 16zm2.95-8H5.08a7.987 7.987 0 0 1 4.33-3.56A15.65 15.65 0 0 0 8.03 8zM12 19.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43-1.08 2.76-1.91 3.96zM14.34 14H9.66c-.09-.66-.16-1.32-.16-2s.07-1.35.16-2h4.68c.09.65.16 1.32.16 2s-.07 1.34-.16 2zm.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95a8.03 8.03 0 0 1-4.33 3.56zM16.36 14c.08-.66.14-1.32.14-2s-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2h-3.38z"),
 };
 
@@ -107,10 +176,20 @@ const browserLang = () => {
   } catch { /* keep the default */ }
   return "en";
 };
+// The language this phone suggests the person speaks: the first of the browser's languages that the app offers (any of them, not only English, Hindi and Telugu).
+const spokenFromBrowser = () => {
+  try {
+    for (const l of navigator.languages?.length ? navigator.languages : [navigator.language]) {
+      const c = String(l || "").slice(0, 2).toLowerCase();
+      if (LANGUAGES.some((x) => x.code === c)) return c;
+    }
+  } catch { /* keep the default */ }
+  return "en";
+};
 const otherThan = (code) => (code === "en" ? "hi" : "en");
 // What the person chose last time (kept in this browser, like any app's settings): the language they speak and the one they translate to.
-const savedLang = (key) => { try { const v = localStorage.getItem(key); return v === "en" || v === "hi" || v === "te" ? v : null; } catch { return null; } };
-const startSource = () => savedLang("spokenLang") || browserLang();
+const savedLang = (key) => { try { const v = localStorage.getItem(key); return LANGUAGES.some((x) => x.code === v) ? v : null; } catch { return null; } };
+const startSource = () => savedLang("spokenLang") || spokenFromBrowser();
 const startTarget = () => { const s = startSource(), t = savedLang("targetLang"); return t && t !== s ? t : otherThan(s); };
 // Browsers that cannot do a live call at all (an old one, or a page not served over https).
 const callUnsupported = () =>
@@ -272,7 +351,7 @@ export default function App() {
   const [source, setSource] = useState(startSource);
   const [target, setTarget] = useState(startTarget); // one device: the right-hand card. Two devices: not used (the other person's language comes from the server)
   const [patience, setPatience] = useState(() => {
-    try { const v = localStorage.getItem("patience"); return SPEED_LEVELS.includes(Number(v)) ? Number(v) : 1; } catch { return 1; }
+    try { const v = localStorage.getItem("patience"); return v !== null && SPEED_LEVELS.includes(Number(v)) ? Number(v) : 1; } catch { return 1; }
   }); // how long to wait when the speaker pauses: 0 short, 1 normal, 2 long. People speak at very different speeds.
   // One device: the microphone listens by itself and a turn ends by itself, a short pause after the person stops (the speed is the same
   // Fast / Normal / Slowly as in a room). The old "I tap Stop myself" way was removed: nothing is tapped on one device any more except Mute.
@@ -300,7 +379,7 @@ export default function App() {
     try { return localStorage.getItem("langChosen") === "1" || (import.meta.env.DEV && !!new URLSearchParams(window.location.search).get("demo")); } catch { return true; }
   }); // the very first screen: choose a language, shown in every language so anyone can read it
   const chooseFirstLanguage = (code) => {
-    setUiLanguage(code);
+    setUiLanguage(code === "hi" || code === "te" ? code : "en"); // the page's own words exist in English, Hindi and Telugu
     try { localStorage.setItem("langChosen", "1"); } catch { /* private mode: it is asked again next time */ }
     setLangChosen(true);
     if (code !== langsRef.current.source) pickSource(code); // the language they read is the language they speak, until they say otherwise
@@ -674,7 +753,7 @@ export default function App() {
     return () => window.removeEventListener("pagehide", flush);
   }, []);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 25 Dec 2026, update FR (Sarvam listens to Hindi and Telugu, Deepgram to English)";
+  const PAGE_STAMP = "Page version: 26 Dec 2026, update FW (11 languages all on Sarvam, other languages Live voice only, new design)";
   useEffect(() => {
     if (!log.length || !pipeline) { repId.current = null; return undefined; }
     // One report per CONVERSATION (not per page visit): a second call in the same visit no longer overwrites the first.
@@ -779,6 +858,16 @@ export default function App() {
 
   // What the server really runs (it falls back to Standard when Direct voice is not set up there).
   const directOn = (live ? roomState?.engine ?? engine : engine) === "direct";
+  // Step by step (Standard) speaks only the languages Sarvam has for listening, translating and speaking. Any other language is Live voice only:
+  // choosing one switches to Live voice by itself and the Standard card is hidden; choosing back switches back (if it was this that moved it).
+  const forcedLive = needsLive(source, target);
+  const autoMoved = useRef(false);
+  useEffect(() => {
+    if (live || (inRoom && invite?.engine)) return; // a room someone else started keeps its engine
+    if (forcedLive && engineRef.current !== "direct") { autoMoved.current = true; engineRef.current = "direct"; setEngine("direct"); }
+    else if (!forcedLive && autoMoved.current) { autoMoved.current = false; engineRef.current = "standard"; setEngine("standard"); }
+  }, [forcedLive, live, inRoom, invite?.engine]);
+  const onlyStandardLanguages = !directOn && (live || (inRoom && !!invite?.engine)) ? (l) => STANDARD_CODES.includes(l.code) : null;
   // A visitor (a link or a code) never chooses the engine: the person who created the room did.
   const aloneNow = inRoom && live && !roomState?.partner; // two devices: nobody else is in the room (yet, or any more)
   const sameAsPartner = inRoom && !live && invite?.state === "waiting" && !!invite.partner_lang && invite.partner_lang === source; // joining a room where the host speaks my language
@@ -1997,7 +2086,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 25 Dec 2026, update FR (Sarvam listens to Hindi and Telugu, Deepgram to English)</p>
+          <p className="build-stamp">Page version: 26 Dec 2026, update FW (11 languages all on Sarvam, other languages Live voice only, new design)</p>
     </details>
   );
   // Every alert can be closed. A closed alert stays closed while its cause lasts and comes back if the cause goes away and happens again.
@@ -2038,16 +2127,7 @@ export default function App() {
               <span lang="hi">आप कौन सी भाषा बोलते हैं?</span>
               <span lang="te">మీరు ఏ భాష మాట్లాడతారు?</span>
             </h1>
-            <p className="welcome-sub"><span lang="en">Tap one.</span> <span lang="hi">एक पर टैप करें।</span> <span lang="te">ఒకటి తాకండి.</span></p>
-            <div className="welcome-list">
-              {[["en", "English", "Hello"], ["hi", "हिन्दी", "नमस्ते"], ["te", "తెలుగు", "నమస్కారం"]].map(([code, native, hello]) => (
-                <button key={code} type="button" className={`welcome-btn ${code === browserLang() ? "suggested" : ""}`} lang={code} onClick={() => chooseFirstLanguage(code)}>
-                  <span className="say" aria-hidden="true">{ICONS.bubble}</span>
-                  <strong>{native}</strong>
-                  <span className="hello">{hello}</span>
-                </button>
-              ))}
-            </div>
+            <WelcomePicker onPick={chooseFirstLanguage} suggested={spokenFromBrowser()} />
           </div>
         </section>,
         document.body
@@ -2173,7 +2253,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={debugSpeed}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 25 Dec 2026, update FR (Sarvam listens to Hindi and Telugu, Deepgram to English)"
+          stamp="Page version: 26 Dec 2026, update FW (11 languages all on Sarvam, other languages Live voice only, new design)"
           voices={voiceLine}
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
@@ -2251,22 +2331,12 @@ export default function App() {
       )}
       </div>
 
-      {!live && (
-        <p className="hero" aria-hidden="true">
-          <span lang="hi" data-lang="hi">नमस्ते</span>
-          <span lang="en" data-lang="en">Hello</span>
-          <span lang="te" data-lang="te">నమస్కారం</span>
-        </p>
-      )}
+      {!live && <Greeting mine={source} where="phone" />}
       {!live && (
         <aside className="showcase" aria-hidden="true">
           <h2>{t("showTitle")}</h2>
-          <p className="show-sub">{t("showSub")}</p>
-          <div className="show-chat">
-            <div className="sbub me"><small>English</small><span>Where is the nearest pharmacy?</span><small>हिन्दी</small><strong>सबसे नज़दीकी दवा की दुकान कहाँ है?</strong></div>
-            <div className="sbub peer"><small>हिन्दी</small><span>सीधे जाइए, फिर दाएँ मुड़िए।</span><small>English</small><strong>Go straight, then turn right.</strong></div>
-            <div className="sbub me"><small>English</small><span>How far is it from here?</span><small>हिन्दी</small><strong>यहाँ से यह कितनी दूर है?</strong></div>
-          </div>
+          <p className="show-sub">{t("showSub", { n: LANGUAGES.length })}</p>
+          <Greeting mine={source} where="wide" />
         </aside>
       )}
 
@@ -2320,7 +2390,7 @@ export default function App() {
       )}
 
       <div className="engine-pick" role="radiogroup" aria-label={t("engineLabel")}>
-        {["standard", "direct"].map((value) => (
+        {(forcedLive ? ["direct"] : ["standard", "direct"]).map((value) => (
           <button
             key={value}
             type="button"
@@ -2348,6 +2418,7 @@ export default function App() {
           </select>
         </div>
       )}
+      {forcedLive && !live && <p className="engine-lock live-only" role="status">{ICONS.bolt}<span>{t("liveOnlyHere")}</span></p>}
       {engineLocked && (
         <p className="engine-lock locked" role="status">{t("engineLocked", { engine: engine === "direct" ? t("engineDirect") : t("engineStandard") })}</p>
       )}
@@ -2407,7 +2478,7 @@ export default function App() {
             glyph={ICONS.mic}
             value={source}
             onPick={pickSource}
-            allow={inRoom && live && !directOn ? (l) => l.live === startedLive.current : null}
+            allow={onlyStandardLanguages}
           />
         </div>
         {inRoom ? (
@@ -2427,7 +2498,7 @@ export default function App() {
           <>
           {!live && <button type="button" className="swap-btn" onClick={() => commit(target, source)} disabled={busy} aria-label={t("swapLabel")} title={t("swapLabel")}>{ICONS.swap}</button>}
           <div className="side" data-lang={target} style={colorOf(target)}>
-            <LangSelect label={t("theySpeak")} glyph={ICONS.speaker} value={target} onPick={pickTarget} />
+            <LangSelect label={t("theySpeak")} glyph={ICONS.speaker} value={target} onPick={pickTarget} allow={onlyStandardLanguages} />
           </div>
           </>
         )}
@@ -2551,7 +2622,7 @@ export default function App() {
         </button>
       )}
 
-      {!live && <p className="build-stamp">Page version: 25 Dec 2026, update FR (Sarvam listens to Hindi and Telugu, Deepgram to English)</p>}
+      {!live && <p className="build-stamp">Page version: 26 Dec 2026, update FW (11 languages all on Sarvam, other languages Live voice only, new design)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (
@@ -2652,7 +2723,7 @@ export default function App() {
                       <span className="cb-label">{t("cbLang")}</span>
                     </button>
                     {menu === "lang" && (<ul className="tb-menu up" role="listbox" aria-label={t("myLang")}>
-                  {LANGUAGES.filter((l) => directOn || l.live === startedLive.current || l.code === source).map((l) => (
+                  {LANGUAGES.filter((l) => directOn || STANDARD_CODES.includes(l.code) || l.code === source).map((l) => (
                     <li key={l.code}>
                       <button type="button" role="option" aria-selected={l.code === source} className={l.code === source ? "on" : ""} onClick={() => { if (l.code !== source) pickSource(l.code); setMenu(null); }}>
                         <span className="tick" aria-hidden="true">{l.code === source ? "✓" : ""}</span>
