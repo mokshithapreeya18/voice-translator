@@ -1633,3 +1633,33 @@ Checked and fine: no undefined names in the Python files or in the page (lint), 
 - Now: Sarvam listens to Hindi, Telugu and the other Indian languages Saaras hears; Deepgram (India endpoint) listens to English and every other language. One device with an automatic pair that includes an Indian language is heard by Sarvam (it detects which of the two was spoken). Two devices and one device with a tapped language use the same rule.
 - Cost: Sarvam listening is paid from the Sarvam credit; Deepgram has its own free credit. Hindi now uses the Sarvam credit too.
 - Backup when Sarvam is refused: Deepgram (the best free streaming listener we have for Hindi, weak for Telugu), then Whisper on Groq. Better backups are still being researched.
+
+## Update FS (start screen for every language)
+- First screen: search box, the phone's language on top (any of the 73, not only English/Hindi/Telugu), then a two-column list of every language with its own name and the English name. Tapping one sets the language the person speaks; the page's own words stay English, Hindi or Telugu (the only three they exist in).
+- Home screen: the fixed "Hello / नमस्ते / నమస్కారం" is replaced by one greeting that changes language every 2.4 s (24 languages), the language's own name under it and a chip with the number of languages. No movement when the phone asks for reduced motion.
+- The remembered spoken/target language now accepts any of the 73 (before: only three, so a Tamil speaker was reset on every visit).
+- Greeting words are common ones written from memory: a native speaker should look at them.
+
+## Update FT (India first for listening and voice, new home picture)
+- **Listening:** Sarvam hears English and the Indian languages it supports (here: Hindi, Telugu, Tamil, Bengali, Marathi, Gujarati, Kannada, Malayalam, Urdu, Nepali). Every other language is heard by Deepgram on its India endpoint (`api.in.deepgram.com`, processing in India per Deepgram's documentation). One device with an automatic pair uses Sarvam when both languages are ones Sarvam hears, otherwise Deepgram.
+- **Listening backup:** Sarvam refused -> Deepgram for every language Deepgram can stream; Deepgram refused -> Sarvam where it hears the language. Whisper on Groq is no longer a backup. It remains the only listener for 9 languages that neither streaming service hears (Chinese, Arabic, Thai, Somali, Khmer, Lao, Myanmar, Maltese, Sundanese), slower and outside India.
+- **Voice:** Sarvam Bulbul speaks English, Hindi, Telugu and now also Tamil, Bengali, Marathi, Gujarati, Kannada, Malayalam and Punjabi (Sarvam lists 10 Indian languages + English; the other 63 languages have no Sarvam voice, so Edge speaks them). The voice name for the new ones is taken from the list Sarvam gives the server (conversational styles first). Not proven: the first call after a fresh server start may use Edge until that list has been fetched.
+- **Home picture:** two speech bubbles: somebody says hello in a changing language, below it the same hello in the language you speak, with the number of languages.
+
+## Update FU (correction: which languages Deepgram can stream)
+- Deepgram's own models page (read 26 Dec 2026) lists Chinese, Thai, Arabic, Tamil, Bengali, Gujarati, Marathi and Malayalam for Nova-3. Our table had them marked "not streaming" from an older, cautious reading, so they were heard by Whisper on Groq. They are now heard by Deepgram (India endpoint). The page says "batch or streaming" for Nova-3 without marking each language: streaming per language is not proven here.
+- Only 6 languages are left for Whisper on Groq because neither Deepgram nor Sarvam lists them: Somali, Khmer, Lao, Myanmar, Maltese, Sundanese. (Earlier text of update FT said 9: that was wrong for Chinese, Arabic and Thai.)
+
+## Update FV (new look, listening and translation by language)
+- **Look:** one design for every page: warm dark "booth", one amber "on air" colour for what can be pressed and what is live, a colour per language for who is speaking; flat panels (no glass, no violet gradients). File `frontend/src/theme.css` (loaded last) plus a recolour of `styles.css`. Wide screen: headline, language count and the greeting bubbles on the left, the controls on the right. The static demo chat was removed (its sentence was English/Hindi only).
+- **Bug fixed:** a first-time visitor got the 0.3 s turn timer, not the 0.5 s default (an empty saved value counted as 0).
+- **Listening:** Indian languages Sarvam hears -> Sarvam; English and all other languages -> Deepgram (India endpoint). Backup: Deepgram for Sarvam only (every language Deepgram streams). Deepgram has no backup. Whisper on Groq only hears Somali, Khmer, Lao, Myanmar, Maltese, Sundanese.
+- **Translation:** Sarvam lists 11 languages for sarvam-105b (10 Indian + English: hi bn ta te gu kn ml mr pa od). A pair inside those: Sarvam -> Gemini -> Groq. A pair with any other language (French, Chinese, Urdu, Nepali ...): Gemini -> Groq -> Sarvam. A limit on Gemini in such a call is not remembered as a Sarvam credit problem.
+- **Voice:** Sarvam Bulbul speaks the same 11 (we use en, hi, te, ta, bn, mr, gu, kn, ml, pa). Urdu, Nepali and the other 62 languages are spoken by Edge; Sarvam has no voice for them.
+
+
+## Update FW (11 languages all on Sarvam, other languages Live voice only, calmer design)
+- **Step by step (Standard) offers 11 languages for now:** English, Hindi, Telugu, Tamil, Bengali, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Odia. Sarvam listens (Saaras), translates (sarvam-105b, then Gemini, then Groq if Sarvam is out of credit) and speaks (Bulbul) all of them. Deepgram (India endpoint) is only the listening backup, for the languages it streams. Deepgram has no backup.
+- **Any other language is Live voice only:** choosing one switches to Live voice by itself and the Standard card is hidden with a one-line note; choosing an 11-language pair again brings Standard back (only if the switch was automatic). In a room started on Standard, the language lists show only the 11. The lists in `languages.py` (`STANDARD_LANGUAGES`) and `frontend/src/languages.js` (`STANDARD_CODES`) are compared by a test.
+- **Why:** nothing found that is natural, free (or with credits) and hosted in India for more voices (Azure Central India is the only confirmed India host with many languages, but its rare-language voices are standard quality; Cartesia has 44 languages but India hosting is not confirmed for normal keys). Other languages for Standard: later.
+- **Look:** conversation bubbles are flat panels with a stripe in the speaker's colour; windows (name, share, leave, settings) are dark panels; amber replaces the last blue and violet leftovers.

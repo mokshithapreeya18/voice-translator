@@ -93,7 +93,7 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-BACKEND_VERSION = "25 Dec 2026, update FR (Sarvam listens to Hindi and Telugu, Deepgram to English)"
+BACKEND_VERSION = "26 Dec 2026, update FW (11 languages all on Sarvam, other languages Live voice only, new design)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 # Turn timer choices the page offers (ids): 0 = 0.3 s, 1 = 0.5 s (the default), 2 = 0.9 s, 4 = 1.4 s, 5 = 2 s of pause; the number scales every wait. 3 = tap Done.
 PATIENCE = {0: 0.6, 1: 1.0, 2: 1.8, 3: 1.0, 4: 2.8, 5: 4.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
@@ -345,20 +345,16 @@ SARVAM_HEARS = frozenset({"en", "hi", "bn", "gu", "kn", "ml", "mr", "pa", "ta", 
 
 
 def stt_alternative(bad: str, source: str, mode: str):
-    """The second best listener when `bad` is refused. A streaming one that is also hosted in India comes first (Deepgram's India endpoint <-> Sarvam),
-    because it is as fast; Whisper on Groq (not in India, answers after each pause) is the last resort. None when there is nothing else."""
-    if bad == "deepgram" and SARVAM_KEY and source in SARVAM_HEARS and not stt_is_bad("sarvam"):
-        return "sarvam"
+    """The second best listener when `bad` is refused. Only Sarvam has a backup (Deepgram, for every language Deepgram can stream, in India too):
+    Deepgram has no backup, because its allowance does not run out the way the Sarvam credit does. None when there is nothing else."""
     if bad == "sarvam" and os.getenv("DEEPGRAM_API_KEY") and LANGUAGES[source]["live"] and not stt_is_bad("deepgram"):
-        return "deepgram"
-    if os.getenv("GROQ_API_KEY"):
-        return "groq"
-    return None
+        return "deepgram"  # for every language it can stream (Deepgram is the next best listener for all of them, in India too)
+    return None  # Whisper on Groq is no backup any more (too slow, not in India); it only hears the few languages nobody else can
 
 
 def provider_for_language(source: str, mode: str) -> str:
-    """The recogniser of the call, with the backup (update FP): a streaming recogniser that was refused recently is replaced by the second best one
-    (see stt_alternative): the other India-hosted streaming recogniser if it hears this language, otherwise Whisper on Groq."""
+    """The recogniser of the call, with the backup (update FP): a streaming recogniser that was refused recently is replaced by the other one
+    (see stt_alternative) if it hears this language."""
     chosen = _provider_for_language(source, mode)
     if chosen in ("deepgram", "sarvam") and stt_is_bad(chosen):
         alt = stt_alternative(chosen, source, mode)
@@ -373,7 +369,7 @@ def _provider_for_language(source: str, mode: str) -> str:
     Two devices know each person's language, so they use the streaming recogniser (Deepgram) when it is trusted for
     that language, and Whisper (with the language fixed) when it is not."""
     if mode == "solo" and solo_deepgram_possible() and source in ("en", "hi", "te"):
-        return "deepgram" if source == "en" else "sarvam"  # one device: English is heard by Deepgram (its own free credit), Hindi and Telugu by Sarvam (about half Deepgram's mistakes in the Voice of India test)
+        return "deepgram" if source == "en" else "sarvam"  # only when SOLO_DEEPGRAM=1 (English on Deepgram's own free credit); by default Sarvam hears all three
     if mode == "pair":
         if AUTO_STT == "sarvam" and SARVAM_KEY:
             return "sarvam"  # Saaras detects the language itself (language=None)
@@ -384,8 +380,8 @@ def _provider_for_language(source: str, mode: str) -> str:
         # "solo": one device, the person taps the language they are about to speak. The direction changes with every
         # tap, so the recogniser must not reconnect when it does (Deepgram would): Whisper takes the language per sentence.
         return PAIR_PROVIDER
-    if source != "en" and source in SARVAM_HEARS and STT_TELUGU_PROVIDER == "sarvam" and SARVAM_KEY:
-        return "sarvam"  # Hindi, Telugu and the other Indian languages go to the recogniser made for them (Voice of India benchmark: fewer mistakes than Deepgram in every one of them); English keeps Deepgram
+    if source in SARVAM_HEARS and STT_TELUGU_PROVIDER == "sarvam" and SARVAM_KEY:
+        return "sarvam"  # the Indian languages Sarvam hears (India-hosted; fewer mistakes than Deepgram on Hindi and Telugu in the Voice of India test); every other language (Live voice only): Deepgram's India endpoint
     if STT_PROVIDER == "deepgram" and not LANGUAGES[source]["live"]:
         return "groq"
     return STT_PROVIDER
@@ -598,8 +594,9 @@ class LatestOnly(FrameProcessor):
     FAILING = ("CONNECTIVITY", "SERVER", "AUTHENTICATION", "AUTHORIZATION")  # Pipecat's names for: not reachable, provider error, key refused
     SLOW = re.compile(r"timed? ?out|timeout", re.I)
 
-    def __init__(self, seat: Seat, backup: str | None = None, clock=time.monotonic, merge: bool = True, backup_service=None, any_error: bool = False, later_services=()):
+    def __init__(self, seat: Seat, backup: str | None = None, clock=time.monotonic, merge: bool = True, backup_service=None, any_error: bool = False, later_services=(), remember_limit: bool = True):
         super().__init__()
+        self.remember_limit = remember_limit  # False when the main translator of this call is not Sarvam: its limit says nothing about the Sarvam credit
         self.later_services = list(later_services)  # more backups, tried one after the other when the one before also fails
         self.any_error = any_error  # the first translator is a new, untried one: ANY error (not only "out of allowance") hands the sentence to the backup
         self.backup_service = backup_service  # another company's translator inside the same switcher: takes over when this one is out of allowance
@@ -633,7 +630,7 @@ class LatestOnly(FrameProcessor):
         if self.on_backup and self.later_services and self.backup_service is not None:
             # the first backup failed too: the next one in the list takes the sentence
             self.backup_service = self.later_services.pop(0)
-            if limited:
+            if limited and self.remember_limit:
                 LLM_SWITCH["at"] = self.clock()
             logger.warning("The first backup translator failed too; switching to the next one and trying again")
             await self.push_frame(ManuallySwitchServiceFrame(service=self.backup_service))
@@ -644,7 +641,7 @@ class LatestOnly(FrameProcessor):
         if self.on_backup:
             return False
         self.on_backup = True
-        if limited:  # remembered: for a few hours new calls start on the backup instead of failing on the main one first
+        if limited and self.remember_limit:  # remembered: for a few hours new calls start on the backup instead of failing on the main one first
             LLM_SWITCH["at"] = self.clock()
         if self.backup_service is not None:
             logger.warning("The translation service reached its limit; switching to the backup company and trying again")
@@ -998,7 +995,7 @@ def build_listener(name: str, body_mode, first_source: str, terms, first_target:
     )
 
 
-SOLO_DEEPGRAM = os.getenv("SOLO_DEEPGRAM", "1") != "0"  # one device: Deepgram hears English, Sarvam hears Hindi and Telugu (0 = Sarvam hears all three)
+SOLO_DEEPGRAM = os.getenv("SOLO_DEEPGRAM", "0") == "1"  # one device: Deepgram hears English, Sarvam hears Hindi and Telugu (0 = Sarvam hears all three)
 SEAMLESS_STT = os.getenv("SEAMLESS_STT", "1") != "0"  # two devices: both recognisers are kept ready so a language change never needs a reconnect (SEAMLESS_STT=0 goes back to reconnecting)
 
 
@@ -1050,13 +1047,40 @@ SARVAM_MODEL = os.getenv("SARVAM_MODEL", "bulbul:v4-flash")
 SARVAM_VOICES_V4 = {"en": "aparna_en_companion", "hi": "aparna_hi_customer", "te": "kavitha_te_conversation"}
 
 
+SARVAM_TRANSLATES = frozenset({"en", "hi", "bn", "ta", "te", "gu", "kn", "ml", "mr", "pa", "or"})  # the 11 languages Sarvam lists for sarvam-105b (10 Indian + English)
+SARVAM_SPEAKS = frozenset({"en", "hi", "te", "ta", "bn", "mr", "gu", "kn", "ml", "pa", "or"})  # Bulbul v4 Flash: 10 Indian languages + English (Sarvam's model page)
+_STYLES = ("conversation", "companion", "customer", "social", "edtech", "narration", "news")
+
+
+def discovered_voice(language: str):
+    """A Bulbul v4 voice for a language we have no fixed name for (Tamil, Bengali, ...): taken from the list Sarvam itself gave the server
+    (clone.discovered), conversational styles first. None when the list is not known yet."""
+    try:
+        found = clone_module.discovered()
+        names = [n for n in (found.get(language) or (found.get("od") if language == "or" else None) or []) if isinstance(n, str)]  # Sarvam calls Odia "od"
+    except Exception:  # noqa: BLE001
+        return None
+    if not names:
+        return None
+
+    def rank(n):
+        style = n.split("_")[-1]
+        return (_STYLES.index(style) if style in _STYLES else len(_STYLES), n)
+
+    return sorted(names, key=rank)[0]
+
+
+def sarvam_can_speak(language: str) -> bool:
+    return language in SARVAM_VOICES_V4 or (language in SARVAM_SPEAKS and bool(os.getenv(f"SARVAM_VOICE_{language.upper()}") or discovered_voice(language)))
+
+
 def sarvam_voice_for(language: str, model: str | None = None, seat=None) -> str:
     """The Sarvam voice for a language: v4 Flash has one per language, v3 has one name for all.
     Order (v4): the voice the listener chose (update FJ), then SARVAM_VOICE_<LANG> from the environment, then the built-in default."""
     model = model or SARVAM_MODEL
     if model.startswith("bulbul:v4"):
         chosen = voice_catalog.chosen_standard(seat, HUB, language) if seat is not None else None
-        return chosen or os.getenv(f"SARVAM_VOICE_{language.upper()}") or SARVAM_VOICES_V4.get(language) or SARVAM_VOICES_V4["en"]
+        return chosen or os.getenv(f"SARVAM_VOICE_{language.upper()}") or SARVAM_VOICES_V4.get(language) or discovered_voice(language) or SARVAM_VOICES_V4["en"]
     return os.getenv("SARVAM_VOICE", "shubh")
 
 
@@ -1193,7 +1217,7 @@ def build_tts(language: str = DEFAULT_TARGET, seat=None):
                 ))
         elif name == "sarvam":
             key = os.getenv("SARVAM_API_KEY")
-            if key and (language in SARVAM_VOICES_V4 or not SARVAM_MODEL.startswith("bulbul:v4")):  # v4 voices are chosen per language: only the ones we have names for (en, hi, te)
+            if key and (sarvam_can_speak(language) or not SARVAM_MODEL.startswith("bulbul:v4")):  # v4 voices are chosen per language: en, hi, te have fixed names; the other 7 Indian languages use a name from Sarvam's own list
                 services.append(make_sarvam_voice(key, language, lang, seat))
         elif name == "speechify":
             key = os.getenv("SPEECHIFY_API_KEY")
@@ -1373,13 +1397,17 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             if not os.getenv(name):
                 raise RuntimeError(f"{name} is missing. Check your .env file or the Render environment.")
 
+    try:
+        clone_module.start_discovery()  # Sarvam's own list of voices (for Tamil, Bengali, ...), once per server run, in the background
+    except Exception:  # noqa: BLE001
+        pass
     first_source, first_target = requested_languages(runner_args)
     if not direct and body_mode == "pair" and provider == "deepgram" and not (first_source in DEEPGRAM_MULTI and first_target in DEEPGRAM_MULTI):
         logger.warning(f"AUTO DIRECTION: Deepgram multilingual does not list {first_source}/{first_target}: the older detecting recogniser {PAIR_PROVIDER} is used")
         provider = PAIR_PROVIDER
-    if not direct and body_mode == "pair" and provider == "deepgram" and SARVAM_KEY and STT_TELUGU_PROVIDER == "sarvam" and any(c != "en" and c in SARVAM_HEARS for c in (first_source, first_target)):
-        provider = "sarvam"  # one device and an Indian language in the pair: Sarvam listens (and detects which of the two was spoken), because it makes far fewer mistakes there than Deepgram
-        logger.info(f"AUTO DIRECTION: {first_source}/{first_target} includes an Indian language: Sarvam Saaras listens")
+    if not direct and body_mode == "pair" and provider == "deepgram" and SARVAM_KEY and STT_TELUGU_PROVIDER == "sarvam" and all(c in SARVAM_HEARS for c in (first_source, first_target)):
+        provider = "sarvam"  # one device and both languages are ones Sarvam hears: Sarvam listens (and detects which of the two was spoken)
+        logger.info(f"AUTO DIRECTION: {first_source}/{first_target}: Sarvam Saaras listens")
     # Automatic direction (update FI): one device, Standard, heard by Deepgram multilingual or by Sarvam (which detect) and nothing is tapped.
     strict_pair = (not direct) and body_mode == "pair" and provider in ("deepgram", "sarvam")
     # Direct voice, one device: nothing is tapped and nothing is detected by the app. Both languages are heard at once
@@ -1491,6 +1519,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         first_model, backup_model = current_model()
         backup_service = None
         later_services = []
+        remember_limit = True
         gemini_first = False
         on_backup_now = first_model != (SARVAM_LLM_MODEL if TRANSLATE_PROVIDER == "sarvam" else GROQ_MODEL)
         if TRANSLATE_PROVIDER == "sarvam":
@@ -1536,12 +1565,16 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                     spare.append(limit_wait(GroqLLMService(api_key=os.environ["GROQ_API_KEY"], settings=llm_settings(GROQ_MODEL, "groq"))))
                 recent = recently_switched()
                 chain = [llm] + spare
-                if recent:
-                    chain = spare + [llm]  # Sarvam is out of credit: new calls start on the first backup; Sarvam is only the very last try
+                sarvam_pair = first_source in SARVAM_TRANSLATES and first_target in SARVAM_TRANSLATES
+                if recent or not sarvam_pair:
+                    # Sarvam is out of credit, or the pair has a language Sarvam does not list (French, Chinese, Urdu, ...): start on the first backup
+                    # (Gemini); Sarvam is only the very last try
+                    chain = spare + [llm]
                 llm = ServiceSwitcher(services=chain, strategy_type=ServiceSwitcherStrategyManual)
                 backup_service = chain[1] if len(chain) > 1 else None
                 later_services = chain[2:]
-                on_backup_now = recent
+                on_backup_now = recent or not sarvam_pair
+                remember_limit = sarvam_pair
         else:
             llm = limit_wait(GroqLLMService(api_key=os.environ["GROQ_API_KEY"], settings=llm_settings(first_model)))
         logger.info(f"QUALITY CHECK: listening={provider} ({'Deepgram nova-3' if provider == 'deepgram' else 'Sarvam saaras' if provider == 'sarvam' else 'Groq whisper'}), translating={first_model} via {TRANSLATE_PROVIDER}, on backup now={on_backup_now}, Gemini first={gemini_first}, spare model={'yes' if (backup_model or backup_service) else 'no'}, names={len(seat.terms)}")
@@ -1551,7 +1584,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             async def _stt_connected(service):
                 if seat.switching_until > time.monotonic():
                     seat.switching_until = time.monotonic() + 0.3  # connected again: a moment for the stream to warm up
-        latest = LatestOnly(seat, backup=backup_model, merge=False, backup_service=backup_service, any_error=gemini_first, later_services=later_services)  # nothing is ever cut off: every sentence is translated once
+        latest = LatestOnly(seat, backup=backup_model, merge=False, backup_service=backup_service, any_error=gemini_first, later_services=later_services, remember_limit=remember_limit)  # nothing is ever cut off: every sentence is translated once
         latest.on_backup = on_backup_now and backup_service is None  # a call that starts on the first backup can still move on to the next one
 
         async def tell_problem(stage, backup):

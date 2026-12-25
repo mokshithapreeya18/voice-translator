@@ -6,8 +6,8 @@ used when Cartesia is unavailable, and whether Deepgram's live (streaming) recog
 
 The last flag matters because two devices use Deepgram when they can (it recognises while the person is still
 talking). For a language that is not marked, the call uses Whisper on Groq instead, which knows all of them but starts
-after each pause. The flag errs on the side of caution: a language is marked only when Deepgram's own change log
-mentions live support for it. Set DEEPGRAM_LANGS (comma separated codes) to override.
+after each pause. The flag errs on the side of caution: a language is marked when Deepgram's models page (read 26 Dec 2026) lists it for Nova-3.
+The page says Nova-3 works in batch or streaming but does not mark each language: streaming per language is not proven. Set DEEPGRAM_LANGS (comma separated codes) to override.
 
 The page has the same list in frontend/src/languages.js; a test keeps the two in step.
 """
@@ -21,12 +21,14 @@ _ROWS = [
     ("en", "English", "English", Language.EN, "English", "latin", "en-US-AvaNeural", True),
     ("hi", "Hindi", "हिन्दी", Language.HI, "Hindi in Devanagari script", "devanagari", "hi-IN-SwaraNeural", True),
     ("te", "Telugu", "తెలుగు", Language.TE, "Telugu in Telugu script", "telugu", "te-IN-ShrutiNeural", True),
-    ("ta", "Tamil", "தமிழ்", Language.TA, "Tamil in Tamil script", "tamil", "ta-IN-PallaviNeural", False),
-    ("bn", "Bengali", "বাংলা", Language.BN, "Bengali in Bengali script", "bengali", "bn-IN-TanishaaNeural", False),
-    ("mr", "Marathi", "मराठी", Language.MR, "Marathi in Devanagari script", "devanagari", "mr-IN-AarohiNeural", False),
-    ("gu", "Gujarati", "ગુજરાતી", Language.GU, "Gujarati in Gujarati script", "gujarati", "gu-IN-DhwaniNeural", False),
+    ("ta", "Tamil", "தமிழ்", Language.TA, "Tamil in Tamil script", "tamil", "ta-IN-PallaviNeural", True),
+    ("bn", "Bengali", "বাংলা", Language.BN, "Bengali in Bengali script", "bengali", "bn-IN-TanishaaNeural", True),
+    ("mr", "Marathi", "मराठी", Language.MR, "Marathi in Devanagari script", "devanagari", "mr-IN-AarohiNeural", True),
+    ("gu", "Gujarati", "ગુજરાતી", Language.GU, "Gujarati in Gujarati script", "gujarati", "gu-IN-DhwaniNeural", True),
     ("kn", "Kannada", "ಕನ್ನಡ", Language.KN, "Kannada in Kannada script", "kannada", "kn-IN-SapnaNeural", True),
-    ("ml", "Malayalam", "മലയാളം", Language.ML, "Malayalam in Malayalam script", "malayalam", "ml-IN-SobhanaNeural", False),
+    ("ml", "Malayalam", "മലയാളം", Language.ML, "Malayalam in Malayalam script", "malayalam", "ml-IN-SobhanaNeural", True),
+    ("pa", "Punjabi", "ਪੰਜਾਬੀ", Language.PA, "Punjabi in Gurmukhi script", "gurmukhi", "pa-IN-VaaniNeural", False),
+    ("or", "Odia", "ଓଡ଼ିଆ", Language.OR, "Odia in Odia script", "odia", "or-IN-SubhasiniNeural", False),
     ("ur", "Urdu", "اردو", Language.UR, "Urdu in Urdu script", "arabic", "ur-IN-GulNeural", True),
     ("es", "Spanish", "Español", Language.ES, "Spanish", "latin", "es-ES-ElviraNeural", True),
     ("fr", "French", "Français", Language.FR, "French", "latin", "fr-FR-DeniseNeural", True),
@@ -37,12 +39,12 @@ _ROWS = [
     ("ru", "Russian", "Русский", Language.RU, "Russian in Cyrillic script", "cyrillic", "ru-RU-SvetlanaNeural", True),
     ("ja", "Japanese", "日本語", Language.JA, "Japanese", "cjk", "ja-JP-NanamiNeural", True),
     ("ko", "Korean", "한국어", Language.KO, "Korean in Hangul", "hangul", "ko-KR-SunHiNeural", True),
-    ("zh", "Chinese", "中文", Language.ZH, "Simplified Chinese", "cjk", "zh-CN-XiaoxiaoNeural", False),
-    ("ar", "Arabic", "العربية", Language.AR, "Arabic in Arabic script", "arabic", "ar-SA-ZariyahNeural", False),
+    ("zh", "Chinese", "中文", Language.ZH, "Simplified Chinese", "cjk", "zh-CN-XiaoxiaoNeural", True),
+    ("ar", "Arabic", "العربية", Language.AR, "Arabic in Arabic script", "arabic", "ar-SA-ZariyahNeural", True),
     ("tr", "Turkish", "Türkçe", Language.TR, "Turkish", "latin", "tr-TR-EmelNeural", True),
     ("id", "Indonesian", "Bahasa Indonesia", Language.ID, "Indonesian", "latin", "id-ID-GadisNeural", True),
     ("pl", "Polish", "Polski", Language.PL, "Polish", "latin", "pl-PL-ZofiaNeural", True),
-    ("th", "Thai", "ไทย", Language.TH, "Thai in Thai script", "thai", "th-TH-PremwadeeNeural", False),
+    ("th", "Thai", "ไทย", Language.TH, "Thai in Thai script", "thai", "th-TH-PremwadeeNeural", True),
     ("af", "Afrikaans", "Afrikaans", Language.AF, "Afrikaans", "latin", "af-ZA-AdriNeural", True),
     ("sq", "Albanian", "Shqip", Language.SQ, "Albanian", "latin", "sq-AL-AnilaNeural", True),
     ("am", "Amharic", "አማርኛ", Language.AM, "Amharic in Ethiopic script", "ethiopic", "am-ET-MekdesNeural", True),
@@ -127,7 +129,9 @@ _BLOCKS = [
     (0x0750, 0x077F, "arabic"),
     (0x0900, 0x097F, "devanagari"),
     (0x0980, 0x09FF, "bengali"),
+    (0x0A00, 0x0A7F, "gurmukhi"),
     (0x0A80, 0x0AFF, "gujarati"),
+    (0x0B00, 0x0B7F, "odia"),
     (0x0B80, 0x0BFF, "tamil"),
     (0x0C00, 0x0C7F, "telugu"),
     (0x0C80, 0x0CFF, "kannada"),
@@ -188,3 +192,8 @@ def fix_sibling_script(text: str, expected: str | None) -> str:
     shift = _TELUGU[0] - _KANNADA[0] if want == "telugu" else _KANNADA[0] - _TELUGU[0]
     low, high = (_KANNADA if have == "kannada" else _TELUGU)
     return "".join(chr(ord(ch) + shift) if low <= ord(ch) <= high else ch for ch in text)
+
+
+# The languages the Standard (step by step) engine offers for now: Sarvam listens, translates and speaks all of them.
+# Any other language is Live voice only. Mirrors STANDARD_CODES in frontend/src/languages.js (a test compares them).
+STANDARD_LANGUAGES = ("en", "hi", "te", "ta", "bn", "mr", "gu", "kn", "ml", "pa", "or")
