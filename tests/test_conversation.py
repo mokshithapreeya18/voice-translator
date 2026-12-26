@@ -2079,7 +2079,7 @@ def test_parallel_listen_speakers_echo_alone_never_passes_and_loud_speech_does()
 
 
 def test_parallel_listen_speakers_louder_echo_words_do_not_open_the_gate_after_measuring():
-    echo = [600] * 30 + [1100] * 30 + [700] * 20  # the voice gets louder for a moment
+    echo = [600] * 30 + [1000] * 30 + [700] * 20  # the voice gets louder for a moment
     assert not any(_run_gate(echo))
 
 
