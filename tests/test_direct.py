@@ -2122,7 +2122,7 @@ def test_the_connection_into_the_spoken_language_never_answers_even_when_it_answ
     s.add_audio("hi", 0.0)  # Hindi was spoken; the Hindi-target connection repeats it, before anyone has written a word
     s.add_output("hi", "नमस्ते मेरा नाम", 0.1)
     s.add_input("en", "नमस्ते मेरा नाम", 0.2)  # the English-target connection writes down Hindi: Hindi was spoken
-    assert s.spoken == "hi" and s.owner is None and s.out == {}  # the repeat is thrown away
+    assert s.spoken == "hi" and s.owner == "en"  # the other connection is the one that answers; the repeat is never shown or played
     assert s.add_audio("hi", 0.3) is False
     assert s.add_audio("en", 0.3) is True
     s.add_output("en", "Hello, my name", 0.4)
@@ -2311,3 +2311,69 @@ def test_the_next_sentence_after_a_language_change_is_heard_by_connections_for_t
 
     old, wanted, stale, sent_te = asyncio.run(run())
     assert wanted == ["en", "te"] and stale is False and sent_te > 0
+
+
+def _roman_telugu_case(first):
+    """The case from the screenshot: Telugu speech, English and Telugu connections. The model writes the speech in LATIN letters (romanised Telugu)
+    and the Telugu connection answers with the same speech in Telugu letters (it repeats, it does not translate)."""
+    s = d.Segmenter(quiet=1.0)
+    s.pair = ("en", "te")
+    heard_latin = "Namaskaram, na peru Saren. Nimmalni kaladodam kuda naku chala santosham"
+    if first == "te":
+        s.add_audio("te", 0.1)
+        s.add_output("te", "నమస్కారం, నా పేరు సరెన్. మిమ్మల్ని కలవడం కూడా నాకు చాలా సంతోషంగా ఉంది", 0.1)
+    s.add_input("en", heard_latin, 0.2)  # Latin letters alone would say English
+    s.add_input("te", heard_latin, 0.2)
+    s.add_audio("en", 0.3)
+    s.add_output("en", "Hello, my name is Saren. I am also very happy to meet you", 0.3)
+    if first != "te":
+        s.add_audio("te", 0.35)
+        s.add_output("te", "నమస్కారం, నా పేరు సరెన్. మిమ్మల్ని కలవడం కూడా నాకు చాలా సంతోషంగా ఉంది", 0.35)
+    return s
+
+
+def test_romanised_telugu_is_still_telugu_because_the_english_answer_is_a_translation_not_a_repeat():
+    for first in ("te", "en"):
+        s = _roman_telugu_case(first)
+        assert s.spoken == "te" and s.owner == "en"
+        b = s.due(9.0)
+        assert b.target == "en" and b.translation == "Hello, my name is Saren. I am also very happy to meet you"
+
+
+def test_english_speech_is_english_because_the_english_connection_repeats_it():
+    s = d.Segmenter(quiet=1.0)
+    s.pair = ("en", "te")
+    s.add_input("en", "Hi, my name is Mokshita Pasona, nice to meet you", 0.1)
+    s.add_audio("en", 0.2)
+    s.add_output("en", "Hi, my name is Mokshita Pasona, nice to meet you", 0.2)  # the English connection repeats
+    s.add_output("te", "హాయ్, నా పేరు మోక్షిత పసోనా, మిమ్మల్ని కలవడం సంతోషంగా ఉంది", 0.3)
+    assert s.spoken == "en" and s.owner == "te"
+    assert s.due(9.0).translation.startswith("హాయ్")
+
+
+def test_the_voice_of_the_right_connection_is_played_even_when_the_wrong_one_spoke_first():
+    world = World()
+
+    async def run():
+        interp, seat, hub, pushed, *_ = build(world)
+        seat.hears = "te"
+        interp.hold_secs = 0.0
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)
+        await interp.process_frame(pcm(100), None)
+        te, en = world.current("te"), world.current("en")
+        latin = "Namaskaram na peru Saren Nimmalni kaladodam kuda naku chala santosham"
+        te.say(model_turn=voice(4800), output_transcription=heard("నమస్కారం, నా పేరు సరెన్. మిమ్మల్ని కలవడం కూడా నాకు చాలా సంతోషంగా ఉంది"))  # the repeat, first
+        en.say(input_transcription=heard(latin, None))
+        te.say(input_transcription=heard(latin, None))
+        en.say(model_turn=voice(2400), output_transcription=heard("Hello, my name is Saren. I am also very happy to meet you"))
+        await interp.process_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2), None)
+        await settle(1.2)
+        await interp.stop()
+        return [f for f in pushed if isinstance(f, TTSAudioRawFrame)], [f.text for f in pushed if isinstance(f, LLMTextFrame)]
+
+    played, texts = asyncio.run(run())
+    assert sum(len(f.audio) for f in played) == 2400 * 2  # only the English translation; the Telugu repeat is not played, the English voice was not lost
+    assert texts and texts[0].startswith("Hello")

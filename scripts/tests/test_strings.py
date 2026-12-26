@@ -1,0 +1,52 @@
+"""The page's words, in English, Hindi and Telugu: nothing missing, nothing empty, every placeholder kept."""
+import json
+import re
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+import pytest
+
+SRC = Path(__file__).resolve().parent.parent / "frontend" / "src" / "strings.js"
+pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+
+
+@pytest.fixture(scope="module")
+def tables():
+    with tempfile.TemporaryDirectory() as d:
+        mod = Path(d) / "s.mjs"
+        mod.write_text(SRC.read_text(encoding="utf-8") + "\nexport const ALL = { en, hi, te };\n", encoding="utf-8")
+        out = subprocess.check_output(["node", "-e", f'import("{mod.as_posix()}").then(m=>console.log(JSON.stringify(m.ALL)))'], text=True)
+    return json.loads(out)
+
+
+def test_hindi_and_telugu_have_every_english_key(tables):
+    missing = {lang: sorted(set(tables["en"]) - set(tables[lang])) for lang in ("hi", "te")}
+    assert missing == {"hi": [], "te": []}
+
+
+def test_no_text_is_empty_or_leftover(tables):
+    for lang, table in tables.items():
+        for key, value in table.items():
+            if isinstance(value, str):
+                assert value.strip(), f"{lang}.{key} is empty"
+                assert "TODO" not in value and "undefined" not in value, f"{lang}.{key}: {value[:60]}"
+
+
+def test_placeholders_match_in_every_language(tables):
+    find = lambda text: sorted(re.findall(r"\{(\w+)\}", text))  # noqa: E731
+    for key, value in tables["en"].items():
+        if isinstance(value, str):
+            for lang in ("hi", "te"):
+                other = tables[lang].get(key)
+                if isinstance(other, str):
+                    assert find(other) == find(value), f"{lang}.{key} has different placeholders: {find(other)} vs {find(value)}"
+
+
+def test_hindi_and_telugu_are_written_in_their_own_script(tables):
+    # A line left in English by mistake is a translation nobody did. Short technical words and names are allowed.
+    for lang, block in (("hi", r"[\u0900-\u097F]"), ("te", r"[\u0C00-\u0C7F]")):
+        for key, value in tables[lang].items():
+            if isinstance(value, str) and len(value) > 40:
+                assert re.search(block, value), f"{lang}.{key} has no {lang} text: {value[:60]}"

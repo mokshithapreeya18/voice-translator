@@ -120,14 +120,13 @@ console.log("ok");
     assert out.returncode == 0 and "ok" in out.stdout, out.stdout + out.stderr
 
 
-def test_update_gf_live_voices_belong_to_the_model_that_has_them():
-    """Only Gemini has voices to choose; OpenAI's translate model has none. The list is shown whichever model is in use (choosing a voice switches to the
-    model that has it, and says so), and a Live voice with no voice choice at all shows no Voice button."""
+def test_update_gf_live_voices_are_the_ones_of_the_model_in_use():
+    """Only Gemini has voices to choose; OpenAI's translate model has none. The Voice window shows the voices of the model in use (nothing is switched
+    behind the person's back), and a model with no voice choice shows no Voice button at all."""
     voice_js = (SRC / "voice.js").read_text(encoding="utf-8")
     picker = (SRC / "VoicePicker.jsx").read_text(encoding="utf-8")
     app = (SRC / "App.jsx").read_text(encoding="utf-8")
-    strings = (SRC / "strings.js").read_text(encoding="utf-8")
     assert 'voiceModels = providers.filter((m) => m === "gemini"' in voice_js
-    assert "onUseModel(voiceModels[0])" in picker and 'vp-list vp-off' not in picker and 'voiceOnlyModel' in picker
-    assert "noLiveVoices" in app and "onUseModel={switchLiveModel}" in app and "!(engine === \"direct\" && noLiveVoices)" in app and "!(directOn && noLiveVoices)" in app
-    assert strings.count("voiceOnlyModel:") == 3  # English, Hindi, Telugu
+    assert "modelHasVoices = voiceModels.includes(liveModel)" in picker and "onUseModel" not in picker and "vp-off" not in picker
+    assert "onUseModel" not in app and "includes(liveModel)" in app
+    assert "!(engine === \"direct\" && noLiveVoices)" in app and "!(directOn && noLiveVoices)" in app
