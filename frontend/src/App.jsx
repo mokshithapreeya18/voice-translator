@@ -797,7 +797,7 @@ export default function App() {
     return () => window.removeEventListener("pagehide", flush);
   }, []);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 26 Dec 2026, update GG (Live voice: who is speaking, voices of the model in use)";
+  const PAGE_STAMP = "Page version: 26 Dec 2026, update GH (Live voice: no automatic model switching)";
   useEffect(() => {
     if (!log.length || !pipeline) { repId.current = null; return undefined; }
     // One report per CONVERSATION (not per page visit): a second call in the same visit no longer overwrites the first.
@@ -920,15 +920,8 @@ export default function App() {
   const pairBlocked = !live && forcedLive && !anyModelTakes; // e.g. Odia with a language that only Live voice has
   const onlyStandardLanguages = !directOn && (live || (inRoom && !!invite?.engine)) ? (l) => STANDARD_CODES.includes(l.code)
     : directOn && (live || engine === "direct") ? (l) => offeredIn(l.code, "direct", liveModel) : null;
-  // Before a call: when the chosen model cannot take the pair but the other one can, the other one is chosen by itself; when Live voice cannot take it at all, Standard is used.
-  useEffect(() => {
-    if (live) return;
-    if (engine === "direct" && !modelTakes(liveModel)) {
-      const other = providersList.find(modelTakes);
-      if (other) { chooseLiveProvider(other); setNotice(t("voiceModelChanged")); }
-      else if (!forcedLive && !(inRoom && invite?.engine)) { autoMoved.current = false; engineRef.current = "standard"; setEngine("standard"); }
-    }
-  }, [source, target, engine, live, liveModel, providersList.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Update GH: nothing is switched behind the person's back. If the model they chose cannot take the two languages, they are told and Start waits.
+  const modelBlocked = !live && engine === "direct" && !forcedLive && !modelTakes(liveModel);
   // A visitor (a link or a code) never chooses the engine: the person who created the room did.
   const aloneNow = inRoom && live && !roomState?.partner; // two devices: nobody else is in the room (yet, or any more)
   const sameAsPartner = inRoom && !live && invite?.state === "waiting" && !!invite.partner_lang && invite.partner_lang === source; // joining a room where the host speaks my language
@@ -2174,7 +2167,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 26 Dec 2026, update GG (Live voice: who is speaking, voices of the model in use)</p>
+          <p className="build-stamp">Page version: 26 Dec 2026, update GH (Live voice: no automatic model switching)</p>
     </details>
   );
   // Every alert can be closed. A closed alert stays closed while its cause lasts and comes back if the cause goes away and happens again.
@@ -2341,7 +2334,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={debugSpeed}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 26 Dec 2026, update GG (Live voice: who is speaking, voices of the model in use)"
+          stamp="Page version: 26 Dec 2026, update GH (Live voice: no automatic model switching)"
           voices={voiceLine}
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
@@ -2502,12 +2495,13 @@ export default function App() {
         <div className="opts live-model">
           <span className="opt-cap">{t("liveModel")}</span>
           <select value={voiceCat.providers.includes(liveProvider) ? liveProvider : voiceCat.providers[0]} onChange={(e) => chooseLiveProvider(e.target.value)} disabled={live || busy} aria-label={t("liveModel")} title={t("liveModel")}>
-            {voiceCat.providers.map((p) => <option key={p} value={p}>{p === "openai" ? "OpenAI" : "Gemini"}</option>)}
+            {voiceCat.providers.map((p) => <option key={p} value={p} disabled={!modelTakes(p) && p !== liveModel}>{p === "openai" ? "OpenAI" : "Gemini"}{!modelTakes(p) ? ` · ${t("liveCannot")}` : ""}</option>)}
           </select>
         </div>
       )}
       {forcedLive && !live && !pairBlocked && <p className="engine-lock live-only" role="status">{ICONS.bolt}<span>{t("liveOnlyHere")}</span></p>}
       {pairBlocked && <p className="engine-lock live-only" role="alert">{ICONS.bolt}<span>{t("pairBlocked")}</span></p>}
+      {modelBlocked && <p className="engine-lock live-only" role="alert">{ICONS.bolt}<span>{t("modelNoPair")}</span></p>}
       {engine === "direct" && liveModel === "openai" && !live && <p className="engine-lock live-only" role="status"><span>{t("openaiLimit")}</span></p>}
       {!live && !(engine === "direct" && noLiveVoices) && (
         <div className="setup-chips">
@@ -2719,7 +2713,7 @@ export default function App() {
         </button>
       )}
 
-      {!live && <p className="build-stamp">Page version: 26 Dec 2026, update GG (Live voice: who is speaking, voices of the model in use)</p>}
+      {!live && <p className="build-stamp">Page version: 26 Dec 2026, update GH (Live voice: no automatic model switching)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (
@@ -2743,7 +2737,7 @@ export default function App() {
               <button
                 className="start"
                 onClick={startFromRoom}
-                disabled={busy || !myName.trim() || sameAsPartner || pairBlocked}
+                disabled={busy || !myName.trim() || sameAsPartner || pairBlocked || modelBlocked}
               >
                 {busy
                   ? t("connectingLong")
@@ -2755,7 +2749,7 @@ export default function App() {
               </button>
             </>
           ) : (
-            <button className="start" onClick={connect} disabled={busy || sameSolo || pairBlocked}>
+            <button className="start" onClick={connect} disabled={busy || sameSolo || pairBlocked || modelBlocked}>
               {busy ? t("connectingLong") : t("startSolo")}
             </button>
           )
