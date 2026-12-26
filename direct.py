@@ -168,6 +168,7 @@ class Segmenter:
         self.out: dict[str, list[str]] = {}
         self.out_at: dict[str, float] = {}  # when the last piece of the translation arrived
         self.owner: str | None = None
+        self.last_spoken: str | None = None  # update GI: who spoke the sentence before; assumed again until the sound says otherwise
         self.verdicts: dict[str, str] = {}  # update GC: what each connection's own words say was spoken (one device)
         self._first: str | None = None  # one device: the connection that answered first (the owner until the words say better)
         self.last: float | None = None
@@ -176,7 +177,7 @@ class Segmenter:
 
     @property
     def spoken(self) -> str | None:
-        return self.spoken_firm or self._latin_only()
+        return self.spoken_firm or self._latin_only() or (self.last_spoken if self.pair and self.last_spoken in self.pair else None)
 
     def _latin_only(self) -> str | None:
         found = set(self.verdicts.values())
@@ -390,6 +391,7 @@ class Segmenter:
             _, (text, lang) = max(found.items(), key=lambda kv: len(kv[1][0]))
         else:
             text, lang = "", None
+        self.last_spoken = self.spoken_firm or self.last_spoken
         bubble = Bubble(
             silent_input=not (self.finals or self.interim),
             text=text,

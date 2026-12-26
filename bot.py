@@ -93,7 +93,7 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-BACKEND_VERSION = "26 Dec 2026, update GH (Live voice: no automatic model switching)"
+BACKEND_VERSION = "26 Dec 2026, update GI (copied voices kept, OpenAI choosable, same speaker assumed)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 # Turn timer choices the page offers (ids): 0 = 0.3 s, 1 = 0.5 s (the default), 2 = 0.9 s, 4 = 1.4 s, 5 = 2 s of pause; the number scales every wait. 3 = tap Done.
 PATIENCE = {0: 0.5, 1: 1.0, 2: 2.5, 3: 1.0, 4: 5.0, 5: 10.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
@@ -1441,6 +1441,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     seat.voices = voice_catalog.clean_standard(body.get("voices"))  # update FJ: the voices this person chose (only names on the list are kept)
     seat.live_voice = voice_catalog.clean_live(body.get("live_voice"))
     seat.clones = {} if direct else clone_module.clean_clones(body.get("clones"))  # update FK: copied voices (Standard only), only ones this server made
+    seat.clones_lost = (not direct) and bool(body.get("clones")) and not seat.clones  # update GI: the page has a voice copy this server no longer knows
     seat.clone_chars = seat.clone_used = seat.clone_fallbacks = seat.clone_failures = 0
     seat.terms = clean_terms(body.get("terms"))
     if seat.terms:
@@ -2094,6 +2095,11 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     async def on_connected(transport, client):
         logger.info("Client connected")
         connected.set()
+        try:
+            if getattr(seat, "clones_lost", False):
+                await notify({"type": "clone_lost"})
+        except Exception:  # noqa: BLE001
+            pass
         try:
             await notify({"type": "pipeline", **pipeline_info(seat, provider, direct, tts, (current_model()[0]))})
         except Exception as e:  # the panel is an extra: it must never break a call

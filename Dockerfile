@@ -7,8 +7,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
 # Run as a normal user, not root
 RUN useradd -m -u 1000 user
 USER user
+RUN mkdir -p /home/user/clone-data
 ENV PATH="/home/user/.local/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
+    CLONE_DIR=/home/user/clone-data \
     LOG_TRANSCRIPTS=0
 WORKDIR /home/user/app
 
