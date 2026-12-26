@@ -434,7 +434,7 @@ class VoiceRoutes:
             query = dict(re.findall(r"([^&=]+)=([^&]*)", scope.get("query_string", b"").decode("latin-1")))
             data = catalog()
             try:  # update FN: which speech-to-speech models this server can use (names only, never keys)
-                data["live_providers"] = [n for n, v in (("gemini", "GEMINI_API_KEY"), ("openai", "OPENAI_API_KEY")) if os.environ.get(v)]
+                data["live_providers"] = [n for n, v in (("gemini", "GEMINI_API_KEY"), ("openai", "OPENAI_API_KEY")) if os.environ.get(v) and (n == "gemini" or os.getenv("ENABLE_OPENAI") == "1")]
             except Exception:  # noqa: BLE001
                 data["live_providers"] = ["gemini"]
             try:  # update FK: the voice-copy settings, and (with ?all=1) the speaker names Sarvam listed at start-up; never able to break the list

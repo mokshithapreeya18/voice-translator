@@ -85,7 +85,7 @@ SAVE_MAX_SECS = 60.0  # most that is kept of what someone says while the other p
 # What someone says while it is not their turn (the other person has the floor, or a translation is playing) used to be
 # kept and translated afterwards. That loses the context: the answer arrives after the conversation has moved on. So by
 # default nothing is kept: it is not heard, and the person is told so. UPDATE GA: kept again by default, in every mode (one device, two devices, Live voice).
-KEEP_SPEECH = os.getenv("KEEP_SPEECH", "1") == "1"  # update GA: back ON by default (see the note above: the person asked that talking while a translation plays is recorded and translated right after, with no "please wait" alert). KEEP_SPEECH=0 gives the 2nd behaviour
+KEEP_SPEECH = os.getenv("KEEP_SPEECH_OFF", "0") != "1"  # update GJ: the old KEEP_SPEECH=0 line in a server file no longer turns this off  # update GA: back ON by default (see the note above: the person asked that talking while a translation plays is recorded and translated right after, with no "please wait" alert). KEEP_SPEECH=0 gives the 2nd behaviour
 PREROLL_FRAMES = 25  # the moments just before they were heard speaking, so the first word is not lost  # ...and cannot claim the floor for this long
 
 
