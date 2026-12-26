@@ -620,7 +620,7 @@ def test_a_translation_without_original_words_is_still_shown():
         hi = world.current("hi")
         hi.say(model_turn=voice())
         hi.say(output_transcription=heard("नमस्ते"))
-        await settle(0.6)
+        await settle(1.0)  # (one device: a first voice with no words yet waits a moment, see VERDICT_MAX_SECS)
         await interp.stop()
         return pushed
 
@@ -648,6 +648,7 @@ def test_a_delay_is_measured_from_the_latest_speech_not_from_an_unanswered_one(m
         await interp.process_frame(pcm(100), None)
         await interp.process_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2), None)
         await settle(0.1)
+        world.current("hi").say(input_transcription=heard("hello", None))  # the words come with the voice, as they do
         world.current("hi").say(model_turn=voice())
         await settle(0.4)
         await interp.stop()
@@ -2181,3 +2182,81 @@ def test_the_quiet_connection_is_not_reported_as_a_model_that_heard_but_did_not_
 
     interp, failures = asyncio.run(run())
     assert interp._mute_count == 0 and failures == []
+
+
+# --- update GE: the pause setting is the real wait in Live voice, and a repeated sentence never plays ---------------------
+def test_live_voice_waits_exactly_the_pause_the_person_chose():
+    assert d.HOLD_SECS == 0.2  # "Normally" is 0.2 s; it used to be 1.0 s, five times what the setting said
+    world = World()
+
+    async def run():
+        interp, *_ = build(world)
+        out = {}
+        interp.hold_secs = d.HOLD_SECS  # (the helper shortens it for the other tests)
+        for scale, secs in ((0.5, 0.1), (1.0, 0.2), (2.5, 0.5), (5.0, 1.0), (10.0, 2.0)):  # the page's list: 0.1, 0.2, 0.5, 1 and 2 s
+            interp.scale = scale
+            interp._clock = lambda: 100.0
+            interp._speech_stopped()
+            out[secs] = round(interp._release_at - 100.0, 3)
+        return out
+
+    assert asyncio.run(run()) == {0.1: 0.1, 0.2: 0.2, 0.5: 0.5, 1.0: 1.0, 2.0: 2.0}
+
+
+def test_a_repeated_sentence_held_back_is_thrown_away_when_the_words_show_it_was_a_repeat():
+    world = World()
+
+    async def run():
+        interp, seat, hub, pushed, *_ = build(world)  # English first, Hindi second
+        interp.hold_secs = 0.0
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)
+        await interp.process_frame(pcm(100), None)
+        hi, en = world.current("hi"), world.current("en")
+        hi.say(model_turn=voice(4800), output_transcription=heard("मुझे दवाई चाहिए"))  # Hindi was spoken; the Hindi connection repeats it before any words are written
+        await interp.process_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2), None)
+        await settle(0.2)
+        early = [f for f in pushed if isinstance(f, TTSAudioRawFrame)]
+        hi.say(input_transcription=heard("मुझे दवाई चाहिए", None))
+        en.say(input_transcription=heard("मुझे दवाई चाहिए", "hi"))
+        en.say(model_turn=voice(2400), output_transcription=heard("I need medicine"))
+        await settle(1.2)
+        await interp.stop()
+        return early, [f for f in pushed if isinstance(f, TTSAudioRawFrame)]
+
+    early, played = asyncio.run(run())
+    assert early == []  # nobody knew yet which connection translates: nothing was played
+    assert sum(len(f.audio) for f in played) == 2400 * 2  # only the translation, never the repeated Hindi
+
+
+def test_without_any_words_the_first_voice_still_plays_after_a_short_wait():
+    world = World()
+
+    async def run():
+        interp, seat, hub, pushed, *_ = build(world)
+        interp.hold_secs = 0.0
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)
+        await interp.process_frame(pcm(100), None)
+        world.current("hi").say(model_turn=voice(14400), output_transcription=heard("hello"))  # 0.6 s of voice and no input words at all
+        await interp.process_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2), None)
+        await settle(1.3)
+        await interp.stop()
+        return [f for f in pushed if isinstance(f, TTSAudioRawFrame)]
+
+    assert sum(len(f.audio) for f in asyncio.run(run())) == 14400 * 2
+
+
+def test_the_bubble_shows_the_words_in_the_script_of_the_language_that_was_spoken():
+    s = d.Segmenter(quiet=1.0)
+    s.pair = ("en", "te")
+    s.add_input("en", "नमस्कारम मेरा नाम सरन्या है", 0.1, "hi")  # the English-target connection wrote Telugu speech in Hindi letters
+    s.add_input("te", "నమస్కారం, నా పేరు శరణ్య", 0.1, "te")  # the Telugu-target connection wrote it in Telugu letters: that is what was said
+    s.add_output("en", "Hello, my name is Sharanya", 0.2)
+    assert s.spoken == "te" and s.live_text() == "నమస్కారం, నా పేరు శరణ్య"
+    b = s.due(5.0)
+    assert (b.text, b.heard, b.target, b.translation) == ("నమస్కారం, నా పేరు శరణ్య", "te", "en", "Hello, my name is Sharanya")
