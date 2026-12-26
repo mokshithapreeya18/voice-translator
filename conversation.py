@@ -86,7 +86,8 @@ SAVE_MAX_SECS = 60.0  # most that is kept of what someone says while the other p
 # kept and translated afterwards. That loses the context: the answer arrives after the conversation has moved on. So by
 # default nothing is kept: it is not heard, and the person is told so. UPDATE GA: kept again by default, in every mode (one device, two devices, Live voice).
 KEEP_SPEECH = os.getenv("KEEP_SPEECH_OFF", "0") != "1"  # update GJ: the old KEEP_SPEECH=0 line in a server file no longer turns this off  # update GA: back ON by default (see the note above: the person asked that talking while a translation plays is recorded and translated right after, with no "please wait" alert). KEEP_SPEECH=0 gives the 2nd behaviour
-PREROLL_FRAMES = 25  # the moments just before they were heard speaking, so the first word is not lost  # ...and cannot claim the floor for this long
+PARALLEL_LISTEN = os.getenv("PARALLEL_LISTEN", "1") == "1"  # update GL: one device, Standard: the microphone stays open while a translation plays (what is said is recognised and translated at once; the voice queues). PARALLEL_LISTEN=0 = the old closed microphone with keep-and-replay
+PREROLL_FRAMES = 50  # the moments just before they were heard speaking, so the first word is not lost  # ...and cannot claim the floor for this long
 
 
 def script_language(text: str) -> str | None:
@@ -402,7 +403,7 @@ class Seat:
     on_gate: object = None  # called when the other person takes the floor: drop what this seat had heard so far
     detector: SpeechDetector = field(default_factory=SpeechDetector)
     keeper: SpeechDetector = field(default_factory=KeepDetector)  # decides what is kept while the microphone is closed
-    replay_rate: float = 2.0  # kept speech is played back this many times faster than it was said (it has to be above 1 to catch up)
+    replay_rate: float = 1.6  # kept speech is played back this many times faster than it was said (it has to be above 1 to catch up)
     stage: str = ""  # the sentence in flight: "" (none), "translating" or "speaking"; used to tell the page
     stage_at: float = 0.0
     discard_until: float = 0.0  # words recognised before this time came from speech that lost the floor
@@ -849,7 +850,11 @@ class Narrator(FrameProcessor):
                     if other is not None:
                         other.echo_text, other.echo_until = text, self.hub.clock() + ECHO_WINDOW
                     elif self.seat.room is None:
-                        self.seat.echo_text, self.seat.echo_until = text, self.hub.clock() + ECHO_WINDOW  # this speaker plays it
+                        if self.hub.clock() < self.seat.echo_until and PARALLEL_LISTEN:  # update GL: translations queue up while the person keeps talking: all of them can come back as echo
+                            text_all = (self.seat.echo_text + " " + text)[-2000:]
+                        else:
+                            text_all = text
+                        self.seat.echo_text, self.seat.echo_until = text_all, self.hub.clock() + ECHO_WINDOW  # this speaker plays it
                     self.seat.said.clear()  # it was translated: nothing is waiting
                     self.seat.last_translation = text
                     logger.info(f"TRANSLATED: {text if self.show_text else str(len(text.split())) + ' words'}")
@@ -1545,6 +1550,7 @@ class HalfDuplex(FrameProcessor):
         self._own_kept = False  # what is kept is this person's own next part, said while their previous part was being translated
         self._told = False
         self._told_at = -1e9  # when the "not heard" notice was last sent
+        self._saved_tell_at = 0.0
         self._credit = 0.0  # fractions of a frame owed to the replay speed
         self._kept_total = 0.0  # seconds kept during this stretch of closed microphone (for the log)
         self._over_limit = 0.0  # seconds that did not fit in the limit
@@ -1616,9 +1622,10 @@ class HalfDuplex(FrameProcessor):
             self._saved.append(frame)
             self._saved_secs += self._secs(frame)
             self._kept_total += self._secs(frame)
-            if not self._told:
+            if self._told != "full" and (not self._told or now - self._saved_tell_at >= 1.0):  # update GL: the page is told every second how much is recorded
                 self._told = True
-                await self._tell({"type": "saved", "state": "saving", "max": int(SAVE_MAX_SECS)})
+                self._saved_tell_at = now
+                await self._tell({"type": "saved", "state": "saving", "max": int(SAVE_MAX_SECS), "secs": round(self._saved_secs, 1)})
         else:
             self._over_limit += self._secs(frame)
         if self._over_limit and self._told != "full":
@@ -1776,6 +1783,7 @@ class HalfDuplex(FrameProcessor):
             if (
                 (self.seat.room is None or self.seat.same_room)
                 and not self.seat.headphones
+                and not (PARALLEL_LISTEN and self.seat.room is None and getattr(self.seat, "engine", None) == "standard")
                 and (
                     now < self.seat.playing_until + ECHO_TAIL_SECS
                     or translation_in_flight(self.seat, now)

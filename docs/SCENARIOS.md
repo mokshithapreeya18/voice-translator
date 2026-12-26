@@ -1730,3 +1730,11 @@ Checked and fine: no undefined names in the Python files or in the page (lint), 
 ## Update GH (26 Dec 2026)
 - Choosing the speech model before a call no longer flips back by itself. Before, picking OpenAI for English to Telugu (OpenAI cannot speak Telugu) was undone at once with "Switched model for these languages" and Gemini came back. Now a model that cannot take the two languages is greyed out in the list with "Not for this pair"; if the chosen model cannot take the pair (for example after a language change) the person is told and Start waits. The engine is not changed to Standard behind their back either.
 - With OpenAI chosen there is no Voice button (it has no voices); with Gemini the Voice button shows Gemini's voices.
+
+## GL: keep talking while it translates (one device, Standard)
+| Situation | What happens |
+|---|---|
+| A translation is playing and the person speaks again (one device, Standard) | The microphone stays open. The words are recognised and typed at once, translated in parallel, and the new voice plays right after the one now playing (voices queue). |
+| The microphone hears the played voice (echo) | Dropped by the browser's echo cancellation and by the transcript check against ALL queued translations (`echo_text` is the sum while queued). Headphones are still the safest. |
+| Live voice, two devices | Unchanged: the microphone is closed while a voice plays; speech is recorded (seconds shown) and translated right after. |
+| Switch back | `PARALLEL_LISTEN=0` in the server file, then `restart`. |
