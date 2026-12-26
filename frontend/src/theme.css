@@ -150,8 +150,15 @@ html:not(.app-wide) .showcase { display: none !important; }
 .cl-card legend small { display: block; }
 
 
-/* Update GL: recording indicator */
+/* Update GM: recording indicator */
 .note.kept.rec{display:flex;align-items:center;gap:8px}
 .rec-dot{width:10px;height:10px;border-radius:50%;background:#ef4444;flex:none;animation:recpulse 1s ease-in-out infinite}
 @keyframes recpulse{50%{opacity:.25}}
 @media (prefers-reduced-motion:reduce){.rec-dot{animation:none}}
+
+/* Update GM: headphones switch */
+.hp-chip{display:inline-flex;align-items:center;gap:6px;margin:8px auto 0;padding:5px 12px;border-radius:999px;border:1px solid var(--line,#3a3f47);background:transparent;color:inherit;font-size:.85rem;cursor:pointer}
+.hp-chip svg{width:16px;height:16px}
+.hp-chip.on{border-color:var(--accent,#fbbf24)}
+.hp-chip b{font-weight:700}
+.hp-chip.on b{color:var(--accent,#fbbf24)}

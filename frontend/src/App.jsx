@@ -580,6 +580,9 @@ export default function App() {
   const clientRef = useRef(null);
   const audioRef = useRef(null);
   const listRef = useRef(null);
+  const [headphones, setHeadphones] = useState(() => { try { return localStorage.getItem("headphones") === "1"; } catch { return false; } }); // update GM: with headphones the microphone cannot hear the voice, so it stays open while a translation plays
+  const headphonesRef = useRef(headphones);
+  headphonesRef.current = headphones;
   const langsRef = useRef({});
   const modeRef = useRef(mode);
   const engineRef = useRef(engine);
@@ -798,7 +801,7 @@ export default function App() {
     return () => window.removeEventListener("pagehide", flush);
   }, []);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 26 Dec 2026, update GL (one device: keep talking while it translates, recording shown)";
+  const PAGE_STAMP = "Page version: 26 Dec 2026, update GN (keep talking while it translates: speakers and headphones)";
   useEffect(() => {
     if (!log.length || !pipeline) { repId.current = null; return undefined; }
     // One report per CONVERSATION (not per page visit): a second call in the same visit no longer overwrites the first.
@@ -941,7 +944,7 @@ export default function App() {
       return { source: l.source, terms: termsList(), patience: l.patience, headphones: false, same_room: l.sameRoom, name: myNameRef.current.trim(), client_id: TAB_ID, since: lastN.current, ...(freshRef.current ? { fresh: true } : {}), ...(withRoom ? { room: roomRef.current, create: createRef.current, ...(engineFailed.current ? { engine_failed: true } : {}) } : {}) };
     }
     // One device: always the pair as chosen (source = the first language, target = the second). The server tells which of the two was spoken, per sentence.
-    return { source: l.source, target: l.target, terms: termsList(), patience: l.patience, auto: true, headphones: false };
+    return { source: l.source, target: l.target, terms: termsList(), patience: l.patience, auto: true, headphones: headphonesRef.current };
   };
 
   // Plays the translated voice. Browsers may refuse to start sound on their own; then the person gets a button,
@@ -1842,6 +1845,13 @@ export default function App() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [confirmLeave, live]);
+  const toggleHeadphones = () => {
+    const v = !headphonesRef.current;
+    headphonesRef.current = v;
+    setHeadphones(v);
+    try { localStorage.setItem("headphones", v ? "1" : "0"); } catch { /* private mode */ }
+    send(); // tells the server at once (the next sentence)
+  };
   const micClick = () => { if (ptt.current.swallow) return; toggleMic(); };
 
   // Language changes during a conversation apply from the next sentence.
@@ -2175,7 +2185,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 26 Dec 2026, update GL (one device: keep talking while it translates, recording shown)</p>
+          <p className="build-stamp">Page version: 26 Dec 2026, update GN (keep talking while it translates: speakers and headphones)</p>
     </details>
   );
   // Every alert can be closed. A closed alert stays closed while its cause lasts and comes back if the cause goes away and happens again.
@@ -2342,7 +2352,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={debugSpeed}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 26 Dec 2026, update GL (one device: keep talking while it translates, recording shown)"
+          stamp="Page version: 26 Dec 2026, update GN (keep talking while it translates: speakers and headphones)"
           voices={voiceLine}
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
@@ -2721,7 +2731,7 @@ export default function App() {
         </button>
       )}
 
-      {!live && <p className="build-stamp">Page version: 26 Dec 2026, update GL (one device: keep talking while it translates, recording shown)</p>}
+      {!live && <p className="build-stamp">Page version: 26 Dec 2026, update GN (keep talking while it translates: speakers and headphones)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (
@@ -2775,6 +2785,7 @@ export default function App() {
                     <LangSelect label={t("theySpeak")} glyph={ICONS.speaker} value={target} onPick={pickTarget} />
                   </div>
                 </div>
+                {engine !== "direct" && <button type="button" className={`hp-chip${headphones ? " on" : ""}`} onClick={toggleHeadphones} aria-pressed={headphones} title={t("hpHelp")} aria-label={t("hpHelp")}>{ICONS.speaker}<span>{t("hpLabel")}</span><b>{headphones ? t("hpOn") : t("hpOff")}</b></button>}
                 <div className="auto-mic">
                   <button
                     type="button"

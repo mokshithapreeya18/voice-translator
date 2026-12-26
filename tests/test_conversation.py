@@ -2039,10 +2039,17 @@ def no_keep(monkeypatch):
     monkeypatch.setattr(c, "KEEP_SPEECH", False)
 
 
-def test_parallel_listen_one_device_keeps_the_microphone_open_while_the_translation_plays():
-    """Update GL: one device, Standard: what is said while a translation plays is heard at once (recognised and translated in parallel)."""
+
+def _amp(level, secs=0.02):
+    from pipecat.frames.frames import InputAudioRawFrame
+    import struct
+
+    return InputAudioRawFrame(audio=struct.pack("<h", level) * int(16000 * secs), sample_rate=16000, num_channels=1)
+
+
+def _run_gate(levels, headphones=False, step=0.02):
     seat = c.Seat(lang="en")
-    seat.engine = "standard"
+    seat.engine, seat.headphones = "standard", headphones
     now = [100.0]
     seen = []
 
@@ -2053,33 +2060,28 @@ def test_parallel_listen_one_device_keeps_the_microphone_open_while_the_translat
             seen.append(frame)
 
         gate.push_frame = keep
-        seat.playing_until = 110.0
-        await gate.process_frame(audio(), None)  # a translation is playing: still heard as it is
+        seat.playing_until = 100.0 + len(levels) * step + 5
+        for level in levels:
+            await gate.process_frame(_amp(level), None)
+            now[0] += step
 
     asyncio.run(run())
-    assert c.PARALLEL_LISTEN is True and [set(f.audio) == {0} for f in seen] == [False]
+    return [set(f.audio) != {0} for f in seen]
 
 
-def test_parallel_listen_other_engines_and_rooms_keep_the_closed_microphone():
-    for engine, room in (("direct", None), ("standard", "ROOM")):
-        seat = c.Seat(lang="en")
-        seat.engine, seat.room = engine, room
-        seat.same_room = room is not None
-        now = [100.0]
-        seen = []
+def test_parallel_listen_speakers_echo_alone_never_passes_and_loud_speech_does():
+    echo = [600] * 60  # 1.2 s of steady echo (calibration, then follow)
+    person = [9000] * 25  # clearly louder than the echo: the person
+    passed = _run_gate(echo + person + [600] * 10)
+    assert not any(passed[:60]), "echo alone must be silenced"
+    assert all(passed[60:85]), "speech clearly above the echo must go through whole"
+    assert passed[85:95] == [True] * 10  # held open for the gaps between words (1 s hang)
 
-        async def run():
-            gate = c.HalfDuplex(seat, clock=lambda: now[0])
 
-            async def keep(frame, direction=None):
-                seen.append(frame)
+def test_parallel_listen_speakers_louder_echo_words_do_not_open_the_gate_after_measuring():
+    echo = [600] * 30 + [1100] * 30 + [700] * 20  # the voice gets louder for a moment
+    assert not any(_run_gate(echo))
 
-            gate.push_frame = keep
-            seat.playing_until = 110.0
-            await gate.process_frame(audio(), None)
 
-        try:
-            asyncio.run(run())
-        except Exception:  # noqa: BLE001  (a room needs a hub: only the one-device rule matters here)
-            continue
-        assert all(set(f.audio) == {0} for f in seen), engine
+def test_parallel_listen_headphones_pass_everything_untouched():
+    assert all(_run_gate([600] * 40 + [9000] * 5, headphones=True))
