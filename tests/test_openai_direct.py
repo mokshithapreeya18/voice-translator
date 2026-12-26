@@ -114,6 +114,8 @@ def test_the_model_a_call_uses_follows_the_keys(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "FAKE-TEST-VALUE")
     assert bot.live_provider_for("openai") == "gemini"  # asked for OpenAI, only Gemini has a key
     monkeypatch.setenv("OPENAI_API_KEY", "FAKE-TEST-VALUE")
+    assert bot.live_providers() == ["gemini"] and bot.live_provider_for("openai") == "gemini"  # update GJ: OpenAI stays off unless ENABLE_OPENAI=1
+    monkeypatch.setenv("ENABLE_OPENAI", "1")
     assert bot.live_provider_for("openai") == "openai" and bot.live_provider_for("gemini") == "gemini"
     assert bot.live_provider_for(None) == "gemini" and bot.live_providers() == ["gemini", "openai"]
     monkeypatch.delenv("GEMINI_API_KEY")
