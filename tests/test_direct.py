@@ -2260,3 +2260,54 @@ def test_the_bubble_shows_the_words_in_the_script_of_the_language_that_was_spoke
     assert s.spoken == "te" and s.live_text() == "నమస్కారం, నా పేరు శరణ్య"
     b = s.due(5.0)
     assert (b.text, b.heard, b.target, b.translation) == ("నమస్కారం, నా పేరు శరణ్య", "te", "en", "Hello, my name is Sharanya")
+
+
+# --- update GF: language change in Live voice, romanised speech ------------------------------------------------------------
+def test_speech_written_in_latin_letters_by_one_connection_and_in_devanagari_by_the_other_is_hindi():
+    s = d.Segmenter(quiet=1.0)
+    s.pair = ("en", "hi")
+    s.add_input("en", "Uste mera naam Radha hai", 0.1, None)  # romanised Hindi: Latin letters say "English" ...
+    s.add_input("hi", "मेरा नाम राधा है", 0.1, None)  # ... but letters of another script cannot come from English speech
+    assert s.verdicts == {"en": "en", "hi": "hi"} and s.spoken == "hi"
+    assert s.live_text() == "मेरा नाम राधा है"
+    assert s.add_audio("hi", 0.2) is False and s.add_audio("en", 0.2) is True
+
+
+def test_a_language_change_after_the_sentence_is_said_is_not_met_with_say_it_again():
+    import inspect
+
+    import bot
+
+    src = inspect.getsource(bot)
+    assert "interpreter._speaking)  # update GF" in src and "interpreter._mid_sentence())  # Live voice has no repeat" not in src
+
+
+def test_the_next_sentence_after_a_language_change_is_heard_by_connections_for_the_new_languages():
+    world = World()
+
+    async def run():
+        interp, seat, hub, pushed, *_ = build(world)  # English first, Hindi second
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)
+        await interp.process_frame(pcm(100), None)
+        await interp.process_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2), None)
+        old = sorted(world.sessions)
+        seat.hears = "te"  # the person changes Hindi to Telugu right after speaking
+        await interp.refresh()  # (the page's set-languages): the connections are in the middle of the old sentence, so they stay for now
+        assert interp._stale()
+        await settle(0.3)
+        interp._sending_until = 0.0  # the sentence is over, the voice has played
+        interp.segmenter._reset()
+        await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)  # the next sentence: Telugu is the other language now
+        await interp.process_frame(pcm(100), None)
+        await settle(0.2)
+        wanted = sorted(interp.links)
+        stale = interp._stale()
+        sent_te = world.sent("te")
+        await interp.stop()
+        return old, wanted, stale, sent_te
+
+    old, wanted, stale, sent_te = asyncio.run(run())
+    assert wanted == ["en", "te"] and stale is False and sent_te > 0

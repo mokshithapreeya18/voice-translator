@@ -797,7 +797,7 @@ export default function App() {
     return () => window.removeEventListener("pagehide", flush);
   }, []);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 26 Dec 2026, update GE (Live voice: pause setting is the real wait, repeats never play)";
+  const PAGE_STAMP = "Page version: 26 Dec 2026, update GF (Live voice: language changes, voices by model)";
   useEffect(() => {
     if (!log.length || !pipeline) { repId.current = null; return undefined; }
     // One report per CONVERSATION (not per page visit): a second call in the same visit no longer overwrites the first.
@@ -916,6 +916,7 @@ export default function App() {
   const liveModel = providersList.includes(liveProvider) ? liveProvider : providersList[0];
   const modelTakes = (m) => pairOkFor(m, source, target);
   const anyModelTakes = providersList.some(modelTakes);
+  const noLiveVoices = !!voiceCat && (voiceCat.voiceModels || []).length === 0; // update GF: no Live model has a voice to choose: Live voice shows no voice button at all
   const pairBlocked = !live && forcedLive && !anyModelTakes; // e.g. Odia with a language that only Live voice has
   const onlyStandardLanguages = !directOn && (live || (inRoom && !!invite?.engine)) ? (l) => STANDARD_CODES.includes(l.code)
     : directOn && (live || engine === "direct") ? (l) => offeredIn(l.code, "direct", liveModel) : null;
@@ -2173,7 +2174,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 26 Dec 2026, update GE (Live voice: pause setting is the real wait, repeats never play)</p>
+          <p className="build-stamp">Page version: 26 Dec 2026, update GF (Live voice: language changes, voices by model)</p>
     </details>
   );
   // Every alert can be closed. A closed alert stays closed while its cause lasts and comes back if the cause goes away and happens again.
@@ -2307,6 +2308,7 @@ export default function App() {
           liveCall={live}
           lockEngine={live}
           liveModel={liveModel}
+          onUseModel={switchLiveModel}
           busy={(live && (phase === "speaking" || phase === "processing")) || (import.meta.env.DEV && new URLSearchParams(window.location.search).get("voicebusy") === "1")}
         />
       )}
@@ -2340,7 +2342,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={debugSpeed}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 26 Dec 2026, update GE (Live voice: pause setting is the real wait, repeats never play)"
+          stamp="Page version: 26 Dec 2026, update GF (Live voice: language changes, voices by model)"
           voices={voiceLine}
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
@@ -2508,7 +2510,7 @@ export default function App() {
       {forcedLive && !live && !pairBlocked && <p className="engine-lock live-only" role="status">{ICONS.bolt}<span>{t("liveOnlyHere")}</span></p>}
       {pairBlocked && <p className="engine-lock live-only" role="alert">{ICONS.bolt}<span>{t("pairBlocked")}</span></p>}
       {engine === "direct" && liveModel === "openai" && !live && <p className="engine-lock live-only" role="status"><span>{t("openaiLimit")}</span></p>}
-      {!live && (
+      {!live && !(engine === "direct" && noLiveVoices) && (
         <div className="setup-chips">
           <button type="button" className="chip-btn" onClick={() => setVoiceOpen(true)} title={t("voiceTitle")} aria-label={t("voiceTitle")}>
             {VOICE_ICON}<b>{t("voiceBtn")}</b><small>{voiceNow}</small>
@@ -2718,7 +2720,7 @@ export default function App() {
         </button>
       )}
 
-      {!live && <p className="build-stamp">Page version: 26 Dec 2026, update GE (Live voice: pause setting is the real wait, repeats never play)</p>}
+      {!live && <p className="build-stamp">Page version: 26 Dec 2026, update GF (Live voice: language changes, voices by model)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (
@@ -2831,10 +2833,11 @@ export default function App() {
                   </span>
                 </>
               )}
+                  {!(directOn && noLiveVoices) && (
                   <button type="button" className="cb" onClick={() => setVoiceOpen(true)} title={t("voiceTitle")} aria-label={t("voiceTitle")}>
                     <span className="disc">{VOICE_ICON}</span>
                     <span className="cb-label">{t("cbVoice")}</span>
-                  </button>
+                  </button>)}
                   {directOn && providersList.length > 1 && (
                     <span className="cb-wrap">
                       <button type="button" className="cb" aria-haspopup="listbox" aria-expanded={menu === "model"} onClick={() => setMenu(menu === "model" ? null : "model")} title={t("liveModel")} aria-label={t("liveModel")}>

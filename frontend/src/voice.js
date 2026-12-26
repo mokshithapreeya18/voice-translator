@@ -56,7 +56,9 @@ export function normalizeCatalog(raw) {
     const preview = { standard: pv.standard !== false, live: pv.live !== false, reason: typeof pv.reason === "string" ? pv.reason.slice(0, 160) : "" };
     if (!live.length && !STD_LANGS.some((l) => standard[l].length)) return null;
     const providers = Array.isArray(raw.live_providers) ? raw.live_providers.filter((x) => x === "gemini" || x === "openai") : ["gemini"];
-    return { standard, live, defaults, preview, cloning: normalizeCloning(raw.cloning), providers };
+    // Update GF: which Live models offer a voice to choose. Gemini does (its own list, and "same as the speaker"); OpenAI's translate model has no voice setting at all.
+    const voiceModels = providers.filter((m) => m === "gemini" && live.length > 0);
+    return { standard, live, defaults, preview, cloning: normalizeCloning(raw.cloning), providers, voiceModels };
   } catch { return null; }
 }
 

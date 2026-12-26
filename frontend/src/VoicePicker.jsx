@@ -14,7 +14,7 @@ const FEMALE = <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true
 const MALE = <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="10" cy="14" r="4.5" /><path d="M13.5 10.5L20 4M15 4h5v5" /></svg>;
 const LOCK = I("M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z", { width: 16, height: 16 });
 
-export default function VoicePicker({ botUrl, prefs, onPick, onClose, t, nameOf, langs, inRoom, startEngine, busy, liveCall, liveModel = "gemini", lockEngine = false, onCatalog, applyNote, clones = {}, uiLang = "en", onCloneSaved, onCloneUse, onCloneDelete }) {
+export default function VoicePicker({ botUrl, prefs, onPick, onClose, t, nameOf, langs, inRoom, startEngine, busy, liveCall, liveModel = "gemini", onUseModel, lockEngine = false, onCatalog, applyNote, clones = {}, uiLang = "en", onCloneSaved, onCloneUse, onCloneDelete }) {
   const [cat, setCat] = useState(null);
   const [status, setStatus] = useState("loading"); // loading | ok | failed
   const [tab, setTab] = useState(engineOf(startEngine));
@@ -42,7 +42,9 @@ export default function VoicePicker({ botUrl, prefs, onPick, onClose, t, nameOf,
 
   const rows = inRoom ? [langs.source] : [...new Set([langs.target, langs.source])];
   const rowLangs = rows.filter((l) => STD_LANGS.includes(l));
-    const openai = liveModel === "openai"; // OpenAI's translate model has no voice setting: nothing to choose
+  const voiceModels = cat ? (cat.voiceModels || []) : [];
+  const otherModel = voiceModels.length > 0 && !voiceModels.includes(liveModel); // the model in use has no voice choice (OpenAI): the voices that exist are another model's
+  const modelLabel = (m) => (m === "openai" ? "OpenAI" : "Gemini");
   const previewOn = cat ? (tab === "direct" ? cat.preview.live && !off.live : cat.preview.standard && !off.standard) : false;
   const liveLang = (inRoom ? langs.source : langs.target) || "en"; // a Live voice sample is spoken in the language the person translates into
 
@@ -80,7 +82,7 @@ export default function VoicePicker({ botUrl, prefs, onPick, onClose, t, nameOf,
           </button>
         ) : <span className="vp-play off" aria-hidden="true">{VOICE_ICON}</span>}
         <label className="vp-pick">
-          <input type="radio" name={`voice-${engine}-${engine === "live" ? "live" : lang}`} checked={selected} onChange={() => { onPick(engine, lang, v.id); if (canPlay && !busy) tap(engine, lang, v.id); }} />
+          <input type="radio" name={`voice-${engine}-${engine === "live" ? "live" : lang}`} checked={selected} onChange={() => { if (engine === "live" && otherModel && onUseModel) onUseModel(voiceModels[0]); onPick(engine, lang, v.id); if (canPlay && !busy) tap(engine, lang, v.id); }} />
           <span className="vp-name"><b>{v.label}</b>{v.style && <small>{v.style}</small>}</span>
           {v.gender === "f" && <span className="vp-gender" title={t("voiceFemale")} role="img" aria-label={t("voiceFemale")}>{FEMALE}</span>}
           {v.gender === "m" && <span className="vp-gender" title={t("voiceMale")} role="img" aria-label={t("voiceMale")}>{MALE}</span>}
@@ -105,7 +107,7 @@ export default function VoicePicker({ botUrl, prefs, onPick, onClose, t, nameOf,
           {status === "ok" && cat && (
             <>
               <div className="vp-tabs" role="tablist" aria-label={t("engineLabel")}>
-                {(lockEngine ? [engineOf(startEngine)] : ["standard", "direct"]).map((e) => (
+                {(lockEngine ? [engineOf(startEngine)] : ["standard", "direct"]).filter((e) => e !== "direct" || voiceModels.length > 0).map((e) => (
                   <button key={e} type="button" role="tab" aria-selected={tab === e} className={`vp-tab eng-${e} ${tab === e ? "on" : ""}`} onClick={() => { stopPreview(); setNote(""); setTab(e); }}>
                     <EngineIcon engine={e} />{t(e === "direct" ? "engineDirect" : "engineStandard")}
                     {liveCall && engineOf(startEngine) === e && <small className="vp-now">{t("voiceNow")}</small>}
@@ -160,9 +162,9 @@ export default function VoicePicker({ botUrl, prefs, onPick, onClose, t, nameOf,
               </div>
                 <fieldset className="vp-group">
                   <legend><span className="vp-lang">{t("engineDirect")}</span><small>{t("voiceLiveAll")}</small></legend>
-                  {openai && <p className="vp-note" role="status">{t("voiceNoOpenAI")}</p>}
+                  {otherModel && <p className="vp-note" role="status">{t("voiceOnlyModel", { model: modelLabel(liveModel), only: modelLabel(voiceModels[0]) })}</p>}
                   {cat.live.length === 0 ? <p className="vp-note">{t("voiceNone")}</p> : (
-                    <ul className={`vp-list${openai ? " vp-off" : ""}`}>{shown(cat.live, prefs.live, cat.defaults.live).map((v) => voiceRow("live", liveLang, v, prefs.live, cat.defaults.live))}</ul>
+                    <ul className="vp-list">{shown(cat.live, prefs.live, cat.defaults.live).map((v) => voiceRow("live", liveLang, v, prefs.live, cat.defaults.live))}</ul>
                   )}
                   <p className="vp-note cl-live">{MIC}<span>{t("clLiveNote")}</span></p>
                 </fieldset>
