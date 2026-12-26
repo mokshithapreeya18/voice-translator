@@ -438,7 +438,7 @@ def test_what_the_second_person_says_is_kept_and_played_in_once_the_floor_is_fre
     assert gb._saved == type(gb._saved)()  # all of it has been played in
     assert replayed == saved + 150  # in order, followed by every live frame: nothing lost, nothing doubled
     states = [m["state"] for m in told if m.get("type") == "saved"]
-    assert states == ["saving", "done"]
+    assert [x for i, x in enumerate(states) if i == 0 or x != states[i - 1]] == ["saving", "done"]  # update GL: "saving" is repeated every second
 
 
 @pytest.mark.usefixtures("no_keep")
@@ -558,7 +558,7 @@ def test_only_so_much_is_kept_and_nothing_in_the_same_room(monkeypatch):
         return long_kept, len(gb2._saved), len(gb3._saved), [m["state"] for m in told if m.get("type") == "saved"]
 
     kept, kept_same_room, kept_while_playing, states = asyncio.run(run())
-    assert 11.0 < kept <= c.SAVE_MAX_SECS and states == ["saving", "full"]
+    assert 11.0 < kept <= c.SAVE_MAX_SECS and [x for i, x in enumerate(states) if i == 0 or x != states[i - 1]] == ["saving", "full"]
     assert kept_same_room == 0  # same room: nothing is kept
     assert kept_while_playing > 50  # separate rooms: kept even while the translation plays, headphones or not
 
@@ -1266,7 +1266,7 @@ def test_after_a_sentence_is_sent_the_speaker_is_not_taken_again_until_it_has_pl
     # Speaking again while the first part is translated is the next part of the same speech: it is kept (and played back after), so
     # the person is told "kept", not "not heard" (update CY; before, it was thrown away).
     assert not [m for m in told if m.get("type") == "missed"]
-    assert len([m for m in told if m.get("type") == "saved" and m.get("state") == "saving"]) == 1
+    assert len([m for m in told if m.get("type") == "saved" and m.get("state") == "saving"]) >= 1  # update GL: repeated every second with the seconds kept
 
 
 def test_a_sealed_sentence_never_blocks_for_more_than_the_limit():

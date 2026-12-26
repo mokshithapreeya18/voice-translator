@@ -566,6 +566,7 @@ export default function App() {
   const [peerLink, setPeerLink] = useState("good"); // the other person's connection, as seen by the server
   const [savedMax, setSavedMax] = useState(30); // how many seconds the server keeps of what is said out of turn
   const [dropped, setDropped] = useState([]); // words the server set aside as an echo: shown so nothing is lost silently
+  const [savedSecs, setSavedSecs] = useState(0);
   const [saved, setSaved] = useState(""); // two devices: "saving" | "full" while what I say out of turn is being kept
   const [caption, setCaption] = useState(""); // two devices: the words the other person is saying right now
   const startedLive = useRef(true); // was the language at the start one the streaming recogniser handles?
@@ -797,7 +798,7 @@ export default function App() {
     return () => window.removeEventListener("pagehide", flush);
   }, []);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 26 Dec 2026, update GK (no please-wait wording, speech during playback always kept)";
+  const PAGE_STAMP = "Page version: 26 Dec 2026, update GL (one device: keep talking while it translates, recording shown)";
   useEffect(() => {
     if (!log.length || !pipeline) { repId.current = null; return undefined; }
     // One report per CONVERSATION (not per page visit): a second call in the same visit no longer overwrites the first.
@@ -1255,7 +1256,7 @@ export default function App() {
             waitAlertTimer.current = setTimeout(() => setWaitAlert(null), readMs(tr(uiLang, kind, { name: "" }), uiLang));
             alertBeep();
           }
-          else if (m.type === "saved") { setSaved(m.state === "saving" || m.state === "full" ? m.state : ""); if (Number(m.max) > 0) setSavedMax(Number(m.max)); }
+          else if (m.type === "saved") { setSaved(m.state === "saving" || m.state === "full" ? m.state : ""); if (Number(m.max) > 0) setSavedMax(Number(m.max)); setSavedSecs(Number(m.secs) > 0 ? Number(m.secs) : 0); }
           else if (m.type === "caption") {
             setCaption(m.text);
             clearTimeout(captionTimer.current);
@@ -2174,7 +2175,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 26 Dec 2026, update GK (no please-wait wording, speech during playback always kept)</p>
+          <p className="build-stamp">Page version: 26 Dec 2026, update GL (one device: keep talking while it translates, recording shown)</p>
     </details>
   );
   // Every alert can be closed. A closed alert stays closed while its cause lasts and comes back if the cause goes away and happens again.
@@ -2341,7 +2342,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={debugSpeed}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 26 Dec 2026, update GK (no please-wait wording, speech during playback always kept)"
+          stamp="Page version: 26 Dec 2026, update GL (one device: keep talking while it translates, recording shown)"
           voices={voiceLine}
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
@@ -2545,7 +2546,7 @@ export default function App() {
           <button type="button" onClick={() => { setMutedSpeech(false); if (inRoom) toggleMic(); else openMic(); }}>{t("mutedUnmute")}</button>
         </div>
       )}
-      {live && saved && <p className="note kept" role="status" aria-live="polite">{saved === "full" ? t("keptFull", { s: savedMax }) : t(inRoom ? "keptSavingRoom" : "keptSavingSolo", { s: savedMax })}</p>}
+      {live && saved && <p className={`note kept${saved === "saving" ? " rec" : ""}`} role="status" aria-live="polite">{saved === "full" ? t("keptFull", { s: savedMax }) : <><i className="rec-dot" aria-hidden="true" />{t("keptRec", { n: Math.round(savedSecs) })}</>}</p>}
       {inRoom && live && roomState?.partner && (() => {
         // The icons and colours say it for people who see; this says it for screen readers, and the live words the other person is saying.
         const muted = !micOn && (floor === "free" || floor === "you");
@@ -2720,7 +2721,7 @@ export default function App() {
         </button>
       )}
 
-      {!live && <p className="build-stamp">Page version: 26 Dec 2026, update GK (no please-wait wording, speech during playback always kept)</p>}
+      {!live && <p className="build-stamp">Page version: 26 Dec 2026, update GL (one device: keep talking while it translates, recording shown)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (

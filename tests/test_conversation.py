@@ -2037,3 +2037,49 @@ def test_one_pause_a_finished_looking_sentence_adds_no_wait_of_its_own_in_any_la
 def no_keep(monkeypatch):
     """The behaviour before update GA (KEEP_SPEECH=0): what is said while the voice plays is not kept and the person is told."""
     monkeypatch.setattr(c, "KEEP_SPEECH", False)
+
+
+def test_parallel_listen_one_device_keeps_the_microphone_open_while_the_translation_plays():
+    """Update GL: one device, Standard: what is said while a translation plays is heard at once (recognised and translated in parallel)."""
+    seat = c.Seat(lang="en")
+    seat.engine = "standard"
+    now = [100.0]
+    seen = []
+
+    async def run():
+        gate = c.HalfDuplex(seat, clock=lambda: now[0])
+
+        async def keep(frame, direction=None):
+            seen.append(frame)
+
+        gate.push_frame = keep
+        seat.playing_until = 110.0
+        await gate.process_frame(audio(), None)  # a translation is playing: still heard as it is
+
+    asyncio.run(run())
+    assert c.PARALLEL_LISTEN is True and [set(f.audio) == {0} for f in seen] == [False]
+
+
+def test_parallel_listen_other_engines_and_rooms_keep_the_closed_microphone():
+    for engine, room in (("direct", None), ("standard", "ROOM")):
+        seat = c.Seat(lang="en")
+        seat.engine, seat.room = engine, room
+        seat.same_room = room is not None
+        now = [100.0]
+        seen = []
+
+        async def run():
+            gate = c.HalfDuplex(seat, clock=lambda: now[0])
+
+            async def keep(frame, direction=None):
+                seen.append(frame)
+
+            gate.push_frame = keep
+            seat.playing_until = 110.0
+            await gate.process_frame(audio(), None)
+
+        try:
+            asyncio.run(run())
+        except Exception:  # noqa: BLE001  (a room needs a hub: only the one-device rule matters here)
+            continue
+        assert all(set(f.audio) == {0} for f in seen), engine

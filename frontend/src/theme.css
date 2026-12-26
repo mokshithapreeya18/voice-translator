@@ -149,3 +149,9 @@ html:not(.app-wide) .showcase { display: none !important; }
 .cl-line, .cl-big, .cl-ok { color: var(--ink, #f4f3ee) !important; }
 .cl-card legend small { display: block; }
 
+
+/* Update GL: recording indicator */
+.note.kept.rec{display:flex;align-items:center;gap:8px}
+.rec-dot{width:10px;height:10px;border-radius:50%;background:#ef4444;flex:none;animation:recpulse 1s ease-in-out infinite}
+@keyframes recpulse{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.rec-dot{animation:none}}
