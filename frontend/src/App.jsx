@@ -797,7 +797,7 @@ export default function App() {
     return () => window.removeEventListener("pagehide", flush);
   }, []);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 26 Dec 2026, update GH (Live voice: no automatic model switching)";
+  const PAGE_STAMP = "Page version: 26 Dec 2026, update GI (copied voices kept, OpenAI choosable, same speaker assumed)";
   useEffect(() => {
     if (!log.length || !pipeline) { repId.current = null; return undefined; }
     // One report per CONVERSATION (not per page visit): a second call in the same visit no longer overwrites the first.
@@ -915,6 +915,9 @@ export default function App() {
   const providersList = voiceCat?.providers?.length ? voiceCat.providers : ["gemini"];
   const liveModel = providersList.includes(liveProvider) ? liveProvider : providersList[0];
   const modelTakes = (m) => pairOkFor(m, source, target);
+  const modelLabel = (m) => (m === "openai" ? "OpenAI" : "Gemini");
+  const lacking = (m) => nameOf([source, target].find((l) => !offeredIn(l, "direct", m)) || target);
+  const noPairText = (m) => t("modelNoPair", { model: modelLabel(m), lang: lacking(m) });
   const anyModelTakes = providersList.some(modelTakes);
   const noLiveVoices = !!voiceCat && !(voiceCat.voiceModels || []).includes(liveModel); // update GF: the Live model in use has no voice to choose (OpenAI): no voice button; the voices shown are always the ones of the model in use
   const pairBlocked = !live && forcedLive && !anyModelTakes; // e.g. Odia with a language that only Live voice has
@@ -1169,6 +1172,9 @@ export default function App() {
               noticed.current = true;
               setNotice(tr(uiLang, "directUnavailable")); alertBeep();
             }
+          } else if (m.type === "clone_lost") {
+            setClones((p) => saveClones({}));
+            setNotice(tr(uiLang, "cloneLost")); alertBeep();
           } else if (m.type === "live_model_changed") {
             if (m.model === "gemini" || m.model === "openai") { chooseLiveProviderRef.current?.(m.model); setNotice(tr(uiLang, "voiceModelChanged")); }
           } else if (m.type === "engine_failed") {
@@ -1779,7 +1785,7 @@ export default function App() {
     setMenu(null);
     if (model === liveModel) return;
     if (!live) { chooseLiveProvider(model); return; }
-    if (!modelTakes(model)) { setNotice(t("modelNoPair")); return; }
+    if (!modelTakes(model)) { setNotice(noPairText(model)); return; }
     try {
       await clientRef.current?.sendClientRequest("set-live-model", { model }, 6000);
       chooseLiveProvider(model);
@@ -2167,7 +2173,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 26 Dec 2026, update GH (Live voice: no automatic model switching)</p>
+          <p className="build-stamp">Page version: 26 Dec 2026, update GI (copied voices kept, OpenAI choosable, same speaker assumed)</p>
     </details>
   );
   // Every alert can be closed. A closed alert stays closed while its cause lasts and comes back if the cause goes away and happens again.
@@ -2334,7 +2340,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={debugSpeed}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 26 Dec 2026, update GH (Live voice: no automatic model switching)"
+          stamp="Page version: 26 Dec 2026, update GI (copied voices kept, OpenAI choosable, same speaker assumed)"
           voices={voiceLine}
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
@@ -2495,13 +2501,13 @@ export default function App() {
         <div className="opts live-model">
           <span className="opt-cap">{t("liveModel")}</span>
           <select value={voiceCat.providers.includes(liveProvider) ? liveProvider : voiceCat.providers[0]} onChange={(e) => chooseLiveProvider(e.target.value)} disabled={live || busy} aria-label={t("liveModel")} title={t("liveModel")}>
-            {voiceCat.providers.map((p) => <option key={p} value={p} disabled={!modelTakes(p) && p !== liveModel}>{p === "openai" ? "OpenAI" : "Gemini"}{!modelTakes(p) ? ` · ${t("liveCannot")}` : ""}</option>)}
+            {voiceCat.providers.map((p) => <option key={p} value={p}>{modelLabel(p)}{!modelTakes(p) ? ` · ${t("liveCannot", { lang: lacking(p) })}` : ""}</option>)}
           </select>
         </div>
       )}
       {forcedLive && !live && !pairBlocked && <p className="engine-lock live-only" role="status">{ICONS.bolt}<span>{t("liveOnlyHere")}</span></p>}
       {pairBlocked && <p className="engine-lock live-only" role="alert">{ICONS.bolt}<span>{t("pairBlocked")}</span></p>}
-      {modelBlocked && <p className="engine-lock live-only" role="alert">{ICONS.bolt}<span>{t("modelNoPair")}</span></p>}
+      {modelBlocked && <p className="engine-lock live-only" role="alert">{ICONS.bolt}<span>{noPairText(liveModel)}</span></p>}
       {engine === "direct" && liveModel === "openai" && !live && <p className="engine-lock live-only" role="status"><span>{t("openaiLimit")}</span></p>}
       {!live && !(engine === "direct" && noLiveVoices) && (
         <div className="setup-chips">
@@ -2713,7 +2719,7 @@ export default function App() {
         </button>
       )}
 
-      {!live && <p className="build-stamp">Page version: 26 Dec 2026, update GH (Live voice: no automatic model switching)</p>}
+      {!live && <p className="build-stamp">Page version: 26 Dec 2026, update GI (copied voices kept, OpenAI choosable, same speaker assumed)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (
@@ -2843,7 +2849,7 @@ export default function App() {
                           <li key={m}>
                             <button type="button" role="option" aria-selected={m === liveModel} className={m === liveModel ? "on" : ""} disabled={!modelTakes(m)} onClick={() => switchLiveModel(m)}>
                               <span className="tick" aria-hidden="true">{m === liveModel ? "✓" : ""}</span>
-                              {m === "openai" ? "OpenAI" : "Gemini"}{!modelTakes(m) && <span className="why">{t("modelNoPair")}</span>}
+                              {m === "openai" ? "OpenAI" : "Gemini"}{!modelTakes(m) && <span className="why">{t("liveCannot", { lang: lacking(m) })}</span>}
                             </button>
                           </li>
                         ))}

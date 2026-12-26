@@ -148,3 +148,4 @@ html:not(.app-wide) .showcase { display: none !important; }
 .cl-btn.main { background: var(--accent, #ffb81c) !important; color: var(--accent-ink, #1a1500) !important; border-color: transparent !important; }
 .cl-line, .cl-big, .cl-ok { color: var(--ink, #f4f3ee) !important; }
 .cl-card legend small { display: block; }
+

@@ -27,7 +27,7 @@ cd "$REPO" || die "Could not open $REPO."
 start_container() {  # $1 = image
   podman rm -f translator >/dev/null 2>&1
   # Locked down: no extra Linux powers, no way to gain more, and a ceiling on processes so a runaway cannot take the whole server.
-  podman run -d --name translator --network host --restart=always --env-file "$ENVFILE" \
+  podman run -d --name translator --network host --restart=always --env-file "$ENVFILE" -v translator-clone:/home/user/clone-data \
     --cap-drop=ALL --security-opt no-new-privileges --pids-limit=1024 "$1" >/dev/null
 }
 
