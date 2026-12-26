@@ -93,7 +93,7 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-BACKEND_VERSION = "26 Dec 2026, update GE (Live voice: pause setting is the real wait, repeats never play)"
+BACKEND_VERSION = "26 Dec 2026, update GF (Live voice: language changes, voices by model)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 # Turn timer choices the page offers (ids): 0 = 0.3 s, 1 = 0.5 s (the default), 2 = 0.9 s, 4 = 1.4 s, 5 = 2 s of pause; the number scales every wait. 3 = tap Done.
 PATIENCE = {0: 0.5, 1: 1.0, 2: 2.5, 3: 1.0, 4: 5.0, 5: 10.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
@@ -1994,7 +1994,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                 await dispatcher.wait_until_turn_ended()  # the first person's last words are still being waited for: they go first, the old way round
             _was_pending = (not direct) and seat.room is None and language_change_pending(seat, source, data)
             _mid_speech = ((not direct) and language_change_pending(seat, source, data)) or bool(seat.talking) or (
-                direct and seat.room is None and not changed_speaker and interpreter._mid_sentence())  # Live voice has no repeat in the new language: a sentence on its way is told to be said again  # in the middle of a sentence (one or two devices)
+                direct and seat.room is None and not changed_speaker and interpreter._speaking)  # update GF: Live voice has no repeat in the new language, so only a person who is talking RIGHT NOW is told to say it again; a sentence already said, being translated or played just finishes the old way  # in the middle of a sentence (one or two devices)
             if not direct and hasattr(dispatcher, "end_turn") and language_change_pending(seat, source, data):
                 # Words already heard in the old language are translated NOW, as the old setting meant, instead of
                 # being glued to words in the new language (a mixed sentence nobody said).

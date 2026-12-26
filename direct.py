@@ -178,7 +178,15 @@ class Segmenter:
         """Update GC: the language that was spoken this sentence, when every connection that wrote words down agrees on it (one device). The
         connection that translates INTO it has nothing to translate and must not answer, however early it does."""
         found = set(self.verdicts.values())
-        return next(iter(found)) if len(found) == 1 else None
+        if len(found) == 1:
+            return next(iter(found))
+        if len(found) == 2:
+            # Update GF: the model sometimes writes Hindi speech in Latin letters ("mera naam Radha hai"). Latin letters can be romanised Hindi, but
+            # letters of another script cannot come from English speech: when the two connections disagree, the non-Latin language is the one spoken.
+            other = [c for c in found if LANGUAGES.get(c, {}).get("script") not in (None, "latin")]
+            if len(other) == 1:
+                return other[0]
+        return None
 
     def close_soon(self):
         """The person tapped Stop: nothing more will be said, so the bubble does not wait the long normal time after the model's last sound."""
@@ -776,6 +784,23 @@ class DirectInterpreter(FrameProcessor):
         if deferred and (self._refresh_task is None or self._refresh_task.done()):
             self._refresh_task = asyncio.create_task(self._refresh_when_quiet())
 
+    def _stale(self) -> bool:
+        """A connection is open for a language or hint that is no longer the call's (the languages were changed; it was kept only to finish a sentence)."""
+        self._sync_pair()
+        wanted = set() if self._failed else set(self.targets())
+        return any(t not in wanted or link.source != self.source_for(t) for t, link in self.links.items())
+
+    async def _apply_language_change(self):
+        """Update GF: a new sentence starts. If the languages were changed since the connections were opened, they are replaced NOW, before the new
+        speech is sent: until now they were replaced only after a quiet moment, so a person who spoke soon after changing a language was heard by
+        connections that still translated into (and listened for) the old languages. Audio waits in the queue until the new connection is open, so
+        nothing is lost. Never while a translation is still being played."""
+        if self._tts_open or self._held:
+            return
+        if self._stale():
+            logger.info("DIRECT: the languages changed: the connections are replaced before this sentence")
+            await self.refresh(force=True)
+
     async def _refresh_when_quiet(self):
         try:
             deadline = self._clock() + REFRESH_WAIT_SECS
@@ -920,6 +945,7 @@ class DirectInterpreter(FrameProcessor):
         self._awaiting = True
         self._speaking, seat.talking = True, True
         self._manual_wait = bool(seat.manual and seat.room is None)
+        await self._apply_language_change()
         self._release_at = float("inf")  # still talking: the translation of what was said so far waits
         if self._began is None or (
             not self.segmenter.busy and not self._tts_open and now - self._began > UNANSWERED_SECS

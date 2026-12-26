@@ -1713,3 +1713,11 @@ Checked and fine: no undefined names in the Python files or in the page (lint), 
 - Gemini voice: "Same as the speaker" (copies each speaker's own voice) is the first row of the Live voice list and is the default unless the server has `GEMINI_VOICE=Kore` (then Kore is the default, shown as "default" in the Developer report).
 - OpenAI: English plus 12 others can be spoken back (13 output languages, from OpenAI's own page), Telugu cannot; the page only offers pairs OpenAI can speak. OpenAI states no delay figure; nothing here changes the model's own time.
 - Not proven live: everything above uses fake connections; real Gemini/OpenAI delays and accuracy.
+
+## Update GF (26 Dec 2026): Live voice, language changes and voices by model
+- Language change: "Language changed. Say it again." now appears only when the person is talking at that moment. A sentence already said, being translated or played just finishes the old way (before: it also appeared for the first 1.5 s or more after they stopped).
+- The next sentence after a change is heard by connections for the NEW languages: they are replaced at the start of that sentence (before they waited for a quiet moment, so a person who spoke soon after changing was heard by connections for the old languages). Audio waits in the queue while the new connection opens. Not done while a translation is still playing.
+- Romanised speech: when one connection writes the speech in Latin letters ("mera naam Radha hai") and the other in Devanagari, the non-Latin language is taken as the one spoken (Latin letters can be romanised Hindi; Devanagari cannot come from English speech). The bubble shows the Devanagari words.
+- Voices by model: only Gemini has voices to choose (its list and "Same as the speaker", with a sample to play). OpenAI's translate model has none. The Live list is shown whichever model is in use; choosing a voice while OpenAI is in use switches to Gemini and says so. When no Live model has voices, the Voice button is not shown in Live voice. Recording "My voice" is Standard only.
+- Server speed: "busiest delay 2 ms" in the report is the time the program takes to react (2 thousandths of a second): healthy. The seconds in the report are Sarvam, Gemini and OpenAI, not our server.
+- Not proven live: all of it (fake connections only).
