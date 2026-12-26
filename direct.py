@@ -20,6 +20,7 @@ How it differs from the standard engine, and why it is built this way:
 """
 import asyncio
 import contextlib
+import difflib
 import os
 import wave
 import re
@@ -79,7 +80,7 @@ INTERIM_EVERY = 0.3  # the live words of the speaker are shown this often at mos
 REFRESH_WAIT_SECS = 15.0  # a language change waits at most this long for the sentence being spoken before the connections are moved
 HOLD_SECS = float(os.getenv("DIRECT_HOLD_SECS", os.getenv("PAUSE_SECS", "0.2")))  # update GE: the translated voice waits until the speaker has been quiet this long after the voice detector says "stopped". Times "My speed" it is exactly the pause the person chose (0.1, 0.2, 0.5, 1 or 2 s); it used to be 1.0 s times the setting, five times longer than the setting said. See `_voice`
 LEAD_SECS = 0.6  # a translation starts playing only when this much of it is already here (or the model has finished): fewer gaps in the voice
-VERDICT_MAX_SECS = 0.35  # update GE: one device, a first voice waits at most this long for the words of the sentence (they say which connection translates, which only repeats)
+VERDICT_MAX_SECS = 0.5  # update GE: one device, a first voice waits at most this long for the words of the sentence (they say which connection translates, which only repeats)
 LEAD_MAX_SECS = 0.8  # ...but never waits longer than this for that
 MIC_GONE_SECS = 1.5  # no microphone sound for this long while "talking" means the microphone went away
 HOLD_MAX_ROOM_SECS = 8.0  # two devices only: a very long speech is not held longer than this (nothing can be heard back there)
@@ -168,25 +169,56 @@ class Segmenter:
         self.out_at: dict[str, float] = {}  # when the last piece of the translation arrived
         self.owner: str | None = None
         self.verdicts: dict[str, str] = {}  # update GC: what each connection's own words say was spoken (one device)
-        self.dropped = False  # update GE: an answer already taken was thrown away (it was the sentence repeated): voice kept back for it must go too
+        self._first: str | None = None  # one device: the connection that answered first (the owner until the words say better)
         self.last: float | None = None
         self.turn_done = False
         self.closing = False
 
     @property
     def spoken(self) -> str | None:
-        """Update GC: the language that was spoken this sentence, when every connection that wrote words down agrees on it (one device). The
-        connection that translates INTO it has nothing to translate and must not answer, however early it does."""
+        return self.spoken_firm or self._latin_only()
+
+    def _latin_only(self) -> str | None:
         found = set(self.verdicts.values())
+        return next(iter(found)) if len(found) == 1 else None
+
+    @property
+    def spoken_firm(self) -> str | None:
+        """Update GF: the language that was spoken this sentence (one device), or None while that is not known. In order of trust: (1) words in the
+        letters of a language that is not Latin (Telugu or Devanagari letters cannot come from English speech); (2) a connection whose answer
+        REPEATS what it heard is the one that translates into the spoken language, and one whose answer is clearly different from what it heard is
+        translating, so the other language was spoken (the model's own language code and its letters are unreliable: it writes Telugu speech in
+        Latin or Devanagari letters); (3) Latin letters alone (English, when it is the only Latin language of the pair)."""
+        found = set(self.verdicts.values())
+        by_letters = None
         if len(found) == 1:
-            return next(iter(found))
-        if len(found) == 2:
-            # Update GF: the model sometimes writes Hindi speech in Latin letters ("mera naam Radha hai"). Latin letters can be romanised Hindi, but
-            # letters of another script cannot come from English speech: when the two connections disagree, the non-Latin language is the one spoken.
+            by_letters = next(iter(found))
+        elif len(found) == 2:
             other = [c for c in found if LANGUAGES.get(c, {}).get("script") not in (None, "latin")]
-            if len(other) == 1:
-                return other[0]
-        return None
+            by_letters = other[0] if len(other) == 1 else None
+        if by_letters and LANGUAGES.get(by_letters, {}).get("script") not in (None, "latin"):
+            return by_letters
+        return self._by_answers()
+
+    def _by_answers(self) -> str | None:
+        pair = self.pair
+        if not pair or len(pair) != 2:
+            return None
+        texts = {t: _plain(self._heard_text(t)) for t in pair}
+        longest = max(texts.values(), key=len, default="")
+        verdict = None
+        for t in pair:
+            answer = _plain(_join(self.out.get(t, [])))
+            heard = texts[t] if len(texts[t]) >= 12 else longest
+            if len(answer) < 12 or len(heard) < 12:
+                continue
+            same = _plain_script(answer) == _plain_script(heard)
+            ratio = _similar(answer, heard)
+            if ratio >= 0.6:
+                return t  # it repeats what it heard: this is the language that was spoken
+            if ratio <= 0.45 and same and verdict is None:
+                verdict = next(c for c in pair if c != t)  # its answer is something else: it translates, so the other language was spoken
+        return verdict
 
     def close_soon(self):
         """The person tapped Stop: nothing more will be said, so the bubble does not wait the long normal time after the model's last sound."""
@@ -216,28 +248,38 @@ class Segmenter:
         verdict = spoken_in(self.pair, text, lang)
         if verdict:
             self.verdicts[target] = verdict
-            if self.owner is not None and self.owner == self.spoken:
-                # An answer was taken from the connection that translates INTO the spoken language (its answer came before its own words did):
-                # that is the sentence repeated, not a translation. It is dropped, and the other connection can answer.
-                self.out.pop(self.owner, None)
-                self.out_at.pop(self.owner, None)
-                self.owner = None
-                self.dropped = True
         if interim:
             self.interim[target] = text
         else:
             self.finals.setdefault(target, []).append(text)
             self.interim.pop(target, None)
         self.last, self.turn_done = now, False
+        self._redecide()
+
+    def _redecide(self):
+        """Update GF, one device: who answers is decided from what the words and the answers say, and decided again whenever more words arrive. The
+        connection into the spoken language only repeats (or stays silent); the other one translates. What a connection said while this was
+        still unknown is kept (not thrown away), so the right one can still be played."""
+        if not self.pair:
+            return
+        spoken = self.spoken
+        if spoken is not None:
+            self.owner = next((c for c in self.pair if c != spoken), None)  # (what the other one said is kept: it is the evidence for this verdict)
+        elif self.owner is None:
+            self.owner = self._first
 
     def add_output(self, target: str, text: str, now: float):
         if not text:
             return
-        if self.spoken is not None and target == self.spoken:
+        if not self.pair and self.spoken is not None and target == self.spoken:
             return  # this connection translates into the language that was spoken: nothing of it is shown or played
-        if self.owner is None:
+        if self.pair:
+            if self._first is None:
+                self._first = target
+            self._redecide()
+        elif self.owner is None:
             self.owner = target
-        if target == self.owner:
+        if self.pair or target == self.owner:
             pieces = self.out.setdefault(target, [])
             # The model often leaves out the full stop between two sentences ("Mokshita It's nice"). A new piece that starts with a capital letter, after
             # a real pause and after a word that has no punctuation, is the start of a new sentence: the stop is put in.
@@ -248,11 +290,18 @@ class Segmenter:
             pieces.append(text)
             self.out_at[target] = now
         self.last = now
+        self._redecide()
 
     def add_audio(self, target: str, now: float) -> bool:
         """True when this connection's voice should be played (it owns the bubble)."""
-        if self.spoken is not None and target == self.spoken:
-            return False
+        if self.pair:  # one device: both connections' voices are kept back, tagged; the one that is really translating is played (see `_release`)
+            if self.spoken_firm is not None and target == self.spoken_firm:
+                return False  # certainly the repeat (non-Latin letters, or its answer repeats what it heard)
+            if self._first is None:
+                self._first = target
+            self._redecide()
+            self.last, self.turn_done = now, False
+            return True
         if self.owner is None:
             self.owner = target
         if target != self.owner:
@@ -300,7 +349,10 @@ class Segmenter:
             return None
         texts = [self._heard_text(t) for t, v in self.verdicts.items() if v == spoken]
         texts = [x for x in texts if x]
-        return (max(texts, key=len), spoken) if texts else None
+        if texts:
+            return max(texts, key=len), spoken
+        repeat = _join(self.out.get(spoken, []))  # the connection into the spoken language wrote the speech down again, in its own letters: that is what was said
+        return (repeat, spoken) if len(repeat) >= 3 else None
 
     def live_text(self) -> str:
         """What the speaker has said so far, for the live caption."""
@@ -347,6 +399,27 @@ class Segmenter:
         )
         self._reset()
         return bubble
+
+
+def _plain(text: str) -> str:
+    """Only the letters and digits, lower case: two texts are compared without spaces, stops and capitals."""
+    return "".join(ch for ch in (text or "").lower() if ch.isalnum())
+
+
+def _plain_script(text: str):
+    return script_of(text) if text else None
+
+
+def _similar(a: str, b: str) -> float:
+    """How much two plain texts are the same (0 to 1). The shorter one is compared with the start of the longer: an answer still being written
+    is compared with the first part of what was heard."""
+    if not a or not b:
+        return 0.0
+    if len(a) < len(b):
+        b = b[: int(len(a) * 1.3) + 4]
+    else:
+        a = a[: int(len(b) * 1.3) + 4]
+    return difflib.SequenceMatcher(None, a, b).ratio()
 
 
 def _join(parts) -> str:
@@ -683,7 +756,7 @@ class DirectInterpreter(FrameProcessor):
         self._dump: dict[str, bytearray] = {"raw": bytearray(), "played": bytearray()}  # only used when DEBUG_SAVE_VOICE=1
         self._v: dict = {}  # how this sentence's voice arrived and played (for the Developer report)
         self._last_audio_at = 0.0  # when the last microphone frame arrived (a muted page sends none)
-        self._held: list[bytes] = []  # the model's voice, kept back while the person is still talking (see `_voice`)
+        self._held: list[tuple] = []  # (connection, audio) pieces: the model's voice, kept back while the person is still talking (see `_voice`)
         self._held_since = 0.0
         self._release_at = 0.0  # the held voice may play from this moment on (inf: the person is talking)
         self._began = None  # when the person started talking: the delay to the first translated sound is measured from here
@@ -700,7 +773,7 @@ class DirectInterpreter(FrameProcessor):
         self._tick_errors = 0
         self._last_sound_at = 0.0  # last frame that was not exact silence
         self._last_voice_at = 0.0  # when the model's voice last arrived
-        self._padding: list[bytes] = []  # near-silent pieces held back: kept if more voice follows (a pause), thrown away if the voice is over
+        self._padding: list[tuple] = []  # near-silent pieces held back: kept if more voice follows (a pause), thrown away if the voice is over
         self._padding_secs = 0.0  # all the padding thrown away for this sentence (for the log)
         self._mute_count = 0  # sentences in a row that the model heard (it wrote the words) but did not translate
         self._mic_was_shut = True  # one device: the microphone sent only silence since the last stretch, so the next sound is a new tap
@@ -1015,11 +1088,6 @@ class DirectInterpreter(FrameProcessor):
             if fixed != text:  # the model wrote the speech in the neighbouring language's script (Telugu as Kannada): same letters, the right script
                 text, lang = fixed, spoken
             seg.add_input(target, text, now, lang, data.get("interim", False))
-            if seg.dropped:  # the answer taken first was the person's own sentence repeated: its voice, still held back, is not played
-                seg.dropped = False
-                if not self._tts_open:
-                    self._held, self._padding = [], []
-                    self._v = {}
             if now - self._last_interim >= INTERIM_EVERY:
                 text = seg.live_text()
                 if text:
@@ -1039,17 +1107,17 @@ class DirectInterpreter(FrameProcessor):
                 # coming", and they must not sit in the speaker's queue in front of the "finished" signal. A pause inside a sentence is kept (played
                 # when more voice follows); padding at the end is thrown away.
                 if seg.owner in (None, target) and self._v.get("chunks"):
-                    self._padding.append(audio)
+                    self._padding.append((target, audio))
                     if len(self._padding) > 80:  # ~8 s of pieces: never grow without limit
-                        self._padding_secs += len(self._padding.pop(0)) / 2 / OUTPUT_RATE
+                        self._padding_secs += len(self._padding.pop(0)[1]) / 2 / OUTPUT_RATE
                 return
             if seg.add_audio(target, now):
                 self._last_voice_at = now
                 conv.set_stage(self.seat, "speaking")
                 pause, self._padding = self._padding, []
-                for piece in pause:
-                    await self._voice(piece, now)
-                await self._voice(audio, now)
+                for who, piece in pause:
+                    await self._voice(piece, now, who)
+                await self._voice(audio, now, target)
         elif kind == "turn_complete":
             seg.turn_complete(target, now)
         elif kind == "failed":
@@ -1099,17 +1167,17 @@ class DirectInterpreter(FrameProcessor):
                 return False  # the other person's speaker: a long speech is played in parts instead of all at the end
             return True
         seg = self.segmenter
-        if (self._held and not self._tts_open and not seg.turn_done and seg.can_judge() and not seg.verdicts
+        if (self._held and not self._tts_open and not seg.turn_done and seg.pair and seg.spoken is None
                 and now - self._held_since < VERDICT_MAX_SECS):
             return True  # one device: nobody has written the words down yet, so it is not known which connection is the one translating
         if self._held and not self._tts_open and not self.segmenter.turn_done:
             # Not started yet: wait until a little of the voice is here, so it does not play in short pieces with gaps between them.
-            have = sum(len(c) for c in self._held) / 2 / OUTPUT_RATE
+            have = sum(len(c) for t, c in self._held if t == seg.owner or seg.owner is None) / 2 / OUTPUT_RATE
             if have < self.lead_secs and now - self._held_since < LEAD_MAX_SECS:
                 return True
         return False
 
-    async def _voice(self, audio: bytes, now: float):
+    async def _voice(self, audio: bytes, now: float, target: str | None = None):
         v = self._v
         v["chunks"] = v.get("chunks", 0) + 1
         v["secs"] = round(v.get("secs", 0.0) + len(audio) / 2 / OUTPUT_RATE, 3)
@@ -1117,7 +1185,7 @@ class DirectInterpreter(FrameProcessor):
         v["last_at"] = now
         if not self._held:
             self._held_since = now
-        self._held.append(audio)
+        self._held.append((target, audio))
         if not self._holding(now):
             await self._release(now)
 
@@ -1126,7 +1194,11 @@ class DirectInterpreter(FrameProcessor):
         held, self._held = self._held, []
         if held and self.segmenter.busy:
             self.segmenter.last = max(self.segmenter.last, now)  # the bubble closes after the voice, not before it
-        for chunk in held:
+        seg = self.segmenter
+        owner = seg.owner if seg.pair else None
+        for who, chunk in held:
+            if owner is not None and who is not None and who != owner:
+                continue  # one device: this connection only repeated the sentence (or it is the other one that translates)
             await self._play(chunk, now)
 
     async def _play(self, audio: bytes, now: float):
@@ -1378,7 +1450,7 @@ class DirectInterpreter(FrameProcessor):
         return {"type": "dropped", "reason": "no_translation", "text": text[:300]}
 
     def _drop_padding(self):
-        self._padding_secs += sum(len(c) for c in self._padding) / 2 / OUTPUT_RATE
+        self._padding_secs += sum(len(c) for _, c in self._padding) / 2 / OUTPUT_RATE
         self._padding = []
 
     async def _release_page(self, now: float):
