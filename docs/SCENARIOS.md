@@ -1737,3 +1737,10 @@ Checked and fine: no undefined names in the Python files or in the page (lint), 
 | Headphones switch ON | The microphone is never closed: what is said is recognised and typed at once and translated in parallel; the new voice plays right after the current one. |
 | Speakers (switch OFF, default) | The microphone stays open too, behind an echo gate (`_echo_gate`, the double-talk test of echo cancellers): the first 0.4 s of each voice measures the echo alone; only sound 2.5 times louder than that (and over 1500) goes on, held open 1 s so quiet words and the gaps between words stay; everything else is replaced by silence. The browser's own echo cancellation does the first part, the transcript check against the queued translations the last. |
 | Limits | A very quiet speaker over loud speakers can be cut: speak at normal volume or use headphones. Live voice and two devices still record and replay (the old way). `PARALLEL_LISTEN=0` switches the gate and the open microphone off. |
+
+## GP: the same for Live voice, and a more forgiving gate
+| Situation | What happens |
+|---|---|
+| Live voice, one device, speakers | The microphone stays open behind the same echo gate (factor 1.8, minimum 1000): new speech goes to the model while it is speaking; the model translates as a continuous stream, so its voice for the new part follows the current one. `PARALLEL_LISTEN_LIVE=0` goes back to record-and-replay. |
+| Live voice with the Headphones switch ON | Nothing is gated. |
+| Someone else talking nearby | Not handled: loudness cannot tell voices apart. A close, loud stranger passes like the user. |

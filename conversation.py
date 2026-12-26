@@ -86,10 +86,11 @@ SAVE_MAX_SECS = 60.0  # most that is kept of what someone says while the other p
 # kept and translated afterwards. That loses the context: the answer arrives after the conversation has moved on. So by
 # default nothing is kept: it is not heard, and the person is told so. UPDATE GA: kept again by default, in every mode (one device, two devices, Live voice).
 KEEP_SPEECH = os.getenv("KEEP_SPEECH_OFF", "0") != "1"  # update GJ: the old KEEP_SPEECH=0 line in a server file no longer turns this off  # update GA: back ON by default (see the note above: the person asked that talking while a translation plays is recorded and translated right after, with no "please wait" alert). KEEP_SPEECH=0 gives the 2nd behaviour
+PARALLEL_LIVE = os.getenv("PARALLEL_LISTEN_LIVE", "1") == "1"  # update GP: Live voice too (the model translates as a continuous stream, so new speech can go in while it speaks)
 PARALLEL_LISTEN = os.getenv("PARALLEL_LISTEN", "1") == "1"  # update GM: OFF by default (on speakers the microphone hears the translated voice and types it); the page switch "Headphones" is the safe way to keep talking while it translates. Old note:  # update GL: one device, Standard: the microphone stays open while a translation plays (what is said is recognised and translated at once; the voice queues). PARALLEL_LISTEN=0 = the old closed microphone with keep-and-replay
 ECHO_CAL_SECS = 0.4  # update GN: at the start of a voice the microphone can only hear the echo: that level is measured first
-ECHO_FACTOR = 2.5  # a sound this much louder than the echo is the person speaking (the classic double-talk test of echo cancellers: Geigel)
-ECHO_MIN_PEAK = 1500
+ECHO_FACTOR = 1.8  # a sound this much louder than the echo is the person speaking (the classic double-talk test of echo cancellers: Geigel)
+ECHO_MIN_PEAK = 1000
 ECHO_HANG_SECS = 1.0  # after the last clearly loud moment the gate stays open this long, so quiet words and the gaps between words are kept
 PREROLL_FRAMES = 50  # the moments just before they were heard speaking, so the first word is not lost  # ...and cannot claim the floor for this long
 
@@ -1560,6 +1561,7 @@ class HalfDuplex(FrameProcessor):
         self._echo_level = 0.0  # the loudest the microphone is while ONLY the echo is there
         self._gate_until = 0.0
         self._pre = deque(maxlen=PREROLL_FRAMES)
+        self._gate_pass = self._gate_cut = 0.0  # seconds let through / silenced in this stretch of voice (for the log)
         self._credit = 0.0  # fractions of a frame owed to the replay speed
         self._kept_total = 0.0  # seconds kept during this stretch of closed microphone (for the log)
         self._over_limit = 0.0  # seconds that did not fit in the limit
@@ -1646,6 +1648,9 @@ class HalfDuplex(FrameProcessor):
         Like an echo canceller's double-talk detector: the microphone is measured while only the echo is there (the first moments of a voice), and a
         sound clearly louder than that is the person. True = pass this frame on; False = it is echo, silence replaces it."""
         peak = frame_peak(frame.audio)
+        if self._pb_start is not None and now - self._pb_last > 0.6 and (self._gate_pass or self._gate_cut):
+            logger.info(f"ECHO GATE: a voice stretch ended: echo level {self._echo_level:.0f}, microphone let through {self._gate_pass:.1f}s, silenced {self._gate_cut:.1f}s")
+            self._gate_pass = self._gate_cut = 0.0
         if self._pb_start is None or now - self._pb_last > 0.6:
             self._pb_start = now if now >= self._gate_until else None  # already speaking when the voice began: carry on, no measuring
             self._echo_level *= 0.8  # the room and the volume are the same as a moment ago: a good first guess
@@ -1816,7 +1821,7 @@ class HalfDuplex(FrameProcessor):
             if (
                 (self.seat.room is None or self.seat.same_room)
                 and not self.seat.headphones
-                and not (PARALLEL_LISTEN and self.seat.room is None and getattr(self.seat, "engine", None) == "standard")
+                and not (PARALLEL_LISTEN and self.seat.room is None and (getattr(self.seat, "engine", None) == "standard" or (PARALLEL_LIVE and getattr(self.seat, "engine", None) == "direct")))
                 and (
                     now < self.seat.playing_until + ECHO_TAIL_SECS
                     or translation_in_flight(self.seat, now)
@@ -1833,12 +1838,17 @@ class HalfDuplex(FrameProcessor):
                 PARALLEL_LISTEN
                 and self.seat.room is None
                 and not self.seat.headphones
-                and getattr(self.seat, "engine", None) == "standard"
+                and (getattr(self.seat, "engine", None) == "standard" or (PARALLEL_LIVE and getattr(self.seat, "engine", None) == "direct"))
                 and now < self.seat.playing_until + ECHO_TAIL_SECS
             ):
                 # update GN: speakers, one device: the microphone stays open, but only what is clearly the person (louder than the echo) goes on.
                 was_open = now < self._gate_until
-                if self._echo_gate(frame, now):
+                passed = self._echo_gate(frame, now)
+                if passed:
+                    self._gate_pass += self._secs(frame)
+                else:
+                    self._gate_cut += self._secs(frame)
+                if passed:
                     if not was_open:
                         for old in list(self._pre)[-8:]:  # a few quiet moments (0.16 s) before the loud part, so the first sound is whole but little echo comes with it
                             await self.push_frame(old, direction)
