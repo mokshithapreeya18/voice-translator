@@ -86,7 +86,11 @@ SAVE_MAX_SECS = 60.0  # most that is kept of what someone says while the other p
 # kept and translated afterwards. That loses the context: the answer arrives after the conversation has moved on. So by
 # default nothing is kept: it is not heard, and the person is told so. UPDATE GA: kept again by default, in every mode (one device, two devices, Live voice).
 KEEP_SPEECH = os.getenv("KEEP_SPEECH_OFF", "0") != "1"  # update GJ: the old KEEP_SPEECH=0 line in a server file no longer turns this off  # update GA: back ON by default (see the note above: the person asked that talking while a translation plays is recorded and translated right after, with no "please wait" alert). KEEP_SPEECH=0 gives the 2nd behaviour
-PARALLEL_LISTEN = os.getenv("PARALLEL_LISTEN", "1") == "1"  # update GL: one device, Standard: the microphone stays open while a translation plays (what is said is recognised and translated at once; the voice queues). PARALLEL_LISTEN=0 = the old closed microphone with keep-and-replay
+PARALLEL_LISTEN = os.getenv("PARALLEL_LISTEN", "1") == "1"  # update GM: OFF by default (on speakers the microphone hears the translated voice and types it); the page switch "Headphones" is the safe way to keep talking while it translates. Old note:  # update GL: one device, Standard: the microphone stays open while a translation plays (what is said is recognised and translated at once; the voice queues). PARALLEL_LISTEN=0 = the old closed microphone with keep-and-replay
+ECHO_CAL_SECS = 0.4  # update GN: at the start of a voice the microphone can only hear the echo: that level is measured first
+ECHO_FACTOR = 2.5  # a sound this much louder than the echo is the person speaking (the classic double-talk test of echo cancellers: Geigel)
+ECHO_MIN_PEAK = 1500
+ECHO_HANG_SECS = 1.0  # after the last clearly loud moment the gate stays open this long, so quiet words and the gaps between words are kept
 PREROLL_FRAMES = 50  # the moments just before they were heard speaking, so the first word is not lost  # ...and cannot claim the floor for this long
 
 
@@ -1551,6 +1555,11 @@ class HalfDuplex(FrameProcessor):
         self._told = False
         self._told_at = -1e9  # when the "not heard" notice was last sent
         self._saved_tell_at = 0.0
+        self._pb_start = None  # update GN: speakers, one device: when this stretch of playing voice began (None = not playing)
+        self._pb_last = 0.0
+        self._echo_level = 0.0  # the loudest the microphone is while ONLY the echo is there
+        self._gate_until = 0.0
+        self._pre = deque(maxlen=PREROLL_FRAMES)
         self._credit = 0.0  # fractions of a frame owed to the replay speed
         self._kept_total = 0.0  # seconds kept during this stretch of closed microphone (for the log)
         self._over_limit = 0.0  # seconds that did not fit in the limit
@@ -1631,6 +1640,30 @@ class HalfDuplex(FrameProcessor):
         if self._over_limit and self._told != "full":
             self._told = "full"
             await self._tell({"type": "saved", "state": "full", "max": int(SAVE_MAX_SECS)})
+
+    def _echo_gate(self, frame, now: float) -> bool:
+        """Update GN: speakers on one device, a translation is playing. Is the microphone hearing the PERSON, or only the voice from the speaker?
+        Like an echo canceller's double-talk detector: the microphone is measured while only the echo is there (the first moments of a voice), and a
+        sound clearly louder than that is the person. True = pass this frame on; False = it is echo, silence replaces it."""
+        peak = frame_peak(frame.audio)
+        if self._pb_start is None or now - self._pb_last > 0.6:
+            self._pb_start = now if now >= self._gate_until else None  # already speaking when the voice began: carry on, no measuring
+            self._echo_level *= 0.8  # the room and the volume are the same as a moment ago: a good first guess
+            self._pre.clear()
+        self._pb_last = now
+        if self._pb_start is not None and now - self._pb_start < ECHO_CAL_SECS:
+            self._echo_level = max(self._echo_level, peak)
+            self._pre.append(frame)
+            return False
+        threshold = max(ECHO_MIN_PEAK, ECHO_FACTOR * self._echo_level)
+        if peak >= threshold:
+            self._gate_until = now + ECHO_HANG_SECS
+            return True
+        if now < self._gate_until:
+            return True
+        self._echo_level = max(self._echo_level * 0.995, peak)  # only echo reaches here: follow its level (louder words of the voice raise it, slowly falls back)
+        self._pre.append(frame)
+        return False
 
     async def _replay(self, frame):
         """The floor is free for this person and something was saved: play the saved audio first, a little faster than
@@ -1796,6 +1829,22 @@ class HalfDuplex(FrameProcessor):
                     # (without KEEP_SPEECH nothing is stored, except for a person who tapped the other card early: the person is told once that it was not heard)
                     await self._save(frame, now, own=self.seat.keep_early)
                 frame = self._silence(frame)
+            elif (
+                PARALLEL_LISTEN
+                and self.seat.room is None
+                and not self.seat.headphones
+                and getattr(self.seat, "engine", None) == "standard"
+                and now < self.seat.playing_until + ECHO_TAIL_SECS
+            ):
+                # update GN: speakers, one device: the microphone stays open, but only what is clearly the person (louder than the echo) goes on.
+                was_open = now < self._gate_until
+                if self._echo_gate(frame, now):
+                    if not was_open:
+                        for old in list(self._pre)[-8:]:  # a few quiet moments (0.16 s) before the loud part, so the first sound is whole but little echo comes with it
+                            await self.push_frame(old, direction)
+                        self._pre.clear()
+                else:
+                    frame = self._silence(frame)
             elif keeps and self._saved:
                 await self._replay(frame)
                 return

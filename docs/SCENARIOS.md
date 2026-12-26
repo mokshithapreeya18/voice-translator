@@ -1731,10 +1731,9 @@ Checked and fine: no undefined names in the Python files or in the page (lint), 
 - Choosing the speech model before a call no longer flips back by itself. Before, picking OpenAI for English to Telugu (OpenAI cannot speak Telugu) was undone at once with "Switched model for these languages" and Gemini came back. Now a model that cannot take the two languages is greyed out in the list with "Not for this pair"; if the chosen model cannot take the pair (for example after a language change) the person is told and Start waits. The engine is not changed to Standard behind their back either.
 - With OpenAI chosen there is no Voice button (it has no voices); with Gemini the Voice button shows Gemini's voices.
 
-## GL: keep talking while it translates (one device, Standard)
+## GN: keep talking while it translates (one device, Standard)
 | Situation | What happens |
 |---|---|
-| A translation is playing and the person speaks again (one device, Standard) | The microphone stays open. The words are recognised and typed at once, translated in parallel, and the new voice plays right after the one now playing (voices queue). |
-| The microphone hears the played voice (echo) | Dropped by the browser's echo cancellation and by the transcript check against ALL queued translations (`echo_text` is the sum while queued). Headphones are still the safest. |
-| Live voice, two devices | Unchanged: the microphone is closed while a voice plays; speech is recorded (seconds shown) and translated right after. |
-| Switch back | `PARALLEL_LISTEN=0` in the server file, then `restart`. |
+| Headphones switch ON | The microphone is never closed: what is said is recognised and typed at once and translated in parallel; the new voice plays right after the current one. |
+| Speakers (switch OFF, default) | The microphone stays open too, behind an echo gate (`_echo_gate`, the double-talk test of echo cancellers): the first 0.4 s of each voice measures the echo alone; only sound 2.5 times louder than that (and over 1500) goes on, held open 1 s so quiet words and the gaps between words stay; everything else is replaced by silence. The browser's own echo cancellation does the first part, the transcript check against the queued translations the last. |
+| Limits | A very quiet speaker over loud speakers can be cut: speak at normal volume or use headphones. Live voice and two devices still record and replay (the old way). `PARALLEL_LISTEN=0` switches the gate and the open microphone off. |
