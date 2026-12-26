@@ -77,8 +77,9 @@ RECEIVE_EMPTY_MAX = 50  # passes of receive() that return at once with nothing: 
 PENDING_MAX_SECS = 12.0  # most audio kept for a connection that is still being opened
 INTERIM_EVERY = 0.3  # the live words of the speaker are shown this often at most
 REFRESH_WAIT_SECS = 15.0  # a language change waits at most this long for the sentence being spoken before the connections are moved
-HOLD_SECS = float(os.getenv("DIRECT_HOLD_SECS", "1.0"))  # the translated voice waits until the speaker has been quiet this long (times "My speed"): see `_voice`
+HOLD_SECS = float(os.getenv("DIRECT_HOLD_SECS", os.getenv("PAUSE_SECS", "0.2")))  # update GE: the translated voice waits until the speaker has been quiet this long after the voice detector says "stopped". Times "My speed" it is exactly the pause the person chose (0.1, 0.2, 0.5, 1 or 2 s); it used to be 1.0 s times the setting, five times longer than the setting said. See `_voice`
 LEAD_SECS = 0.6  # a translation starts playing only when this much of it is already here (or the model has finished): fewer gaps in the voice
+VERDICT_MAX_SECS = 0.35  # update GE: one device, a first voice waits at most this long for the words of the sentence (they say which connection translates, which only repeats)
 LEAD_MAX_SECS = 0.8  # ...but never waits longer than this for that
 MIC_GONE_SECS = 1.5  # no microphone sound for this long while "talking" means the microphone went away
 HOLD_MAX_ROOM_SECS = 8.0  # two devices only: a very long speech is not held longer than this (nothing can be heard back there)
@@ -167,6 +168,7 @@ class Segmenter:
         self.out_at: dict[str, float] = {}  # when the last piece of the translation arrived
         self.owner: str | None = None
         self.verdicts: dict[str, str] = {}  # update GC: what each connection's own words say was spoken (one device)
+        self.dropped = False  # update GE: an answer already taken was thrown away (it was the sentence repeated): voice kept back for it must go too
         self.last: float | None = None
         self.turn_done = False
         self.closing = False
@@ -186,6 +188,14 @@ class Segmenter:
     def busy(self) -> bool:
         return self.last is not None
 
+    def can_judge(self) -> bool:
+        """Update GE: one device, the two languages are written in different scripts, so the words one connection writes down tell which was spoken
+        (Telugu letters / Latin letters). Two languages in one script cannot be told that way."""
+        if not self.pair or len(self.pair) != 2:
+            return False
+        a, b = (LANGUAGES.get(c, {}).get("script") for c in self.pair)
+        return bool(a and b and a != b)
+
     @property
     def has_output(self) -> bool:
         return bool(self.out)
@@ -204,6 +214,7 @@ class Segmenter:
                 self.out.pop(self.owner, None)
                 self.out_at.pop(self.owner, None)
                 self.owner = None
+                self.dropped = True
         if interim:
             self.interim[target] = text
         else:
@@ -272,8 +283,22 @@ class Segmenter:
         owner = self.owner
         return (_join(self.out.get(owner, [])), owner) if owner else ("", None)
 
+    def _own_words(self) -> tuple[str, str] | None:
+        """Update GE: one device, what the speaker said as written by a connection whose words are in the script of the language that was spoken
+        (Telugu letters for Telugu). The other connection may have written the same speech in a neighbouring language's script (Telugu as Hindi);
+        the bubble shows the words that are certainly in the right script."""
+        spoken = self.spoken
+        if not spoken:
+            return None
+        texts = [self._heard_text(t) for t, v in self.verdicts.items() if v == spoken]
+        texts = [x for x in texts if x]
+        return (max(texts, key=len), spoken) if texts else None
+
     def live_text(self) -> str:
         """What the speaker has said so far, for the live caption."""
+        own = self._own_words()
+        if own:
+            return own[0]
         found = {t: (text, lang) for t, text, lang in self._candidates()}
         if self.owner in found:
             return found[self.owner][0]
@@ -296,7 +321,10 @@ class Segmenter:
             return None
         found = {t: (text, lang) for t, text, lang in self._candidates()}
         owner = self.owner
-        if owner in found:
+        own = self._own_words()
+        if own:
+            text, lang = own
+        elif owner in found:
             text, lang = found[owner]
         elif found:
             _, (text, lang) = max(found.items(), key=lambda kv: len(kv[1][0]))
@@ -961,6 +989,11 @@ class DirectInterpreter(FrameProcessor):
             if fixed != text:  # the model wrote the speech in the neighbouring language's script (Telugu as Kannada): same letters, the right script
                 text, lang = fixed, spoken
             seg.add_input(target, text, now, lang, data.get("interim", False))
+            if seg.dropped:  # the answer taken first was the person's own sentence repeated: its voice, still held back, is not played
+                seg.dropped = False
+                if not self._tts_open:
+                    self._held, self._padding = [], []
+                    self._v = {}
             if now - self._last_interim >= INTERIM_EVERY:
                 text = seg.live_text()
                 if text:
@@ -1039,6 +1072,10 @@ class DirectInterpreter(FrameProcessor):
             if self.seat.room is not None and self._held and now - self._held_since >= HOLD_MAX_ROOM_SECS:
                 return False  # the other person's speaker: a long speech is played in parts instead of all at the end
             return True
+        seg = self.segmenter
+        if (self._held and not self._tts_open and not seg.turn_done and seg.can_judge() and not seg.verdicts
+                and now - self._held_since < VERDICT_MAX_SECS):
+            return True  # one device: nobody has written the words down yet, so it is not known which connection is the one translating
         if self._held and not self._tts_open and not self.segmenter.turn_done:
             # Not started yet: wait until a little of the voice is here, so it does not play in short pieces with gaps between them.
             have = sum(len(c) for c in self._held) / 2 / OUTPUT_RATE

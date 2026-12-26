@@ -1705,3 +1705,11 @@ Checked and fine: no undefined names in the Python files or in the page (lint), 
 - Fix 5: the quiet connection is no longer reported as "heard but returned no translation".
 - Two devices: unchanged (each person's language is known).
 - Not proven live: everything above was tested with fake connections only. OpenAI's delay (its own pages mention a delay of seconds) is not changed by this.
+
+## Update GE (26 Dec 2026): Live voice, the pause setting and repeated sentences
+- Pause setting: in Live voice the translated voice used to wait 1.0 s times the setting (so "0.2 s" really waited 1 s, and 0.1 / 0.5 / 1 / 2 s waited 0.5 / 2.5 / 5 / 10 s). It now waits exactly the chosen pause after the voice detector says you stopped (`DIRECT_HOLD_SECS`, default = `PAUSE_SECS` = 0.2). Saves about 0.8 s on every sentence at the default.
+- Repeats: if the connection into the language you spoke answers first (it only repeats your sentence), its voice that is still held back is thrown away when the words show it was a repeat. On one device a first voice waits at most 0.35 s for the words of the sentence (only for pairs whose languages use different scripts, where the letters decide).
+- The text shown for what you said now comes from the connection whose words are in the right script (Telugu letters for Telugu), not the other connection's neighbour-script guess.
+- Gemini voice: "Same as the speaker" (copies each speaker's own voice) is the first row of the Live voice list and is the default unless the server has `GEMINI_VOICE=Kore` (then Kore is the default, shown as "default" in the Developer report).
+- OpenAI: English plus 12 others can be spoken back (13 output languages, from OpenAI's own page), Telugu cannot; the page only offers pairs OpenAI can speak. OpenAI states no delay figure; nothing here changes the model's own time.
+- Not proven live: everything above uses fake connections; real Gemini/OpenAI delays and accuracy.
