@@ -811,7 +811,7 @@ export default function App() {
     return () => window.removeEventListener("pagehide", flush);
   }, []);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 26 Dec 2026, update GY (voice chip follows your language in two devices, Standard for every language, Gemini translates the non-Sarvam pairs, official language lists checked, zone voices with one Edge backup, Deepgram check page, all screen languages, Any language in the call, region switch, one-way one device, pause speeds, history drawer)";
+  const PAGE_STAMP = "Page version: 26 Dec 2026, update GZ (code shown big with Copy code, voice chip follows your language in two devices, Standard for every language, Gemini translates the non-Sarvam pairs, official language lists checked, zone voices with one Edge backup, Deepgram check page, all screen languages, Any language in the call, region switch, one-way one device, pause speeds, history drawer)";
   useEffect(() => {
     if (!log.length || !pipeline) { repId.current = null; return undefined; }
     // One report per CONVERSATION (not per page visit): a second call in the same visit no longer overwrites the first.
@@ -2072,6 +2072,9 @@ export default function App() {
   const copyLink = async () => {
     try { await navigator.clipboard.writeText(inviteLink(room, source)); setSheetNote(t("linkCopied")); } catch { setSheetNote(t("copyFailed")); }
   };
+  const copyCode = async () => { // update GZ: the code on its own, for people who read it out or type it in
+    try { await navigator.clipboard.writeText(showCode(room)); setSheetNote(t("codeCopied")); } catch { setSheetNote(t("copyFailed")); }
+  };
   const shareInvite = async () => {
     const text = inviteMessage();
     try {
@@ -2209,7 +2212,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 26 Dec 2026, update GY (voice chip follows your language in two devices, Standard for every language, Gemini translates the non-Sarvam pairs, official language lists checked, zone voices with one Edge backup, Deepgram check page, all screen languages, Any language in the call, region switch, one-way one device, pause speeds, history drawer)</p>
+          <p className="build-stamp">Page version: 26 Dec 2026, update GZ (code shown big with Copy code, voice chip follows your language in two devices, Standard for every language, Gemini translates the non-Sarvam pairs, official language lists checked, zone voices with one Edge backup, Deepgram check page, all screen languages, Any language in the call, region switch, one-way one device, pause speeds, history drawer)</p>
     </details>
   );
   // Every alert can be closed. A closed alert stays closed while its cause lasts and comes back if the cause goes away and happens again.
@@ -2376,7 +2379,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={debugSpeed}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 26 Dec 2026, update GY (voice chip follows your language in two devices, Standard for every language, Gemini translates the non-Sarvam pairs, official language lists checked, zone voices with one Edge backup, Deepgram check page, all screen languages, Any language in the call, region switch, one-way one device, pause speeds, history drawer)"
+          stamp="Page version: 26 Dec 2026, update GZ (code shown big with Copy code, voice chip follows your language in two devices, Standard for every language, Gemini translates the non-Sarvam pairs, official language lists checked, zone voices with one Edge backup, Deepgram check page, all screen languages, Any language in the call, region switch, one-way one device, pause speeds, history drawer)"
           voices={voiceLine}
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
@@ -2614,6 +2617,7 @@ export default function App() {
             <strong>{everHad.current ? t("goneWait") : createRef.current && room ? t("inviteTitle") : t("inviteWaiting")}</strong>
             {!everHad.current && <p className="soft" aria-live="polite">{createRef.current && room ? t("inviteWaiting") : t("waitingPartner")}</p>}
             {!everHad.current && createRef.current && room && <button type="button" className="invite-btn" onClick={openInvite}>{t("inviteShareBtn")}</button>}
+            {!everHad.current && createRef.current && room && <button type="button" className="invite-code-chip" onClick={copyCode} aria-label={`${t("copyCode")}: ${showCode(room)}`}><small>{t("codeWord")}</small><b>{showCode(room)}</b>{ICONS.copy}</button>}
             <p className="alone-note" role="status">{aloneOk && micOn ? t("aloneMicOnNote") : t("aloneMicOff")}</p>
             {!(aloneOk && micOn) && <button type="button" className="alone-btn" onClick={() => { aloneMuted.current = false; setAloneOk(true); try { clientRef.current?.enableMic(true); } catch { /* not connected */ } setMicOn(true); }}>{t("aloneMicOn")}</button>}
           </div>
@@ -2770,7 +2774,7 @@ export default function App() {
         </button>
       )}
 
-      {!live && <p className="build-stamp">Page version: 26 Dec 2026, update GY (voice chip follows your language in two devices, Standard for every language, Gemini translates the non-Sarvam pairs, official language lists checked, zone voices with one Edge backup, Deepgram check page, all screen languages, Any language in the call, region switch, one-way one device, pause speeds, history drawer)</p>}
+      {!live && <p className="build-stamp">Page version: 26 Dec 2026, update GZ (code shown big with Copy code, voice chip follows your language in two devices, Standard for every language, Gemini translates the non-Sarvam pairs, official language lists checked, zone voices with one Edge backup, Deepgram check page, all screen languages, Any language in the call, region switch, one-way one device, pause speeds, history drawer)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (
@@ -3011,9 +3015,12 @@ export default function App() {
           <div className="leave-dialog invite-sheet" role="dialog" aria-modal="true" aria-labelledby="invite-sheet-title" onClick={(e) => e.stopPropagation()}
             onKeyDown={(e) => { if (e.key === "Escape") setInviteSheet(false); }}>
             <strong id="invite-sheet-title">{t("inviteTitle")}</strong>
-            <p className="invite-code">{t("codeWord")}: <b>{showCode(room)}</b></p>
+            <button type="button" className="invite-code-big" onClick={copyCode} aria-label={`${t("copyCode")}: ${showCode(room)}`}>
+              <small>{t("codeWord")}</small><b>{showCode(room)}</b><span aria-hidden="true">{ICONS.copy}</span>
+            </button>
             <p className="invite-link">{inviteLink(room, source)}</p>
-            <div className="leave-actions">
+            <div className="leave-actions invite-three">
+              <button type="button" className="stay" onClick={copyCode}>{t("copyCode")}</button>
               <button type="button" className="stay" onClick={copyLink}>{t("copyLink")}</button>
               <button type="button" className="go" onClick={shareInvite}>{t("shareInvite")}</button>
             </div>

@@ -2177,3 +2177,16 @@ label.opt { display: flex !important; flex-direction: row !important; align-item
 @media (max-height: 700px) { .dh-bubble { padding: 8px 16px; font-size: 1.4rem; } .dh-swap { display: none; } }
 @media (max-height: 600px) { .duo-hero { display: none; } }
 @media (min-width: 900px) { .app:not(.is-live) > .duo-hero { grid-column: 1; grid-row: 2 / span 40; align-self: center; } }
+
+/* update GZ: the code is big and tappable (copies it), in the share window and on the waiting card */
+.invite-sheet .invite-code-big { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; margin: 4px 0 10px; padding: 12px; font: inherit; color: var(--ink); background: var(--paper); border: 2px dashed var(--rule); border-radius: 14px; cursor: pointer; position: relative; }
+.invite-sheet .invite-code-big b { font-size: 2rem; letter-spacing: 0.18em; }
+.invite-sheet .invite-code-big small { color: var(--muted); }
+.invite-sheet .invite-code-big span { position: absolute; right: 12px; top: 12px; width: 20px; height: 20px; }
+.invite-sheet .invite-three { flex-wrap: wrap; }
+.invite-sheet .invite-three button { flex: 1 1 30%; }
+.invite-card .invite-code-chip { display: inline-flex; align-items: center; gap: 8px; margin: 8px 0 0 8px; min-height: 44px; padding: 6px 14px; font: inherit; color: inherit; background: transparent; border: 2px dashed currentColor; border-radius: 999px; cursor: pointer; }
+.invite-card .invite-code-chip b { font-size: 1.2rem; letter-spacing: 0.14em; }
+.invite-card .invite-code-chip svg { width: 18px; height: 18px; }
+.invite-sheet .invite-three .go { flex: 1 1 100%; }
+.invite-sheet .invite-three .stay { flex: 1 1 40%; }

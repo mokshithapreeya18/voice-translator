@@ -135,3 +135,10 @@ def test_update_gf_live_voices_are_the_ones_of_the_model_in_use():
 def test_voice_chip_uses_my_language_in_two_devices():
     src = open("frontend/src/App.jsx", encoding="utf-8").read()
     assert '(mode === "room" ? source : target) || target' in src
+
+
+def test_invite_has_copy_code_and_visible_code():
+    src = open("frontend/src/App.jsx", encoding="utf-8").read()
+    assert "copyCode" in src and "invite-code-big" in src and "invite-code-chip" in src
+    st = open("frontend/src/strings.js", encoding="utf-8").read()
+    assert st.count("copyCode:") == 3 and st.count("codeCopied:") == 3
