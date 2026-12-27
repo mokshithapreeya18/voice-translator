@@ -65,7 +65,129 @@ STANDARD_DEFAULTS = {
     "mr": "ishita_mr_conversational", "gu": "pooja_gu_conversational", "kn": "chaitra_kn_conversation", "ml": "nimisha_ml_companion",
     "pa": "anand_pa_conversation", "or": "ipsita_or_customer",
 }
-STANDARD_LANGS = tuple(_STANDARD)
+
+# Update GQ: Deepgram Aura-2 voices (model strings from Deepgram's "TTS models" page, read 26 Dec 2026; the page groups them by feminine / masculine).
+# English is the one language that has both a Sarvam (India) and a Deepgram (US) voice list. Deepgram publishes no ranking, so the first voice of each
+# kind on its list is the recommended one (thalia and apollo for English are the voices its own examples use).
+_DG_RAW = {
+    "en": ("en", ["thalia", "andromeda", "asteria", "athena", "aurora", "callista", "cora", "helena", "luna", "juno", "harmonia", "iris"],
+           ["apollo", "arcas", "aries", "atlas", "draco", "hermes", "jupiter", "mars", "neptune", "orion", "orpheus", "zeus"]),
+    "es": ("es", ["carina", "celeste", "diana", "selena", "estrella", "agustina", "antonia", "gloria", "olivia", "silvia"],
+           ["sirio", "nestor", "alvaro", "aquila", "javier", "luciano", "valerio"]),
+    "nl": ("nl", ["beatrix", "daphne", "cornelia", "hestia", "rhea", "leda"], ["sander", "lars", "roman"]),
+    "fr": ("fr", ["agathe"], ["hector"]),
+    "de": ("de", ["elara", "aurelia", "lara", "kara", "viktoria"], ["julius", "fabian"]),
+    "it": ("it", ["melia", "maia", "cinzia", "livia", "demetra"], ["elio", "flavio", "cesare", "dionisio"]),
+    "ja": ("ja", ["uzume", "izanami", "ama"], ["ebisu", "fujin"]),
+}
+_FLUX_RAW = {  # Flux TTS voice catalogue (developers.deepgram.com/docs/flux-tts/voices, read 28 Dec 2026): (name, f/m); id = flux-<name>-<lang>. Most languages are Early Access.
+    "hi": "ajay:m anjali:f arjun:m divya:f jyoti:f nikhil:m pallavi:f prachi:f rahul:m rajesh:m ritu:f shreya:f sunita:f vikram:m",
+    "pt": "bianca:f bruno:m claudia:f leandro:m marcia:f mariana:f marta:f mateus:m miguel:m renato:m roberto:m rodrigo:m artur:m benedita:f catarina:f hugo:m pedro:m ricardo:m",
+    "ru": "andrei:m kirill:m maxim:m mikhail:m natalia:f nikolai:m olga:f polina:f vladimir:m",
+    "bn": "afsana:f ishrat:f mamun:m sabbir:m shuvo:m sumaiya:f",
+    "bg": "desislava:f gergana:f",
+    "ca": "jordi:m judit:f",
+    "zh": "bo:m haoran:m jian:m jie:m lijuan:f shufen:f wenbo:m wenjing:f zhen:f chiaying:f kuanyu:m yawen:f yuting:f manlok:m",
+    "hr": "dalibor:m danijela:f domagoj:m jasna:f josipa:f mihaela:f vedran:m",
+    "cs": "jakub:m",
+    "da": "pernille:f rasmus:m rikke:f",
+    "et": "triin:f",
+    "fi": "kirsi:f teemu:m",
+    "el": "kostas:m",
+    "gu": "bhavna:f hetal:f jignesh:m",
+    "hu": "bence:m eszter:f kinga:f tibor:m",
+    "id": "dewi:f fajar:m fitri:f rizky:m teguh:m",
+    "kn": "manjunath:m",
+    "ko": "eunji:f hyunwoo:m mikyung:f minjun:m soojin:f sungmin:m",
+    "lv": "agnese:f edgars:m",
+    "lt": "goda:f neringa:f",
+    "ms": "haziq:m izzah:f",
+    "mr": "pooja:f pratik:m sneha:f",
+    "no": "erlend:m espen:m ida:f signe:f silje:f vegard:m",
+    "pl": "bartosz:m ewa:f justyna:f kacper:m konrad:m zuzanna:f",
+    "ro": "cosmin:m ioana:f",
+    "sk": "dominika:f juraj:m",
+    "sl": "gregor:m katja:f",
+    "sv": "axel:m charlotta:f frida:f ludvig:m oskar:m pontus:m wilma:f",
+    "tl": "jerome:m jomar:m liezel:f noel:m trisha:f",
+    "ta": "gokul:m kavya:f sowmya:f vinoth:m",
+    "te": "pavan:m ravi:m sravani:f",
+    "tr": "dilek:f ecem:f emre:m gizem:f mehmet:m serkan:m zeynep:f",
+    "uk": "denys:m solomiya:f",
+    "ur": "ambreen:f usman:m",
+    "vi": "hoa:f minh:m",
+}
+
+_DEEPGRAM = {
+    lang: [(f"aura-2-{n}-{code}", n.capitalize(), "Deepgram", _F) for n in fem] + [(f"aura-2-{n}-{code}", n.capitalize(), "Deepgram", _M) for n in mal]
+    for lang, (code, fem, mal) in _DG_RAW.items()
+}
+for _lang, _spec in _FLUX_RAW.items():
+    _DEEPGRAM[_lang] = [(f"flux-{n}-{_lang}", n.capitalize(), "Deepgram", {"f": _F, "m": _M}.get(g, "")) for n, g in (x.split(":") for x in _spec.split())]
+AURA_LANGS = frozenset(_DG_RAW)  # spoken by Aura-2 (/v1/speak); every other Deepgram language is spoken by Flux TTS (/v2/speak)
+DEEPGRAM_DEFAULTS = {
+    lang: {"f": next((r[0] for r in rows if r[3] == _F), rows[0][0]), "m": next((r[0] for r in rows if r[3] == _M), rows[0][0])} for lang, rows in _DEEPGRAM.items()
+}
+DEEPGRAM_LANGS = tuple(_DEEPGRAM)
+
+
+import contextvars
+
+DEFAULT_ZONE = "us" if os.getenv("ZONE", "india").strip().lower() == "us" else "india"  # update GQ: the server's own zone ("india" by default)
+_zone_var: contextvars.ContextVar = contextvars.ContextVar("zone", default=None)
+
+
+def clean_zone(value) -> str | None:
+    return value if value in ("india", "us") else None
+
+
+def set_zone(value) -> str:
+    """The zone of THIS call (or request): the page's choice, else the server's own. Lives in the call's own context, so two calls in two zones never mix."""
+    z = clean_zone(value)
+    _zone_var.set(z)
+    return zone()
+
+
+def zone() -> str:
+    return _zone_var.get() or DEFAULT_ZONE
+
+
+# --- Who may speak each language in this zone (update GQ) -------------------------------------------------------------------
+# India zone: Sarvam speaks every language it has; Deepgram only what Sarvam cannot. US zone: the other way round. English is the one language
+# offered by both in either zone (English India = Sarvam, English US = Deepgram).
+_dg_failed: dict = {"india": set(), "us": set()}      # per zone: languages the start-up check found Deepgram refusing (see deepgram_check); their Deepgram voices are not offered or used
+_dg_checked: set = set()
+
+
+def zone_providers(lang: str) -> tuple:
+    sar, dg = lang in STANDARD_DEFAULTS, lang in _DEEPGRAM and lang not in _dg_failed[zone()]
+    if lang == "en":
+        return tuple(p for p, ok in (("sarvam", sar), ("deepgram", dg)) if ok)
+    if zone() == "us":
+        return ("deepgram",) if dg else (("sarvam",) if sar else ())
+    return ("sarvam",) if sar else (("deepgram",) if dg else ())
+
+
+def deepgram_ok(lang: str) -> bool:
+    return lang in _DEEPGRAM and lang not in _dg_failed[zone()]
+
+
+def deepgram_host(z=None) -> str:
+    """Where Deepgram is called. India zone: its India endpoint; US zone: its US endpoint (both listed on Deepgram's data-residency page). DEEPGRAM_HOST changes it."""
+    return os.getenv("DEEPGRAM_HOST", "").strip() or ("api.us.deepgram.com" if (z or zone()) == "us" else "api.in.deepgram.com")
+
+
+def is_deepgram(voice) -> bool:
+    return isinstance(voice, str) and voice.startswith(("aura-2-", "flux-"))
+
+
+def deepgram_voice_for(lang: str, chosen=None) -> str | None:
+    """The Deepgram voice for a language: the listener's choice if it is a Deepgram voice of this language, else the recommended female one."""
+    if chosen and is_deepgram(chosen) and any(v[0] == chosen for v in _DEEPGRAM.get(lang, [])):
+        return chosen
+    return DEEPGRAM_DEFAULTS.get(lang, {}).get("f")
+
+STANDARD_LANGS = tuple(dict.fromkeys(list(_STANDARD) + list(_DEEPGRAM)))
 # Sarvam's language_code for each (Odia is "od-IN" although its voice ids say "or")
 SARVAM_CODES = {"en": "en-IN", "hi": "hi-IN", "te": "te-IN", "ta": "ta-IN", "bn": "bn-IN", "mr": "mr-IN", "gu": "gu-IN", "kn": "kn-IN", "ml": "ml-IN", "pa": "pa-IN", "or": "od-IN"}
 
@@ -91,6 +213,40 @@ SAMPLES = {
     "kn": "ನಮಸ್ಕಾರ! ನಾನು ಹೀಗೆ ಕೇಳಿಸುತ್ತೇನೆ. ನಿಮಗೆ ಇಷ್ಟವಾಯಿತೇ?",
     "ml": "നമസ്കാരം! ഞാൻ ഇങ്ങനെയാണ് കേൾക്കുക. നിങ്ങൾക്ക് ഇഷ്ടമായോ?",
     "pa": "ਸਤ ਸ੍ਰੀ ਅਕਾਲ! ਮੈਂ ਇਸ ਤਰ੍ਹਾਂ ਸੁਣਾਈ ਦੇਵਾਂਗਾ। ਕੀ ਤੁਹਾਨੂੰ ਪਸੰਦ ਆਇਆ?",
+    "pt": "Olá! É assim que eu vou soar. Você gostou?",
+    "ru": "Здравствуйте! Вот так я буду звучать. Вам нравится?",
+    "zh": "你好！我的声音是这样的。你喜欢吗？",
+    "ko": "안녕하세요! 제 목소리는 이렇습니다. 마음에 드시나요?",
+    "tr": "Merhaba! Sesim böyle olacak. Beğendiniz mi?",
+    "id": "Halo! Beginilah suara saya. Apakah Anda suka?",
+    "pl": "Cześć! Tak będę brzmieć. Czy ci się podoba?",
+    "bg": "Здравейте! Така ще звуча. Харесва ли ви?",
+    "ca": "Hola! Així sonaré jo. T'agrada?",
+    "hr": "Bok! Ovako ću zvučati. Sviđa li vam se?",
+    "cs": "Ahoj! Takhle budu znít. Líbí se vám to?",
+    "da": "Hej! Sådan kommer jeg til at lyde. Kan du lide det?",
+    "et": "Tere! Nii ma kõlan. Kas see meeldib sulle?",
+    "fi": "Hei! Tältä minä kuulostan. Pidätkö siitä?",
+    "el": "Γεια σας! Έτσι θα ακούγομαι. Σας αρέσει;",
+    "hu": "Szia! Így fogok hangzani. Tetszik?",
+    "lv": "Sveiki! Tā es skanēšu. Vai jums patīk?",
+    "lt": "Sveiki! Taip skambėsiu. Ar patinka?",
+    "ms": "Hai! Beginilah suara saya. Adakah anda suka?",
+    "no": "Hei! Slik kommer jeg til å høres ut. Liker du det?",
+    "ro": "Bună! Așa voi suna. Îți place?",
+    "sk": "Ahoj! Takto budem znieť. Páči sa vám to?",
+    "sl": "Živjo! Tako bom zvenel. Vam je všeč?",
+    "sv": "Hej! Så här kommer jag att låta. Gillar du det?",
+    "tl": "Kumusta! Ganito ang magiging boses ko. Gusto mo ba?",
+    "uk": "Вітаю! Ось так я звучатиму. Вам подобається?",
+    "vi": "Xin chào! Đây là giọng của tôi. Bạn có thích không?",
+    "ur": "السلام علیکم! میری آواز ایسی ہوگی۔ کیا آپ کو پسند آئی؟",
+    "es": "¡Hola! Así sonaré yo. ¿Te gusta?",
+    "nl": "Hallo! Zo ga ik klinken. Vind je het mooi?",
+    "fr": "Bonjour ! Voici comment je sonne. Cela vous plaît ?",
+    "de": "Hallo! So werde ich klingen. Gefällt es dir?",
+    "it": "Ciao! Ecco come suonerò. Ti piace?",
+    "ja": "こんにちは。私の声はこのように聞こえます。いかがですか。",
     "or": "ନମସ୍କାର! ମୁଁ ଏହିପରି ଶୁଭିବି। ଆପଣଙ୍କୁ ଭଲ ଲାଗିଲା କି?",
 }
 
@@ -108,11 +264,13 @@ def is_bad(engine: str, voice: str) -> bool:
 
 
 def standard_ids(lang: str) -> list[str]:
-    return [v[0] for v in _STANDARD.get(lang, [])]
+    return [v[0] for v in _STANDARD.get(lang, [])] + [v[0] for v in _DEEPGRAM.get(lang, [])]
 
 
 def default_standard(lang: str) -> str:
-    """The default Sarvam voice for a language (the environment can still change it: SARVAM_VOICE_EN, _HI, _TE)."""
+    """The default voice for a language (the environment can still change it: SARVAM_VOICE_EN, _HI, _TE). A language only Deepgram speaks has a Deepgram default."""
+    if lang in DEEPGRAM_DEFAULTS and (lang not in STANDARD_DEFAULTS or zone() == "us") and deepgram_ok(lang):
+        return DEEPGRAM_DEFAULTS[lang]["f"]
     env = os.getenv(f"SARVAM_VOICE_{lang.upper()}")
     return env or STANDARD_DEFAULTS.get(lang) or STANDARD_DEFAULTS["en"]
 
@@ -126,7 +284,10 @@ def default_live() -> str:
 
 
 def valid_standard(lang: str, voice) -> bool:
-    return isinstance(voice, str) and voice in standard_ids(lang) and not is_bad("sarvam", voice)
+    if not (isinstance(voice, str) and voice in standard_ids(lang)):
+        return False
+    provider = "deepgram" if is_deepgram(voice) else "sarvam"
+    return provider in zone_providers(lang) and not is_bad(provider, voice)
 
 
 def valid_live(voice) -> bool:
@@ -203,14 +364,23 @@ def apply_set_voice(seat, direct: bool, data) -> tuple[bool, dict | str]:
 
 def catalog() -> dict:
     """What the page shows (GET /voices)."""
-    standard = {
-        lang: [
-            {"id": vid, "name": name, "style": style, "gender": gender, "default": vid == default_standard(lang), "sample": SAMPLES.get(lang, "")}
-            for vid, name, style, gender in rows
-            if not is_bad("sarvam", vid)
-        ]
-        for lang, rows in _STANDARD.items()
-    }
+    def _rows(lang):
+        out, seen = [], set()
+        for provider, rows, region in (("sarvam", _STANDARD.get(lang, []), "India"), ("deepgram", _DEEPGRAM.get(lang, []), "US")):
+            if provider not in zone_providers(lang):
+                continue
+            first = {}
+            for vid, name, style, gender in rows:
+                if is_bad(provider, vid):
+                    continue
+                rec = bool(gender) and gender not in first  # the first voice of each kind on the service's own list is the recommended one (Sarvam has no ranking either)
+                if rec:
+                    first[gender] = vid
+                out.append({"id": vid, "name": name, "style": style, "gender": gender, "default": vid == default_standard(lang), "sample": SAMPLES.get(lang, ""),
+                            "provider": provider, "region": region, "recommended": rec})
+        return out
+
+    standard = {lang: _rows(lang) for lang in STANDARD_LANGS}
     live = [{"id": COPY, "name": "Same as the speaker", "style": "copies each speaker's own voice", "default": default_live() == COPY}] + [
         {"id": n, "name": n, "style": "", "gender": g, "default": default_live() == n} for n, g in _LIVE if not is_bad("gemini", n)
     ]
@@ -263,6 +433,86 @@ async def sarvam_preview(voice: str, lang: str, text: str) -> tuple[bytes, str]:
     return base64.b64decode(audios[0]), "audio/mpeg"
 
 
+async def deepgram_preview(voice: str, lang: str, text: str) -> tuple[bytes, str]:
+    """One Deepgram Aura-2 request (the same model strings a call uses). Returns (WAV audio, content type)."""
+    import aiohttp
+
+    last = None
+    flux = voice.startswith("flux-")
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=20)) as session:
+        for host in [deepgram_host()]:  # only the zone's own endpoint (the global one makes no promise about where audio is processed)
+            url = f"https://{host}/v2/speak?model={voice}&encoding=mp3" if flux else f"https://{host}/v1/speak?model={voice}&encoding=linear16&container=wav&sample_rate=24000"
+            try:
+                async with session.post(url, json={"text": text}, headers={"Authorization": "Token " + os.environ["DEEPGRAM_API_KEY"]}) as resp:
+                    if resp.status == 200:
+                        return await resp.read(), ("audio/mpeg" if flux else "audio/wav")
+                    last = PreviewError(resp.status, (await resp.text())[:200])
+                    if resp.status in (400, 401, 402, 403, 422):
+                        break  # the key or the voice is the problem, another host will not help
+            except (aiohttp.ClientError, asyncio.TimeoutError) as e:
+                last = PreviewError(502, type(e).__name__)
+    raise last or PreviewError(502, "no audio")
+
+
+async def deepgram_check(z=None) -> dict:
+    """Update GQ: asks Deepgram, once per server start, to say one short sentence in every language it is meant to speak (on this zone's own endpoint, with this
+    server's key). A language Deepgram refuses (not enabled on the key, Early Access, wrong key) is left out of the voice list and never chosen for a call, so
+    a voice that does not work is never offered. Only a clear refusal counts (400, 401, 402, 403, 404, 422); a slow or broken network answer changes nothing.
+    Returns {language: status}. The result is also written to deepgram_check.json next to the voice copies."""
+    import aiohttp
+
+    key = os.getenv("DEEPGRAM_API_KEY")
+    if not key:
+        return {}
+    z = z or zone()
+    host, results = deepgram_host(z), {}
+    sem = asyncio.Semaphore(4)
+
+    async def one(session, lang):
+        voice = DEEPGRAM_DEFAULTS[lang]["f"]
+        text = SAMPLES.get(lang) or "Hello."
+        flux = voice.startswith("flux-")
+        url = f"https://{host}/v2/speak?model={voice}&encoding=mp3" if flux else f"https://{host}/v1/speak?model={voice}&encoding=linear16&container=wav&sample_rate=24000"
+        async with sem:
+            try:
+                async with session.post(url, json={"text": text}, headers={"Authorization": "Token " + key}) as resp:
+                    body = await resp.read()
+                    results[lang] = resp.status if resp.status != 200 else (200 if len(body) > 1500 else 204)
+            except Exception as e:  # noqa: BLE001
+                results[lang] = type(e).__name__
+
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=25)) as session:
+        await asyncio.gather(*(one(session, lang) for lang in DEEPGRAM_DEFAULTS))
+    refused = {lang for lang, st in results.items() if st in (400, 401, 402, 403, 404, 422)}
+    _dg_failed[z].clear()
+    _dg_failed[z].update(refused)
+    good = sorted(lang for lang, st in results.items() if st == 200)
+    logger.info(f"DEEPGRAM CHECK ({host}): works for {len(good)} languages: {' '.join(good)}")
+    if refused:
+        logger.warning(f"DEEPGRAM CHECK ({host}): refused for {' '.join(sorted(refused))} (statuses {sorted({results[l] for l in refused}, key=str)}); those voices are not offered")
+    other = sorted(lang for lang, st in results.items() if st not in (200,) and lang not in refused)
+    if other:
+        logger.warning(f"DEEPGRAM CHECK ({host}): no clear answer for {' '.join(other)} (network or empty audio); they stay on the list")
+    try:
+        path = Path(os.getenv("CLONE_DIR", "/tmp")) / f"deepgram_check_{z}.json"
+        path.write_text(json.dumps({"host": host, "zone": z, "at": int(time.time()), "results": {k: str(v) for k, v in results.items()}}))
+    except OSError:
+        pass
+    return results
+
+
+def start_deepgram_check() -> None:
+    """Runs deepgram_check once in the background (the server calls this when the first call starts)."""
+    z = zone()
+    if z in _dg_checked or not os.getenv("DEEPGRAM_API_KEY") or os.getenv("DEEPGRAM_CHECK", "1") == "0":
+        return
+    _dg_checked.add(z)  # once per zone per server run
+    try:
+        asyncio.get_running_loop().create_task(deepgram_check(z))
+    except RuntimeError:
+        pass
+
+
 async def gemini_preview(voice: str, lang: str, text: str) -> tuple[bytes, str]:
     """A short sample of a Gemini preset voice with Google's text-to-speech model, which has a free tier (pricing page, 25 Dec 2026)."""
     from google import genai
@@ -302,7 +552,7 @@ class Result:
 class Previewer:
     """Makes and keeps voice previews. All the vendor calls go through `sarvam` and `gemini` so tests can replace them."""
 
-    def __init__(self, cache_dir=None, per_ip_per_min=10, daily_max=None, daily_max_live=None, clock=time.time, sarvam=None, gemini=None):
+    def __init__(self, cache_dir=None, per_ip_per_min=10, daily_max=None, daily_max_live=None, clock=time.time, sarvam=None, gemini=None, deepgram=None):
         self.dir = Path(cache_dir or os.getenv("VOICE_PREVIEW_DIR", "/tmp/voice-preview"))
         self.per_ip = per_ip_per_min
         self.daily = {
@@ -311,6 +561,7 @@ class Previewer:
         }
         self.clock = clock
         self.sarvam, self.gemini = sarvam or sarvam_preview, gemini or gemini_preview
+        self.deepgram = deepgram or deepgram_preview
         self.hits: dict[str, deque] = defaultdict(deque)
         self.locks: dict[str, asyncio.Lock] = {}
 
@@ -360,7 +611,7 @@ class Previewer:
         valid = valid_standard(lang, voice) if engine == "standard" else (valid_live(voice) and voice != COPY)
         if not valid:
             return Result.error(400, "unknown_voice")
-        if not preview_enabled(engine):
+        if not preview_enabled(engine) or (engine == "standard" and is_deepgram(voice) and not os.getenv("DEEPGRAM_API_KEY")):
             return Result.error(503, "preview_off")
         if self._limited(ip):
             return Result.error(429, "slow_down")
@@ -386,10 +637,10 @@ class Previewer:
             counts[engine] += 1  # counted before the call: a failing call must not be repeated without end either
             self._save_counts(counts)
             try:
-                audio, kind = await (self.sarvam(voice, lang, text) if engine == "standard" else self.gemini(voice, lang, text))
+                audio, kind = await ((self.deepgram if is_deepgram(voice) else self.sarvam)(voice, lang, text) if engine == "standard" else self.gemini(voice, lang, text))
             except PreviewError as e:
                 if e.status in (400, 404, 422):
-                    mark_bad("sarvam" if engine == "standard" else "gemini", voice)
+                    mark_bad(("deepgram" if is_deepgram(voice) else "sarvam") if engine == "standard" else "gemini", voice)
                     return Result.error(502, "voice_refused")
                 if e.status in (402, 403):
                     logger.warning(f"VOICE PREVIEW: the {engine} service refused the request ({e.status}); previews stay unavailable until it is fixed")
@@ -430,6 +681,7 @@ class VoiceRoutes:
         if scope["type"] != "http" or scope["method"] not in ("GET", "HEAD") or scope["path"].rstrip("/") not in ("/voices", "/voice-preview"):
             return await self.app(scope, receive, send)
         path = scope["path"].rstrip("/")
+        set_zone(dict(re.findall(r"([^&=]+)=([^&]*)", scope.get("query_string", b"").decode("latin-1"))).get("zone"))  # the page's region for this request
         if path == "/voices":
             query = dict(re.findall(r"([^&=]+)=([^&]*)", scope.get("query_string", b"").decode("latin-1")))
             data = catalog()

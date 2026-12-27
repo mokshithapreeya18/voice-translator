@@ -93,7 +93,7 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-BACKEND_VERSION = "26 Dec 2026, update GP (keep talking while it translates, also in Live voice; softer voices pass)"
+BACKEND_VERSION = "26 Dec 2026, update GR (region switch India or US, one-way one device, pause speeds, history drawer)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 # Turn timer choices the page offers (ids): 0 = 0.3 s, 1 = 0.5 s (the default), 2 = 0.9 s, 4 = 1.4 s, 5 = 2 s of pause; the number scales every wait. 3 = tap Done.
 PATIENCE = {0: 0.5, 1: 1.0, 2: 2.5, 3: 1.0, 4: 5.0, 5: 10.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
@@ -120,8 +120,18 @@ def vad_stop_secs(direct: bool) -> float:
     return min(max(value, 0.05), 1.0)
 
 
+def vad_start_secs() -> float:
+    """Update GQ: how long the voice detector waits to be sure speech began (Pipecat's default is 0.2 s). A fast speaker's first word ("hi") can end inside
+    that wait and is then cut; 0.1 s keeps it. Set VAD_START_SECS to change (0.05 to 0.4)."""
+    try:
+        value = float(os.getenv("VAD_START_SECS", "").strip() or 0.1)
+    except ValueError:
+        value = 0.1
+    return min(max(value, 0.05), 0.4)
+
+
 def make_vad(direct: bool):
-    return SileroVADAnalyzer(params=VADParams(stop_secs=vad_stop_secs(direct)))
+    return SileroVADAnalyzer(params=VADParams(start_secs=vad_start_secs(), stop_secs=vad_stop_secs(direct)))
 
 
 CUSTOM_TIMER_MS = (100, 3000)  # the person may type their own turn timer between these milliseconds
@@ -371,6 +381,8 @@ def _provider_for_language(source: str, mode: str) -> str:
     """Which speech recogniser a call uses. One device with two languages ("pair") must detect the language itself.
     Two devices know each person's language, so they use the streaming recogniser (Deepgram) when it is trusted for
     that language, and Whisper (with the language fixed) when it is not."""
+    if voice_catalog.zone() == "us" and mode != "pair" and os.getenv("DEEPGRAM_API_KEY") and LANGUAGES[source]["live"]:
+        return "deepgram"  # update GQ, US zone: Deepgram hears every language it can stream (Indian ones too); Sarvam only the rest (Punjabi, Odia)
     if mode == "solo" and solo_deepgram_possible() and source in ("en", "hi", "te"):
         return "deepgram" if source == "en" else "sarvam"  # only when SOLO_DEEPGRAM=1 (English on Deepgram's own free credit); by default Sarvam hears all three
     if mode == "pair":
@@ -393,7 +405,7 @@ def _provider_for_language(source: str, mode: str) -> str:
 def provider_for(runner_args) -> str:
     body = getattr(runner_args, "body", None)
     body = body if isinstance(body, dict) else {}
-    return provider_for_language(requested_languages(runner_args)[0], body.get("mode") if body.get("mode") in ("pair", "solo") else "room")
+    return provider_for_language(requested_languages(runner_args)[0], "pair" if body.get("mode") == "pair" else "room")  # update GQ: one device is one-way now ("solo"): heard like a two-device call
 
 
 DEEPGRAM_ENGLISH = os.getenv("DEEPGRAM_ENGLISH", "en-IN")  # Nova-3 lists en-IN (English, India) as its own monolingual option; "en" is the general one. Set DEEPGRAM_ENGLISH=en to go back.
@@ -904,7 +916,7 @@ def deepgram_base_url() -> str:
     """Where Deepgram listens. Default: Deepgram's India endpoint (same keys, same price, Nova-3 supported; its documentation
     says processing stays in India), because the server is in Hyderabad and the global endpoint runs in the United States.
     DEEPGRAM_BASE_URL changes it without a new upload, for example wss://api.deepgram.com to go back to the global one."""
-    return (os.getenv("DEEPGRAM_BASE_URL") or "wss://api.in.deepgram.com").strip()
+    return (os.getenv("DEEPGRAM_BASE_URL") or "wss://" + voice_catalog.deepgram_host()).strip()  # update GQ: the zone decides (ZONE=india or us)
 
 
 def clean_result_languages(message: dict) -> dict:
@@ -1091,8 +1103,67 @@ def sarvam_voice_for(language: str, model: str | None = None, seat=None) -> str:
     model = model or SARVAM_MODEL
     if model.startswith("bulbul:v4"):
         chosen = voice_catalog.chosen_standard(seat, HUB, language) if seat is not None else None
+        if voice_catalog.is_deepgram(chosen):
+            chosen = None  # a Deepgram voice is spoken by the Deepgram service, never sent to Sarvam
         return chosen or os.getenv(f"SARVAM_VOICE_{language.upper()}") or SARVAM_VOICES_V4.get(language) or discovered_voice(language) or SARVAM_VOICES_V4["en"]
     return os.getenv("SARVAM_VOICE", "shubh")
+
+
+def deepgram_first(language: str, seat) -> bool:
+    """Does Deepgram speak this call's voice before Sarvam? Only where the zone allows it (voices.zone_providers): India zone = a language Sarvam
+    cannot speak, or English when the listener chose a Deepgram (US) voice; US zone = every language Deepgram speaks (English unless the listener
+    chose a Sarvam voice)."""
+    if "deepgram" not in voice_catalog.zone_providers(language):
+        return False
+    if language not in voice_catalog.STANDARD_DEFAULTS:
+        return True
+    try:
+        chosen = voice_catalog.chosen_standard(seat, HUB, language) if seat is not None else None
+    except Exception:  # noqa: BLE001
+        chosen = None
+    if chosen:
+        return voice_catalog.is_deepgram(chosen)
+    return voice_catalog.zone() == "us"  # nothing chosen: the zone's own default speaks
+
+
+def make_deepgram_voice(key: str, first: str, lang, seat=None, host: str | None = None):
+    """Deepgram Aura-2. The voice is a model string (aura-2-thalia-en) that belongs to one language, so it follows the language of the call and the
+    listener's choice, changed only at the start of a sentence (the same rule as the Sarvam voice)."""
+    from pipecat.services.deepgram.flux.tts import DeepgramFluxTTSService
+    from pipecat.services.deepgram.tts import DeepgramTTSService
+
+    flux = first not in voice_catalog.AURA_LANGS  # Aura-2 speaks 7 languages (/v1/speak); every other Deepgram language is Flux TTS (/v2/speak, mostly Early Access)
+    Base = DeepgramFluxTTSService if flux else DeepgramTTSService
+
+    class MultiVoiceDeepgramTTSService(Base):
+        _voice_context = None
+
+        def _wanted_voice(self, language=None) -> str:
+            from conversation import language_code
+
+            code = language_code(language if language is not None else self._settings.language) or first
+            chosen = voice_catalog.chosen_standard(seat, HUB, code) if seat is not None else None
+            return voice_catalog.deepgram_voice_for(code, chosen) or voice_catalog.deepgram_voice_for(first)
+
+        async def run_tts(self, text, context_id):
+            if context_id != self._voice_context:  # the first piece of a sentence
+                self._voice_context = context_id
+                try:
+                    want = self._wanted_voice()
+                    if want and want != self._settings.voice:
+                        logger.info(f"VOICE: Deepgram voice is now {want}")
+                        await self._update_settings(Base.Settings(voice=want))
+                except Exception as e:  # noqa: BLE001
+                    logger.warning(f"VOICE: could not change the Deepgram voice ({type(e).__name__})")
+            async for frame in super().run_tts(text, context_id):
+                yield frame
+
+    chosen = voice_catalog.chosen_standard(seat, HUB, first) if seat is not None else None
+    settings = Base.Settings(voice=voice_catalog.deepgram_voice_for(first, chosen), language=lang)
+    where = host or voice_catalog.deepgram_host()
+    if flux:
+        return MultiVoiceDeepgramTTSService(api_key=key, url=f"wss://{where}/v2/speak", settings=settings)
+    return MultiVoiceDeepgramTTSService(api_key=key, base_url="wss://" + where, settings=settings)
 
 
 def make_sarvam_voice(key: str, first: str, lang, seat=None):
@@ -1207,7 +1278,10 @@ def build_tts(language: str = DEFAULT_TARGET, seat=None):
     A service without its key (or, for Piper, its voice file) is left out. If nothing at all is left, Edge TTS is used so
     the app is never silent."""
     lang = LANGUAGES[language]["language"]
-    order = [x.strip().lower() for x in os.getenv("TTS_ORDER", "sarvam,piper").split(",") if x.strip()]
+    order = [x.strip().lower() for x in os.getenv("TTS_ORDER", "sarvam,deepgram,piper").split(",") if x.strip()]
+    if "deepgram" in order and "sarvam" in order and deepgram_first(language, seat):
+        order.remove("deepgram")
+        order.insert(order.index("sarvam"), "deepgram")  # update GQ: Deepgram speaks first, Sarvam is the backup
     services = []
     for name in order:
         if name == "piper":
@@ -1230,6 +1304,10 @@ def build_tts(language: str = DEFAULT_TARGET, seat=None):
             key = os.getenv("SARVAM_API_KEY")
             if key and (sarvam_can_speak(language) or not SARVAM_MODEL.startswith("bulbul:v4")):  # v4 voices are chosen per language: en, hi, te have fixed names; the other 7 Indian languages use a name from Sarvam's own list
                 services.append(make_sarvam_voice(key, language, lang, seat))
+        elif name == "deepgram":
+            key = os.getenv("DEEPGRAM_API_KEY")
+            if key and voice_catalog.deepgram_ok(language) and "deepgram" in voice_catalog.zone_providers(language):
+                services.append(make_deepgram_voice(key, language, lang, seat))  # only the zone's own endpoint: the global one makes no promise about where audio is processed
         elif name == "speechify":
             key = os.getenv("SPEECHIFY_API_KEY")
             voices = speechify_voices()
@@ -1398,6 +1476,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     body = getattr(runner_args, "body", None)
     body = body if isinstance(body, dict) else {}
     body_mode = body.get("mode")
+    voice_catalog.set_zone(body.get("zone"))  # update GQ: the region the person chose on the page (India or US); else this server's own zone
     turn_timer = {"strategy": None}  # Pipecat's turn-end timer, kept so the page's speed setting can change it during the call
     live_provider = live_provider_for(body.get("live_provider"))  # update FN: which speech-to-speech model Live voice uses
     direct = body.get("engine") == "direct" and live_provider is not None
@@ -1411,6 +1490,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                 raise RuntimeError(f"{name} is missing. Check your .env file or the Render environment.")
 
     try:
+        voice_catalog.start_deepgram_check()  # update GQ: which Deepgram voices really work on this key and endpoint
         clone_module.start_discovery()  # Sarvam's own list of voices (for Tamil, Bengali, ...), once per server run, in the background
     except Exception:  # noqa: BLE001
         pass
@@ -1421,6 +1501,19 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     if not direct and body_mode == "pair" and provider == "deepgram" and SARVAM_KEY and STT_TELUGU_PROVIDER == "sarvam" and all(c in SARVAM_HEARS for c in (first_source, first_target)):
         provider = "sarvam"  # one device and both languages are ones Sarvam hears: Sarvam listens (and detects which of the two was spoken)
         logger.info(f"AUTO DIRECTION: {first_source}/{first_target}: Sarvam Saaras listens")
+    # Update GQ, "any language" (multi-language mode): the listener is not fixed to the primary language; whatever is spoken is translated into the other
+    # person's language. Only where a recogniser can detect (Sarvam Saaras, or Deepgram multilingual for both languages); otherwise the mode is switched off and the page is told.
+    multi = (not direct) and bool(body.get("multi")) and body_mode != "pair"
+    multi_refused = False
+    if multi:
+        if provider == "deepgram" and SARVAM_KEY and all(c in SARVAM_HEARS for c in (first_source, first_target)):
+            provider = "sarvam"
+        elif provider == "deepgram" and not (first_source in DEEPGRAM_MULTI and first_target in DEEPGRAM_MULTI):
+            multi, multi_refused = False, True
+        elif provider not in ("sarvam", "deepgram"):
+            multi, multi_refused = False, True
+        if multi:
+            logger.info(f"MULTI-LANGUAGE: {provider} listens for any language; primary {first_source}, translated into {first_target}")
     # Automatic direction (update FI): one device, Standard, heard by Deepgram multilingual or by Sarvam (which detect) and nothing is tapped.
     strict_pair = (not direct) and body_mode == "pair" and provider in ("deepgram", "sarvam")
     # Direct voice, one device: nothing is tapped and nothing is detected by the app. Both languages are heard at once
@@ -1435,6 +1528,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     )
     seat.provider = provider
     seat.strict_pair = strict_pair
+    seat.multi, seat.multi_refused = multi, multi_refused
     seat.pair_multi = strict_pair and provider == "deepgram"
     if seat.pair_multi:
         seat.hint_set = tuple(multi_hints(first_source, first_target))
@@ -1447,14 +1541,15 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     if seat.terms:
         logger.info(f"TERMS: {len(seat.terms)} name(s)/word(s) given for listening and translation")
     logger.info("BACKEND VERSION: " + BACKEND_VERSION)
+    logger.info(f"ZONE: {voice_catalog.zone()} (Deepgram host {voice_catalog.deepgram_host()}; translation by Sarvam in India in both zones)")
     seat.engine = "direct" if direct else "standard"
     seat.live_provider = live_provider if direct else None
     seat.replay_rate = 1.25 if direct else 1.6  # the speech-to-speech model expects audio at about live speed
     seat.alternate = False  # the turn never passes by itself: the card stays selected until the person taps the other one
     seat.can_detect = direct or provider in AUTO_PROVIDERS or strict_pair
     seat.voice = first_target  # what the voice is built to speak
-    seat.manual = body_mode == "solo"  # until the page says otherwise (set-languages: patience 3 = "I tap Stop myself"; 0 to 2 = translate by itself after a pause, update DD)
-    seat.stt_lang = first_source if provider in ("deepgram", "sarvam") and body_mode != "pair" else None  # what the recogniser is set to listen for
+    seat.manual = False  # update GQ (one device is one-way, patience comes with set-languages) # until the page says otherwise (set-languages: patience 3 = "I tap Stop myself"; 0 to 2 = translate by itself after a pause, update DD)
+    seat.stt_lang = first_source if provider in ("deepgram", "sarvam") and body_mode != "pair" and not multi else None  # what the recogniser is set to listen for
 
     stt = llm = tts = latest = user_aggregator = assistant_aggregator = None
     stt_by_provider: dict = {}
@@ -1471,7 +1566,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                 ),
             )
         elif provider in ("sarvam", "deepgram"):
-            stt = build_listener(provider, body_mode, first_source, seat.terms, first_target)
+            stt = build_listener(provider, "pair" if multi else body_mode, first_source, seat.terms, first_target)
             if seat.pair_multi:
                 logger.info(f"AUTO DIRECTION (one device): one Deepgram multilingual connection, hints {list(seat.hint_set)}, nothing to tap")
             elif strict_pair:
@@ -1722,7 +1817,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             await interpreter.refresh()  # connections for the languages in use; nothing else to set
             return
         source, target = seat.lang, HUB.target(seat) or seat.hears or seat.lang
-        frames = language_frames(source, target, listening=seat.stt_lang, speaking=seat.voice, provider="pair" if seat.strict_pair else seat.provider)
+        frames = language_frames(source, target, listening=seat.stt_lang, speaking=seat.voice, provider="pair" if (seat.strict_pair or getattr(seat, "multi", False)) else seat.provider)
         _hint = hint_frames(seat, source, seat.hears)
         if _hint:
             # The pair is a different pair of languages (not just swapped): Deepgram takes the hints when it connects, so it reconnects once.
@@ -2098,6 +2193,8 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         try:
             if getattr(seat, "clones_lost", False):
                 await notify({"type": "clone_lost"})
+            if getattr(seat, "multi_refused", False):
+                await notify({"type": "multi_off"})  # update GQ: the listener in use cannot detect these languages
         except Exception:  # noqa: BLE001
             pass
         try:

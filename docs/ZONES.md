@@ -1,0 +1,27 @@
+# Zones and where each service runs (update GQ)
+
+**The rule.** India zone: Sarvam speaks and hears every language it has; Deepgram only what Sarvam has not. US zone: Deepgram speaks and hears every language it has; Sarvam only what Deepgram has not. English is the one language offered by both in either zone (English India = Sarvam, English US = Deepgram). Everything else (pipeline, turn handling, pause speeds, translation by Sarvam, one-way one device, history) is identical in both zones; only the hosts and the choice of voice service change.
+
+**Deepgram's hosts.** India zone calls `api.in.deepgram.com` (Deepgram says storage and inference happen on Indian infrastructure in Hyderabad), US zone calls `api.us.deepgram.com`. Both endpoints serve speech-to-text, Aura-2 (`/v1/speak`) and Flux TTS (`/v2/speak`) (Deepgram's regional-endpoints reference, read 28 Dec 2026). The app never falls back to the global endpoint, because it makes no promise about where audio is processed.
+
+**Start-up check.** On the first call after a server start, the server asks Deepgram, on the zone's own endpoint and with the key in `translator.env`, to say one short sentence in every language it should speak. A language Deepgram refuses (for example an Early Access language the key cannot use) is removed from the voice list and from the call, and Sarvam or the backup voice speaks instead. See the log lines starting with `DEEPGRAM CHECK`. Set `DEEPGRAM_CHECK=0` to turn it off.
+
+**Switching zone.** The page has a region switch (India or US) on the main page; it applies from the next call and also decides which voices the Voice window lists. A server with no choice from the page uses `ZONE` in `~/translator.env` (`india` by default). The zone is kept per call, so one server can serve both. A server in the US is a separate matter: it only makes the audio trip shorter for people in the US.
+
+
+The server reads `ZONE` from `~/translator.env` (`india` is the default, `us` is the other one). It is a server setting: one server is one zone.
+To run both, run two servers (a second small server in the United States) and give each its own `ZONE` and its own page address.
+
+| Part | India zone (default) | US zone |
+|---|---|---|
+| This app (Pipecat server) | Oracle Cloud, Hyderabad (your free VM) | needs a host in the United States (your Oracle free VM cannot move) |
+| Listening (speech to text) | Sarvam Saaras for its 11 languages; Deepgram Nova-3 (India endpoint `api.in.deepgram.com`) for the others | Deepgram Nova-3 (US endpoint `api.us.deepgram.com`) for every language it can stream, Indian ones too; Sarvam only for Punjabi and Odia |
+| Translating | Sarvam (India) | Sarvam (India) |
+| Speaking (text to speech) | Sarvam for its 11 languages; Deepgram Aura-2 for English US, Spanish, Dutch, French, German, Italian, Japanese and Deepgram Flux for the other languages; English India = Sarvam, English US = Deepgram | Deepgram (Aura-2 or Flux) wherever it has the language, Indian languages included; Sarvam for Malayalam, Punjabi, Odia and as the backup |
+| Live voice | Google Gemini (Google has no India region for it: it is global) | same |
+
+Facts and limits, as checked on 28 Dec 2026:
+* Deepgram's regional endpoints exist for India, US and EU; the global one `api.deepgram.com` makes no promise about where audio is processed. The app tries the zone's endpoint first and the global one second.
+* Deepgram's Flux TTS (`/v2/speak`) is in Pipecat 1.19.0 (`DeepgramFluxTTSService`). The app uses it for every Deepgram language that Aura-2 does not speak (42 languages in all, including Hindi, Tamil, Telugu, Kannada, Marathi, Gujarati, Bengali and Urdu). Deepgram marks most of them Early Access: the voice list may change and your key may need access. If Deepgram refuses, the next voice in the chain (Sarvam for the Indian languages, the backup voices otherwise) speaks.
+* Deepgram does not offer voice copying, so "My voice" is shown only for the 11 Sarvam languages.
+* The Aura-2 endpoints in the India zone are assumed to work like the listening ones; if the India endpoint refuses, the global endpoint speaks instead.

@@ -66,11 +66,11 @@ def ttl_hours() -> int:
 
 
 def min_secs() -> float:
-    return float(_int("CLONE_MIN_SECS", 8))
+    return float(_int("CLONE_MIN_SECS", 12))
 
 
 def max_secs() -> float:
-    return float(_int("CLONE_MAX_SECS", 20))
+    return float(_int("CLONE_MAX_SECS", 30))
 
 
 def status() -> tuple[bool, str]:

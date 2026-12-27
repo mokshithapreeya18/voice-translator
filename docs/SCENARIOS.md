@@ -1744,3 +1744,12 @@ Checked and fine: no undefined names in the Python files or in the page (lint), 
 | Live voice, one device, speakers | The microphone stays open behind the same echo gate (factor 1.8, minimum 1000): new speech goes to the model while it is speaking; the model translates as a continuous stream, so its voice for the new part follows the current one. `PARALLEL_LISTEN_LIVE=0` goes back to record-and-replay. |
 | Live voice with the Headphones switch ON | Nothing is gated. |
 | Someone else talking nearby | Not handled: loudness cannot tell voices apart. A close, loud stranger passes like the user. |
+
+## GQ — one-way one device, voices per language, zones, any-language mode
+
+* One device is one direction: my language to the other language. The other person joins from their own phone (a room). Tested by unit tests only; not tried live.
+* Pause speeds have names (very fast 0.1 s, fast 0.2 s, normal 0.5 s, slow 1 s, very slow 2 s) and a custom value; they are on the setup page and in the call. Below about 0.4 s the speech recogniser's own time is the limit, so very fast and fast behave alike for many voices.
+* Voices: choose the language first, then the voices of that language. A recommended woman and man come first (the first of each kind on the service's own list; Deepgram and Sarvam publish no ranking). English has two groups: India (Sarvam) and US (Deepgram). "My voice" is only offered for Sarvam languages and needs 12 s or more (Sarvam accepts from 5 s and recommends 10 to 15 s).
+* Zones: `ZONE=india` (default) or `ZONE=us` in the server's environment; see docs/ZONES.md.
+* Any language: on the setup page; the listener detects the language, the translation goes to the other side's language, replies come back in the main language. Switched off, with a notice, where no recogniser can detect the pair.
+* Fast speakers: the voice detector confirms speech after 0.1 s instead of 0.2 s (`VAD_START_SECS`), so a quick first word is kept.
