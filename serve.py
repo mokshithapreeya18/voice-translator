@@ -47,7 +47,7 @@ from pipecat.runner.run import app, main  # noqa: E402
 app.add_middleware(
     SessionGate,
     busy=lambda: bot_module.ACTIVE_SESSIONS >= bot_module.MAX_SESSIONS,
-    max_per_hour=int(os.getenv("MAX_STARTS_PER_HOUR", "20")),
+    max_per_hour=int(os.getenv("MAX_STARTS_PER_HOUR", "60")),
     max_lookups_per_min=int(os.getenv("MAX_ROOM_LOOKUPS_PER_MIN", "60")),  # one network address cannot use up the free allowances
     trust_cloudflare=os.getenv("TRUST_CLOUDFLARE_IP", "0") == "1",
 )

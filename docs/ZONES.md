@@ -43,3 +43,20 @@ Why a call may not use Deepgram even though it works: in the India zone Sarvam h
 Before, only the 11 Sarvam languages could use the Standard engine; any other language forced Live voice (Gemini), so Deepgram was never reached for French, Korean and so on. Now Standard takes all 45 languages, and the zone rule above decides who listens and speaks.
 
 **Translation.** Sarvam's own pages list 11 languages for its chat model (10 Indian + English; "11-language set: Bulbul v4 Flash, Mayura, Sarvam-105B") and 23 for Sarvam Translate (English + 22 Indian). So a pair where both languages are in the 11 is translated by Sarvam; any other pair is translated by Gemini 3.8 Flash (free tier, no card, 100+ languages), then Groq, with Sarvam only as the last try. This is the same in both zones. Gemini has no India region (global), so those sentences leave India.
+
+
+## Backup voice: Piper where it has a human voice, Edge for the rest (update HB)
+
+The first voice is the zone's own (Sarvam or Deepgram). The backup is **Piper**, which runs on the server itself (free, no key, no limit), for the 35
+languages that have a clear human Piper voice. **Edge TTS** is the last voice for everything and the only backup for **pa or hr ms tl** (Piper has no voice at all) and for **ja** (Piper's Japanese voice needs an extra program that this server does not have; found by the live voice test)
+and **ta bn mr gu kn** (Piper only has "google" voices there, one model blended from 9 to 45 volunteer speakers).
+
+"Human" here means: one real speaker, medium quality or better. Left out: x_low and low voices, and multi-speaker sets (libritts, vctk, mls). The list is in
+`piper_voices.py`, checked against Piper's official voice list (December 2026). The voices were chosen from the list and its quality tags; **nobody has listened to them
+yet**. Piper's own sample page lets you hear any voice before you keep it; to change one, put `PIPER_VOICE_<LANG>=<voice name>` (for example `PIPER_VOICE_ES=es_MX-claude-high`)
+in the server's env file and restart.
+
+* A call uses Piper as backup only if it has a voice for **both** languages of the call; otherwise Edge is the backup for that call.
+* Only the first language is loaded when the call starts; another one is loaded when first needed; at most 4 stay in memory (`PIPER_MAX_LOADED`).
+* `PIPER_BACKUP=0` in the env file turns Piper off (Edge only again).
+* Disk: about 2.2 GB for the voices. They are downloaded in their own build layer, so a normal update does not download them again. `PIPER_LANGS=te,hi,en` at build time keeps only those.

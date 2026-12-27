@@ -161,7 +161,7 @@ and so the echo is transcribed in the same language as the translation that was 
 
 - **Backup model.** `LatestOnly` remembers the request being translated. If Groq answers with a rate-limit or quota error, it sends an `LLMUpdateSettingsFrame` that changes the model to `GROQ_BACKUP_MODEL`, then sends the same request again. New calls start on the backup for 6 hours afterwards. Tested with simulated errors; a real limit has not been hit.
 - **Reconnect.** The page retries up to 3 times (after 2, 4 and 6 seconds) when a call drops. It does not retry after the server ended the call because nobody spoke (the page is told with a `call_end` message), so a forgotten tab cannot keep using the free allowances. A guest whose host has gone gets "conversation ended" instead of a retry loop.
-- **Per-address limit.** `SessionGate` counts new calls per address (the one the host's proxy added) and answers 429 `too_many_sessions` above `MAX_STARTS_PER_HOUR` (20).
+- **Per-address limit.** `SessionGate` counts new calls per address (the one the host's proxy added) and answers 429 `too_many_sessions` above `MAX_STARTS_PER_HOUR` (60; it was 20, but every reconnect and every mid-call switch such as "Other languages too" starts a call again, and two phones on one Wi-Fi share one address).
 
 ## One device: manual, tap your card to speak and tap it again when done ("solo" mode, update CD)
 

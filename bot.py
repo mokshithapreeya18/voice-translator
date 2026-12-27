@@ -93,7 +93,7 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-BACKEND_VERSION = "26 Dec 2026, update HA (language cards labelled, Other languages too switch, history Conversation and Timings tabs, one Share button with Copy code, voice chip follows your language in two devices, Standard for every language, Gemini translates the non-Sarvam pairs, official language lists checked, zone voices with one Edge backup, Deepgram check page, all screen languages, Any language in the call, region switch, one-way one device, pause speeds, history drawer)"
+BACKEND_VERSION = "26 Dec 2026, update HD (tester pass 2: Japanese backup fixed, call Cancel button, tap sizes, 60 calls per hour)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 # Turn timer choices the page offers (ids): 0 = 0.3 s, 1 = 0.5 s (the default), 2 = 0.9 s, 4 = 1.4 s, 5 = 2 s of pause; the number scales every wait. 3 = tap Done.
 PATIENCE = {0: 0.5, 1: 1.0, 2: 2.5, 3: 1.0, 4: 5.0, 5: 10.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
@@ -859,7 +859,9 @@ def with_clause_voice(service):
 
 
 PIPER_DIR = Path(os.getenv("PIPER_DIR", str(Path.home() / "piper-voices")))
-PIPER_PREFIX = {"te": "te_IN", "hi": "hi_IN", "en": "en_US"}
+from piper_voices import PIPER_CHOICE  # update HB: one human (single real speaker, medium or better) voice per language, best first
+
+PIPER_PREFIX = {code: names[0].split("-")[0] for code, names in PIPER_CHOICE.items()}  # "es" -> "es_ES"
 
 
 # Which Piper voice to take first when several exist for a language. Telugu: "maya" (one studio-recorded speaker, IIT Madras
@@ -878,40 +880,60 @@ def piper_rank(language: str, voice: str) -> tuple:
 
 def piper_voice_for(language: str) -> str | None:
     """The Piper voice already downloaded for this language, or None. It looks only at files on the disk, so a call never
-    waits for the internet. PIPER_VOICE_TE / _HI / _EN can name a voice; otherwise PIPER_PREFERRED decides, then the first
-    medium voice."""
+    waits for the internet. PIPER_VOICE_<LANG> can name a voice; otherwise the curated list (piper_voices.PIPER_CHOICE) decides, then
+    PIPER_PREFERRED, then the first medium voice of the language."""
     prefix = PIPER_PREFIX.get(language)
     if not prefix or not PIPER_DIR.is_dir():
         return None
+    have = lambda stem: (PIPER_DIR / f"{stem}.onnx").exists() and (PIPER_DIR / f"{stem}.onnx.json").exists()  # noqa: E731
     wanted = os.getenv(f"PIPER_VOICE_{language.upper()}")
-    found = sorted((f.stem for f in PIPER_DIR.glob(f"{prefix}-*.onnx") if (f.parent / (f.name + ".json")).exists()), key=lambda v: piper_rank(language, v))
-    if wanted and wanted in found:
+    if wanted and have(wanted):
         return wanted
+    for name in PIPER_CHOICE.get(language, []):
+        if have(name):
+            return name
+    found = sorted((f.stem for f in PIPER_DIR.glob(f"{prefix}-*.onnx") if (f.parent / (f.name + ".json")).exists()), key=lambda v: piper_rank(language, v))
     return found[0] if found else None
+
+
+PIPER_MAX_LOADED = int(os.getenv("PIPER_MAX_LOADED", "4"))  # voices kept in memory at once (each is about 60 MB on disk)
 
 
 def make_piper(voices: dict, first: str, lang):
     """The Piper voice. The page can change the language of a call at any moment (one device flips the direction with
-    every tap), and one Piper voice speaks one language only, so every available voice is loaded and the one for the
-    current language is used for each sentence."""
+    every tap), and one Piper voice speaks one language only, so the voice of the current language is used for each sentence.
+    Only the first language is loaded when the call starts; another one is loaded the first time it is needed (in a thread, so the
+    call is not stopped), and at most PIPER_MAX_LOADED stay in memory. A language Piper has no voice for makes this service report an error,
+    and the next voice in the chain (Edge TTS) takes over."""
     from pipecat.services.piper.tts import PiperTTSService
 
     class MultiVoicePiper(PiperTTSService):
         def __init__(self):
             super().__init__(download_dir=PIPER_DIR, settings=PiperTTSService.Settings(voice=voices[first], language=lang))
+            self._names = dict(voices)
+            self._by_language = {first: self._voice}
+            self._recent = [first]
+
+        def _load(self, code):
             from pipecat.services.piper import tts as piper_module
 
-            self._by_language = {first: self._voice}
-            for code, name in voices.items():
-                if code not in self._by_language:
-                    self._by_language[code] = piper_module.PiperVoice.load(PIPER_DIR / f"{name}.onnx")
+            return piper_module.PiperVoice.load(PIPER_DIR / f"{self._names[code]}.onnx")
 
         async def run_tts(self, text, context_id):
+            import asyncio
+
             from conversation import language_code
 
             wanted = language_code(self._settings.language)
-            if wanted in self._by_language:
-                self._voice = self._by_language[wanted]
+            if wanted not in self._names:
+                await self.push_error(f"Piper has no voice for '{wanted}'", force_treat_as_permanent=True)  # marks this voice unusable: the chain moves on to Edge TTS
+                return
+            if wanted not in self._by_language:
+                self._by_language[wanted] = await asyncio.to_thread(self._load, wanted)
+            self._recent = [c for c in self._recent if c != wanted] + [wanted]
+            while len(self._recent) > max(1, PIPER_MAX_LOADED):
+                self._by_language.pop(self._recent.pop(0), None)  # the one used longest ago leaves memory
+            self._voice = self._by_language[wanted]
             async for frame in super().run_tts(text, context_id):
                 yield frame
 
@@ -1273,6 +1295,20 @@ def make_sarvam_voice(key: str, first: str, lang, seat=None):
     return MultiVoiceSarvamTTSService(api_key=key, settings=SarvamTTSService.Settings(model=SARVAM_MODEL, voice=sarvam_voice_for(first, SARVAM_MODEL, seat), language=lang, **extra))
 
 
+def piper_backup(language: str, lang, seat=None):
+    """Piper as the backup voice (update HB), or None. Used only when this server has a Piper voice for the language of the call AND for the
+    language it is translated into (one device flips between the two), so a call never starts on a backup that cannot speak both."""
+    needed = [language] + ([seat.hears] if seat is not None and getattr(seat, "hears", None) and seat.hears != language else [])
+    voices = {code: piper_voice_for(code) for code in PIPER_PREFIX}
+    voices = {code: voice for code, voice in voices.items() if voice}
+    if all(code in voices for code in needed):
+        logger.info(f"PIPER: backup voice for {', '.join(needed)}: " + ", ".join(voices[c] for c in needed))
+        return make_piper({c: voices[c] for c in voices}, language, lang)
+    missing = [c for c in needed if c not in voices]
+    logger.info(f"PIPER: no voice on this server for {', '.join(missing)}; Edge TTS is the backup for this call")
+    return None
+
+
 def build_tts(language: str = DEFAULT_TARGET, seat=None):
     """The voice. Several services are tried in order; the first that works speaks, and if it fails (no key, wrong key,
     free credits used up) the next one takes over automatically, so the app keeps speaking.
@@ -1285,8 +1321,9 @@ def build_tts(language: str = DEFAULT_TARGET, seat=None):
     the app is never silent."""
     lang = LANGUAGES[language]["language"]
     # Update GT: the zone decides who speaks (voices.zone_providers: India = Sarvam for every language it speaks, Deepgram for the rest; US = Deepgram for
-    # every language it speaks, Sarvam for the rest), and ONE backup follows: Edge TTS, which has a voice for every language of this app (Piper has three
-    # languages only, so it is no longer used). TTS_ORDER (an explicit list in the server's env file) still overrides this.
+    # every language it speaks, Sarvam for the rest). Update HB: the backup is Piper (on this server) for the 35 languages that have a human Piper voice
+    # (piper_voices.py), then Edge TTS, which has a voice for every language of this app (and is the only backup for pa or hr ms tl ta bn mr gu kn).
+    # TTS_ORDER (an explicit list in the server's env file) still overrides this.
     explicit = os.getenv("TTS_ORDER")
     if explicit:
         order = [x.strip().lower() for x in explicit.split(",") if x.strip()]
@@ -1297,13 +1334,9 @@ def build_tts(language: str = DEFAULT_TARGET, seat=None):
         if not explicit and services:
             break  # the first voice that can speak this language is enough; Edge is its backup
         if name == "piper":
-            voices = {code: piper_voice_for(code) for code in PIPER_PREFIX}
-            voices = {code: voice for code, voice in voices.items() if voice}
-            if language in voices:
-                logger.info("PIPER: backup voices in use: " + ", ".join(f"{code} {voice}" for code, voice in voices.items()))
-                services.append(make_piper(voices, language, lang))
-            else:
-                logger.warning(f"Piper voice for '{language}' not found in {PIPER_DIR}; skipping it")
+            piper = piper_backup(language, lang, seat)
+            if piper:
+                services.append(piper)
         elif name == "cartesia":
             key, voice = os.getenv("CARTESIA_API_KEY"), os.getenv("CARTESIA_VOICE_ID")
             if key and voice:
@@ -1327,6 +1360,10 @@ def build_tts(language: str = DEFAULT_TARGET, seat=None):
                 services.append(make_speechify(key, voices, language, lang))
         elif name == "edge":
             services.append(EdgeTTSService(settings=EdgeTTSService.Settings(language=lang)))
+    if not explicit and os.getenv("PIPER_BACKUP", "1") != "0":
+        piper = piper_backup(language, lang, seat)  # update HB: Piper (on this server, free) is the backup wherever it has a human voice; Edge TTS only where it has none
+        if piper:
+            services.append(piper)
     if not services:
         logger.warning("No voice is set up: using Edge TTS so the app is not silent")
         services.append(EdgeTTSService(settings=EdgeTTSService.Settings(language=lang)))
@@ -1390,7 +1427,8 @@ def language_change_pending(seat, source: str, data: dict) -> bool:
 def piper_note() -> str:
     """For the developer panel: which Piper voice file backs up each language (read from disk), so a wrong one is seen at a glance."""
     found = {code: piper_voice_for(code) for code in PIPER_PREFIX}
-    return "; Piper backup voices: " + ", ".join(f"{code} {v or 'none'}" for code, v in found.items()) if any(found.values()) else ""
+    have = {code: v for code, v in found.items() if v}
+    return f"; Piper backup voices ({len(have)} languages, the rest use Edge TTS): " + ", ".join(f"{code} {v}" for code, v in have.items()) if have else ""
 
 
 OPENAI_TRANSLATE_MODEL = os.getenv("OPENAI_TRANSLATE_MODEL", "gpt-realtime-translate")

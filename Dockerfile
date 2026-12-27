@@ -17,14 +17,17 @@ WORKDIR /home/user/app
 COPY --chown=user requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
+# update HB: the Piper backup voices (about 2 GB, 35 languages) are downloaded BEFORE the app files are copied, so a normal update re-uses this layer
+# and does not download them again. To keep them small, build with PIPER_LANGS (for example PIPER_LANGS=te,hi,en).
+ARG PIPER_LANGS=""
+COPY --chown=user piper_voices.py ./
+COPY --chown=user scripts/get_piper_voices.py ./scripts/get_piper_voices.py
+RUN PIPER_LANGS="$PIPER_LANGS" python scripts/get_piper_voices.py /home/user/piper-voices || true
+
 COPY --chown=user *.py ./
 COPY --chown=user scripts/test_gemini_translate.py ./scripts/test_gemini_translate.py
 COPY --chown=user scripts/compare_translation.py scripts/benchmark_translation.py scripts/analyze_latency.py ./scripts/
 
-# The free backup voice (Piper) is downloaded now, so a call never waits for it and it needs no internet later.
-# A failed download does not stop the build; the app then skips Piper for that language.
-COPY --chown=user scripts/get_piper_voices.py ./scripts/get_piper_voices.py
-RUN python scripts/get_piper_voices.py /home/user/piper-voices || true
 
 # Lets the host see whether the app answers (podman and docker show it as "healthy")
 HEALTHCHECK --interval=60s --timeout=5s --start-period=40s --retries=3 \
