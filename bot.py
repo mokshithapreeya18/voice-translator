@@ -93,7 +93,7 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-BACKEND_VERSION = "26 Dec 2026, update GV (official language lists checked, zone voices with one Edge backup, Deepgram check page, all screen languages, Any language in the call, region switch, one-way one device, pause speeds, history drawer)"
+BACKEND_VERSION = "26 Dec 2026, update GX (Standard for every language, Gemini translates the non-Sarvam pairs, official language lists checked, zone voices with one Edge backup, Deepgram check page, all screen languages, Any language in the call, region switch, one-way one device, pause speeds, history drawer)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 # Turn timer choices the page offers (ids): 0 = 0.3 s, 1 = 0.5 s (the default), 2 = 0.9 s, 4 = 1.4 s, 5 = 2 s of pause; the number scales every wait. 3 = tap Done.
 PATIENCE = {0: 0.5, 1: 1.0, 2: 2.5, 3: 1.0, 4: 5.0, 5: 10.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
@@ -1076,7 +1076,7 @@ SARVAM_MODEL = os.getenv("SARVAM_MODEL", "bulbul:v4-flash")
 SARVAM_VOICES_V4 = dict(voice_catalog.STANDARD_DEFAULTS)  # update FY: one named default for each of the 11 languages (voices.py)
 
 
-SARVAM_TRANSLATES = frozenset({"en", "hi", "bn", "ta", "te", "gu", "kn", "ml", "mr", "pa", "or"})  # the 11 languages Sarvam lists for sarvam-105b (10 Indian + English)
+SARVAM_TRANSLATES = frozenset({"en", "hi", "bn", "ta", "te", "gu", "kn", "ml", "mr", "pa", "or"})  # the 11 languages Sarvam lists for sarvam-105b (10 Indian + English). Update GW: a pair with any other language is translated by Gemini (Gemini 3.8 Flash, free tier, 100+ languages), then Groq, with Sarvam only as the last try
 SARVAM_SPEAKS = frozenset({"en", "hi", "te", "ta", "bn", "mr", "gu", "kn", "ml", "pa", "or"})  # Bulbul v4 Flash: 10 Indian languages + English (Sarvam's model page)
 _STYLES = ("conversation", "companion", "customer", "social", "edtech", "narration", "news")
 
@@ -1676,7 +1676,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                             GoogleLLMService(
                                 api_key=os.environ["GEMINI_API_KEY"],
                                 settings=GoogleLLMService.Settings(
-                                    model=GEMINI_BACKUP_MODEL, system_instruction=SYSTEM_PROMPT, temperature=0.2, max_tokens=MAX_TRANSLATION_TOKENS
+                                    model=(GEMINI_BACKUP_MODEL if (first_source in SARVAM_TRANSLATES and first_target in SARVAM_TRANSLATES) else GEMINI_TRANSLATE_MODEL), system_instruction=SYSTEM_PROMPT, temperature=0.2, max_tokens=MAX_TRANSLATION_TOKENS
                                 ),
                             )
                         )

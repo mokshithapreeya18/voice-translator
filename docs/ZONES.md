@@ -37,3 +37,9 @@ Why a call may not use Deepgram even though it works: in the India zone Sarvam h
 - **India zone:** Sarvam hears and speaks every language it has; Deepgram (India endpoint) hears and speaks the rest.
 - **US zone:** Deepgram (US endpoint, Nova-3 for listening, Aura-2 and Flux for speaking) takes every language it has; Sarvam only the Indian languages Deepgram does not cover (speaking: Malayalam, Punjabi, Odia; listening: Punjabi, Odia).
 - **Backup for speaking:** exactly one, Edge TTS, which has a voice for every language of the app (checked against Microsoft's voice list on 28 Dec 2026; it is an unofficial free endpoint, so it is a backup, not the first choice). Piper is no longer used (it has three languages only).
+
+## Standard for every language (update GW)
+
+Before, only the 11 Sarvam languages could use the Standard engine; any other language forced Live voice (Gemini), so Deepgram was never reached for French, Korean and so on. Now Standard takes all 45 languages, and the zone rule above decides who listens and speaks.
+
+**Translation.** Sarvam's own pages list 11 languages for its chat model (10 Indian + English; "11-language set: Bulbul v4 Flash, Mayura, Sarvam-105B") and 23 for Sarvam Translate (English + 22 Indian). So a pair where both languages are in the 11 is translated by Sarvam; any other pair is translated by Gemini 3.8 Flash (free tier, no card, 100+ languages), then Groq, with Sarvam only as the last try. This is the same in both zones. Gemini has no India region (global), so those sentences leave India.

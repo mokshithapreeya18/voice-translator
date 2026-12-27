@@ -168,7 +168,9 @@ def fix_sibling_script(text: str, expected: str | None) -> str:
 
 # The languages the Standard (step by step) engine offers for now: Sarvam listens, translates and speaks all of them.
 # Any other language is Live voice only. Mirrors STANDARD_CODES in frontend/src/languages.js (a test compares them).
-STANDARD_LANGUAGES = ("en", "hi", "te", "ta", "bn", "mr", "gu", "kn", "ml", "pa", "or")
+# Update GW: ALL the app's languages (Sarvam translates, and Sarvam or Deepgram listens and speaks, by zone). Before, only the 11 Sarvam languages were Standard and
+# every other language forced Live voice, so Deepgram could never be reached for French, Korean, ... Live voice stays a choice wherever Gemini has the languages.
+STANDARD_LANGUAGES = tuple(LANGUAGES)
 
 
 # Update FY: which languages each speech-to-speech model takes. From the models' own pages (read 26 Dec 2026):
