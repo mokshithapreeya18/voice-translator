@@ -811,7 +811,7 @@ export default function App() {
     return () => window.removeEventListener("pagehide", flush);
   }, []);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 26 Dec 2026, update GX (Standard for every language, Gemini translates the non-Sarvam pairs, official language lists checked, zone voices with one Edge backup, Deepgram check page, all screen languages, Any language in the call, region switch, one-way one device, pause speeds, history drawer)";
+  const PAGE_STAMP = "Page version: 26 Dec 2026, update GY (voice chip follows your language in two devices, Standard for every language, Gemini translates the non-Sarvam pairs, official language lists checked, zone voices with one Edge backup, Deepgram check page, all screen languages, Any language in the call, region switch, one-way one device, pause speeds, history drawer)";
   useEffect(() => {
     if (!log.length || !pipeline) { repId.current = null; return undefined; }
     // One report per CONVERSATION (not per page visit): a second call in the same visit no longer overwrites the first.
@@ -1795,7 +1795,7 @@ export default function App() {
         return voiceCat.live.find((v) => v.id === id)?.label || "";
       }
       if (clones.any && clones.any.use !== false && clones.any.voice_id) return t("clTitle"); // update GI: own voice on = say so (Standard only)
-      const lang = target;
+      const lang = (mode === "room" ? source : target) || target; // update GY: two devices speak to me in MY language, like the picker (it used the one-device target and showed a stale voice)
       const id = voicePrefs.standard?.[lang] || voiceCat.defaults.standard?.[lang];
       return voiceCat.standard?.[lang]?.find((v) => v.id === id)?.label || "";
     } catch { return ""; }
@@ -2209,7 +2209,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 26 Dec 2026, update GX (Standard for every language, Gemini translates the non-Sarvam pairs, official language lists checked, zone voices with one Edge backup, Deepgram check page, all screen languages, Any language in the call, region switch, one-way one device, pause speeds, history drawer)</p>
+          <p className="build-stamp">Page version: 26 Dec 2026, update GY (voice chip follows your language in two devices, Standard for every language, Gemini translates the non-Sarvam pairs, official language lists checked, zone voices with one Edge backup, Deepgram check page, all screen languages, Any language in the call, region switch, one-way one device, pause speeds, history drawer)</p>
     </details>
   );
   // Every alert can be closed. A closed alert stays closed while its cause lasts and comes back if the cause goes away and happens again.
@@ -2376,7 +2376,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={debugSpeed}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 26 Dec 2026, update GX (Standard for every language, Gemini translates the non-Sarvam pairs, official language lists checked, zone voices with one Edge backup, Deepgram check page, all screen languages, Any language in the call, region switch, one-way one device, pause speeds, history drawer)"
+          stamp="Page version: 26 Dec 2026, update GY (voice chip follows your language in two devices, Standard for every language, Gemini translates the non-Sarvam pairs, official language lists checked, zone voices with one Edge backup, Deepgram check page, all screen languages, Any language in the call, region switch, one-way one device, pause speeds, history drawer)"
           voices={voiceLine}
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
@@ -2770,7 +2770,7 @@ export default function App() {
         </button>
       )}
 
-      {!live && <p className="build-stamp">Page version: 26 Dec 2026, update GX (Standard for every language, Gemini translates the non-Sarvam pairs, official language lists checked, zone voices with one Edge backup, Deepgram check page, all screen languages, Any language in the call, region switch, one-way one device, pause speeds, history drawer)</p>}
+      {!live && <p className="build-stamp">Page version: 26 Dec 2026, update GY (voice chip follows your language in two devices, Standard for every language, Gemini translates the non-Sarvam pairs, official language lists checked, zone voices with one Edge backup, Deepgram check page, all screen languages, Any language in the call, region switch, one-way one device, pause speeds, history drawer)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (

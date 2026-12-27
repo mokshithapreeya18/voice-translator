@@ -130,3 +130,8 @@ def test_update_gf_live_voices_are_the_ones_of_the_model_in_use():
     assert "modelHasVoices = voiceModels.includes(liveModel)" in picker and "onUseModel" not in picker and "vp-off" not in picker
     assert "onUseModel" not in app and "includes(liveModel)" in app
     assert "!(engine === \"direct\" && noLiveVoices)" in app and "toggleMultiInCall" in app
+
+
+def test_voice_chip_uses_my_language_in_two_devices():
+    src = open("frontend/src/App.jsx", encoding="utf-8").read()
+    assert '(mode === "room" ? source : target) || target' in src
