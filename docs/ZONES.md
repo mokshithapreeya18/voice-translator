@@ -25,3 +25,15 @@ Facts and limits, as checked on 28 Dec 2026:
 * Deepgram's Flux TTS (`/v2/speak`) is in Pipecat 1.19.0 (`DeepgramFluxTTSService`). The app uses it for every Deepgram language that Aura-2 does not speak (42 languages in all, including Hindi, Tamil, Telugu, Kannada, Marathi, Gujarati, Bengali and Urdu). Deepgram marks most of them Early Access: the voice list may change and your key may need access. If Deepgram refuses, the next voice in the chain (Sarvam for the Indian languages, the backup voices otherwise) speaks.
 * Deepgram does not offer voice copying, so "My voice" is shown only for the 11 Sarvam languages.
 * The Aura-2 endpoints in the India zone are assumed to work like the listening ones; if the India endpoint refuses, the global endpoint speaks instead.
+
+## Is Deepgram working? Open this page (update GS)
+
+`https://voice-interpreter.duckdns.org/deepgram-check?zone=india` (or `zone=us`). It listens to one second of silence with Nova-3 and asks Deepgram for one sentence in every language, with this server's own key, and prints a verdict (never the key). 200 = good, 401/403 = key refused, 402 = no credit, 429 = too many at once. The answer is kept 10 minutes.
+
+Why a call may not use Deepgram even though it works: in the India zone Sarvam hears and speaks every language it has (English, Hindi, Telugu and the other Indian ones); Deepgram is used for the rest (French, Korean, ...) and for English when a US voice is chosen. Switch the page to US and Deepgram is used wherever it has the language. Live voice (Gemini) never uses Deepgram.
+
+## Voices and backup (update GU)
+
+- **India zone:** Sarvam hears and speaks every language it has; Deepgram (India endpoint) hears and speaks the rest.
+- **US zone:** Deepgram (US endpoint, Nova-3 for listening, Aura-2 and Flux for speaking) takes every language it has; Sarvam only the Indian languages Deepgram does not cover (speaking: Malayalam, Punjabi, Odia; listening: Punjabi, Odia).
+- **Backup for speaking:** exactly one, Edge TTS, which has a voice for every language of the app (checked against Microsoft's voice list on 28 Dec 2026; it is an unofficial free endpoint, so it is a backup, not the first choice). Piper is no longer used (it has three languages only).

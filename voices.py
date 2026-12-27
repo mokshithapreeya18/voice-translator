@@ -501,6 +501,54 @@ async def deepgram_check(z=None) -> dict:
     return results
 
 
+_probe_cache: dict = {}
+
+
+async def deepgram_probe(z: str) -> dict:
+    """Update GS: one answer to "does Deepgram work on this server, on this zone's endpoint, with this key?" for the page /deepgram-check. It listens to one second
+    of silence with Nova-3 (speech to text) and asks for one short sentence per language (text to speech). Kept for 10 minutes per zone, so opening the page
+    again and again costs nothing and nobody can use it to spend the Deepgram allowance. Never contains the key."""
+    import io
+    import wave
+
+    import aiohttp
+
+    now = time.time()
+    hit = _probe_cache.get(z)
+    if hit and now - hit[0] < 600:
+        return hit[1]
+    key = os.getenv("DEEPGRAM_API_KEY")
+    host = deepgram_host(z)
+    out: dict = {"zone": z, "host": host, "key_on_server": bool(key)}
+    if not key:
+        out["verdict"] = "NO KEY: DEEPGRAM_API_KEY is not set on this server, so Deepgram cannot be used at all."
+        return out
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(16000)
+        w.writeframes(b"\x00\x00" * 16000)
+    try:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=20)) as session:
+            async with session.post(f"https://{host}/v1/listen?model=nova-3&language=en", data=buf.getvalue(), headers={"Authorization": "Token " + key, "Content-Type": "audio/wav"}) as resp:
+                out["speech_to_text_nova3"] = resp.status
+                if resp.status != 200:
+                    out["speech_to_text_error"] = (await resp.text())[:200]
+    except Exception as e:  # noqa: BLE001
+        out["speech_to_text_nova3"] = type(e).__name__
+    results = await deepgram_check(z)
+    out["text_to_speech_works"] = sorted(k for k, st in results.items() if st == 200)
+    out["text_to_speech_refused"] = {k: st for k, st in sorted(results.items()) if st in (400, 401, 402, 403, 404, 422)}
+    out["text_to_speech_unclear"] = {k: str(st) for k, st in sorted(results.items()) if st != 200 and st not in (400, 401, 402, 403, 404, 422)}
+    stt_ok = out.get("speech_to_text_nova3") == 200
+    out["verdict"] = ("WORKS: listening and speaking both answered." if stt_ok and out["text_to_speech_works"] else
+                      "KEY or ENDPOINT PROBLEM: Deepgram refused the key (401/403)." if out.get("speech_to_text_nova3") in (401, 403) else
+                      "PARTLY: see the numbers (200 = good, 401/403 = key refused, 402 = no credit left, 429 = too many at once).")
+    _probe_cache[z] = (now, out)
+    return out
+
+
 def start_deepgram_check() -> None:
     """Runs deepgram_check once in the background (the server calls this when the first call starts)."""
     z = zone()
@@ -678,10 +726,14 @@ class VoiceRoutes:
         return client[0] if client else "unknown"
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http" or scope["method"] not in ("GET", "HEAD") or scope["path"].rstrip("/") not in ("/voices", "/voice-preview"):
+        if scope["type"] != "http" or scope["method"] not in ("GET", "HEAD") or scope["path"].rstrip("/") not in ("/voices", "/voice-preview", "/deepgram-check"):
             return await self.app(scope, receive, send)
         path = scope["path"].rstrip("/")
         set_zone(dict(re.findall(r"([^&=]+)=([^&]*)", scope.get("query_string", b"").decode("latin-1"))).get("zone"))  # the page's region for this request
+        if path == "/deepgram-check":
+            body = json.dumps(await deepgram_probe(zone()), indent=2).encode()
+            await send({"type": "http.response.start", "status": 200, "headers": [(b"content-type", b"application/json"), (b"cache-control", b"no-store"), (b"access-control-allow-origin", b"*")]})
+            return await send({"type": "http.response.body", "body": b"" if scope["method"] == "HEAD" else body})
         if path == "/voices":
             query = dict(re.findall(r"([^&=]+)=([^&]*)", scope.get("query_string", b"").decode("latin-1")))
             data = catalog()

@@ -93,7 +93,7 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-BACKEND_VERSION = "26 Dec 2026, update GR (region switch India or US, one-way one device, pause speeds, history drawer)"
+BACKEND_VERSION = "26 Dec 2026, update GV (official language lists checked, zone voices with one Edge backup, Deepgram check page, all screen languages, Any language in the call, region switch, one-way one device, pause speeds, history drawer)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 # Turn timer choices the page offers (ids): 0 = 0.3 s, 1 = 0.5 s (the default), 2 = 0.9 s, 4 = 1.4 s, 5 = 2 s of pause; the number scales every wait. 3 = tap Done.
 PATIENCE = {0: 0.5, 1: 1.0, 2: 2.5, 3: 1.0, 4: 5.0, 5: 10.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
@@ -357,6 +357,12 @@ def note_stt_error(name: str, error: str) -> bool:
 SARVAM_HEARS = frozenset({"en", "hi", "bn", "gu", "kn", "ml", "mr", "pa", "ta", "te", "ur", "or", "as", "ne"})  # Saaras: 22 Indian languages and English; only the ones this app offers are listed
 
 
+# Update GU: what Deepgram Nova-3 listens to, from Deepgram's "Models & languages overview" (read on 28 Dec 2026: its monolingual Nova-3 table lists every
+# language below, Punjabi, Odia, Malayalam and Urdu included). The US zone gives these to Deepgram; Sarvam hears only what is NOT here.
+_NOVA3_DOC = frozenset("en hi te ta bn mr gu kn ml pa or ur es fr de it pt nl ru ja ko zh tr id pl bg ca hr cs da et fi el hu lv lt ms no ro sk sl sv tl uk vi".split())
+DEEPGRAM_HEARS = frozenset(c for c in LANGUAGES if c in _NOVA3_DOC)
+
+
 def stt_alternative(bad: str, source: str, mode: str):
     """The second best listener when `bad` is refused. Only Sarvam has a backup (Deepgram, for every language Deepgram can stream, in India too):
     Deepgram has no backup, because its allowance does not run out the way the Sarvam credit does. None when there is nothing else."""
@@ -381,7 +387,7 @@ def _provider_for_language(source: str, mode: str) -> str:
     """Which speech recogniser a call uses. One device with two languages ("pair") must detect the language itself.
     Two devices know each person's language, so they use the streaming recogniser (Deepgram) when it is trusted for
     that language, and Whisper (with the language fixed) when it is not."""
-    if voice_catalog.zone() == "us" and mode != "pair" and os.getenv("DEEPGRAM_API_KEY") and LANGUAGES[source]["live"]:
+    if voice_catalog.zone() == "us" and mode != "pair" and os.getenv("DEEPGRAM_API_KEY") and source in DEEPGRAM_HEARS:
         return "deepgram"  # update GQ, US zone: Deepgram hears every language it can stream (Indian ones too); Sarvam only the rest (Punjabi, Odia)
     if mode == "solo" and solo_deepgram_possible() and source in ("en", "hi", "te"):
         return "deepgram" if source == "en" else "sarvam"  # only when SOLO_DEEPGRAM=1 (English on Deepgram's own free credit); by default Sarvam hears all three
@@ -1278,12 +1284,18 @@ def build_tts(language: str = DEFAULT_TARGET, seat=None):
     A service without its key (or, for Piper, its voice file) is left out. If nothing at all is left, Edge TTS is used so
     the app is never silent."""
     lang = LANGUAGES[language]["language"]
-    order = [x.strip().lower() for x in os.getenv("TTS_ORDER", "sarvam,deepgram,piper").split(",") if x.strip()]
-    if "deepgram" in order and "sarvam" in order and deepgram_first(language, seat):
-        order.remove("deepgram")
-        order.insert(order.index("sarvam"), "deepgram")  # update GQ: Deepgram speaks first, Sarvam is the backup
+    # Update GT: the zone decides who speaks (voices.zone_providers: India = Sarvam for every language it speaks, Deepgram for the rest; US = Deepgram for
+    # every language it speaks, Sarvam for the rest), and ONE backup follows: Edge TTS, which has a voice for every language of this app (Piper has three
+    # languages only, so it is no longer used). TTS_ORDER (an explicit list in the server's env file) still overrides this.
+    explicit = os.getenv("TTS_ORDER")
+    if explicit:
+        order = [x.strip().lower() for x in explicit.split(",") if x.strip()]
+    else:
+        order = ["deepgram", "sarvam"] if deepgram_first(language, seat) else ["sarvam", "deepgram"]
     services = []
     for name in order:
+        if not explicit and services:
+            break  # the first voice that can speak this language is enough; Edge is its backup
         if name == "piper":
             voices = {code: piper_voice_for(code) for code in PIPER_PREFIX}
             voices = {code: voice for code, voice in voices.items() if voice}
@@ -1302,7 +1314,7 @@ def build_tts(language: str = DEFAULT_TARGET, seat=None):
                 ))
         elif name == "sarvam":
             key = os.getenv("SARVAM_API_KEY")
-            if key and (sarvam_can_speak(language) or not SARVAM_MODEL.startswith("bulbul:v4")):  # v4 voices are chosen per language: en, hi, te have fixed names; the other 7 Indian languages use a name from Sarvam's own list
+            if key and "sarvam" in voice_catalog.zone_providers(language) and (sarvam_can_speak(language) or not SARVAM_MODEL.startswith("bulbul:v4")):
                 services.append(make_sarvam_voice(key, language, lang, seat))
         elif name == "deepgram":
             key = os.getenv("DEEPGRAM_API_KEY")
@@ -1318,9 +1330,8 @@ def build_tts(language: str = DEFAULT_TARGET, seat=None):
     if not services:
         logger.warning("No voice is set up: using Edge TTS so the app is not silent")
         services.append(EdgeTTSService(settings=EdgeTTSService.Settings(language=lang)))
-    elif os.getenv("EDGE_LAST_RESORT", "1") != "0" and "edge" not in order and not any(isinstance(x, EdgeTTSService) for x in services):
-        # last resort after the others (update FM): a language the other voices do not speak, or a call that changes language later (the voice chain is built for the first one), still gets a free voice
-        services.append(EdgeTTSService(settings=EdgeTTSService.Settings(language=lang)))
+    elif os.getenv("EDGE_LAST_RESORT", "1") != "0" and not any(isinstance(x, EdgeTTSService) for x in services):
+        services.append(EdgeTTSService(settings=EdgeTTSService.Settings(language=lang)))  # the one backup: every language of the app has an Edge voice
     services = [with_clause_voice(x) for x in services]
     if len(services) == 1:
         return services[0]
