@@ -40,7 +40,7 @@ export default function HistoryPanel({ open, onToggle, label, t, nameOf, onEarli
     <>
       <button type="button" className={`dev-handle ${open ? "on" : ""}`} onClick={onToggle} aria-expanded={!!open} aria-controls="dev-drawer" aria-label={label} title={label}>{CLOCK}</button>
       {open && !showDev && (
-        <aside id="dev-drawer" className="hx" role="dialog" aria-label={t("historyTitle")}>
+        <div id="dev-drawer" className="hx" role="dialog" aria-label={t("historyTitle")}>
           <header className="hx-head">
             <h2>{t("historyTitle")}</h2>
             <button type="button" className="hx-ico" onClick={onEarlier} aria-label={t("hxCalls")} title={t("hxCalls")}>{PAST}</button>
@@ -84,7 +84,7 @@ export default function HistoryPanel({ open, onToggle, label, t, nameOf, onEarli
               })}
             </ol>
           </div>
-        </aside>
+        </div>
       )}
       {open && showDev && <DebugBody {...dev} t={t} live={dev.live} onClose={() => setShowDev(false)} />}
     </>,

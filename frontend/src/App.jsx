@@ -251,6 +251,7 @@ function explain(e) {
     return tr(uiLang, "micBlocked");
   if (name === "NotFoundError" || /no (audio|microphone)|requested device not found/i.test(msg))
     return tr(uiLang, "noMic");
+  if (name === "NotSupportedError" || name === "SecurityError") return tr(uiLang, "unsupported"); // update HC: a page opened over plain http (not https) or a browser without microphone support
   if (name === "NotReadableError" || /could not start (audio|video) source|not readable|track start/i.test(msg))
     return tr(uiLang, "errMicBusy");
   if (/room_gone/i.test(msg)) return tr(uiLang, "errRoomGone");
@@ -825,7 +826,7 @@ export default function App() {
     return () => window.removeEventListener("pagehide", flush);
   }, []);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 26 Dec 2026, update HA (language cards labelled, Other languages too switch, history Conversation and Timings tabs, one Share button with Copy code, voice chip follows your language in two devices, Standard for every language, Gemini translates the non-Sarvam pairs, official language lists checked, zone voices with one Edge backup, Deepgram check page, all screen languages, Any language in the call, region switch, one-way one device, pause speeds, history drawer)";
+  const PAGE_STAMP = "Page version: 26 Dec 2026, update HD (tester pass 2: Japanese backup fixed, call Cancel button, tap sizes, 60 calls per hour)";
   useEffect(() => {
     if (!log.length || !pipeline) { repId.current = null; return undefined; }
     // One report per CONVERSATION (not per page visit): a second call in the same visit no longer overwrites the first.
@@ -1057,6 +1058,17 @@ export default function App() {
     if (audioRef.current) audioRef.current.srcObject = null;
   }, []);
 
+  const cancelledRef = useRef(false);
+  // update HC: Cancel while it is still connecting (before, the only way out was to wait for the time limit or reload the page)
+  const cancelConnect = async () => {
+    cancelledRef.current = true;
+    endedByUser.current = true;
+    clearTimeout(retryTimer.current);
+    setRestarting(false); setRetrying(0); setConn("disconnected");
+    const c = clientRef.current;
+    if (c) { c.retired = true; try { await closeFast(c); } catch { /* already closed */ } }
+    cleanup();
+  };
   const connect = useCallback(async (isRetry = false) => {
     if (isRetry !== true) { retries.current = 0; setRetrying(0); resumeRef.current = null; mutedAtDrop.current = false; lastN.current = 0; engineFailed.current = false; engineSwitched.current = false; }
     if (isRetry !== true) {
@@ -1076,6 +1088,7 @@ export default function App() {
     }
     setConn("connecting");
     setRestarting(false);
+    cancelledRef.current = false;
     endedByUser.current = false;
     setEnded(null);
     noticed.current = false;
@@ -1346,7 +1359,10 @@ export default function App() {
     clientRef.current = client;
 
     try {
-      await client.initDevices();
+      // update HC: the microphone part comes from daily.co. When that download hangs (a blocked or very slow network), this step used to wait without any
+      // limit and the page stayed on "Connecting…" for ever. Now it ends after 20 s with the plain message that says what to try.
+      await Promise.race([client.initDevices(), new Promise((_, no) => setTimeout(() => no(new Error("failed to load call object bundle (timed out)")), 20000))]);
+      if (cancelledRef.current) throw new Error("cancelled");
       // A connection attempt must end: with no answer from the server it would otherwise wait for ever, with the page on "connecting".
       const attemptEnds = new Promise((_, no) => setTimeout(() => no(new Error("connection timed out")), CONNECT_MAX_MS));
       await Promise.race([attemptEnds, client.startBotAndConnect({
@@ -1407,7 +1423,7 @@ export default function App() {
       setConn("disconnected");
       setRetrying(0);
       cleanup();
-      setError(explain(e));
+      if (!cancelledRef.current) setError(explain(e)); // a person who pressed Cancel wants no error message
     }
   }, [cleanup, playVoice]);
   connectRef.current = connect;
@@ -2226,7 +2242,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 26 Dec 2026, update HA (language cards labelled, Other languages too switch, history Conversation and Timings tabs, one Share button with Copy code, voice chip follows your language in two devices, Standard for every language, Gemini translates the non-Sarvam pairs, official language lists checked, zone voices with one Edge backup, Deepgram check page, all screen languages, Any language in the call, region switch, one-way one device, pause speeds, history drawer)</p>
+          <p className="build-stamp">Page version: 26 Dec 2026, update HD (tester pass 2: Japanese backup fixed, call Cancel button, tap sizes, 60 calls per hour)</p>
     </details>
   );
   // Every alert can be closed. A closed alert stays closed while its cause lasts and comes back if the cause goes away and happens again.
@@ -2236,7 +2252,7 @@ export default function App() {
   useEffect(() => {
     if (alertKey) setGone((g) => { const n = { ...g }; alertKey.split(",").forEach((k) => { delete n[k]; }); return n; });
   }, [alertKey]);
-  const closeBtn = (key) => <button type="button" className="x" onClick={() => setGone((g) => ({ ...g, [key]: true }))} aria-label={t("dismiss")} title={t("dismiss")}>{t("closeSheet")}</button>;
+  const closeBtn = (key) => <button type="button" className="x" onClick={() => setGone((g) => ({ ...g, [key]: true }))} aria-label={t("closeSheet")} title={t("dismiss")}>{t("closeSheet")}</button>;
   const settingsBlock = live ? (
     <details className="more all-settings" id="settings-panel">
       <summary>{t("settings")}</summary>
@@ -2311,7 +2327,7 @@ export default function App() {
                 <b>{clock}</b><i aria-hidden="true">·</i><span>{mm}:{ss}</span>
               </span>}
               <span className="cb-wrap sigwrap">
-                <button type="button" className={`sigbtn ${quality}`} onClick={() => setSignalTip(!signalTip)} aria-label={t(`signal_${quality}`)} title={t(`signal_${quality}`)}>
+                <button type="button" className={`sigbtn ${quality}`} onClick={() => setSignalTip(!signalTip)} aria-label={`${t(`sig_${quality}`)}: ${t(`signal_${quality}`)}`} title={t(`signal_${quality}`)}>
                   <span className={`signal hdr ${quality}`} aria-hidden="true"><i /><i /><i /><i /></span>
                   <span className="sigword">{t(`sig_${quality}`)}</span>
                 </button>
@@ -2393,7 +2409,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={debugSpeed}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 26 Dec 2026, update HA (language cards labelled, Other languages too switch, history Conversation and Timings tabs, one Share button with Copy code, voice chip follows your language in two devices, Standard for every language, Gemini translates the non-Sarvam pairs, official language lists checked, zone voices with one Edge backup, Deepgram check page, all screen languages, Any language in the call, region switch, one-way one device, pause speeds, history drawer)"
+          stamp="Page version: 26 Dec 2026, update HD (tester pass 2: Japanese backup fixed, call Cancel button, tap sizes, 60 calls per hour)"
           voices={voiceLine}
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
@@ -2407,7 +2423,7 @@ export default function App() {
         {inApp && (
           <p className="warn-note" role="status">
             {t("inApp")}
-            <button className="x" onClick={() => setInApp(false)} aria-label={t("dismiss")} title={t("dismiss")}>{t("closeSheet")}</button>
+            <button className="x" onClick={() => setInApp(false)} aria-label={t("closeSheet")} title={t("dismiss")}>{t("closeSheet")}</button>
           </p>
         )}
         {live && sayAgain && !gone.sayagain && <p className="pop switching" role="status">{t("sayAgain")}{closeBtn("sayagain")}</p>}
@@ -2417,21 +2433,21 @@ export default function App() {
           <p className={`pop peer ${peerEvent.kind}`} role={peerEvent.kind === "left" || peerEvent.kind === "lost" ? "alert" : "status"}>
             <span className="ico" aria-hidden="true">{{ joined: ICONS.person, back: ICONS.person, left: ICONS.leave, lost: ICONS.wifiOff }[peerEvent.kind]}</span>
             <span>{t({ joined: "peerJoined", back: "peerBack", left: "peerLeft", lost: "peerLost" }[peerEvent.kind], { name: peerWho })}</span>
-            <button className="x" onClick={() => setPeerEvent(null)} aria-label={t("dismiss")} title={t("dismiss")}>{t("closeSheet")}</button>
+            <button className="x" onClick={() => setPeerEvent(null)} aria-label={t("closeSheet")} title={t("dismiss")}>{t("closeSheet")}</button>
           </p>
         )}
         {live && micLost && (
           <p className="pop wait" role="alert">
             <span className="ico" aria-hidden="true">{ICONS.micOff}</span>
             <span>{t("micLost")}</span>
-            <button className="x" onClick={() => setMicLost(false)} aria-label={t("dismiss")} title={t("dismiss")}>{t("closeSheet")}</button>
+            <button className="x" onClick={() => setMicLost(false)} aria-label={t("closeSheet")} title={t("dismiss")}>{t("closeSheet")}</button>
           </p>
         )}
         {live && cutTip != null && nextLevel(patience) != null && (
           <p className="pop wait tip" role="status">
             <span className="ico" aria-hidden="true">{ICONS.pause}</span>
             <span>{t("cutTip", { level: timerLabel(cutTip) })}</span>
-            <button className="x" onClick={() => setCutTip(null)} aria-label={t("dismiss")} title={t("dismiss")}>{t("closeSheet")}</button>
+            <button className="x" onClick={() => setCutTip(null)} aria-label={t("closeSheet")} title={t("dismiss")}>{t("closeSheet")}</button>
             <button type="button" className="act" onClick={() => { choosePatience(cutTip); setCutTip(null); }}>{t("cutTipBtn", { level: timerLabel(cutTip) })}</button>
           </p>
         )}
@@ -2439,7 +2455,7 @@ export default function App() {
           <p className="pop wait" role="alert">
             <span className="ico" aria-hidden="true">{ICONS.pause}</span>
             <span>{t(waitAlert === "solo" ? "waitSolo" : waitAlert === "you" ? "waitYou" : waitAlert === "play" ? "waitPlay" : "waitThem", { name: peerWho })}</span>
-            <button className="x" onClick={() => setWaitAlert(null)} aria-label={t("dismiss")} title={t("dismiss")}>{t("closeSheet")}</button>
+            <button className="x" onClick={() => setWaitAlert(null)} aria-label={t("closeSheet")} title={t("dismiss")}>{t("closeSheet")}</button>
           </p>
         )}
         {roomState?.problem === "same" && !gone.same && (
@@ -2448,7 +2464,7 @@ export default function App() {
       {notice && (
         <p className="warn-note" role="status">
           {notice}
-          <button className="x" onClick={() => setNotice("")} aria-label={t("dismiss")} title={t("dismiss")}>{t("closeSheet")}</button>
+          <button className="x" onClick={() => setNotice("")} aria-label={t("closeSheet")} title={t("dismiss")}>{t("closeSheet")}</button>
         </p>
       )}
       {soundBlocked && live && !gone.sound && (
@@ -2466,7 +2482,7 @@ export default function App() {
       {error && !(retrying > 0 && conn !== "connected") && ( // while it reconnects by itself, the "reconnecting" note says it; the error of the dropped line would only confuse
         <p className="error" role="alert">
           {error}
-          <button type="button" className="x" onClick={() => setError(null)} aria-label={t("dismiss")} title={t("dismiss")}>{t("closeSheet")}</button>
+          <button type="button" className="x" onClick={() => setError(null)} aria-label={t("closeSheet")} title={t("dismiss")}>{t("closeSheet")}</button>
         </p>
       )}
       </div>
@@ -2596,7 +2612,7 @@ export default function App() {
           <div>
             <strong>{t(quality === "offline" ? "signal_offline" : "weakTitle")}</strong>
           </div>
-          <button type="button" className="x" onClick={() => setWeakWarn(false)} aria-label={t("dismiss")} title={t("dismiss")}>{t("closeSheet")}</button>
+          <button type="button" className="x" onClick={() => setWeakWarn(false)} aria-label={t("closeSheet")} title={t("dismiss")}>{t("closeSheet")}</button>
         </div>
       )}
       {live && mutedSpeech && !micOn && !aloneNow && (
@@ -2783,7 +2799,7 @@ export default function App() {
         </button>
       )}
 
-      {!live && <p className="build-stamp">Page version: 26 Dec 2026, update HA (language cards labelled, Other languages too switch, history Conversation and Timings tabs, one Share button with Copy code, voice chip follows your language in two devices, Standard for every language, Gemini translates the non-Sarvam pairs, official language lists checked, zone voices with one Edge backup, Deepgram check page, all screen languages, Any language in the call, region switch, one-way one device, pause speeds, history drawer)</p>}
+      {!live && <p className="build-stamp">Page version: 26 Dec 2026, update HD (tester pass 2: Japanese backup fixed, call Cancel button, tap sizes, 60 calls per hour)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (
@@ -2817,11 +2833,15 @@ export default function App() {
                       ? t("startNew")
                       : t("startRoom")}
               </button>
+              {conn === "connecting" && <button type="button" className="cancel-connect" onClick={cancelConnect}>{t("cancelConnect")}</button>}
             </>
           ) : (
-            <button className="start" onClick={connect} disabled={busy || sameSolo || pairBlocked || modelBlocked}>
-              {busy ? t("connectingLong") : t("startSolo")}
-            </button>
+            <>
+              <button className="start" onClick={connect} disabled={busy || sameSolo || pairBlocked || modelBlocked}>
+                {busy ? t("connectingLong") : t("startSolo")}
+              </button>
+              {conn === "connecting" && <button type="button" className="cancel-connect" onClick={cancelConnect}>{t("cancelConnect")}</button>}
+            </>
           )
         ) : (
           <>
@@ -2838,7 +2858,7 @@ export default function App() {
                   </div>
                 </div>
                 <MultiRow on={multi} main={nameOf(source)} to={nameOf(target)} t={t} disabled={restarting} onToggle={toggleMultiInCall} />
-                {<button type="button" className={`hp-chip${headphones ? " on" : ""}`} onClick={toggleHeadphones} aria-pressed={headphones} title={t("hpHelp")} aria-label={t("hpHelp")}>{ICONS.speaker}<span>{t("hpLabel")}</span><b>{headphones ? t("hpOn") : t("hpOff")}</b></button>}
+                {<button type="button" className={`hp-chip${headphones ? " on" : ""}`} onClick={toggleHeadphones} aria-pressed={headphones} title={t("hpHelp")} aria-label={`${t("hpLabel")} ${headphones ? t("hpOn") : t("hpOff")}: ${t("hpHelp")}`}>{ICONS.speaker}<span>{t("hpLabel")}</span><b>{headphones ? t("hpOn") : t("hpOff")}</b></button>}
                 <div className="auto-mic">
                   <button
                     type="button"
@@ -2881,7 +2901,7 @@ export default function App() {
               {inRoom && (
                 <>
                   <span className="cb-wrap">
-                    <button type="button" className="cb" aria-haspopup="listbox" aria-expanded={menu === "lang"} onClick={() => setMenu(menu === "lang" ? null : "lang")} title={t("myLang")} aria-label={t("myLang")}>
+                    <button type="button" className="cb" aria-haspopup="listbox" aria-expanded={menu === "lang"} onClick={() => setMenu(menu === "lang" ? null : "lang")} title={t("myLang")} aria-label={`${t("cbLang")}: ${t("myLang")}`}>
                       <span className="disc code" lang={source}>{{ en: "EN", hi: "हिं", te: "తె" }[source] || String(source).toUpperCase()}</span>
                       <span className="cb-label">{t("cbLang")}</span>
                     </button>

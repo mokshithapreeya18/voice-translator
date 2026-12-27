@@ -2213,3 +2213,23 @@ label.opt { display: flex !important; flex-direction: row !important; align-item
 .invite-sheet .invite-code-big { cursor: default; }
 .pair-row { align-items: end; }
 .pair-row .live-swap { margin-bottom: 4px; }
+
+.cancel-connect { display: block; width: 100%; min-height: 44px; margin-top: 8px; font: inherit; color: inherit; background: transparent; border: 1px solid var(--rule, #3a3f41); border-radius: 999px; cursor: pointer; }
+.build-stamp { color: #9aa0b5 !important; opacity: 1 !important; }
+@media (max-width: 700px) { .dev-handle { min-width: 40px; } }
+/* update HC: found by testing at 320 px and in Telugu: the "Wait after I pause" row ran off the screen; the language boxes were a little small to tap */
+.opt, .timer-select { min-width: 0; max-width: 100%; }
+.timer-select select { max-width: 100%; min-width: 0; }
+@media (max-width: 480px) {
+  label.opt { flex-wrap: wrap !important; }
+  .opt .opt-cap { white-space: normal; }
+  .opt .timer-select, .opt select { flex: 1 1 100%; width: 100%; }
+}
+.select, .uilang { min-height: 44px; }
+@media (max-width: 480px) {
+  .opt .timer-select { display: flex; width: 100%; }
+  .opt .timer-select select { flex: 1 1 0; width: auto; max-width: 100%; }
+}
+.opt select, .opt .timer-select select { min-width: 0 !important; max-width: 100%; width: 100%; text-overflow: ellipsis; }
+
+.sigbtn, .hp-chip { min-height: 40px; }

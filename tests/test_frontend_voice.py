@@ -159,3 +159,10 @@ def test_saved_conversation_keeps_timings_and_has_two_tabs():
     assert "timingBits" in h and "timingsCsv" in h and "timingLog" in h
     v = open("frontend/src/History.jsx", encoding="utf-8").read()
     assert 'tab === "chat"' in v and "timesTab" in v and "debugStats(timingLog(c))" in v
+
+
+def test_connecting_can_be_cancelled_and_mic_loader_times_out():  # update HC
+    src = (ROOT / "frontend" / "src" / "App.jsx").read_text() if "ROOT" in globals() else open("frontend/src/App.jsx").read()
+    assert "cancelConnect" in src and "cancel-connect" in src
+    assert "timed out" in src and "Promise.race" in src
+    assert 'aria-label={t("closeSheet")}' in src

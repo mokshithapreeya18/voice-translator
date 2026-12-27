@@ -766,7 +766,7 @@ def test_default_voice_is_the_zones_own_then_edge_only_piper_and_speechify_are_n
     async def build():
         return _voice_names(bot.build_tts("te"))
 
-    assert asyncio.run(build()) == ["MultiVoiceSarvamTTSService", "EdgeTTSService"]  # update GT: the zone's own voice, then Edge as the one backup (Piper has three languages only)
+    assert asyncio.run(build()) == ["MultiVoiceSarvamTTSService", "MultiVoicePiper", "EdgeTTSService"]  # update HB: the zone's own voice, then Piper (it has a voice here), then Edge
 
 
 def test_edge_is_used_only_when_no_other_voice_is_available(tmp_path, monkeypatch):
@@ -1485,3 +1485,61 @@ def test_sarvam_finishes_the_words_when_our_voice_detector_says_you_stopped(monk
 
     asyncio.run(run())
     assert sent == [{"event": "speech_start"}, "flush-audio", {"event": "speech_end"}]
+
+
+def test_piper_is_the_backup_only_when_it_can_speak_both_languages_of_the_call_and_edge_stays_last(tmp_path, monkeypatch):
+    import types
+
+    _fake_piper_voices(monkeypatch)
+    monkeypatch.setattr(bot, "PIPER_DIR", _piper_folder(tmp_path, "te_IN-maya-medium", "es_ES-davefx-medium", "ko_KR-kss-medium"))
+    monkeypatch.delenv("TTS_ORDER", raising=False)
+    monkeypatch.setenv("SARVAM_API_KEY", "FAKE-TEST-VALUE")
+    monkeypatch.delenv("PIPER_BACKUP", raising=False)
+
+    async def names(language, hears):
+        return _voice_names(bot.build_tts(language, types.SimpleNamespace(hears=hears)))
+
+    assert asyncio.run(names("es", "ko"))[-2:] == ["MultiVoicePiper", "EdgeTTSService"]   # both have a Piper voice
+    assert asyncio.run(names("es", "pa"))[-1] == "EdgeTTSService" and "MultiVoicePiper" not in asyncio.run(names("es", "pa"))  # Punjabi has none: Edge only
+    monkeypatch.setenv("PIPER_BACKUP", "0")
+    assert "MultiVoicePiper" not in asyncio.run(names("es", "ko"))  # the switch turns Piper off
+
+
+def test_piper_loads_other_languages_only_when_needed_keeps_few_in_memory_and_reports_a_missing_voice(tmp_path, monkeypatch):
+    _fake_piper_voices(monkeypatch)
+    names = {"te": "te_IN-maya-medium", "es": "es_ES-davefx-medium", "fr": "fr_FR-siwis-medium", "de": "de_DE-thorsten-medium", "it": "it_IT-paola-medium"}
+    monkeypatch.setattr(bot, "PIPER_DIR", _piper_folder(tmp_path, *names.values()))
+    monkeypatch.setattr(bot, "PIPER_MAX_LOADED", 2)
+
+    async def run():
+        import pipecat.services.piper.tts as piper_module
+        async def fake_super(self, text, context_id):
+            yield "audio"
+
+        monkeypatch.setattr(piper_module.PiperTTSService, "run_tts", fake_super)
+        piper = bot.make_piper(names, "te", bot.LANGUAGES["te"]["language"])
+        assert list(piper._by_language) == ["te"]  # only the first language at the start
+        for code in ("es", "fr", "de"):
+            piper._settings.language = bot.LANGUAGES[code]["language"]
+            [f async for f in piper.run_tts("x", "c")]
+        assert len(piper._by_language) == 2 and "de" in piper._by_language and "te" not in piper._by_language  # the oldest left memory
+        piper._settings.language = bot.LANGUAGES["pa"]["language"]  # no Piper voice for Punjabi
+        calls = []
+
+        async def fake_push_error(msg, **kw):
+            calls.append((msg, kw))
+
+        piper.push_error = fake_push_error
+        frames = [f async for f in piper.run_tts("x", "c")]
+        assert frames == [] and len(calls) == 1 and calls[0][1].get("force_treat_as_permanent") is True  # it reports itself unusable, so Edge takes over
+
+    asyncio.run(run())
+
+
+def test_piper_choice_is_one_clean_human_voice_per_language_and_edge_covers_the_rest():
+    from piper_voices import PIPER_CHOICE
+
+    assert not any(("google" in n or "-low" in n or "x_low" in n or "libritts" in n or "vctk" in n or "mls" in n) for ns in PIPER_CHOICE.values() for n in ns)
+    assert all(ns[0].split("-")[0].split("_")[0] == code or code in ("no",) for code, ns in PIPER_CHOICE.items())
+    assert set(bot.LANGUAGES) - set(PIPER_CHOICE) == {"ta", "bn", "mr", "gu", "kn", "pa", "or", "hr", "ms", "tl", "ja"}  # these use Edge TTS as their backup
+    assert all(code in bot.LANGUAGES for code in PIPER_CHOICE)
