@@ -56,7 +56,7 @@ export const LANGUAGES = ALL.filter((l) => ENABLED.includes(l.code));
 
 // The languages the Standard (step by step) engine offers for now: everything is Sarvam there (listening, translation, voice).
 // Live voice (speech to speech) offers the whole list.
-export const STANDARD_CODES = ["en", "hi", "te", "ta", "bn", "mr", "gu", "kn", "ml", "pa", "or"];
+export const STANDARD_CODES = LANGUAGES.map((l) => l.code); // update GW: Standard (Sarvam translates; Sarvam or Deepgram listens and speaks, by region) takes every language; Live voice stays a choice
 export const needsLive = (a, b) => !STANDARD_CODES.includes(a) || !STANDARD_CODES.includes(b);
 export const STANDARD = LANGUAGES.filter((l) => STANDARD_CODES.includes(l.code));
 

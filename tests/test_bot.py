@@ -1406,15 +1406,13 @@ def test_listening_backup_is_the_other_india_hosted_streaming_recogniser_first(m
     assert bot.stt_alternative("sarvam", "te", "room") == "deepgram"
 
 
-def test_standard_engine_offers_exactly_the_sarvam_languages_and_both_lists_agree():
-    import re
+def test_standard_engine_offers_every_language_and_both_lists_agree():
+    """Update GW: Standard takes all the app's languages (Sarvam translates; Sarvam or Deepgram listens and speaks by region)."""
     from pathlib import Path
     import languages as L
     js = (Path(__file__).resolve().parents[1] / "frontend" / "src" / "languages.js").read_text(encoding="utf-8")
-    codes = re.search(r"STANDARD_CODES = \[([^\]]*)\]", js).group(1)
-    assert [c.strip().strip('"') for c in codes.split(",")] == list(L.STANDARD_LANGUAGES)
-    assert set(L.STANDARD_LANGUAGES) == set(bot.SARVAM_TRANSLATES) == set(bot.SARVAM_SPEAKS)  # one list: Sarvam translates and speaks them
-    assert set(L.STANDARD_LANGUAGES) <= set(bot.SARVAM_HEARS)  # and listens
+    assert "STANDARD_CODES = LANGUAGES.map" in js
+    assert set(L.STANDARD_LANGUAGES) == set(L.LANGUAGES) and set(bot.SARVAM_TRANSLATES) <= set(L.LANGUAGES) and len(bot.SARVAM_TRANSLATES) == 11  # Standard takes all; Sarvam translates its 11, Gemini the rest
     assert "(forcedLive" in (Path(__file__).resolve().parents[1] / "frontend" / "src" / "App.jsx").read_text(encoding="utf-8")
 
 
