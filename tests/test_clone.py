@@ -14,7 +14,7 @@ VID = "svc-12345678-1234-1234-1234-123456789abc"
 VID2 = "svc-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
 
 
-def make_wav(secs=10.0, rate=16000, amp=8000, channels=1, width=2):
+def make_wav(secs=13.0, rate=16000, amp=8000, channels=1, width=2):
     n = int(secs * rate)
     frames = b"".join(struct.pack("<h", int(amp * math.sin(i / 7))) for i in range(n)) if width == 2 else bytes([128 + (i % 50) for i in range(n)])
     buf = io.BytesIO()
@@ -72,18 +72,18 @@ def svc(tmp_path, vendor=None, clock=None, **kw):
 
 # --- the recording -----------------------------------------------------------------------------------------------------
 def test_a_good_recording_passes():
-    ok, why, facts = clone.check_wav(make_wav(10))
-    assert ok and why == "" and facts["secs"] == 10.0
+    ok, why, facts = clone.check_wav(make_wav(13))
+    assert ok and why == "" and facts["secs"] == 13.0
 
 
 @pytest.mark.parametrize("data,reason", [
     (make_wav(3), "too_short"),
     (make_wav(40), "too_long"),
-    (make_wav(10, amp=5), "silent"),
-    (make_wav(10, amp=0), "silent"),
-    (make_wav(10, channels=2), "bad_audio"),
-    (make_wav(10, width=1), "bad_audio"),
-    (make_wav(10, rate=4000), "bad_audio"),
+    (make_wav(13, amp=5), "silent"),
+    (make_wav(13, amp=0), "silent"),
+    (make_wav(13, channels=2), "bad_audio"),
+    (make_wav(13, width=1), "bad_audio"),
+    (make_wav(13, rate=4000), "bad_audio"),
     (b"not a wav at all", "bad_audio"),
     (b"", "bad_audio"),
     (b"RIFF" + b"\x00" * 100, "bad_audio"),
@@ -470,7 +470,7 @@ def test_the_voices_answer_carries_the_cloning_info(tmp_path, monkeypatch):
 
     data = json.loads(asyncio.run(call())[1]["body"])
     c = data["cloning"]
-    assert c["enabled"] and c["min_secs"] == 8 and c["max_secs"] == 20 and set(c["passage"]) == {"en", "hi", "te"} and set(c["consent"]) == {"en", "hi", "te"}
+    assert c["enabled"] and c["min_secs"] == 12 and c["max_secs"] == 30 and set(c["passage"]) == {"en", "hi", "te"} and set(c["consent"]) == {"en", "hi", "te"}
     assert "discovered" not in data
     assert "discovered" in json.loads(asyncio.run(call(b"all=1"))[1]["body"])
 

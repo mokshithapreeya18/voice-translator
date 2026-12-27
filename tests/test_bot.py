@@ -419,7 +419,7 @@ def test_many_languages_each_with_a_voice_a_script_and_a_recogniser_choice(monke
     # two devices: Deepgram only where it is trusted, Whisper (language fixed) everywhere else
     monkeypatch.setattr(bot, "STT_PROVIDER", "deepgram")
     assert bot.provider_for_language("hi", "room") == "deepgram"
-    assert bot.provider_for_language("so", "room") == "groq"
+    assert bot.provider_for_language("pa", "room") == "groq"
     assert bot.provider_for_language("ta", "pair") == bot.PAIR_PROVIDER
     # the prompt names the right language and script for any of them
     assert "Tamil in Tamil script" in bot.directive("ta")
@@ -1442,7 +1442,7 @@ def test_live_voice_language_lists_agree_between_the_server_and_the_page():
     assert page_list("OPENAI_OUT") == set(L.OPENAI_OUT)
     assert len(L.OPENAI_OUT) == 13 and {"or", "so", "mt"}.isdisjoint(L.GEMINI_LIVE)
     assert L.live_pair_ok("gemini", "te", "hi") and not L.live_pair_ok("openai", "en", "te") and L.live_pair_ok("openai", "te", "en")
-    assert {"eu", "be", "ha", "jv", "sd", "ak", "rw"} <= set(L.LANGUAGES)  # the Gemini languages added in update FY
+    assert {"ar", "th", "so"}.isdisjoint(L.LANGUAGES)  # update GQ: only languages a voice can speak (Sarvam or Deepgram)
 
 
 def test_sarvam_finishes_the_words_when_our_voice_detector_says_you_stopped(monkeypatch):

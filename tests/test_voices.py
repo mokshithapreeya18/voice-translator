@@ -42,14 +42,14 @@ def test_defaults_are_todays_voices(monkeypatch):
 
 def test_every_default_is_in_the_catalog_and_the_catalog_has_no_invented_gender():
     cat = voices.catalog()
-    assert set(cat["standard"]) == set(voices.SARVAM_CODES) and len(voices.STANDARD_LANGS) == 11  # update FY: all eleven Standard languages
+    assert set(voices.SARVAM_CODES) <= set(cat["standard"]) and set(cat["standard"]) == set(voices.STANDARD_LANGS) and len(voices.STANDARD_LANGS) == 45  # update GQ: the eleven Sarvam languages and every language Deepgram (Aura-2 or Flux) speaks
     for lang in voices.STANDARD_LANGS:
         ids = [v["id"] for v in cat["standard"][lang]]
-        assert any(v["gender"] == "female" for v in cat["standard"][lang]) or lang in ("pa",)
-        assert any(v["gender"] == "male" for v in cat["standard"][lang]), lang
+        assert any(v["gender"] in ("female", "male") for v in cat["standard"][lang]) or lang in ("pa",)
+        assert cat["standard"][lang], lang  # (some Deepgram languages have only one kind of voice)
         assert lang in voices.SAMPLES
-        assert voices.STANDARD_DEFAULTS[lang] in ids
-        assert len(ids) == len(set(ids)) and all(i.split("_")[1] == lang for i in ids)  # name_language_style
+        assert voices.default_standard(lang) in ids
+        assert len(ids) == len(set(ids)) and all(i.split("_")[1] == lang for i in ids if not i.startswith(("aura-2-", "flux-")))  # name_language_style (Deepgram ids are aura-2-name-lang)
         assert sum(v["default"] for v in cat["standard"][lang]) == 1
     assert len(cat["live"]) == 31 and cat["live"][0]["id"] == "copy" and {v["gender"] for v in cat["live"][1:]} == {"female", "male"} and sum(v["default"] for v in cat["live"]) == 1
     genders = {v["id"]: v["gender"] for rows in cat["standard"].values() for v in rows}

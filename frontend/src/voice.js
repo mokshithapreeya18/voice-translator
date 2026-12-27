@@ -2,7 +2,8 @@
 // catalog shape must never disturb a call (the server then simply uses its default voices).
 import { normalizeCloning } from "./clone.js";
 const KEY = "voicePrefs";
-export const STD_LANGS = ["en", "hi", "te", "ta", "bn", "mr", "gu", "kn", "ml", "pa", "or"]; // the eleven languages of the standard engine (update FY)
+export const SARVAM_LANGS = ["en", "hi", "te", "ta", "bn", "mr", "gu", "kn", "ml", "pa", "or"]; // the eleven languages Sarvam speaks (update FY): the only ones a voice can be copied for
+export const STD_LANGS = [...SARVAM_LANGS, "es", "nl", "fr", "de", "it", "ja", "pt", "ru", "bg", "ca", "zh", "hr", "cs", "da", "et", "fi", "el", "hu", "id", "ko", "lv", "lt", "ms", "no", "pl", "ro", "sk", "sl", "sv", "tl", "tr", "uk", "ur", "vi"]; // update GQ: and every other language Deepgram speaks (Aura-2 or Flux)
 export const CLONE_LANGS = ["en", "hi", "te"];                                                  // the languages a voice copy can speak
 
 // What the person chose: { standard: { en?: id, hi?: id, te?: id }, live?: name }. Only explicit choices are stored, so "default" stays default.
@@ -39,7 +40,7 @@ export function normalizeCatalog(raw) {
       const id = v.id || v.name || v.voice || v.speaker;
       if (!id || typeof id !== "string") return null;
       const g = String(v.gender || "").toLowerCase();
-      return { id, label: String(v.label || v.display_name || v.name || id).slice(0, 40), style: String(v.style || v.description || "").slice(0, 60), gender: g.startsWith("f") ? "f" : g.startsWith("m") ? "m" : "", isDefault: v.default === true, noSample: id === "copy" };
+      return { id, label: String(v.label || v.display_name || v.name || id).slice(0, 40), style: String(v.style || v.description || "").slice(0, 60), gender: g.startsWith("f") ? "f" : g.startsWith("m") ? "m" : "", isDefault: v.default === true, noSample: id === "copy", provider: v.provider === "deepgram" ? "deepgram" : "sarvam", recommended: v.recommended === true };
     };
     const list = (a) => (Array.isArray(a) ? a.map(item).filter(Boolean) : []);
     const std = raw.standard && typeof raw.standard === "object" ? raw.standard : {};
@@ -77,10 +78,12 @@ export function pruneVoicePrefs(p, cat) {
   return { prefs: out, changed };
 }
 
+let zoneNow = "india"; // update GQ: the region the page chose (the server lists the voices of that region)
+export function setVoiceZone(z) { z = z === "us" ? "us" : "india"; if (z !== zoneNow) { zoneNow = z; catalogCache = null; } }
 let catalogCache = null; // one fetch per page visit (it is free, but there is no reason to repeat it)
 export async function fetchCatalog(botUrl, { force = false } = {}) {
   if (catalogCache && !force) return catalogCache;
-  const r = await fetch(`${botUrl}/voices`, { cache: "no-store", signal: AbortSignal.timeout(8000) });
+  const r = await fetch(`${botUrl}/voices?zone=${zoneNow}`, { cache: "no-store", signal: AbortSignal.timeout(8000) });
   if (!r.ok) throw new Error(`voices ${r.status}`);
   const cat = normalizeCatalog(await r.json());
   if (!cat) throw new Error("voices: nothing usable");
@@ -132,7 +135,7 @@ export async function playPreview(botUrl, engine, lang, voice) {
       const timer = setTimeout(() => { try { abort && abort.abort(); } catch { /* ignore */ } }, 20000);
       let r;
       try {
-        const q = new URLSearchParams({ engine, voice, ...(lang ? { lang } : {}) });
+        const q = new URLSearchParams({ engine, voice, zone: zoneNow, ...(lang ? { lang } : {}) });
         r = await fetch(`${botUrl}/voice-preview?${q}`, { signal: abort.signal, cache: "no-store" });
       } finally { clearTimeout(timer); }
       if (current !== key) return { ok: true, stopped: true }; // another tap took over meanwhile
@@ -167,6 +170,6 @@ export async function playPreview(botUrl, engine, lang, voice) {
 // One line for the reports: VOICES: standard en=aparna_en_companion hi=... (all eleven) | live Kore (default)
 export function voicesLine(p, cat) {
   const one = (chosen, def) => (chosen ? chosen : def ? `${def} (default)` : "default");
-  const std = STD_LANGS.map((l) => `${l}=${one(p?.standard?.[l], cat?.defaults?.standard?.[l])}`).join(" ");
+  const std = STD_LANGS.filter((l) => SARVAM_LANGS.includes(l) || p?.standard?.[l]).map((l) => `${l}=${one(p?.standard?.[l], cat?.defaults?.standard?.[l])}`).join(" ");
   return `VOICES: standard ${std} | live ${one(p?.live, cat?.defaults?.live)}`;
 }

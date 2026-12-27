@@ -422,7 +422,7 @@ export default function DebugPanel({ open, onToggle, label, live, ...rest }) {
   );
 }
 
-function DebugBody({ live, onClose, log, pipeline, svc, ping, link, cuts, quality, mode, speed, langs, stamp, voices, onCopy, copied, saved = [], sessionId, onDeleteSaved, onClearSaved }) {
+export function DebugBody({ live, onClose, log, pipeline, svc, ping, link, cuts, quality, mode, speed, langs, stamp, voices, onCopy, copied, saved = [], sessionId, onDeleteSaved, onClearSaved }) {
   const [tab, setTab] = useState(() => (log && log.length ? "timeline" : "saved"));
   const [engFilter, setEngFilter] = useState("all");
   const panel = useRef(null);

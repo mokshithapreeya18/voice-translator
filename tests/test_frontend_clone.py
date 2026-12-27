@@ -86,7 +86,7 @@ assert.equal(C.clonesLine({}), "CLONES: none");
 // catalog block
 const n = C.normalizeCloning({ enabled: true, min_secs: 10, max_secs: 20, ttl_hours: 24, passage: { en: "x", hi: "y" }, consent: { te: "z" }, price_note: "n" });
 assert.equal(n.enabled, true); assert.equal(n.passage.hi, "y"); assert.equal(n.consent.te, "z"); assert.equal(n.priceNote, "n");
-assert.equal(C.normalizeCloning({ enabled: "yes" }).enabled, false); assert.equal(C.normalizeCloning(null), null); assert.equal(C.normalizeCloning({}).min, 10);
+assert.equal(C.normalizeCloning({ enabled: "yes" }).enabled, false); assert.equal(C.normalizeCloning(null), null); assert.equal(C.normalizeCloning({}).min, 12);
 // errors -> reasons
 assert.equal(C.cloneFail(400, "silent"), "silent"); assert.equal(C.cloneFail(400, "too_short"), "short"); assert.equal(C.cloneFail(400, "weird"), "bad");
 assert.equal(C.cloneFail(429, "daily_limit"), "daily"); assert.equal(C.cloneFail(429, "slow_down"), "slow"); assert.equal(C.cloneFail(503, ""), "off"); assert.equal(C.cloneFail(502, ""), "failed");

@@ -39,10 +39,10 @@ def test_app_wires_history_and_drawer():
     app = (SRC / "App.jsx").read_text(encoding="utf-8")
     assert "saveConversation(" in app and "pagehide" in app          # saved as it happens and when the page closes
     assert "<History" in app and "setHistOpen(true)" in app          # opened from the header and the More menu
-    assert "<DebugPanel" in app and "open={debugOpen}" in app        # the drawer is always mounted (edge tab), not a pop-up
+    assert "<HistoryPanel" in app and "open={debugOpen}" in app        # the drawer is always mounted (edge tab), not a pop-up
     assert 'localStorage.setItem("devDrawer"' in app                 # open or closed is remembered
     panel = (SRC / "DebugPanel.jsx").read_text(encoding="utf-8")
-    assert "dev-handle" in panel and "dbg-grip" in panel and 'aria-modal' not in panel
+    assert "dev-handle" in (SRC / "HistoryPanel.jsx").read_text(encoding="utf-8") and "dbg-grip" in panel and 'aria-modal' not in panel
 
 
 def test_history_store_cap_and_order(tmp_path):

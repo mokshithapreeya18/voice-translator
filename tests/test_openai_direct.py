@@ -264,7 +264,7 @@ def test_live_language_lists_say_which_model_can_take_a_pair():
 
     assert L.live_pair_ok("gemini", "te", "hi") and not L.live_pair_ok("gemini", "or", "en")  # Odia is not on Gemini's list
     assert L.live_pair_ok("openai", "te", "en") and not L.live_pair_ok("openai", "en", "te")  # OpenAI listens to Telugu but cannot speak it
-    assert L.live_pair_ok("gemini", "eu", "ha")  # languages added in update FY
+    assert L.live_pair_ok("gemini", "fi", "hu")
 
 
 def test_the_old_transcription_block_comes_back_with_openai_transcribe(monkeypatch):

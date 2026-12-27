@@ -6,9 +6,10 @@ import { SmallWebRTCTransport, WavMediaManager } from "@pipecat-ai/small-webrtc-
 import History, { HISTORY_ICON } from "./History.jsx";
 import VoicePicker, { VOICE_ICON } from "./VoicePicker.jsx";
 import { loadClones, saveClones, cloneBody, clonesLine } from "./clone.js";
-import { loadVoicePrefs, saveVoicePrefs, voiceBody, pruneVoicePrefs, voicesLine, fetchCatalog } from "./voice.js";
+import { setVoiceZone, loadVoicePrefs, saveVoicePrefs, voiceBody, pruneVoicePrefs, voicesLine, fetchCatalog } from "./voice.js";
 import { loadHistory, saveConversation, deleteConversation, clearHistory, buildRecord } from "./history.js";
-import DebugPanel, { debugReport, debugStats, metricStats, loadSaved, saveReport, deleteSaved, clearSaved } from "./DebugPanel.jsx";
+import HistoryPanel from "./HistoryPanel.jsx";
+import { debugReport, debugStats, metricStats, loadSaved, saveReport, deleteSaved, clearSaved } from "./DebugPanel.jsx";
 import { tr } from "./strings.js";
 import { LANGUAGES, STANDARD_CODES, needsLive, offeredIn, pairOkFor, colorOf, isLive, nameOf, nativeOf } from "./languages.js";
 import { MAX_RETRIES, retryDelayMs } from "./timing.js";
@@ -345,7 +346,8 @@ const SPEED_LEVELS = [0, 1, 2, 4, 5];
 const TIMER_SECS = { 0: "0.1", 1: "0.2", 2: "0.5", 4: "1", 5: "2" };
 const CUSTOM_MIN = 100, CUSTOM_MAX = 3000; // the person may type their own turn timer, in milliseconds (a saved level of 100 or more is such a value)
 const isCustom = (level) => Number.isInteger(level) && level >= CUSTOM_MIN && level <= CUSTOM_MAX;
-const timerLabel = (level, t) => isCustom(level) ? `${level} ms` : `${TIMER_SECS[level] ?? "0.2"} s${level === 1 && t ? " · " + t("timerDefault") : ""}`;
+const TIMER_NAME = { 0: "pauseVeryFast", 1: "pauseFast", 2: "pauseNormal", 4: "pauseSlow", 5: "pauseVerySlow" };
+const timerLabel = (level, t) => isCustom(level) ? `${level} ms` : `${t && TIMER_NAME[level] ? t(TIMER_NAME[level]) + " · " : ""}${TIMER_SECS[level] ?? "0.2"} s${level === 1 && t ? " · " + t("timerDefault") : ""}`;
 const nextLevel = (level) => { const i = SPEED_LEVELS.indexOf(level); return i >= 0 && i < SPEED_LEVELS.length - 1 ? SPEED_LEVELS[i + 1] : null; };
 
 // The turn timer: a list of choices plus "Custom", where the person types the milliseconds themselves.
@@ -475,7 +477,12 @@ export default function App() {
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [voicePrefs, setVoicePrefs] = useState(() => loadVoicePrefs());
   const [voiceCat, setVoiceCat] = useState(null);
-  useEffect(() => { let off = false; fetchCatalog(BOT_URL).then((c) => { if (!off) setVoiceCat((p) => p || c); }).catch(() => { /* no list yet: the Voice window tries again */ }); return () => { off = true; }; }, []);
+  // update GQ: the region (India or US) decides which servers listen and speak (Deepgram's India or US endpoint) and which voice service is preferred
+  const [zone, setZone] = useState(() => { try { const z = localStorage.getItem("zone"); return z === "us" || z === "india" ? z : (import.meta.env.VITE_DEFAULT_ZONE === "us" ? "us" : "india"); } catch { return "india"; } });
+  const zoneRef = useRef(zone);
+  zoneRef.current = zone;
+  setVoiceZone(zone);
+  useEffect(() => { let off = false; fetchCatalog(BOT_URL).then((c) => { if (!off) { setVoiceCat(c); const { prefs, changed } = pruneVoicePrefs(voicePrefsRef.current, c); if (changed) setVoicePrefs(saveVoicePrefs(prefs)); } }).catch(() => { /* no list yet: the Voice window tries again */ }); return () => { off = true; }; }, [zone]);
   // Live voice can run on Gemini or OpenAI (update FN); the server says which of the two have a key. The choice is remembered in the browser.
   const [liveProvider, setLiveProvider] = useState(() => { try { return localStorage.getItem("liveProvider") === "openai" ? "openai" : "gemini"; } catch { return "gemini"; } });
   const liveProviderRef = useRef(liveProvider);
@@ -556,7 +563,7 @@ export default function App() {
     try { const v = localStorage.getItem("uiLanguage"); if (v === "en" || v === "hi" || v === "te") return v; } catch { /* private mode */ }
     return browserLang();
   }); // the language of the screen itself. It is not the language the person speaks: someone may speak Telugu and read English.
-  const [showDelays, setShowDelays] = useState(false);
+  const showDelays = false; // update GQ: the delay of each sentence is in the History drawer now
   const [, bumpVoices] = useState(0); // browsers load their speech voices late: draw again when they are ready
   const [now, setNow] = useState(() => Date.now());
   const freshRef = useRef(false);     // the next set-languages request starts a new conversation (nothing is replayed)
@@ -581,6 +588,9 @@ export default function App() {
   const audioRef = useRef(null);
   const listRef = useRef(null);
   const [headphones, setHeadphones] = useState(() => { try { return localStorage.getItem("headphones") === "1"; } catch { return false; } }); // update GM: with headphones the microphone cannot hear the voice, so it stays open while a translation plays
+  const [multi, setMulti] = useState(() => { try { return localStorage.getItem("multiLang") === "1"; } catch { return false; } }); // update GQ: "any language": whatever is spoken is translated into the other language
+  const multiRef = useRef(multi);
+  multiRef.current = multi;
   const headphonesRef = useRef(headphones);
   headphonesRef.current = headphones;
   const langsRef = useRef({});
@@ -801,7 +811,7 @@ export default function App() {
     return () => window.removeEventListener("pagehide", flush);
   }, []);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 26 Dec 2026, update GP (keep talking while it translates, also in Live voice; softer voices pass)";
+  const PAGE_STAMP = "Page version: 26 Dec 2026, update GR (region switch India or US, one-way one device, pause speeds, history drawer)";
   useEffect(() => {
     if (!log.length || !pipeline) { repId.current = null; return undefined; }
     // One report per CONVERSATION (not per page visit): a second call in the same visit no longer overwrites the first.
@@ -944,7 +954,7 @@ export default function App() {
       return { source: l.source, terms: termsList(), patience: l.patience, headphones: false, same_room: l.sameRoom, name: myNameRef.current.trim(), client_id: TAB_ID, since: lastN.current, ...(freshRef.current ? { fresh: true } : {}), ...(withRoom ? { room: roomRef.current, create: createRef.current, ...(engineFailed.current ? { engine_failed: true } : {}) } : {}) };
     }
     // One device: always the pair as chosen (source = the first language, target = the second). The server tells which of the two was spoken, per sentence.
-    return { source: l.source, target: l.target, terms: termsList(), patience: l.patience, auto: true, headphones: headphonesRef.current };
+    return { source: l.source, target: l.target, terms: termsList(), patience: l.patience, auto: false, headphones: headphonesRef.current };
   };
 
   // Plays the translated voice. Browsers may refuse to start sound on their own; then the person gets a button,
@@ -1176,6 +1186,9 @@ export default function App() {
               noticed.current = true;
               setNotice(tr(uiLang, "directUnavailable")); alertBeep();
             }
+          } else if (m.type === "multi_off") {
+            setMulti(false); try { localStorage.setItem("multiLang", "0"); } catch { /* ignore */ }
+            setNotice(tr(uiLang, "multiOff")); alertBeep();
           } else if (m.type === "clone_lost") {
             setClones((p) => saveClones({}));
             setNotice(tr(uiLang, "cloneLost")); alertBeep();
@@ -1331,8 +1344,10 @@ export default function App() {
           // Pipecat hands the bot only what is inside `body`. Fields placed next to it never reach the bot.
           body: {
             source: langsRef.current.source,
-            mode: modeRef.current === "room" ? "room" : "pair", // one device: "pair" = two languages, the server decides the direction of each sentence
+            mode: modeRef.current === "room" ? "room" : "solo", // update GQ: one device = one direction (my language to theirs); the other person joins from their own phone // one device: "pair" = two languages, the server decides the direction of each sentence
             engine: engineRef.current === "direct" ? "direct" : "standard",
+            multi: multiRef.current,
+            zone: zoneRef.current,
             live_provider: liveProviderRef.current,
             terms: termsList(),
             ...cloneBody(clonesRef.current), // "My voice": the voices this person enrolled and switched on
@@ -2160,10 +2175,6 @@ export default function App() {
             <input type="checkbox" checked={micFilter} onChange={(e) => chooseMicFilter(e.target.checked)} />
             {t("micFilter")}{micFilterSeen && <small className="mf-seen"> ({micFilterSeen})</small>}
           </label>
-          <label className="check">
-            <input type="checkbox" checked={showDelays} onChange={(e) => setShowDelays(e.target.checked)} />
-            {t("showDelays")}
-          </label>
       <div className="measure-wrap">
         <div className="measure">
           {med == null ? (
@@ -2185,7 +2196,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 26 Dec 2026, update GP (keep talking while it translates, also in Live voice; softer voices pass)</p>
+          <p className="build-stamp">Page version: 26 Dec 2026, update GR (region switch India or US, one-way one device, pause speeds, history drawer)</p>
     </details>
   );
   // Every alert can be closed. A closed alert stays closed while its cause lasts and comes back if the cause goes away and happens again.
@@ -2242,9 +2253,6 @@ export default function App() {
             {["en", "hi", "te"].map((c) => <option key={c} value={c}>{nativeOf(c)}</option>)}
           </select>
         </label>
-        <button type="button" className="tech-btn hist-btn-top" aria-label={t("historyTitle")} title={t("historyTitle")} onClick={() => setHistOpen(true)}>
-          {HISTORY_ICON}<span className="hist-lbl">{t("historyBtn")}</span>
-        </button>
         <span className={`status ${conn}`} role="status" aria-live="polite">
           <i aria-hidden="true" />
           <span className="st">{t(conn)}</span>
@@ -2336,7 +2344,10 @@ export default function App() {
         />
       )}
       {true && (
-        <DebugPanel
+        <HistoryPanel
+          t={t}
+          nameOf={(c) => (c ? nameOf(c) : "")}
+          onEarlier={() => setHistOpen(true)}
           open={debugOpen}
           live={live}
           label={t(debugOpen ? "devDrawerClose" : "devDrawerOpen")}
@@ -2352,7 +2363,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={debugSpeed}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 26 Dec 2026, update GP (keep talking while it translates, also in Live voice; softer voices pass)"
+          stamp="Page version: 26 Dec 2026, update GR (region switch India or US, one-way one device, pause speeds, history drawer)"
           voices={voiceLine}
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
@@ -2531,7 +2542,22 @@ export default function App() {
       {engineLocked && (
         <p className="engine-lock locked" role="status">{t("engineLocked", { engine: engine === "direct" ? t("engineDirect") : t("engineStandard") })}</p>
       )}
-      {inRoom && <div className="opts">{patienceGroup}</div>}
+      <div className="opts">
+        <div className="zone-seg" role="radiogroup" aria-label={t("zoneLabel")} title={t("zoneHelp")}>
+          <span className="zone-ico" aria-hidden="true">{ICONS.globe}</span>
+          {[["india", t("zoneIndia")], ["us", t("zoneUS")]].map(([z, label]) => (
+            <button key={z} type="button" role="radio" aria-checked={zone === z} disabled={live} className={`zone-btn${zone === z ? " on" : ""}`}
+              onClick={() => { setZone(z); try { localStorage.setItem("zone", z); } catch { /* ignore */ } }}>{label}</button>
+          ))}
+        </div>
+        {patienceGroup}
+        {!live && (
+          <button type="button" className={`hp-chip multi-chip${multi ? " on" : ""}`} aria-pressed={multi} title={t("multiHelp")} aria-label={t("multiHelp")}
+            onClick={() => { const v = !multi; setMulti(v); try { localStorage.setItem("multiLang", v ? "1" : "0"); } catch { /* ignore */ } }}>
+            {ICONS.globe}<span>{t("multiLabel")}</span>
+          </button>
+        )}
+      </div>
       </>
       )}
       {live && !hintSeen && inRoom && micOn && (
@@ -2731,7 +2757,7 @@ export default function App() {
         </button>
       )}
 
-      {!live && <p className="build-stamp">Page version: 26 Dec 2026, update GP (keep talking while it translates, also in Live voice; softer voices pass)</p>}
+      {!live && <p className="build-stamp">Page version: 26 Dec 2026, update GR (region switch India or US, one-way one device, pause speeds, history drawer)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (

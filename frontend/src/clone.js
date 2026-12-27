@@ -41,7 +41,7 @@ export function normalizeCloning(raw) {
     const txt = (o) => { const r = {}; if (o && typeof o === "object") for (const l of TEXT_LANGS) if (typeof o[l] === "string") r[l] = o[l].slice(0, 600); return r; };
     const num = (v, d) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : d);
     return {
-      enabled: raw.enabled === true, min: num(raw.min_secs, 10), max: num(raw.max_secs, 20), ttl: num(raw.ttl_hours, 24),
+      enabled: raw.enabled === true, min: num(raw.min_secs, 12), max: num(raw.max_secs, 30), ttl: num(raw.ttl_hours, 24),
       passage: txt(raw.passage), consent: txt(raw.consent),
       priceNote: typeof raw.price_note === "string" ? raw.price_note.slice(0, 160) : "", reason: typeof raw.reason === "string" ? raw.reason.slice(0, 160) : "",
     };

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { EngineIcon, engineOf } from "./DebugPanel.jsx";
 import CloneCard, { MIC } from "./CloneCard.jsx";
-import { fetchCatalog, onPreview, playPreview, previewKey, stopPreview, STD_LANGS } from "./voice.js";
+import { fetchCatalog, onPreview, playPreview, previewKey, stopPreview, STD_LANGS, SARVAM_LANGS } from "./voice.js";
 
 // Choose the voice that speaks the translation, and hear it first. Icon-led, little text.
 const I = (d, extra = {}) => <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...extra}><path d={d} /></svg>;
@@ -21,6 +21,8 @@ export default function VoicePicker({ botUrl, prefs, onPick, onClose, t, nameOf,
   const [pv, setPv] = useState({ key: null, phase: "idle" });
   const [note, setNote] = useState(""); // a short plain message after a failed preview
   const [limited, setLimited] = useState(false);
+  const [pickLang, setPickLang] = useState(null); // update GQ: the language whose voices are shown (chosen first)
+  const [region, setRegion] = useState("");        // English only: "sarvam" (India) or "deepgram" (US)
   const [gender, setGender] = useState(""); // "" = any | "f" | "m": shows only the voices of that kind (the chosen one always stays)
   const [off, setOff] = useState({ standard: false, live: false }); // the server said previews are off: hide the play buttons for that engine
   const closeRef = useRef(null);
@@ -41,7 +43,8 @@ export default function VoicePicker({ botUrl, prefs, onPick, onClose, t, nameOf,
   useEffect(() => { try { closeRef.current && closeRef.current.focus(); } catch { /* ignore */ } }, []);
 
   const rows = inRoom ? [langs.source] : [...new Set([langs.target, langs.source])];
-  const rowLangs = rows.filter((l) => STD_LANGS.includes(l));
+  // update GQ: every language with voices can be chosen; the ones of this call come first and the one that speaks the translation is selected
+  const rowLangs = [...rows.filter((l) => STD_LANGS.includes(l)), ...STD_LANGS.filter((l) => !rows.includes(l))];
   const voiceModels = cat ? (cat.voiceModels || []) : [];
   const modelHasVoices = voiceModels.includes(liveModel); // update GF: the voices shown are the ones of the model in use; a model with none (OpenAI) shows none
   const previewOn = cat ? (tab === "direct" ? cat.preview.live && !off.live : cat.preview.standard && !off.standard) : false;
@@ -115,42 +118,80 @@ export default function VoicePicker({ botUrl, prefs, onPick, onClose, t, nameOf,
               </div>
               {busy && <p className="vp-busy" role="status">{LOCK}<span>{t("voiceBusy")}</span></p>}
               {!previewOn && <p className="vp-note" role="status">{cat.preview.reason || t("voiceNoPreview")}</p>}
-              {tab === "standard" ? (
+              {tab === "standard" ? (() => {
+                const lang = rowLangs.includes(pickLang) ? pickLang : rowLangs[0]; // (the first one is the language the translation is spoken in)
+                const all = lang ? (cat.standard[lang] || []) : [];
+                const providers = [...new Set(all.map((v) => v.provider))];
+                const prov = providers.includes(region) ? region : (all.find((v) => v.id === (prefs.standard?.[lang] || cat.defaults.standard[lang]))?.provider || providers[0]);
+                const list = all.filter((v) => v.provider === prov);
+                const chosen = prefs.standard?.[lang], def = cat.defaults.standard[lang];
+                const recs = list.filter((v) => v.recommended), rest = shown(list.filter((v) => !v.recommended), chosen, def);
+                const canClone = cat.cloning && SARVAM_LANGS.includes(lang) && prov === "sarvam";
+                const own = clones.any && clones.any.use !== false && canClone;
+                return (
                 <>
-                <p className="vp-choose">{t("voiceChooseHint")}</p>
-                {cat.cloning && (
-                  <section className="cl" aria-label={t("clTitle")}>
-                    <h3 className="cl-h"><span aria-hidden="true">{MIC}</span>{t("voiceMakeOwn")}</h3>
-                    {cat.cloning.enabled ? (<>
-                      {liveCall && <p className="vp-busy" role="status">{MIC}<span>{t("clLockedNote")}</span></p>}
-                      <CloneCard botUrl={botUrl} lang={uiLang} hint={langs.source && STD_LANGS.includes(langs.source) ? langs.source : "en"} cloning={cat.cloning} clone={clones.any} locked={!!liveCall} t={t}
-                        onSaved={onCloneSaved} onUse={onCloneUse} onDelete={onCloneDelete} />
-                      <p className="vp-note cl-foot">{t("clFallback")}{cat.cloning.priceNote ? ` ${cat.cloning.priceNote}` : ""}</p>
-                    </>) : <p className="vp-note" role="status">{t("clOff")}</p>}
-                  </section>
+                <h3 className="vp-choose vp-for">{lang ? t("voiceFor", { lang: nameOf(lang) }) : ""}</h3>
+                {rowLangs.length > 1 && (
+                  <details className="vp-other">
+                    <summary>{t("voiceOtherLang")}</summary>
+                    <div className="vp-langs" role="tablist" aria-label={t("voiceOtherLang")}>
+                      {rowLangs.map((l) => (
+                        <button key={l} type="button" role="tab" aria-selected={l === lang} className={`vp-lchip ${l === lang ? "on" : ""}`} onClick={() => { stopPreview(); setPickLang(l); setRegion(""); }}>{nameOf(l)}</button>
+                      ))}
+                    </div>
+                  </details>
                 )}
-                <h3 className="vp-sec">{t("voiceReadyTitle")}</h3>
-                {clones.any && clones.any.use !== false && <p className="vp-note vp-own-on" role="status">{MIC}<span>{t("voiceOwnOn")}</span></p>}
-              <div className="vp-gender-bar" role="radiogroup" aria-label={`${t("voiceFemale")} / ${t("voiceMale")}`}>
-                {[["", t("voiceAny"), null], ["f", t("voiceFemale"), FEMALE], ["m", t("voiceMale"), MALE]].map(([g, label, icon]) => (
-                  <button key={g || "any"} type="button" role="radio" aria-checked={gender === g} className={`vp-gchip ${gender === g ? "on" : ""}`} onClick={() => setGender(g)}>
-                    {icon && <span aria-hidden="true">{icon}</span>}{label}
-                  </button>
-                ))}
-              </div>
-                <div className={clones.any && clones.any.use !== false ? "vp-dim" : ""}>
                 {rowLangs.length === 0 && <p className="vp-note" role="status">{t("voiceNone")}</p>}
-                {rowLangs.map((l) => (
-                  <fieldset key={l} className="vp-group">
-                    <legend><span className="vp-lang" lang={l}>{nameOf(l)}</span><small>{t("voiceSpeaks", { lang: nameOf(l) })}</small></legend>
-                    {cat.standard[l].length === 0 ? <p className="vp-note">{t("voiceNone")}</p> : (
-                      <ul className="vp-list">{shown(cat.standard[l], prefs.standard?.[l], cat.defaults.standard[l]).map((v) => voiceRow("standard", l, v, prefs.standard?.[l], cat.defaults.standard[l]))}</ul>
+                {lang && providers.length > 1 && (
+                  <div className="vp-region" role="radiogroup" aria-label={t("voiceRegion")}>
+                    {providers.map((p) => (
+                      <button key={p} type="button" role="radio" aria-checked={p === prov} className={`vp-gchip ${p === prov ? "on" : ""}`} onClick={() => setRegion(p)}>
+                        {p === "deepgram" ? t("voiceUS") : t("voiceIndia")}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {lang && (
+                  <>
+                  {own && <p className="vp-note vp-own-on" role="status">{MIC}<span>{t("voiceOwnOn")}</span></p>}
+                  <div className={own ? "vp-dim" : ""}>
+                    {recs.length > 0 && (
+                      <>
+                      <h3 className="vp-sec">{t("voiceRecommended")}</h3>
+                      <ul className="vp-list vp-rec">{recs.map((v) => voiceRow("standard", lang, v, chosen, def))}</ul>
+                      </>
                     )}
-                  </fieldset>
-                ))}
-                </div>
+                    {rest.length > 0 && (
+                      <>
+                      <h3 className="vp-sec">{t("voiceMore")}</h3>
+                      <div className="vp-gender-bar" role="radiogroup" aria-label={`${t("voiceFemale")} / ${t("voiceMale")}`}>
+                        {[["", t("voiceAny"), null], ["f", t("voiceFemale"), FEMALE], ["m", t("voiceMale"), MALE]].map(([g, label, icon]) => (
+                          <button key={g || "any"} type="button" role="radio" aria-checked={gender === g} className={`vp-gchip ${gender === g ? "on" : ""}`} onClick={() => setGender(g)}>
+                            {icon && <span aria-hidden="true">{icon}</span>}{label}
+                          </button>
+                        ))}
+                      </div>
+                      <ul className="vp-list">{rest.map((v) => voiceRow("standard", lang, v, chosen, def))}</ul>
+                      </>
+                    )}
+                  </div>
+                  {canClone && (
+                    <details className="cl" open={!!clones.any}>
+                      <summary className="cl-h"><span aria-hidden="true">{MIC}</span>{t("voiceMakeOwn")}</summary>
+                      {cat.cloning.enabled ? (<>
+                        {liveCall && <p className="vp-busy" role="status">{MIC}<span>{t("clLockedNote")}</span></p>}
+                        <CloneCard botUrl={botUrl} lang={uiLang} hint={lang} cloning={cat.cloning} clone={clones.any} locked={!!liveCall} t={t}
+                          onSaved={onCloneSaved} onUse={onCloneUse} onDelete={onCloneDelete} />
+                        <p className="vp-note cl-foot">{t("clFallback")}{cat.cloning.priceNote ? ` ${cat.cloning.priceNote}` : ""}</p>
+                      </>) : <p className="vp-note" role="status">{t("clOff")}</p>}
+                    </details>
+                  )}
+                  </>
+                )}
                 </>
-              ) : (
+                );
+              })()
+              : (
                 <>
               <div className="vp-gender-bar" role="radiogroup" aria-label={`${t("voiceFemale")} / ${t("voiceMale")}`}>
                 {[["", t("voiceAny"), null], ["f", t("voiceFemale"), FEMALE], ["m", t("voiceMale"), MALE]].map(([g, label, icon]) => (

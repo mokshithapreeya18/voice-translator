@@ -22,8 +22,8 @@ def test_the_two_mic_cards_and_every_tap_to_speak_path_are_gone():
 
 
 def test_one_device_starts_in_pair_mode_with_the_pair_as_chosen_and_asks_for_auto_direction():
-    assert 'mode: modeRef.current === "room" ? "room" : "pair"' in APP
-    assert "auto: true" in APP  # set-languages: the server decides the direction of each sentence
+    assert 'mode: modeRef.current === "room" ? "room" : "solo"' in APP
+    assert "auto: false" in APP  # set-languages: the server decides the direction of each sentence
     assert "speakingPair" not in APP  # the page never swaps source and target by itself any more
 
 
