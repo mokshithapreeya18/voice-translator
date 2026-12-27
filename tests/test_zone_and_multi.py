@@ -61,7 +61,7 @@ def test_us_zone_hears_indian_languages_with_deepgram_and_one_device_is_heard_li
     monkeypatch.setenv("DEEPGRAM_API_KEY", "x")
     monkeypatch.setattr(bot.voice_catalog, "DEFAULT_ZONE", "us")
     assert bot._provider_for_language("hi", "room") == "deepgram"
-    assert bot._provider_for_language("pa", "room") != "deepgram"  # Punjabi is not trusted on Deepgram: Sarvam keeps it
+    assert bot._provider_for_language("pa", "room") == "deepgram"  # update GV: Deepgram's Nova-3 list names Punjabi and Odia, so the US zone gives them to Deepgram
     monkeypatch.setattr(bot.voice_catalog, "DEFAULT_ZONE", "india")
     monkeypatch.setattr(bot, "SARVAM_KEY", "y")
     monkeypatch.setattr(bot, "STT_TELUGU_PROVIDER", "sarvam")
@@ -171,3 +171,83 @@ def test_the_zone_of_one_call_never_leaks_into_another():
     assert us == ("us", "api.us.deepgram.com", {"deepgram"})
     assert india == ("india", "api.in.deepgram.com", {"sarvam"})
     assert junk[0] == voices.DEFAULT_ZONE  # an unknown value is ignored
+
+
+def test_deepgram_check_page_without_a_key_says_so(monkeypatch):
+    import asyncio
+
+    monkeypatch.delenv("DEEPGRAM_API_KEY", raising=False)
+    voices._probe_cache.clear()
+    out = asyncio.run(voices.deepgram_probe("us"))
+    assert out["key_on_server"] is False and out["verdict"].startswith("NO KEY") and out["host"] == "api.us.deepgram.com"
+
+
+def test_deepgram_check_route_answers_json(monkeypatch):
+    import asyncio, json as _json
+
+    monkeypatch.delenv("DEEPGRAM_API_KEY", raising=False)
+    voices._probe_cache.clear()
+    sent = []
+
+    async def send(m):
+        sent.append(m)
+
+    async def app(scope, receive, send):
+        raise AssertionError("must not pass on")
+
+    scope = {"type": "http", "method": "GET", "path": "/deepgram-check", "query_string": b"zone=india", "headers": []}
+    asyncio.run(voices.VoiceRoutes(app)(scope, None, send))
+    assert sent[0]["status"] == 200
+    assert _json.loads(sent[1]["body"])["zone"] == "india"
+
+
+def _chain(lang, zone, monkeypatch):
+    import asyncio
+    import bot
+
+    monkeypatch.delenv("TTS_ORDER", raising=False)
+    monkeypatch.setenv("SARVAM_API_KEY", "FAKE-TEST-VALUE")
+    monkeypatch.setenv("DEEPGRAM_API_KEY", "FAKE-TEST-VALUE")
+    voices.set_zone(zone)
+
+    async def build():
+        v = bot.build_tts(lang)
+        return [type(x).__name__ for x in getattr(v, "services", [v])]
+
+    return asyncio.run(build())
+
+
+def test_voice_chain_follows_the_zone_and_ends_with_edge_for_every_language(monkeypatch):
+    import languages
+
+    for code in languages.LANGUAGES:
+        for z in ("india", "us"):
+            chain = _chain(code, z, monkeypatch)
+            assert chain[-1] == "EdgeTTSService" and len(chain) == 2 and not any("Piper" in n for n in chain), (code, z, chain)
+    assert "Sarvam" in _chain("te", "india", monkeypatch)[0] and "Deepgram" in _chain("te", "us", monkeypatch)[0]
+    assert "Deepgram" in _chain("fr", "india", monkeypatch)[0] and "Deepgram" in _chain("fr", "us", monkeypatch)[0]
+    assert "Sarvam" in _chain("ml", "us", monkeypatch)[0] and "Sarvam" in _chain("pa", "us", monkeypatch)[0]
+    assert "Deepgram" in _chain("ur", "india", monkeypatch)[0]
+
+
+def test_who_hears_and_speaks_each_language_matches_the_official_lists(monkeypatch):
+    """Update GU. Lists read from the vendors' own pages on 28 Dec 2026: Sarvam Bulbul speaks 10 Indian languages + English; Deepgram Flux TTS
+    and Aura-2 speak the languages below; Nova-3 hears all of the app's languages. Rule: India = Sarvam where it has the language, else Deepgram; US = the reverse."""
+    import bot
+    import languages
+
+    monkeypatch.setenv("SARVAM_API_KEY", "FAKE-TEST-VALUE")
+    monkeypatch.setenv("DEEPGRAM_API_KEY", "FAKE-TEST-VALUE")
+    sarvam_speaks = set("hi bn ta te kn ml mr gu pa or en".split())
+    deepgram_speaks = set("en es nl fr de it ja bn bg ca zh hr cs da et fi el gu hi hu id kn ko lv lt ms mr no pl pt ro ru sk sl sv tl ta te tr uk ur vi".split())
+    for code in languages.LANGUAGES:
+        voices.set_zone("india")
+        india = voices.zone_providers(code)[0] if code != "en" else "sarvam"
+        assert india == ("sarvam" if code in sarvam_speaks else "deepgram"), code
+        voices.set_zone("us")
+        us = voices.zone_providers(code)[0] if code != "en" else "deepgram"
+        assert us == ("deepgram" if code in deepgram_speaks else "sarvam"), code
+        assert bot.provider_for_language(code, "room") == "deepgram", code  # every language of the app is in Deepgram's Nova-3 list
+    assert set(voices.catalog()["standard"]) == set(languages.LANGUAGES)  # the same languages are offered in both zones
+    voices.set_zone("india")
+    assert set(voices.catalog()["standard"]) == set(languages.LANGUAGES)

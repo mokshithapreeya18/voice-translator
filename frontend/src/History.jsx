@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { historyText, download } from "./history.js";
+import { historyText, entryText, download } from "./history.js";
 import { EngineIcon, engineOf } from "./DebugPanel.jsx";
 
 // Past conversations: a list, and one conversation to read, copy, download or delete. Icon-led, little text.
@@ -66,7 +66,10 @@ export default function History({ items, onClose, onDelete, onClear, onCopy, cop
             <ol className="hist-turns">
               {c.entries.map((x, i) => (
                 <li key={i} className={x.w === "me" ? "me" : "other"}>
-                  <small>{c.mode === "two" ? (x.w === "me" ? c.me || t("historyMe") : c.peer || t("historyOther")) + " · " : ""}{nameOf(x.f)}</small>
+                  <small className="hist-line-head">
+                    <span>{x.at ? <time dateTime={new Date(x.at).toISOString()}>{new Date(x.at).toLocaleTimeString(lang || undefined, { hour: "numeric", minute: "2-digit", second: "2-digit" })}</time> : null}{typeof x.d === "number" ? ` · ${x.d} s` : ""}{x.at ? " · " : ""}{c.mode === "two" ? (x.w === "me" ? c.me || t("historyMe") : c.peer || t("historyOther")) + " · " : ""}{nameOf(x.f)}</span>
+                    <button type="button" className="hist-ico hist-line-copy" onClick={() => onCopy(entryText(x, nameOf))} aria-label={t("historyCopy")} title={t("historyCopy")}>{COPY}</button>
+                  </small>
                   <p>{x.o}</p>
                   <p className="tr"><small>{nameOf(x.t)}</small>{x.r}</p>
                 </li>

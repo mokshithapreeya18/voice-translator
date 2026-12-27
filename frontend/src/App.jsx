@@ -408,7 +408,7 @@ export default function App() {
     try { return localStorage.getItem("langChosen") === "1" || (import.meta.env.DEV && !!new URLSearchParams(window.location.search).get("demo")); } catch { return true; }
   }); // the very first screen: choose a language, shown in every language so anyone can read it
   const chooseFirstLanguage = (code) => {
-    setUiLanguage(code === "hi" || code === "te" ? code : "en"); // the page's own words exist in English, Hindi and Telugu
+    setUiLanguage(LANGUAGES.some((l) => l.code === code) ? code : "en"); // every language can be chosen; words not yet translated show in English
     try { localStorage.setItem("langChosen", "1"); } catch { /* private mode: it is asked again next time */ }
     setLangChosen(true);
     if (code !== langsRef.current.source) pickSource(code); // the language they read is the language they speak, until they say otherwise
@@ -560,7 +560,7 @@ export default function App() {
   const [goneSeen, setGoneSeen] = useState(false); // the "left the call" window was answered
   const [peerEvent, setPeerEvent] = useState(null); // a popup about the other person: {kind: "joined" | "back" | "left" | "lost"}
   const [uiLanguage, setUiLanguage] = useState(() => {
-    try { const v = localStorage.getItem("uiLanguage"); if (v === "en" || v === "hi" || v === "te") return v; } catch { /* private mode */ }
+    try { const v = localStorage.getItem("uiLanguage"); if (LANGUAGES.some((l) => l.code === v)) return v; } catch { /* private mode */ }
     return browserLang();
   }); // the language of the screen itself. It is not the language the person speaks: someone may speak Telugu and read English.
   const showDelays = false; // update GQ: the delay of each sentence is in the History drawer now
@@ -811,7 +811,7 @@ export default function App() {
     return () => window.removeEventListener("pagehide", flush);
   }, []);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 26 Dec 2026, update GR (region switch India or US, one-way one device, pause speeds, history drawer)";
+  const PAGE_STAMP = "Page version: 26 Dec 2026, update GV (official language lists checked, zone voices with one Edge backup, Deepgram check page, all screen languages, Any language in the call, region switch, one-way one device, pause speeds, history drawer)";
   useEffect(() => {
     if (!log.length || !pipeline) { repId.current = null; return undefined; }
     // One report per CONVERSATION (not per page visit): a second call in the same visit no longer overwrites the first.
@@ -1840,6 +1840,19 @@ export default function App() {
     const c = clonesRef.current[lang]; if (c) tellClone(lang, on ? c.voice_id : null);
   };
   const cloneDelete = (lang) => { setClones((p) => { const n = { ...p }; delete n[lang]; return saveClones(n); }); tellClone(lang, null); };
+  // update GR: "Any language" can also be switched during a call: the call reconnects once (same steps as a planned restart) so the listener is rebuilt
+  const toggleMultiInCall = () => {
+    const v = !multiRef.current;
+    multiRef.current = v; setMulti(v);
+    try { localStorage.setItem("multiLang", v ? "1" : "0"); } catch { /* ignore */ }
+    if (!clientRef.current || endedByUser.current) return;
+    setNotice(tr(uiLang, "switchingLang")); setTimeout(() => setNotice(""), 10000);
+    rememberUnfinished();
+    endedByUser.current = true; setRestarting(true);
+    clientRef.current.disconnect().catch(() => {});
+    clearTimeout(retryTimer.current);
+    retryTimer.current = setTimeout(() => connectRef.current?.(true), 600);
+  };
   const onVoiceCatalog = (cat) => {
     setVoiceCat(cat);
     if (cat && cat.cloning && cat.cloning.ttl) setClones((p) => { const n = loadClones(cat.cloning.ttl); return Object.keys(n).length === Object.keys(p).length ? p : saveClones(n); }); // expired on the server: forget
@@ -2196,7 +2209,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 26 Dec 2026, update GR (region switch India or US, one-way one device, pause speeds, history drawer)</p>
+          <p className="build-stamp">Page version: 26 Dec 2026, update GV (official language lists checked, zone voices with one Edge backup, Deepgram check page, all screen languages, Any language in the call, region switch, one-way one device, pause speeds, history drawer)</p>
     </details>
   );
   // Every alert can be closed. A closed alert stays closed while its cause lasts and comes back if the cause goes away and happens again.
@@ -2248,9 +2261,9 @@ export default function App() {
           <span className="ico" aria-hidden="true">{ICONS.globe}</span>
           <span className="sr">{t("screenLang")}</span>
           <span className="uicap" aria-hidden="true">{t("screenShort")}</span>
-          <span className="uicode" aria-hidden="true">{{ en: "EN", hi: "हिं", te: "తె" }[uiLanguage] || "EN"}<i>▾</i></span>
+          <span className="uicode" aria-hidden="true">{{ en: "EN", hi: "हिं", te: "తె" }[uiLanguage] || String(uiLanguage).toUpperCase()}<i>▾</i></span>
           <select value={uiLanguage} onChange={(e) => setUiLanguage(e.target.value)} aria-label={t("screenLang")} title={t("screenLang")}>
-            {["en", "hi", "te"].map((c) => <option key={c} value={c}>{nativeOf(c)}</option>)}
+            {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.native}{l.native !== l.name ? ` · ${l.name}` : ""}</option>)}
           </select>
         </label>
         <span className={`status ${conn}`} role="status" aria-live="polite">
@@ -2363,7 +2376,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={debugSpeed}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 26 Dec 2026, update GR (region switch India or US, one-way one device, pause speeds, history drawer)"
+          stamp="Page version: 26 Dec 2026, update GV (official language lists checked, zone voices with one Edge backup, Deepgram check page, all screen languages, Any language in the call, region switch, one-way one device, pause speeds, history drawer)"
           voices={voiceLine}
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
@@ -2757,7 +2770,7 @@ export default function App() {
         </button>
       )}
 
-      {!live && <p className="build-stamp">Page version: 26 Dec 2026, update GR (region switch India or US, one-way one device, pause speeds, history drawer)</p>}
+      {!live && <p className="build-stamp">Page version: 26 Dec 2026, update GV (official language lists checked, zone voices with one Edge backup, Deepgram check page, all screen languages, Any language in the call, region switch, one-way one device, pause speeds, history drawer)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (
@@ -2871,11 +2884,7 @@ export default function App() {
                   </span>
                 </>
               )}
-                  {!(directOn && noLiveVoices) && (
-                  <button type="button" className="cb" onClick={() => setVoiceOpen(true)} title={t("voiceTitle")} aria-label={t("voiceTitle")}>
-                    <span className="disc">{VOICE_ICON}</span>
-                    <span className="cb-label">{t("cbVoice")}</span>
-                  </button>)}
+                  {/* update GR: the voice is chosen on the start page only, not during a call */}
                   {directOn && providersList.length > 1 && (
                     <span className="cb-wrap">
                       <button type="button" className="cb" aria-haspopup="listbox" aria-expanded={menu === "model"} onClick={() => setMenu(menu === "model" ? null : "model")} title={t("liveModel")} aria-label={t("liveModel")}>
@@ -2895,6 +2904,10 @@ export default function App() {
                       </ul>)}
                     </span>
                   )}
+                  <button type="button" className={`cb${multi ? " on" : ""}`} aria-pressed={multi} onClick={toggleMultiInCall} title={t("multiHelp")} aria-label={t("multiHelp")}>
+                    <span className="disc">{ICONS.globe}</span>
+                    <span className="cb-label">{t("multiLabel")}</span>
+                  </button>
                   <span className="cb-wrap">
                     <button type="button" className="cb" aria-haspopup="listbox" aria-expanded={menu === "pause"} onClick={() => setMenu(menu === "pause" ? null : "pause")} title={t("waitAfter")} aria-label={`${t("cbSpeed")}: ${t("waitAfter")}`}>
                       <span className="disc">{ICONS.timer}</span>

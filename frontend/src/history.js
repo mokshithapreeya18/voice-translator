@@ -52,9 +52,17 @@ export function historyText(c, name = (x) => x) {
   const head = `${new Date(c.at).toLocaleString()} · ${c.mode === "two" ? "2" : "1"} · ${c.engine === "direct" ? "Live voice" : "Standard"}`;
   const lines = c.entries.map((x) => {
     const who = c.mode === "two" ? `${x.w === "me" ? (c.me || "Me") : (c.peer || "Other")} (${name(x.f)})` : name(x.f);
-    return `${who}: ${x.o}\n${name(x.t)}: ${x.r}`;
+    const time = x.at ? new Date(x.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" }) : "";
+    const delay = typeof x.d === "number" ? ` · ${x.d} s` : "";
+    return `${time ? `[${time}${delay}] ` : ""}${who}: ${x.o}\n${name(x.t)}: ${x.r}`;
   });
   return [head, ...(c.voices ? [c.voices] : []), ...lines].join("\n\n");
+}
+
+// One line of a conversation (time, both texts), for the copy button beside it.
+export function entryText(x, name = (v) => v) {
+  const time = x.at ? new Date(x.at).toLocaleString() : "";
+  return `${time ? `[${time}] ` : ""}${name(x.f)}: ${x.o}\n${name(x.t)}: ${x.r}`;
 }
 
 export function download(filename, text, type = "text/plain") {

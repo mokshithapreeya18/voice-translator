@@ -210,3 +210,14 @@ details.cl > summary::-webkit-details-marker { display: none; }
 .zone-btn.on { background: var(--accent, #ffb81c); color: var(--accent-ink, #1a1500); }
 .zone-btn:disabled { opacity: .5; cursor: not-allowed; }
 .opts select { min-width: 12.5em; max-width: 100%; }
+
+/* Update GR: one line of a saved conversation shows its time and has its own copy button */
+.hist-line-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.hist-line-head time { font-variant-numeric: tabular-nums; }
+.hist-line-copy { width: 32px; height: 32px; min-height: 32px; padding: 0; flex: none; }
+.hist-line-copy svg { width: 16px; height: 16px; }
+/* the pause-speed (and every call-bar) menu opens right over its own button, not at the far edge of the bar */
+.app.is-live .callbar .cb-wrap { position: relative; display: flex; flex: 1 1 0; min-width: 0; justify-content: center; }
+.app.is-live .callbar .tb-menu.up { left: 0; right: auto; width: min(270px, 86vw); }
+.app.is-live .callbar .tb-menu.up.right { left: auto; right: 0; }
+.cb.on .disc { background: var(--accent, #ffb81c); color: var(--accent-ink, #1a1500); }

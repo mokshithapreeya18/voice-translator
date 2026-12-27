@@ -755,7 +755,7 @@ def test_piper_voice_is_found_only_when_its_files_are_on_disk(tmp_path, monkeypa
     assert bot.piper_voice_for("te") is None
 
 
-def test_default_voice_order_is_sarvam_then_piper_and_speechify_stays_off_even_with_its_key(tmp_path, monkeypatch):
+def test_default_voice_is_the_zones_own_then_edge_only_piper_and_speechify_are_not_used(tmp_path, monkeypatch):
     _fake_piper_voices(monkeypatch)
     monkeypatch.setattr(bot, "PIPER_DIR", _piper_folder(tmp_path, "te_IN-maya-medium"))
     monkeypatch.delenv("TTS_ORDER", raising=False)
@@ -766,7 +766,7 @@ def test_default_voice_order_is_sarvam_then_piper_and_speechify_stays_off_even_w
     async def build():
         return _voice_names(bot.build_tts("te"))
 
-    assert asyncio.run(build()) == ["MultiVoiceSarvamTTSService", "MultiVoicePiper", "EdgeTTSService"]  # Edge last (update FM)
+    assert asyncio.run(build()) == ["MultiVoiceSarvamTTSService", "EdgeTTSService"]  # update GT: the zone's own voice, then Edge as the one backup (Piper has three languages only)
 
 
 def test_edge_is_used_only_when_no_other_voice_is_available(tmp_path, monkeypatch):

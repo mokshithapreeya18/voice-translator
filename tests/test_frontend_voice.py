@@ -41,7 +41,7 @@ def test_page_wiring():
     assert "voiceBody(voicePrefsRef.current)" in app                  # chosen voices travel in the start request
     assert '"set-voice"' in app                                        # and change the next sentence during a call
     assert "<VoicePicker" in app and "voice-btn-top" not in app        # update FY: no Voice button in the header; a chip in the set-up area and a button in the call bar
-    assert "chip-btn" in app and 't("cbVoice")' in app and "set-live-model" in app
+    assert "chip-btn" in app and 't("cbVoice")' not in app and "set-live-model" in app   # update GR: the voice is chosen on the start page only
     assert 'phase === "speaking"' in app and "busy=" in app            # no previews over a spoken translation
     assert "voices: voiceLine" in app and "voices={voiceLine}" in app  # the VOICES line in saved and live developer reports
     assert "voicesLine(voicePrefsRef.current, null)" in app                                # and in the conversation history record
@@ -129,4 +129,4 @@ def test_update_gf_live_voices_are_the_ones_of_the_model_in_use():
     assert 'voiceModels = providers.filter((m) => m === "gemini"' in voice_js
     assert "modelHasVoices = voiceModels.includes(liveModel)" in picker and "onUseModel" not in picker and "vp-off" not in picker
     assert "onUseModel" not in app and "includes(liveModel)" in app
-    assert "!(engine === \"direct\" && noLiveVoices)" in app and "!(directOn && noLiveVoices)" in app
+    assert "!(engine === \"direct\" && noLiveVoices)" in app and "toggleMultiInCall" in app
