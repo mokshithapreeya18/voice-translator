@@ -121,6 +121,20 @@ function LangSelect({ label, value, onPick, allow, glyph }) {
   );
 }
 
+// update GZ: "Other languages too" sits right under the two language cards: the left card is my MAIN language, this switch adds the rest.
+function MultiRow({ on, onToggle, main, to, t, disabled }) {
+  return (
+    <div className={`multi-row${on ? " on" : ""}`}>
+      <button type="button" role="switch" aria-checked={on} className="multi-switch" onClick={onToggle} disabled={disabled} title={t("multiHelp")}>
+        <span className="multi-ico" aria-hidden="true">{ICONS.globe}</span>
+        <b>{t("multiTitle")}</b>
+        <span className="multi-track" aria-hidden="true"><i /></span>
+      </button>
+      <small className="multi-note" role="status">{on ? t("multiOn", { main, to }) : t("multiOffNote", { main })}</small>
+    </div>
+  );
+}
+
 const icon = (d) => (<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="currentColor"><path d={d} /></svg>);
 // One shape per state, so the meaning never depends on colour or on being able to read.
 const ICONS = {
@@ -811,7 +825,7 @@ export default function App() {
     return () => window.removeEventListener("pagehide", flush);
   }, []);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 26 Dec 2026, update GZ (code shown big with Copy code, voice chip follows your language in two devices, Standard for every language, Gemini translates the non-Sarvam pairs, official language lists checked, zone voices with one Edge backup, Deepgram check page, all screen languages, Any language in the call, region switch, one-way one device, pause speeds, history drawer)";
+  const PAGE_STAMP = "Page version: 26 Dec 2026, update HA (language cards labelled, Other languages too switch, history Conversation and Timings tabs, one Share button with Copy code, voice chip follows your language in two devices, Standard for every language, Gemini translates the non-Sarvam pairs, official language lists checked, zone voices with one Edge backup, Deepgram check page, all screen languages, Any language in the call, region switch, one-way one device, pause speeds, history drawer)";
   useEffect(() => {
     if (!log.length || !pipeline) { repId.current = null; return undefined; }
     // One report per CONVERSATION (not per page visit): a second call in the same visit no longer overwrites the first.
@@ -2212,7 +2226,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 26 Dec 2026, update GZ (code shown big with Copy code, voice chip follows your language in two devices, Standard for every language, Gemini translates the non-Sarvam pairs, official language lists checked, zone voices with one Edge backup, Deepgram check page, all screen languages, Any language in the call, region switch, one-way one device, pause speeds, history drawer)</p>
+          <p className="build-stamp">Page version: 26 Dec 2026, update HA (language cards labelled, Other languages too switch, history Conversation and Timings tabs, one Share button with Copy code, voice chip follows your language in two devices, Standard for every language, Gemini translates the non-Sarvam pairs, official language lists checked, zone voices with one Edge backup, Deepgram check page, all screen languages, Any language in the call, region switch, one-way one device, pause speeds, history drawer)</p>
     </details>
   );
   // Every alert can be closed. A closed alert stays closed while its cause lasts and comes back if the cause goes away and happens again.
@@ -2379,7 +2393,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={debugSpeed}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 26 Dec 2026, update GZ (code shown big with Copy code, voice chip follows your language in two devices, Standard for every language, Gemini translates the non-Sarvam pairs, official language lists checked, zone voices with one Edge backup, Deepgram check page, all screen languages, Any language in the call, region switch, one-way one device, pause speeds, history drawer)"
+          stamp="Page version: 26 Dec 2026, update HA (language cards labelled, Other languages too switch, history Conversation and Timings tabs, one Share button with Copy code, voice chip follows your language in two devices, Standard for every language, Gemini translates the non-Sarvam pairs, official language lists checked, zone voices with one Edge backup, Deepgram check page, all screen languages, Any language in the call, region switch, one-way one device, pause speeds, history drawer)"
           voices={voiceLine}
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
@@ -2567,12 +2581,6 @@ export default function App() {
           ))}
         </div>
         {patienceGroup}
-        {!live && (
-          <button type="button" className={`hp-chip multi-chip${multi ? " on" : ""}`} aria-pressed={multi} title={t("multiHelp")} aria-label={t("multiHelp")}
-            onClick={() => { const v = !multi; setMulti(v); try { localStorage.setItem("multiLang", v ? "1" : "0"); } catch { /* ignore */ } }}>
-            {ICONS.globe}<span>{t("multiLabel")}</span>
-          </button>
-        )}
       </div>
       </>
       )}
@@ -2617,7 +2625,6 @@ export default function App() {
             <strong>{everHad.current ? t("goneWait") : createRef.current && room ? t("inviteTitle") : t("inviteWaiting")}</strong>
             {!everHad.current && <p className="soft" aria-live="polite">{createRef.current && room ? t("inviteWaiting") : t("waitingPartner")}</p>}
             {!everHad.current && createRef.current && room && <button type="button" className="invite-btn" onClick={openInvite}>{t("inviteShareBtn")}</button>}
-            {!everHad.current && createRef.current && room && <button type="button" className="invite-code-chip" onClick={copyCode} aria-label={`${t("copyCode")}: ${showCode(room)}`}><small>{t("codeWord")}</small><b>{showCode(room)}</b>{ICONS.copy}</button>}
             <p className="alone-note" role="status">{aloneOk && micOn ? t("aloneMicOnNote") : t("aloneMicOff")}</p>
             {!(aloneOk && micOn) && <button type="button" className="alone-btn" onClick={() => { aloneMuted.current = false; setAloneOk(true); try { clientRef.current?.enableMic(true); } catch { /* not connected */ } setMicOn(true); }}>{t("aloneMicOn")}</button>}
           </div>
@@ -2626,7 +2633,7 @@ export default function App() {
       <section className={`sides ${inRoom ? "room" : "solo"} `} aria-label={t("regionLanguages")} hidden={live}>
         <div className="side" data-lang={source} style={colorOf(source)}>
           <LangSelect
-            label={inRoom && myName.trim() ? myWho : t("iSpeak")}
+            label={inRoom && myName.trim() ? myWho : t("labelISpeak")}
             glyph={ICONS.mic}
             value={source}
             onPick={pickSource}
@@ -2650,11 +2657,13 @@ export default function App() {
           <>
           {!live && <button type="button" className="swap-btn" onClick={() => commit(target, source)} disabled={busy} aria-label={t("swapLabel")} title={t("swapLabel")}>{ICONS.swap}</button>}
           <div className="side" data-lang={target} style={colorOf(target)}>
-            <LangSelect label={t("theySpeak")} glyph={ICONS.speaker} value={target} onPick={pickTarget} allow={onlyStandardLanguages} />
+            <LangSelect label={t("labelTheyHear")} glyph={ICONS.speaker} value={target} onPick={pickTarget} allow={onlyStandardLanguages} />
           </div>
           </>
         )}
       </section>
+      {(!live || inRoom) && <MultiRow on={multi} main={nameOf(source)} to={inRoom ? (peerLang ? nameOf(peerLang) : t("otherPerson")) : nameOf(target)} t={t} disabled={busy}
+        onToggle={live ? toggleMultiInCall : () => { const v = !multi; setMulti(v); try { localStorage.setItem("multiLang", v ? "1" : "0"); } catch { /* ignore */ } }} />}
       {sameSolo && !live && <p className="warn same-note" role="alert">{t("sameSolo", { lang: nameOf(source) })}</p>}
 
       {settingsBlock}
@@ -2774,7 +2783,7 @@ export default function App() {
         </button>
       )}
 
-      {!live && <p className="build-stamp">Page version: 26 Dec 2026, update GZ (code shown big with Copy code, voice chip follows your language in two devices, Standard for every language, Gemini translates the non-Sarvam pairs, official language lists checked, zone voices with one Edge backup, Deepgram check page, all screen languages, Any language in the call, region switch, one-way one device, pause speeds, history drawer)</p>}
+      {!live && <p className="build-stamp">Page version: 26 Dec 2026, update HA (language cards labelled, Other languages too switch, history Conversation and Timings tabs, one Share button with Copy code, voice chip follows your language in two devices, Standard for every language, Gemini translates the non-Sarvam pairs, official language lists checked, zone voices with one Edge backup, Deepgram check page, all screen languages, Any language in the call, region switch, one-way one device, pause speeds, history drawer)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (
@@ -2821,13 +2830,14 @@ export default function App() {
               <div className={`solo-auto ${micStateKey}`} role="group" aria-label={t("callControls")}>
                 <div className="pair-row">
                   <div className={`pair-side${heardRecently && heard.lang === source ? " heard" : ""}`} data-lang={source} style={colorOf(source)}>
-                    <LangSelect label={t("iSpeak")} glyph={ICONS.mic} value={source} onPick={pickSource} />
+                    <LangSelect label={t("labelISpeak")} glyph={ICONS.mic} value={source} onPick={pickSource} />
                   </div>
                   <button type="button" className="swap-btn live-swap" onClick={() => commit(target, source)} aria-label={t("swapLabel")} title={t("swapLabel")}>{ICONS.swap}</button>
                   <div className={`pair-side${heardRecently && heard.lang === target ? " heard" : ""}`} data-lang={target} style={colorOf(target)}>
-                    <LangSelect label={t("theySpeak")} glyph={ICONS.speaker} value={target} onPick={pickTarget} />
+                    <LangSelect label={t("labelTheyHear")} glyph={ICONS.speaker} value={target} onPick={pickTarget} />
                   </div>
                 </div>
+                <MultiRow on={multi} main={nameOf(source)} to={nameOf(target)} t={t} disabled={restarting} onToggle={toggleMultiInCall} />
                 {<button type="button" className={`hp-chip${headphones ? " on" : ""}`} onClick={toggleHeadphones} aria-pressed={headphones} title={t("hpHelp")} aria-label={t("hpHelp")}>{ICONS.speaker}<span>{t("hpLabel")}</span><b>{headphones ? t("hpOn") : t("hpOff")}</b></button>}
                 <div className="auto-mic">
                   <button
@@ -2908,10 +2918,6 @@ export default function App() {
                       </ul>)}
                     </span>
                   )}
-                  <button type="button" className={`cb${multi ? " on" : ""}`} aria-pressed={multi} onClick={toggleMultiInCall} title={t("multiHelp")} aria-label={t("multiHelp")}>
-                    <span className="disc">{ICONS.globe}</span>
-                    <span className="cb-label">{t("multiLabel")}</span>
-                  </button>
                   <span className="cb-wrap">
                     <button type="button" className="cb" aria-haspopup="listbox" aria-expanded={menu === "pause"} onClick={() => setMenu(menu === "pause" ? null : "pause")} title={t("waitAfter")} aria-label={`${t("cbSpeed")}: ${t("waitAfter")}`}>
                       <span className="disc">{ICONS.timer}</span>
@@ -3015,9 +3021,9 @@ export default function App() {
           <div className="leave-dialog invite-sheet" role="dialog" aria-modal="true" aria-labelledby="invite-sheet-title" onClick={(e) => e.stopPropagation()}
             onKeyDown={(e) => { if (e.key === "Escape") setInviteSheet(false); }}>
             <strong id="invite-sheet-title">{t("inviteTitle")}</strong>
-            <button type="button" className="invite-code-big" onClick={copyCode} aria-label={`${t("copyCode")}: ${showCode(room)}`}>
-              <small>{t("codeWord")}</small><b>{showCode(room)}</b><span aria-hidden="true">{ICONS.copy}</span>
-            </button>
+            <div className="invite-code-big" aria-label={`${t("codeWord")}: ${showCode(room)}`}>
+              <small>{t("codeWord")}</small><b>{showCode(room)}</b>
+            </div>
             <p className="invite-link">{inviteLink(room, source)}</p>
             <div className="leave-actions invite-three">
               <button type="button" className="stay" onClick={copyCode}>{t("copyCode")}</button>

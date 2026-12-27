@@ -2015,7 +2015,7 @@ label.opt { display: flex !important; flex-direction: row !important; align-item
 .pair-side { min-width: 0; border-radius: 16px; transition: box-shadow .25s; }
 .pair-side.heard { box-shadow: 0 0 0 2px var(--c), 0 0 18px color-mix(in srgb, var(--c) 45%, transparent); }
 .pair-side .pick { margin: 0; }
-.pair-side .picker-label { display: none; }
+.pair-side .picker-label { display: block; }
 .pair-side .select { min-height: 48px; height: 52px; border-radius: 14px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.2); border-left: 6px solid var(--c, var(--rule)); color: var(--ink); }
 .pair-side .chosen { font-weight: 700; font-size: 1.05rem; }
 .live-swap { width: 44px; height: 44px; }
@@ -2190,3 +2190,26 @@ label.opt { display: flex !important; flex-direction: row !important; align-item
 .invite-card .invite-code-chip svg { width: 18px; height: 18px; }
 .invite-sheet .invite-three .go { flex: 1 1 100%; }
 .invite-sheet .invite-three .stay { flex: 1 1 40%; }
+
+/* update GZ: the two language cards say what they are (I speak / They hear); the "Other languages too" switch sits right under them */
+.sides .picker-label, .app .dock .picker-label, .pair-side .picker-label { position: static; width: auto; height: auto; margin: 0 0 2px; overflow: hidden; clip: auto; font-size: .72rem; font-weight: 700; letter-spacing: .02em; color: var(--muted, #a3a69e); }
+.app.is-live .sides .picker-label { font-size: .7rem; }
+.multi-row { display: grid; gap: 4px; margin: 8px 0 4px; }
+.multi-switch { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 8px 14px; font: inherit; color: inherit; background: transparent; border: 1px solid var(--rule, #3a3f41); border-radius: 14px; cursor: pointer; text-align: left; }
+.multi-switch .multi-ico svg { width: 20px; height: 20px; display: block; }
+.multi-switch b { flex: 1; font-weight: 600; }
+.multi-track { flex: none; width: 42px; height: 24px; border-radius: 999px; background: #4a4f50; position: relative; transition: background .15s; }
+.multi-track i { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.multi-row.on .multi-track { background: #ffb81c; }
+.multi-row.on .multi-track i { transform: translateX(18px); }
+.multi-row.on .multi-switch { border-color: #ffb81c; }
+.multi-switch:disabled { opacity: .5; cursor: not-allowed; }
+.multi-note { color: var(--muted, #a3a69e); padding: 0 6px; }
+.hist-tabs { display: flex; gap: 6px; margin: 0 0 8px; }
+.hist-tabs button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; font: inherit; color: inherit; background: transparent; border: 1px solid var(--rule, #3a3f41); border-radius: 12px; cursor: pointer; }
+.hist-tabs button.on { background: #ffb81c; color: #1a1a1a; border-color: #ffb81c; font-weight: 700; }
+.hist-dev { display: grid; gap: 2px; margin: 0 0 10px; }
+.hist-voices { font-weight: 400; font-size: .8rem; text-align: right; overflow-wrap: anywhere; }
+.invite-sheet .invite-code-big { cursor: default; }
+.pair-row { align-items: end; }
+.pair-row .live-swap { margin-bottom: 4px; }

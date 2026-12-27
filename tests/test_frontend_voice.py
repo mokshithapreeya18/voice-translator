@@ -139,6 +139,23 @@ def test_voice_chip_uses_my_language_in_two_devices():
 
 def test_invite_has_copy_code_and_visible_code():
     src = open("frontend/src/App.jsx", encoding="utf-8").read()
-    assert "copyCode" in src and "invite-code-big" in src and "invite-code-chip" in src
+    assert "copyCode" in src and "invite-code-big" in src and "invite-code-chip" not in src  # one Share button; the code lives inside its window
     st = open("frontend/src/strings.js", encoding="utf-8").read()
     assert st.count("copyCode:") == 3 and st.count("codeCopied:") == 3
+
+
+def test_language_cards_labelled_and_multi_is_a_switch_not_a_button():
+    src = open("frontend/src/App.jsx", encoding="utf-8").read()
+    assert 't("labelISpeak")' in src and 't("labelTheyHear")' in src
+    assert "function MultiRow" in src and 'role="switch"' in src
+    assert "multi-chip" not in src and 'onClick={toggleMultiInCall} title' not in src  # no "Any language" button in the setup options or the call bar
+    st = open("frontend/src/strings.js", encoding="utf-8").read()
+    for k in ("labelISpeak:", "labelTheyHear:", "multiOn:", "histTabChat:", "histTabTimes:"):
+        assert st.count(k) == 3, k
+
+
+def test_saved_conversation_keeps_timings_and_has_two_tabs():
+    h = open("frontend/src/history.js", encoding="utf-8").read()
+    assert "timingBits" in h and "timingsCsv" in h and "timingLog" in h
+    v = open("frontend/src/History.jsx", encoding="utf-8").read()
+    assert 'tab === "chat"' in v and "timesTab" in v and "debugStats(timingLog(c))" in v

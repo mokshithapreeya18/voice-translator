@@ -40,10 +40,27 @@ export function saveConversation(rec) {
 export function deleteConversation(id) { try { return writeHistory(loadHistory().filter((c) => c.id !== id)); } catch { return []; } }
 export function clearHistory() { try { localStorage.removeItem(KEY); } catch { /* nothing */ } return []; }
 
+// update GZ: the timing details of one sentence are kept with the saved conversation (small numbers and service names only), for its Timings tab.
+function timingBits(x) {
+  const out = {};
+  if (x.basis) out.b = String(x.basis).slice(0, 12);
+  if (x.parts && typeof x.parts === "object") {
+    const p = {};
+    for (const [k, v] of Object.entries(x.parts)) if (typeof v === "number" && Number.isFinite(v)) p[String(k).slice(0, 24)] = Math.round(v * 100) / 100;
+    if (Object.keys(p).length) out.p = p;
+  }
+  if (x.vendors && typeof x.vendors === "object") {
+    const v = {};
+    for (const [k, val] of Object.entries(x.vendors)) if (typeof val === "string") v[String(k).slice(0, 24)] = val.slice(0, 40);
+    if (Object.keys(v).length) out.v = v;
+  }
+  return out;
+}
+
 export function buildRecord({ id, log, engine, mode, from, to, me, peer, voices }) {
   const entries = log
     .filter((x) => x.original || x.translated)
-    .map((x) => ({ w: x.who === "me" ? "me" : "other", f: x.from || null, t: x.to || null, o: x.original || "", r: x.translated || "", at: x.at || null, d: typeof x.delay === "number" ? Math.round(x.delay * 100) / 100 : null }));
+    .map((x) => ({ w: x.who === "me" ? "me" : "other", f: x.from || null, t: x.to || null, o: x.original || "", r: x.translated || "", at: x.at || null, d: typeof x.delay === "number" ? Math.round(x.delay * 100) / 100 : null, ...timingBits(x) }));
   return { id, at: id, end: Date.now(), engine: engine || "standard", mode: mode === "room" ? "two" : "one", from: from || null, to: to || null, me: me || "", peer: peer || "", voices: typeof voices === "string" ? voices.slice(0, 300) : "", entries };
 }
 
@@ -73,4 +90,27 @@ export function download(filename, text, type = "text/plain") {
     setTimeout(() => URL.revokeObjectURL(url), 2000);
     return true;
   } catch { return false; }
+}
+
+
+// The saved sentences in the shape the timing summary expects (delay, parts, vendors).
+export function timingLog(c) {
+  return (c.entries || []).map((x) => ({ who: x.w, original: x.o, translated: x.r, from: x.f, to: x.t, at: x.at, delay: x.d, basis: x.b, parts: x.p || null, vendors: x.v || null }));
+}
+
+// The timings of one conversation as plain text / CSV (for Copy and Download on the Timings tab).
+export function timingsText(c, name = (x) => x) {
+  const head = `${new Date(c.at).toLocaleString()} · ${c.mode === "two" ? "2 devices" : "1 device"} · ${c.engine === "direct" ? "Live voice" : "Standard"}`;
+  const lines = (c.entries || []).map((x, i) => {
+    const parts = x.p ? Object.entries(x.p).map(([k, v]) => `${k} ${v}s`).join(", ") : "";
+    const vend = x.v ? Object.entries(x.v).map(([k, v]) => `${k}=${v}`).join(", ") : "";
+    return `${i + 1}. ${x.at ? new Date(x.at).toLocaleTimeString() : ""} ${name(x.f)} -> ${name(x.t)}: ${typeof x.d === "number" ? `${x.d}s` : "no delay recorded"}${parts ? ` (${parts})` : ""}${vend ? ` [${vend}]` : ""}`;
+  });
+  return [head, ...(c.voices ? [c.voices] : []), ...lines].join("\n");
+}
+export function timingsCsv(c) {
+  const keys = [...new Set((c.entries || []).flatMap((x) => Object.keys(x.p || {})))];
+  const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const rows = (c.entries || []).map((x, i) => [i + 1, x.at ? new Date(x.at).toISOString() : "", x.f || "", x.t || "", x.d ?? "", ...keys.map((k) => x.p?.[k] ?? ""), x.v ? Object.entries(x.v).map(([k, v]) => `${k}=${v}`).join(" ") : ""].map(q).join(","));
+  return [["n", "time", "from", "to", "delay_s", ...keys, "services"].map(q).join(","), ...rows].join("\n");
 }
