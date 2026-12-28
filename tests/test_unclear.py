@@ -29,3 +29,13 @@ def test_looping_text_is_a_guess():
 
 def test_empty_text_or_no_segments_is_left_to_the_old_checks():
     assert not C.unclear(NS(text="", language="en", segments=[]), "en", ["en"])
+
+
+def test_whisper_keeps_more_audio_from_before_the_voice_detector_fired():
+    """Update IK: the detector was seen 1.00 s late; Pipecat keeps 1.0 s, so the start was cut. Now 1.6 s."""
+    s = C.__new__(C)
+    from pipecat.audio.speech_segment_buffer import SpeechSegmentBuffer
+    import pipecat.services.groq.stt as g
+    s2 = C(api_key="x")
+    s2._speech_buffer.set_sample_rate(16000)
+    assert s2._speech_buffer._pre_speech_size == int(16000 * 1.6) * 2
