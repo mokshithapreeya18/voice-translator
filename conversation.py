@@ -214,7 +214,7 @@ def frame_peak(audio: bytes) -> int:
 
 
 SOFT_TARGET = int(os.getenv("SOFT_TARGET", "9000"))  # update IC: a quiet voice is lifted towards this peak level
-SOFT_MAX_GAIN = float(os.getenv("SOFT_MAX_GAIN", "6"))  # ...by at most this many times
+SOFT_MAX_GAIN = float(os.getenv("SOFT_MAX_GAIN", "3.5"))  # update IJ: was 6: lifting noise that high made the recogniser write words out of a quiet room  # ...by at most this many times
 
 
 class SoftVoiceBoost(FrameProcessor):
@@ -230,11 +230,15 @@ class SoftVoiceBoost(FrameProcessor):
         self._noise = 0.0  # the background: follows quiet moments down quickly, up very slowly
         self._level = 0.0  # the speech peak
         self._gain = 1.0
+        self._run = 0
 
     def _lift(self, audio: bytes) -> bytes:
         peak = frame_peak(audio)
         self._noise = peak if self._noise == 0 else (min(self._noise * 1.002 + 1, peak) if peak < self._noise else self._noise * 1.002 + 1)
         speechy = peak > max(2.2 * self._noise, 250)
+        self._run = self._run + 1 if speechy else 0  # update IJ: a click or a bump of noise is not lifted: only sound that lasts (4 chunks, 80 ms) is
+        if self._run < 4:
+            speechy = False
         if speechy:
             self._level = max(float(peak), self._level * 0.997)
         else:
@@ -388,6 +392,20 @@ def _tokens(text: str) -> list[str]:
     """Words as they are written: split on spaces and strip punctuation. (A regex word match would cut Hindi and Telugu
     words at their vowel signs, and make unrelated sentences look alike.)"""
     return [w for w in (t.strip(_PUNCT).lower() for t in text.split()) if w]
+
+
+INVENTED_PHRASES = {
+    "thanks for watching", "thank you for watching", "thanks for watching and see you next time", "please subscribe", "subscribe to the channel",
+    "subtitles by the amara.org community", "subtitle by amara.org", "subtitles by amara.org", "transcribed by", "music", "applause", "silence",
+}  # only phrases nobody says in a conversation: a plain "Thank you" or "Okay" can be real, so those are never dropped here
+
+
+def invented_text(text: str) -> bool:
+    """Update IJ: speech recognisers write a stock phrase (Thanks for watching. Subtitles by ...) out of silence, noise and echo. A whole sentence made only of
+    such a phrase, or less than two letters, is not what anyone said."""
+    words = " ".join(_tokens(text))
+    letters = sum(1 for ch in text if ch.isalpha())
+    return letters < 2 or words in INVENTED_PHRASES
 
 
 def echo_overlap(heard: str, played: str) -> float:
@@ -845,6 +863,9 @@ class Narrator(FrameProcessor):
                 if self.seat.notify and frame.text.strip():
                     # Never lose words silently: the person sees what was set aside, and can say it again if it mattered.
                     await self.seat.notify({"type": "dropped", "reason": "echo", "text": frame.text.strip()})
+                return
+            if isinstance(frame, TranscriptionFrame) and frame.text.strip() and invented_text(frame.text):
+                logger.info("Ignored text that recognisers invent out of silence or noise")
                 return
             if isinstance(frame, TranscriptionFrame) and frame.text.strip():
                 text = frame.text.strip()

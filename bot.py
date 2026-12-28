@@ -93,7 +93,7 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-BACKEND_VERSION = "26 Dec 2026, update II (Speaking during a translation no longer disturbs it: your words are heard at once and translated right after it ends; What you say while a translation plays on one device is no longer silenced, it always goes through; A translation is never cut off when the other person speaks, and quiet voices are kept while it plays; The start of what you say while a translation plays is no longer lost to an echo check; When the listener is only guessing (soft or unclear speech) nothing is translated and you are asked to say it again; The other person's translated lines are readable again on the call screen; Soft voices are lifted and heard more easily, also while a translation is playing; the first word is kept; More languages is a small box with a sliding switch; India only)"
+BACKEND_VERSION = "26 Dec 2026, update IJ (Text invented out of silence or noise is no longer written or translated; Speaking during a translation no longer disturbs it: your words are heard at once and translated right after it ends; What you say while a translation plays on one device is no longer silenced, it always goes through; A translation is never cut off when the other person speaks, and quiet voices are kept while it plays; The start of what you say while a translation plays is no longer lost to an echo check; When the listener is only guessing (soft or unclear speech) nothing is translated and you are asked to say it again; The other person's translated lines are readable again on the call screen; Soft voices are lifted and heard more easily, also while a translation is playing; the first word is kept; More languages is a small box with a sliding switch; India only)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 # Turn timer choices the page offers (ids): 0 = 0.3 s, 1 = 0.5 s (the default), 2 = 0.9 s, 4 = 1.4 s, 5 = 2 s of pause; the number scales every wait. 3 = tap Done.
 PATIENCE = {0: 0.5, 1: 1.0, 2: 2.5, 3: 1.0, 4: 5.0, 5: 10.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
@@ -138,7 +138,7 @@ def make_vad(direct: bool):
             return min(max(float(os.getenv(name, "").strip() or default), lo), hi)
         except ValueError:
             return default
-    return SileroVADAnalyzer(params=VADParams(confidence=_num("VAD_CONFIDENCE", 0.5, 0.3, 0.9), min_volume=_num("VAD_MIN_VOLUME", 0.4, 0.1, 0.8),
+    return SileroVADAnalyzer(params=VADParams(confidence=_num("VAD_CONFIDENCE", 0.6, 0.3, 0.9), min_volume=_num("VAD_MIN_VOLUME", 0.5, 0.1, 0.8),
                                               start_secs=vad_start_secs(), stop_secs=vad_stop_secs(direct)))
 
 
