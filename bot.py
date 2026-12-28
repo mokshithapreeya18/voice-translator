@@ -64,6 +64,7 @@ from pipecat.turns.user_turn_strategies import UserTurnStrategies
 from pipecat.workers.runner import WorkerRunner
 
 from languages import LANGUAGES as LANGUAGE_TABLE, WHISPER_NAMES, live_pair_ok
+from aec import EchoCancel
 from conversation import SUPPORTED, SoftVoiceBoost, CleanTranslation, Dispatcher, DropAudio, EngineMismatch, Gate, Handoff, HalfDuplex, Hub, Narrator, RoomFull, RoomGone, ECHO_TAIL_SECS, CONTINUE_CONTEXT, Seat, clean_code, clean_name, clear_stuck_flags, next_speaker, pass_due, sentence_in_flight  # noqa: F401  (SUPPORTED is used by the tests)
 import clone as clone_module
 import voices as voice_catalog
@@ -93,7 +94,7 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-BACKEND_VERSION = "26 Dec 2026, update IP (The Speak your language block on the home screen is moved up in One device and Two devices; Start stays in view on the home screen (it was below the screen in Two devices); When your voice stays too soft or too far to be heard well, you are told to speak up or come closer; In a two-device call a noise on one side now lets the other person speak after 3 s at most (was 5 s); A sentence the listener is unsure of is read once more in the other language of the call, so a wrong language or wrong words are corrected; The first words of a sentence are kept even when the voice detector is up to 1.6 s late; Text invented out of silence or noise is no longer written or translated; Speaking during a translation no longer disturbs it: your words are heard at once and translated right after it ends; What you say while a translation plays on one device is no longer silenced, it always goes through; A translation is never cut off when the other person speaks, and quiet voices are kept while it plays; The start of what you say while a translation plays is no longer lost to an echo check; When the listener is only guessing (soft or unclear speech) nothing is translated and you are asked to say it again; The other person's translated lines are readable again on the call screen; Soft voices are lifted and heard more easily, also while a translation is playing; the first word is kept; More languages is a small box with a sliding switch; India only)"
+BACKEND_VERSION = "26 Dec 2026, update IS (The page now says so when the translator cannot start instead of staying on Connected; phone header no longer runs off the screen; a server with no allowed-origins setting now only answers local pages; The echo cleaner leaves your microphone exactly as it is when no echo comes back (headphones on, or off but worn); Speaking while a translation plays on one device with speakers: the translation is now subtracted from your microphone so your own words come through cleaner; The Speak your language block on the home screen is moved up in One device and Two devices; Start stays in view on the home screen (it was below the screen in Two devices); When your voice stays too soft or too far to be heard well, you are told to speak up or come closer; In a two-device call a noise on one side now lets the other person speak after 3 s at most (was 5 s); A sentence the listener is unsure of is read once more in the other language of the call, so a wrong language or wrong words are corrected; The first words of a sentence are kept even when the voice detector is up to 1.6 s late; Text invented out of silence or noise is no longer written or translated; Speaking during a translation no longer disturbs it: your words are heard at once and translated right after it ends; What you say while a translation plays on one device is no longer silenced, it always goes through; A translation is never cut off when the other person speaks, and quiet voices are kept while it plays; The start of what you say while a translation plays is no longer lost to an echo check; When the listener is only guessing (soft or unclear speech) nothing is translated and you are asked to say it again; The other person's translated lines are readable again on the call screen; Soft voices are lifted and heard more easily, also while a translation is playing; the first word is kept; More languages is a small box with a sliding switch; India only)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 # Turn timer choices the page offers (ids): 0 = 0.3 s, 1 = 0.5 s (the default), 2 = 0.9 s, 4 = 1.4 s, 5 = 2 s of pause; the number scales every wait. 3 = tap Done.
 PATIENCE = {0: 0.5, 1: 1.0, 2: 2.5, 3: 1.0, 4: 5.0, 5: 10.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
@@ -2088,14 +2089,16 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         if direct
         else None
     )
+    echo_cancel = EchoCancel(transport, active=lambda: seat.room is None and not seat.headphones)  # update IQ
     pacer = interpreter if direct else dispatcher  # whatever decides how long a pause is (the page's "Wait after I pause")
     pipeline = Pipeline(
-        [transport.input(), SoftVoiceBoost(on_soft=tell_quiet, busy=translation_playing_here), half, VADProcessor(vad_analyzer=make_vad(direct)), interpreter,
+        [transport.input(), echo_cancel, SoftVoiceBoost(on_soft=tell_quiet, busy=translation_playing_here), half, VADProcessor(vad_analyzer=make_vad(direct)), interpreter,
          Narrator(seat, HUB, "original", show_text=LOG_TRANSCRIPTS), Narrator(seat, HUB, "translation", show_text=LOG_TRANSCRIPTS),
          Handoff(seat, HUB), seat.injector, transport.output()]
         if direct
         else [
             transport.input(),
+            echo_cancel,  # update IQ: one device with speakers: the translation that was just played is taken out of the microphone
             SoftVoiceBoost(on_soft=tell_quiet, busy=translation_playing_here),  # update IG: before the half-duplex step, so what it measures (who is speaking, what to keep) also sees a soft voice lifted
             half,
             stt,

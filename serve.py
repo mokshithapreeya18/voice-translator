@@ -13,6 +13,13 @@ from loguru import logger
 
 load_dotenv()
 
+# QA (update IS): with no PIPECAT_ALLOWED_ORIGINS the runner answers ANY website's browser with credentials allowed. Default to this computer's own
+# pages only (local development); a deployed server sets its real page address in the environment as before.
+os.environ.setdefault(
+    "PIPECAT_ALLOWED_ORIGINS",
+    "http://localhost:5173,http://localhost:5199,http://127.0.0.1:5173,http://127.0.0.1:5199,http://localhost:7860,http://127.0.0.1:7860",
+)
+
 # The Pipecat runner logs at DEBUG (long candidate lists, every frame). Formatting all of that costs CPU,
 # which matters on small free servers. Default to INFO; set LOG_LEVEL=DEBUG when you need the detail.
 _LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
