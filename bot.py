@@ -93,7 +93,7 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-BACKEND_VERSION = "26 Dec 2026, update HR (two-device page in order; region first; More languages switches inside the call; set-up page redesigned; no flags)"
+BACKEND_VERSION = "26 Dec 2026, update HT (History: one view, timings on each sentence; More languages: Hindi in Latin letters and wrong-language guesses are checked again; Hindi answered in Hindi goes into the main language)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 # Turn timer choices the page offers (ids): 0 = 0.3 s, 1 = 0.5 s (the default), 2 = 0.9 s, 4 = 1.4 s, 5 = 2 s of pause; the number scales every wait. 3 = tap Done.
 PATIENCE = {0: 0.5, 1: 1.0, 2: 2.5, 3: 1.0, 4: 5.0, 5: 10.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
@@ -549,6 +549,64 @@ class AutoLanguageGroqSTT(GroqSTTService):
         except Exception as e:  # noqa: BLE001
             logger.info(f"Groq warm-up skipped: {type(e).__name__}")
 
+    # Update HR: "More languages" is on and Whisper names the language itself. It gets Indian speakers wrong in two ways: it writes Hindi in Latin letters and calls it English
+    # ("Namaste, mera naam Akshita hai"), or it calls it a language nobody spoke (Czech). The two languages of the call are known, so a doubtful answer is checked once more.
+    ROMAN_HINDI = {"hai", "hain", "mera", "meri", "mere", "naam", "aap", "aapka", "aapko", "kya", "nahi", "nahin", "hum", "main", "mai", "tum", "mujhe", "tumhe", "ko", "ke", "ki", "ka",
+                   "se", "mein", "hoon", "hu", "aur", "ek", "bahut", "accha", "acha", "namaste", "dhanyavaad", "shukriya", "kaise", "kaisa", "kaun", "kahan", "kyun", "abhi", "bilkul",
+                   "sab", "sabhi", "milke", "khushi", "thoda", "bohot", "chahiye", "karna", "karo", "raha", "rahi", "tha", "thi", "toh", "bhi", "yeh", "woh", "jaana", "paani"}
+    DOUBT_SCORE = float(os.getenv("MULTI_DOUBT_SCORE", "-0.45"))  # Whisper's own average confidence (log scale) below which a language outside the pair is not trusted
+    GAIN_SCORE = float(os.getenv("MULTI_GAIN_SCORE", "0.10"))  # how much better the forced reading must score to replace it
+
+    @staticmethod
+    def score(response) -> float:
+        """Whisper's average confidence in what it wrote (higher is better, about 0 is certain). Very low when it is guessing."""
+        values = []
+        for s in getattr(response, "segments", None) or []:
+            v = s.get("avg_logprob") if isinstance(s, dict) else getattr(s, "avg_logprob", None)
+            if v is not None:
+                values.append(v)
+        return sum(values) / len(values) if values else -9.0
+
+    @classmethod
+    def looks_like_roman_hindi(cls, text: str) -> bool:
+        words = [w.strip(".,!?;:'\"()").lower() for w in text.split()]
+        words = [w for w in words if w]
+        if not words or any(ord(c) > 0x24F for c in text if c.isalpha()):
+            return False  # not Latin letters
+        hits = sum(1 for w in words if w in cls.ROMAN_HINDI)
+        return hits >= 2 or (hits >= 1 and len(words) <= 3)
+
+    async def _second_opinion(self, audio: bytes, response, heard):
+        """Returns (response, language code or None). Only called while "More languages" is on."""
+        pair = [c for c in (self.pair or ()) if c]
+        text = (getattr(response, "text", "") or "").strip()
+        if not pair or not text:
+            return response, heard
+        try:
+            if "hi" in pair and heard != "hi" and self.looks_like_roman_hindi(text):
+                again = await self._call(audio, "hi")
+                logger.info(f"MULTI-LANGUAGE: Whisper wrote Hindi in Latin letters and called it {heard or response.language}: asked again as Hindi")
+                return again, "hi"
+            if heard in pair:
+                return response, heard
+            first = self.score(response)
+            if first >= self.DOUBT_SCORE:
+                return response, heard  # Whisper is confident it is some other language: it stays that (the sentence gets the "can't translate this language yet" alert)
+            tries = await asyncio.gather(*[self._call(audio, c) for c in pair], return_exceptions=True)
+            best = None
+            for code, r in zip(pair, tries):
+                if isinstance(r, Exception) or not (getattr(r, "text", "") or "").strip():
+                    continue
+                s = self.score(r)
+                if best is None or s > best[0]:
+                    best = (s, code, r)
+            logger.info(f"MULTI-LANGUAGE: Whisper said '{getattr(response, 'language', '')}' with confidence {first:.2f}; asked again as {', '.join(pair)}: best {'%s %.2f' % (best[1], best[0]) if best else 'none'}")
+            if best and best[0] >= first + self.GAIN_SCORE:
+                return best[2], best[1]
+        except Exception as e:  # noqa: BLE001  (a second opinion is an extra: the first answer stands)
+            logger.warning(f"MULTI-LANGUAGE: second opinion failed: {type(e).__name__}")
+        return response, heard
+
     async def _transcribe(self, audio: bytes):
         language, self.force = self.force or self.fixed, None
         response = await self._call(audio, language)
@@ -560,6 +618,8 @@ class AutoLanguageGroqSTT(GroqSTTService):
             if retry and retry in self.pair and heard not in self.pair:
                 logger.info(f"Whisper heard '{response.language}': asking again as '{retry}'")
                 response, heard = await self._call(audio, retry), retry
+            if self.multi:
+                response, heard = await self._second_opinion(audio, response, heard)
             if heard is None and self.multi:
                 # Update HK: Whisper named a language the app does not have (Thai, Dutch, Swahili...). Keep its name so the sentence is refused with the alert,
                 # instead of being handled as if it were the main language.

@@ -595,6 +595,11 @@ class Hub:
         if seat.room is not None:
             other = self.partner(seat)
             return other.lang if other else None
+        if getattr(seat, "multi", False) and seat.hears and seat.hears != seat.lang:
+            # update HR, "More languages" on one device: whatever is spoken goes into the language on the right card, EXCEPT that language itself
+            # (the other person answering in their own language): that goes the other way, into the main language, instead of into itself.
+            _said = seat.heard if heard is _UNSET else heard
+            return seat.lang if (_said is not None and _said == seat.hears) else seat.hears
         if not seat.auto:
             return seat.hears
         spoken = seat.heard if heard is _UNSET else heard
@@ -619,6 +624,7 @@ class Hub:
                 return "other_language"
             if _heard == target:
                 return "same"
+            return None  # update HR: spoken in the right card's language: it goes into the main language (see target)
         spoken = seat.lang if (seat.room is not None or not seat.auto or _heard is None) else _heard
         return "same" if target == spoken else None
 
