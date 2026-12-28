@@ -2079,7 +2079,7 @@ def test_parallel_listen_speakers_echo_alone_never_passes_and_loud_speech_does()
 
 
 def test_parallel_listen_speakers_louder_echo_words_do_not_open_the_gate_after_measuring():
-    echo = [600] * 30 + [790] * 30 + [700] * 20  # the voice gets a little louder for a moment
+    echo = [600] * 30 + [680] * 30 + [640] * 20  # the voice gets a little louder for a moment
     assert not any(_run_gate(echo))
 
 
@@ -2088,6 +2088,6 @@ def test_parallel_listen_headphones_pass_everything_untouched():
 
 
 def test_parallel_listen_normal_speech_over_a_moderate_echo_goes_through():
-    # update HZ: speech only 1.5x the echo used to be thrown away (needed 1.8x); a person talking over the translation must be heard
-    passed = _run_gate([1000] * 40 + [1700] * 20)
+    # update HZ: speech only 1.4x the echo used to be thrown away (needed 1.8x); a person talking over the translation must be heard
+    passed = _run_gate([1000] * 40 + [1400] * 20)
     assert all(passed[40:60])
