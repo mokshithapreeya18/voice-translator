@@ -427,7 +427,7 @@ export default function App() {
   // The browser's own noise filter on the microphone (off by default: speech-to-text vendors say it can clip the first words and names). Echo cancelling always stays on.
   // update HM: OFF unless the person switches it on. Deepgram's own guide says a noise filter in front of speech-to-text clips the first words of a sentence and hurts short
   // phrases and names most, and its models are trained on noisy audio. (It used to be on by default; the older saved choice "micFilter2" is no longer read.)
-  // update IP: three states. null = never chosen: the app decides (on in a two-device call, where noise on one side holds the other person back; off on one device, where it can clip a soft voice).
+  // update IS: three states. null = never chosen: the app decides (on in a two-device call, where noise on one side holds the other person back; off on one device, where it can clip a soft voice).
   // A choice made by the person always wins and is remembered. (The older saved choice "micFilter3" is still honoured.)
   const [micFilterPref, setMicFilterPref] = useState(() => { try { return localStorage.getItem("micFilter4") ?? localStorage.getItem("micFilter3"); } catch { return null; } });
   const chooseMicFilter = (on) => { setMicFilterPref(on ? "1" : "0"); try { localStorage.setItem("micFilter4", on ? "1" : "0"); } catch { /* private mode */ } };
@@ -506,7 +506,7 @@ export default function App() {
   const [voicePrefs, setVoicePrefs] = useState(() => loadVoicePrefs());
   const [voiceCat, setVoiceCat] = useState(null);
   // update GQ: the region (India or US) decides which servers listen and speak (Deepgram's India or US endpoint) and which voice service is preferred
-  const zone = "india"; // update IP: the India app (the US region is its own app, kept in a separate copy)
+  const zone = "india"; // update IS: the India app (the US region is its own app, kept in a separate copy)
   const zoneRef = { current: zone };
   setVoiceZone(zone);
   useEffect(() => { let off = false; fetchCatalog(BOT_URL).then((c) => { if (!off) { setVoiceCat(c); const { prefs, changed } = pruneVoicePrefs(voicePrefsRef.current, c); if (changed) setVoicePrefs(saveVoicePrefs(prefs)); } }).catch(() => { /* no list yet: the Voice window tries again */ }); return () => { off = true; }; }, [zone]);
@@ -634,6 +634,8 @@ export default function App() {
   const lastN = useRef(0);          // the newest numbered line of a two-person conversation this page has seen
   const connRef = useRef("disconnected");
   const resumeRef = useRef(null);  // what was going on when the connection dropped: { plan, recWas, at } (see recovery.js)
+  const readyGaveUp = useRef(false);
+  const readyWatch = useRef(null); // QA: gives up when the translator never becomes ready after the connection opened
   const lastBeat = useRef(0);      // when the server last sent its sign of life (every 3 s)
   const beatsSeen = useRef(false); // at least one sign of life arrived on this connection (an older server sends none: then nothing is judged)
   const recovering = useRef(false);// a forced reconnect is running
@@ -650,7 +652,7 @@ export default function App() {
   const idRef = useRef(0);
 
   const inRoom = mode === "room";
-  const micFilter = micFilterPref === null ? inRoom : micFilterPref === "1"; // update IP: the choice, or the smart default
+  const micFilter = micFilterPref === null ? inRoom : micFilterPref === "1"; // update IS: the choice, or the smart default
   // Said twice in one call: the translator started before the person finished (the server saw them carry on right after a sentence that did not
   // look finished). One gentle suggestion, once per call: a longer wait. Only where the setting is automatic and not already the longest.
   useEffect(() => {
@@ -839,7 +841,7 @@ export default function App() {
     return () => window.removeEventListener("pagehide", flush);
   }, []);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 26 Dec 2026, update IP (Two devices + More languages: each person always hears their own chosen language, and changing a language no longer reconnects the call; More languages: the output is ALWAYS the They-hear language, even if you speak that language; More languages one way: your own words are never turned back; call screen in amber and teal; History: one view, timings on each sentence; More languages: Hindi in Latin letters and wrong-language guesses are checked again)";
+  const PAGE_STAMP = "Page version: 26 Dec 2026, update IS (Two devices + More languages: each person always hears their own chosen language, and changing a language no longer reconnects the call; More languages: the output is ALWAYS the They-hear language, even if you speak that language; More languages one way: your own words are never turned back; call screen in amber and teal; History: one view, timings on each sentence; More languages: Hindi in Latin letters and wrong-language guesses are checked again)";
   useEffect(() => {
     if (!log.length || !pipeline) { repId.current = null; return undefined; }
     // One report per CONVERSATION (not per page visit): a second call in the same visit no longer overwrites the first.
@@ -1100,6 +1102,7 @@ export default function App() {
       return;
     }
     setConn("connecting");
+    readyGaveUp.current = false;
     setRestarting(false);
     cancelledRef.current = false;
     endedByUser.current = false;
@@ -1123,8 +1126,21 @@ export default function App() {
       enableMic: true,
       enableCam: false,
       callbacks: {
-        onConnected: () => { wasLive.current = true; lastBeat.current = Date.now(); beatsSeen.current = false; setConn("connected"); },
+        onConnected: () => {
+          wasLive.current = true; lastBeat.current = Date.now(); beatsSeen.current = false; setConn("connected");
+          // QA: a server that accepts the connection but whose translator never starts (a missing key, a crash while starting) used to leave the page on
+          // "Connected / Muted" for ever. If the translator is not ready within 25 s, say so and stop, instead of pretending.
+          clearTimeout(readyWatch.current);
+          readyWatch.current = setTimeout(() => {
+            if (client.retired || endedByUser.current) return;
+            readyGaveUp.current = true;
+            setError(tr(uiLang, "serverDown"));
+            endedByUser.current = true;
+            client.disconnect().catch(() => {});
+          }, 25000);
+        },
         onDisconnected: () => {
+          clearTimeout(readyWatch.current);
           if (forcing.current || client.retired) return; // closed on purpose just before a fresh connection (a late goodbye of a retired connection counts too)
           if (!endedByUser.current && !endReason.current) rememberUnfinished();
           setConn("disconnected");
@@ -1152,6 +1168,7 @@ export default function App() {
           endedBy("endedLost");
         },
         onBotReady: () => {
+          clearTimeout(readyWatch.current);
           setPhase("listening");
           // First message: languages, and the room when there is one. A refused room (full, bad code) ends the call.
           client.sendClientRequest("set-languages", settings(true), 10000).then(() => {
@@ -1424,6 +1441,7 @@ export default function App() {
       callStart.current = Date.now();
     } catch (e) {
       console.error("Connect failed:", e);
+      if (readyGaveUp.current) { readyGaveUp.current = false; setError(tr(uiLang, "serverDown")); setConn("disconnected"); setRetrying(0); cleanup(); return; } // the translator never started (see readyWatch)
       // An automatic attempt that fails only because the network or the server is not back yet (a restart, a weak spot) is not the
       // end: try again, up to MAX_RETRIES, the same as after a dropped line. Anything else (room gone, microphone, a real refusal) stops here.
       const why = explain(e);
@@ -2277,7 +2295,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 28 Dec 2026, update IP</p>
+          <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 28 Dec 2026, update IS</p>
     </details>
   );
   // Every alert can be closed. A closed alert stays closed while its cause lasts and comes back if the cause goes away and happens again.
@@ -2775,7 +2793,7 @@ export default function App() {
               </details>
             </div>
           ) : (
-            log.filter((x) => String(x.original || "").trim() || String(x.translated || "").trim()).map((x) => (  // update IP: an empty line is never shown
+            log.filter((x) => String(x.original || "").trim() || String(x.translated || "").trim()).map((x) => (  // update IS: an empty line is never shown
               <article
                 className={`turn ${inRoom ? x.who : "solo"}`}
                 key={x.id}
@@ -2827,7 +2845,7 @@ export default function App() {
         </button>
       )}
 
-      {!live && <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 28 Dec 2026, update IP</p>}
+      {!live && <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 28 Dec 2026, update IS</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (

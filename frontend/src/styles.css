@@ -2466,3 +2466,17 @@ body { background-color: #0a0c12 !important; background-image: radial-gradient(9
 
 /* update IO: Start stays in view. The two-device panel is tall (name, languages, options, join code), so Start used to sit below the visible screen. */
 .app:not(.is-live) footer.controls { position: sticky; bottom: 0; z-index: 6; padding-top: 12px; padding-bottom: 12px; background: linear-gradient(to top, rgba(10,10,12,.96) 62%, rgba(10,10,12,0)); }
+
+/* update IS (QA pass): phones. The header ran off the right edge at 320-390 px (a sideways scroll), and the round developer tab sat on top of the options.
+   The word "Screen" next to the screen-language code is dropped on narrow screens (the globe and the code stay), the title shrinks instead of pushing,
+   and the developer tab is hidden on phones: the same inspector opens from Technical details. Checkboxes meet the 24 px minimum. */
+@media (max-width: 420px) {
+  .top { flex-wrap: nowrap; gap: 6px; }
+  .top h1 { min-width: 0; flex: 1 1 auto; font-size: 1.02rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .top .uilang, .top .tech-wrap, .top .status { flex: none; }
+  .top .uilang .uicap { display: none; }
+  .top .tech-wrap { margin-left: 0; }
+}
+@media (max-width: 700px) { .dev-handle { display: none !important; } }
+input[type="checkbox"] { min-width: 24px; min-height: 24px; }
+@media (max-width: 340px) { .top h1 { font-size: .86rem; } }
