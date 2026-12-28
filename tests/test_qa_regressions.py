@@ -72,3 +72,16 @@ def test_every_kind_of_writing_is_judged_on_its_own():
     assert d._finished_text("你好，我叫莫克什。")                 # Chinese full stop counts
     assert d._finished_text("こんにちは私の名前はモクシです")        # Japanese with no stop, long enough: complete
     assert d._finished_text("مجھے پانی چاہیے۔")                 # Urdu full stop
+
+
+def test_languages_whisper_is_weak_at_are_heard_by_sarvam_when_more_languages_is_on(monkeypatch):
+    import bot
+    monkeypatch.setattr(bot, "SARVAM_KEY", "x")
+    assert bot.whisper_weak_pair("en", "te") and bot.whisper_weak_pair("ta", "en") and bot.whisper_weak_pair("hi", "ml")
+    assert not bot.whisper_weak_pair("en", "hi")        # Whisper is fine here: it stays
+    assert not bot.whisper_weak_pair("en", "fr")        # Sarvam does not hear French: Whisper stays
+    assert not bot.whisper_weak_pair("te", "fr")        # one side Sarvam cannot hear: Whisper stays, it hears every language
+    monkeypatch.setattr(bot, "SARVAM_KEY", "")
+    assert not bot.whisper_weak_pair("en", "te")        # no Sarvam key: nothing to switch to
+    src = open(bot.__file__).read()
+    assert "and not weak_pair and os.getenv(\"DEEPGRAM_API_KEY\")" in src  # the Deepgram multilingual route is not taken for these pairs either

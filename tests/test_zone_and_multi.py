@@ -208,7 +208,7 @@ def test_more_languages_is_heard_by_whisper_that_names_each_language():  # updat
     src = open("bot.py").read()
     assert 'MULTI_WHISPER = os.getenv("MULTI_WHISPER", "1").lower()' in src
     assert re.search(r'elif multi and use_whisper and os.getenv\("GROQ_API_KEY"\):\s*#.*\n\s*provider = "groq"', src)
-    assert re.search(r'if multi and not use_whisper and os.getenv\("DEEPGRAM_API_KEY"\).*\n(?:\s*#.*\n)*\s*provider = "deepgram"', src)
+    assert re.search(r'if multi and not use_whisper and (?:not weak_pair and )?os.getenv\("DEEPGRAM_API_KEY"\).*\n(?:\s*#.*\n)*\s*provider = "deepgram"', src)
     assert "stt.fixed = None if (body_mode == \"pair\" or multi)" in src
     assert "keep_detecting" in src
 
