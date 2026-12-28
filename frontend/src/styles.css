@@ -2498,3 +2498,4 @@ input[type="checkbox"] { min-width: 24px; min-height: 24px; }
 @media (prefers-reduced-motion: reduce) { .quick-opts .qo-row input[type="checkbox"][role="switch"], .quick-opts .qo-row input[type="checkbox"][role="switch"]::after { transition: none; } }
 .qo-text small { font-size: .78rem; }
 .qo-auto { justify-self: start; background: none; border: 0; padding: 0; color: var(--accent, #ffb81c); font: inherit; font-size: .78rem; text-decoration: underline; cursor: pointer; }
+.hx-chip.hx-queued { border-style: dashed; opacity: .85; }

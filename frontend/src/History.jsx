@@ -68,8 +68,8 @@ export default function History({ items, onClose, onDelete, onClear, onCopy, cop
                 <p className="tr"><small>{nameOf(x.t)}</small>{x.r}</p>
                 {withTimes && x.p && !direct && (
                   <p className="hx-chips">
-                    {[["recognise", role(v.recognise, "STT")], ["wait", null], ["translate", role(v.translate, "LLM")], ["voice", role(v.voice, "TTS")]].map(([k, nm]) =>
-                      typeof x.p[k] === "number" ? <span key={k} className="hx-chip"><i>{nm || { recognise: t("hxHear"), wait: t("hxWait"), translate: t("hxTranslate"), voice: t("hxVoice") }[k]}</i> {secs(x.p[k])}</span> : null)}
+                    {[["recognise", role(v.recognise, "STT")], ["wait", null], ["translate", role(v.translate, "LLM")], ["voice", role(v.voice, "TTS")], ["queued", null]].map(([k, nm]) =>
+                      typeof x.p[k] === "number" ? <span key={k} className={k === "queued" ? "hx-chip hx-queued" : "hx-chip"} title={k === "queued" ? t("hxQueuedTip") : undefined}><i>{nm || { recognise: t("hxHear"), wait: t("hxWait"), translate: t("hxTranslate"), voice: t("hxVoice"), queued: t("hxQueued") }[k]}</i> {secs(x.p[k])}</span> : null)}
                   </p>
                 )}
               </li>
