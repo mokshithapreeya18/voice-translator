@@ -249,7 +249,7 @@ const PHASE_ICON = { listening: ICONS.mic, processing: ICONS.swap, speaking: ICO
 let uiLang = "en";
 let lastErrorDetail = ""; // the latest unexplained error, for the Developer report only
 
-// update IY: do the device names say headphones? Looks at the device the system uses by default (when the list has one), otherwise at all of them.
+// update IZ: do the device names say headphones? Looks at the device the system uses by default (when the list has one), otherwise at all of them.
 function looksLikeHeadphones(list) {
   const WORDS = /headphone|headset|earphone|earbud|ear-bud|airpod|buds|hands-?free|in-ear|over-ear/i;
   const NOT = /speaker|soundbar|hdmi|display|monitor|\btv\b|webcam|camera/i;
@@ -439,7 +439,7 @@ export default function App() {
   // The browser's own noise filter on the microphone (off by default: speech-to-text vendors say it can clip the first words and names). Echo cancelling always stays on.
   // update HM: OFF unless the person switches it on. Deepgram's own guide says a noise filter in front of speech-to-text clips the first words of a sentence and hurts short
   // phrases and names most, and its models are trained on noisy audio. (It used to be on by default; the older saved choice "micFilter2" is no longer read.)
-  // update IY: three states. null = never chosen: the app decides (on in a two-device call, where noise on one side holds the other person back; off on one device, where it can clip a soft voice).
+  // update IZ: three states. null = never chosen: the app decides (on in a two-device call, where noise on one side holds the other person back; off on one device, where it can clip a soft voice).
   // A choice made by the person always wins and is remembered. (The older saved choice "micFilter3" is still honoured.)
   const [micFilterPref, setMicFilterPref] = useState(() => { try { return localStorage.getItem("micFilter4") ?? localStorage.getItem("micFilter3"); } catch { return null; } });
   const chooseMicFilter = (on) => { setMicFilterPref(on ? "1" : "0"); try { localStorage.setItem("micFilter4", on ? "1" : "0"); } catch { /* private mode */ } };
@@ -518,7 +518,7 @@ export default function App() {
   const [voicePrefs, setVoicePrefs] = useState(() => loadVoicePrefs());
   const [voiceCat, setVoiceCat] = useState(null);
   // update GQ: the region (India or US) decides which servers listen and speak (Deepgram's India or US endpoint) and which voice service is preferred
-  const zone = "india"; // update IY: the India app (the US region is its own app, kept in a separate copy)
+  const zone = "india"; // update IZ: the India app (the US region is its own app, kept in a separate copy)
   const zoneRef = { current: zone };
   setVoiceZone(zone);
   useEffect(() => { let off = false; fetchCatalog(BOT_URL).then((c) => { if (!off) { setVoiceCat(c); const { prefs, changed } = pruneVoicePrefs(voicePrefsRef.current, c); if (changed) setVoicePrefs(saveVoicePrefs(prefs)); } }).catch(() => { /* no list yet: the Voice window tries again */ }); return () => { off = true; }; }, [zone]);
@@ -626,7 +626,7 @@ export default function App() {
   const clientRef = useRef(null);
   const audioRef = useRef(null);
   const listRef = useRef(null);
-  // update IY: Headphones are found automatically (see detectHeadphones). A choice the person makes in Settings always wins; "Auto" gives control back.
+  // update IZ: Headphones are found automatically (see detectHeadphones). A choice the person makes in Settings always wins; "Auto" gives control back.
   // Only a clear match counts (a wrong "headphones" would let the voice into the microphone), so when unsure the answer is "no" and the microphone waits while the voice plays.
   const [hpPref, setHpPref] = useState(() => { try { const v = localStorage.getItem("headphones2"); return v === "1" || v === "0" ? v : null; } catch { return null; } });
   const [hpDetected, setHpDetected] = useState(false);
@@ -683,7 +683,7 @@ export default function App() {
   const idRef = useRef(0);
 
   const inRoom = mode === "room";
-  const micFilter = micFilterPref === null ? inRoom : micFilterPref === "1"; // update IY: the choice, or the smart default
+  const micFilter = micFilterPref === null ? inRoom : micFilterPref === "1"; // update IZ: the choice, or the smart default
   // Said twice in one call: the translator started before the person finished (the server saw them carry on right after a sentence that did not
   // look finished). One gentle suggestion, once per call: a longer wait. Only where the setting is automatic and not already the longest.
   useEffect(() => {
@@ -872,7 +872,7 @@ export default function App() {
     return () => window.removeEventListener("pagehide", flush);
   }, []);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 26 Dec 2026, update IY (Two devices + More languages: each person always hears their own chosen language, and changing a language no longer reconnects the call; More languages: the output is ALWAYS the They-hear language, even if you speak that language; More languages one way: your own words are never turned back; call screen in amber and teal; History: one view, timings on each sentence; More languages: Hindi in Latin letters and wrong-language guesses are checked again)";
+  const PAGE_STAMP = "Page version: 26 Dec 2026, update IZ (Two devices + More languages: each person always hears their own chosen language, and changing a language no longer reconnects the call; More languages: the output is ALWAYS the They-hear language, even if you speak that language; More languages one way: your own words are never turned back; call screen in amber and teal; History: one view, timings on each sentence; More languages: Hindi in Latin letters and wrong-language guesses are checked again)";
   useEffect(() => {
     if (!log.length || !pipeline) { repId.current = null; return undefined; }
     // One report per CONVERSATION (not per page visit): a second call in the same visit no longer overwrites the first.
@@ -2292,7 +2292,7 @@ export default function App() {
       {t("sameRoom")}
     </label>
   );
-  // update IY: Headphones and Noise filter were two buttons in the middle of the call screen. They are settings, so they live in Settings now.
+  // update IZ: Headphones and Noise filter were two buttons in the middle of the call screen. They are settings, so they live in Settings now.
   const quickOptions = (
     <div className="quick-opts">
       {!inRoom && (
@@ -2347,7 +2347,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 28 Dec 2026, update IY</p>
+          <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 28 Dec 2026, update IZ</p>
     </details>
   );
   // Every alert can be closed. A closed alert stays closed while its cause lasts and comes back if the cause goes away and happens again.
@@ -2846,7 +2846,7 @@ export default function App() {
               </details>
             </div>
           ) : (
-            log.filter((x) => String(x.original || "").trim() || String(x.translated || "").trim()).map((x) => (  // update IY: an empty line is never shown
+            log.filter((x) => String(x.original || "").trim() || String(x.translated || "").trim()).map((x) => (  // update IZ: an empty line is never shown
               <article
                 className={`turn ${inRoom ? x.who : "solo"}`}
                 key={x.id}
@@ -2898,7 +2898,7 @@ export default function App() {
         </button>
       )}
 
-      {!live && <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 28 Dec 2026, update IY</p>}
+      {!live && <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 28 Dec 2026, update IZ</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (
