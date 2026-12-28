@@ -501,6 +501,66 @@ async def deepgram_check(z=None) -> dict:
     return results
 
 
+_multi_cache: dict = {}
+MULTI_CHECK_LANGS = ("en", "hi", "te", "ko", "ja", "es", "fr", "de", "ta", "bn", "ar", "zh", "pt", "it", "ru")
+
+
+async def deepgram_multi_probe(z: str) -> dict:
+    """Update HG: does Deepgram's streaming-capable multilingual mode (Nova-3, language=multi) really hear and name these languages? Deepgram speaks one sample
+    sentence per language (its own voices), then Nova-3 multi listens to it with NO language given and says which language it heard. That answers "can Deepgram
+    replace Whisper for More languages?" with facts from this server's key. Kept for 10 minutes per zone; never contains the key."""
+    import aiohttp
+
+    now = time.time()
+    hit = _multi_cache.get(z)
+    if hit and now - hit[0] < 600:
+        return hit[1]
+    key = os.getenv("DEEPGRAM_API_KEY")
+    host = deepgram_host(z)
+    out: dict = {"zone": z, "host": host, "key_on_server": bool(key), "model": "nova-3 language=multi"}
+    if not key:
+        out["verdict"] = "NO KEY: DEEPGRAM_API_KEY is not set on this server."
+        return out
+    await deepgram_check(z)  # which Deepgram voices work on this key (the samples are made with them)
+    rows: dict = {}
+    sem = asyncio.Semaphore(3)
+
+    async def one(session, lang):
+        voice = DEEPGRAM_DEFAULTS.get(lang, {}).get("f")
+        if not voice or voice.startswith("flux-") or lang in _dg_failed[z]:
+            rows[lang] = {"result": "no Deepgram voice here to make a test sentence (not tested)"}
+            return
+        async with sem:
+            try:
+                async with session.post(f"https://{host}/v1/speak?model={voice}&encoding=linear16&container=wav&sample_rate=16000", json={"text": SAMPLES.get(lang) or "Hello."}, headers={"Authorization": "Token " + key}) as r:
+                    wav = await r.read()
+                    if r.status != 200 or len(wav) < 1500:
+                        rows[lang] = {"result": f"test sentence could not be made (status {r.status})"}
+                        return
+                t0 = time.perf_counter()
+                async with session.post(f"https://{host}/v1/listen?model=nova-3&language=multi&punctuate=true", data=wav, headers={"Authorization": "Token " + key, "Content-Type": "audio/wav"}) as r:
+                    took = round(time.perf_counter() - t0, 2)
+                    if r.status != 200:
+                        rows[lang] = {"result": f"Deepgram refused (status {r.status})", "detail": (await r.text())[:120]}
+                        return
+                    data = await r.json()
+                alt = data["results"]["channels"][0]["alternatives"][0]
+                words = alt.get("words", [])
+                said = sorted({(w.get("language") or "?") for w in words})
+                rows[lang] = {"heard_as": said, "ok": bool(words) and said == [lang], "text": alt.get("transcript", "")[:70], "seconds": took}
+            except Exception as e:  # noqa: BLE001
+                rows[lang] = {"result": type(e).__name__}
+
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=30)) as session:
+        await asyncio.gather(*(one(session, lang) for lang in MULTI_CHECK_LANGS))
+    out["languages"] = {l: rows.get(l, {}) for l in MULTI_CHECK_LANGS}
+    tested = [r for r in rows.values() if "ok" in r]
+    good = sorted(l for l, r in rows.items() if r.get("ok"))
+    out["verdict"] = f"Heard and named correctly: {len(good)} of {len(tested)} tested ({' '.join(good) or 'none'}). Languages with no test sentence are not counted."
+    _multi_cache[z] = (now, out)
+    return out
+
+
 _probe_cache: dict = {}
 
 
@@ -726,10 +786,14 @@ class VoiceRoutes:
         return client[0] if client else "unknown"
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http" or scope["method"] not in ("GET", "HEAD") or scope["path"].rstrip("/") not in ("/voices", "/voice-preview", "/deepgram-check"):
+        if scope["type"] != "http" or scope["method"] not in ("GET", "HEAD") or scope["path"].rstrip("/") not in ("/voices", "/voice-preview", "/deepgram-check", "/deepgram-multi-check"):
             return await self.app(scope, receive, send)
         path = scope["path"].rstrip("/")
         set_zone(dict(re.findall(r"([^&=]+)=([^&]*)", scope.get("query_string", b"").decode("latin-1"))).get("zone"))  # the page's region for this request
+        if path == "/deepgram-multi-check":
+            body = json.dumps(await deepgram_multi_probe(zone()), indent=2, ensure_ascii=False).encode()
+            await send({"type": "http.response.start", "status": 200, "headers": [(b"content-type", b"application/json; charset=utf-8"), (b"cache-control", b"no-store"), (b"access-control-allow-origin", b"*")]})
+            return await send({"type": "http.response.body", "body": b"" if scope["method"] == "HEAD" else body})
         if path == "/deepgram-check":
             body = json.dumps(await deepgram_probe(zone()), indent=2).encode()
             await send({"type": "http.response.start", "status": 200, "headers": [(b"content-type", b"application/json"), (b"cache-control", b"no-store"), (b"access-control-allow-origin", b"*")]})

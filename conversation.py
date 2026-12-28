@@ -612,6 +612,13 @@ class Hub:
             return "unknown" if seat.room is None else "alone"
         if seat.room is None and seat.auto and seat.strict_pair and _heard is not None and seat.hears and _heard not in (seat.lang, seat.hears):
             return "other_language"
+        if seat.room is None and getattr(seat, "multi", False) and _heard is not None:
+            # update HF, "More languages": whatever is spoken goes into the language on the right card. A language we cannot hear or speak gets the
+            # "sorry, no translation for this language" alert, and words already in the right card's language are not translated into themselves.
+            if _heard not in SUPPORTED:
+                return "other_language"
+            if _heard == target:
+                return "same"
         spoken = seat.lang if (seat.room is not None or not seat.auto or _heard is None) else _heard
         return "same" if target == spoken else None
 
@@ -817,6 +824,10 @@ class Narrator(FrameProcessor):
                     heard_multi = language_code(getattr(frame, "language", None))  # update HE: Latin letters can be English, Spanish, French...: the recogniser's own answer decides
                     if heard_multi in SUPPORTED:
                         spoken = heard_multi
+                if getattr(self.seat, "multi", False):
+                    _raw = language_code(getattr(frame, "language", None))
+                    if _raw and script_of(text) in (None, "latin") and _raw not in SUPPORTED:
+                        spoken = _raw  # Latin letters and a language we do not have (Swahili, Dutch...): the alert, not a guess
                 multi_off = (  # update HE: "More languages" is on and even a very short word is written in a script that is not the main language's (Telugu letters on the English card)
                     getattr(self.seat, "multi", False)
                     and script_of(text) not in (None, "latin")
@@ -835,6 +846,8 @@ class Narrator(FrameProcessor):
                         logger.warning(f"LANGUAGE CHECK: the words heard look like {real}, not {spoken} (count {self.seat.mismatches})")
                     if real in SUPPORTED:
                         spoken = real
+                if getattr(self.seat, "multi", False):
+                    self.seat.heard = spoken  # update HF: what was really spoken (the gate above decides: translate / same language / not supported)
                 if self.seat.strict_pair and self.seat.room is None:
                     self.seat.pieces.append((text, spoken))
                     del self.seat.pieces[:-12]
@@ -1523,7 +1536,7 @@ class Gate(FrameProcessor):
                         said = str(frame.context.messages[-1].get("content", ""))[:300]
                     except Exception:
                         said = ""
-                    await self.seat.notify({"type": "dropped", "reason": "no_translation", "why": "other_language", "lang": "", "pair": [self.seat.lang, self.seat.hears], "text": said})
+                    await self.seat.notify({"type": "dropped", "reason": "no_translation", "why": "unsupported_language" if getattr(self.seat, "multi", False) else "other_language", "lang": "", "pair": [self.seat.lang, self.seat.hears], "text": said})
                 if self.seat.notify:
                     await self.seat.notify(self.hub.state(self.seat))
                 return

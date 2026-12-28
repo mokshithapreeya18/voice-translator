@@ -93,7 +93,7 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-BACKEND_VERSION = "26 Dec 2026, update HF (More languages button in the call bar, and More languages now uses Whisper that names the language of every sentence)"
+BACKEND_VERSION = "26 Dec 2026, update HG (check page /deepgram-multi-check, More languages: Whisper names each sentence, button in the call bar, unsupported-language alert)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 # Turn timer choices the page offers (ids): 0 = 0.3 s, 1 = 0.5 s (the default), 2 = 0.9 s, 4 = 1.4 s, 5 = 2 s of pause; the number scales every wait. 3 = tap Done.
 PATIENCE = {0: 0.5, 1: 1.0, 2: 2.5, 3: 1.0, 4: 5.0, 5: 10.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
@@ -187,6 +187,7 @@ AUTO_DETECT = STT_PROVIDER in AUTO_PROVIDERS
 # recogniser that detects the language: Sarvam Saaras when its key exists (no Groq needed), otherwise Whisper on Groq
 # or Soniox. STT_PAIR_PROVIDER=groq goes back to Whisper if the Sarvam path misbehaves in one-device calls.
 MULTI_WHISPER = os.getenv("MULTI_WHISPER", "1") != "0"  # update HE: "More languages" is heard by Whisper on Groq (names the language of each sentence); 0 = the old Sarvam/Deepgram way
+MULTI_PATIENCE = float(os.getenv("MULTI_PATIENCE", "0.6"))  # update HF: Whisper hands over the whole sentence after the pause, so a half-finished-looking one is held only this long (not 1.5 s): the delay must stay near 1.5 s
 MULTI_WHISPER_MODEL = os.getenv("MULTI_WHISPER_MODEL", "whisper-large-v3")  # the full model: better for Telugu and Hindi than the turbo one, a little slower
 PAIR_PROVIDER = os.getenv("STT_PAIR_PROVIDER") or ("sarvam" if SARVAM_KEY else "soniox" if STT_PROVIDER == "soniox" else "groq")
 if os.getenv("STT_PAIR_PROVIDER", "").lower() not in ("", "groq", "soniox", "sarvam"):
@@ -1817,7 +1818,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     half = HalfDuplex(seat, hub=HUB)
     logger.info(f"VAD stop_secs={vad_stop_secs(direct)} (VAD_STOP_SECS to change)")
     logger.info(f"WAITS in force: PAUSE_SECS={PAUSE_SECS} AFTER_STOP_SECS={AFTER_STOP_SECS} FINISHED_WAIT={Dispatcher.FINISHED_WAIT} INCOMPLETE_WAIT={INCOMPLETE_WAIT} INDIC_EXTRA_WAIT={INDIC_EXTRA_WAIT} SARVAM_SILENCE_MS={sarvam_silence_ms()}")
-    dispatcher = Dispatcher(seat, hub=HUB, after_stop=AFTER_STOP_SECS, fallback=PAUSE_SECS + 0.4, patience=INCOMPLETE_WAIT, extra=INDIC_EXTRA_WAIT, one_pause=True, max_hold=15.0)  # 15 s: a long sentence whose words come late from the recogniser is not cut while the voice detector still hears the person
+    dispatcher = Dispatcher(seat, hub=HUB, after_stop=AFTER_STOP_SECS, fallback=PAUSE_SECS + 0.4, patience=(MULTI_PATIENCE if (multi and provider == "groq") else INCOMPLETE_WAIT), extra=INDIC_EXTRA_WAIT, one_pause=True, max_hold=15.0)  # 15 s: a long sentence whose words come late from the recogniser is not cut while the voice detector still hears the person
     seat.resender = None if direct else dispatcher.resend  # the other person's page may ask for this person's last sentence to be translated again (language change)
     began = time.monotonic()
 
