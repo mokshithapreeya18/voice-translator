@@ -1178,7 +1178,7 @@ class Dispatcher(FrameProcessor):
     in pieces, and people resume a moment after a pause, which cancelled a translation that had already started.
     The aggregator's own request is dropped, so a sentence is never translated twice."""
 
-    ENDINGS = (".", "?", "!", "\u0964", "\u2026", "\"", ")")
+    ENDINGS = (".", "?", "!", "\u0964", "\u2026", "\"", ")", "\u3002", "\uff01", "\uff1f", "\uff0e", "\u061f", "\u06d4", "\u037e")  # update IY: also Chinese/Japanese, Urdu and Greek endings
     # Words a sentence cannot end on: a pause after one of these is a pause in the middle of a sentence, even if the
     # recogniser put a full stop there.
     CONNECTORS = frozenset(
@@ -1238,6 +1238,7 @@ class Dispatcher(FrameProcessor):
         self._last_words = 0.0
         self._pieces = 0  # recognised pieces seen in this call, and how many of them ended with sentence punctuation
         self._punctuated = 0
+        self._punct_by_script: dict[str, int] = {}  # update IW/IY: full stops seen, counted per kind of writing, see _script_key
         seat.on_words = self._on_words
         seat.on_gate = self._drop_pending
 
@@ -1258,6 +1259,8 @@ class Dispatcher(FrameProcessor):
             self._pieces += 1
             if self.seat.spoken[-1].strip().endswith(self.ENDINGS):
                 self._punctuated += 1
+                key = self._script_key(self.seat.spoken[-1])
+                self._punct_by_script[key] = self._punct_by_script.get(key, 0) + 1
         set_stage(self.seat, "translating", self._now())
         self.seat.marks["words"] = time.monotonic()
         self._last_words = asyncio.get_running_loop().time()
@@ -1301,11 +1304,35 @@ class Dispatcher(FrameProcessor):
             wait = max(wait, self.SLOW_MIN_FINISHED)
         return wait
 
-    def _recogniser_punctuates(self) -> bool:
+    @staticmethod
+    def _script_key(text: str) -> str:
+        """The kind of writing: "LATIN", "TELUGU", "DEVANAGARI", "CJK", "CYRILLIC", ... Update IW/IY: a log showed every Telugu sentence waiting an extra 1.2 to 1.4 s,
+        because English sentences earlier in the call had ended with full stops and so the recogniser was believed to punctuate Telugu too (Whisper does not).
+        Full stops are now learned per kind of writing, so this holds for every language (Hindi, Tamil, Bengali, Japanese, Russian, ...)."""
+        import unicodedata
+
+        for c in text:
+            if c.isalpha():
+                try:
+                    name = unicodedata.name(c).split()[0]
+                except ValueError:
+                    return "LATIN"
+                return "CJK" if name in ("CJK", "HIRAGANA", "KATAKANA") else name
+        return "LATIN"
+
+    def _recogniser_punctuates(self, text: str = "") -> bool:
         """Does the recogniser put full stops at all for this speaker? Some (Hindi and Telugu especially) often write a
         whole sentence with none. If nothing it has returned in this call ever ended with one, a missing full stop
-        says nothing about whether the sentence is finished."""
+        says nothing about whether the sentence is finished. Judged per kind of writing: full stops in English say nothing about Telugu."""
+        if text and self._script_key(text) != "LATIN":
+            return self._punct_by_script.get(self._script_key(text), 0) > 0
         return self._pieces == 0 or self._punctuated > 0 or (self.seat.speaking == "en" and self._pieces < 2)
+
+    def _units(self, text: str) -> int:
+        """Words; for Chinese and Japanese, which are written without spaces, about two letters count as a word."""
+        if self._script_key(text) == "CJK":
+            return sum(1 for c in text if c.isalpha()) // 2
+        return len(text.split())
 
     def _finished_text(self, text: str) -> bool:
         text = text.strip()
@@ -1315,7 +1342,7 @@ class Dispatcher(FrameProcessor):
             return True
         # No punctuation from this recogniser, so judge by the words: a few words that do not end on a word a
         # sentence cannot end on count as finished (the person stopped, and the silence was already waited for).
-        return (not self._recogniser_punctuates()) and len(text.split()) >= 3 and not self._ends_on_connector_text(text)
+        return (not self._recogniser_punctuates(text)) and self._units(text) >= 3 and not self._ends_on_connector_text(text)
 
     def _ends_on_connector_text(self, text: str) -> bool:
         text = text.strip().lower()
@@ -1412,6 +1439,7 @@ class Dispatcher(FrameProcessor):
         while loop.time() - began < limit and (seat.llm_busy or seat.voice_open or self._now() < seat.playing_until):
             await asyncio.sleep(0.1)
         if loop.time() - began > 0.2:
+            seat.marks["queued"] = round(loop.time() - began, 2)  # update IX: kept apart from this sentence's own delay (see Handoff._breakdown)
             logger.info(f"DISPATCHER: this sentence waited {loop.time() - began:.1f} s for the translation before it to finish playing (it is never cut off)")
 
     async def wait_until_turn_ended(self, limit: float = 4.0):
@@ -2107,6 +2135,10 @@ class Handoff(FrameProcessor):
         if not began <= sent <= translated <= ended:
             return None
         reached = max(words, began)
+        # Update IX: the time this sentence stood in line behind the translation before it is NOT its own delay (the person was still hearing the earlier
+        # sentence, and spoke over it). It is shown as its own part and left out of "wait", so the two conversations are never mixed up.
+        queued = m.get("queued")
+        queued = round(min(float(queued), max(0.0, sent - reached)), 2) if isinstance(queued, (int, float)) and queued > 0 else 0.0
         # A timeline from the real end of the speech: when each part said "done". The recogniser works at the same time
         # as the voice detector and the turn timer, so the panel uses these marks to show the path that was really waited on.
         timeline = {"audio": round(ended - began, 2)}
@@ -2115,7 +2147,8 @@ class Handoff(FrameProcessor):
                 timeline[key] = round(max(0.0, at - began), 2)
         return {
             "recognise": round(max(0.0, reached - began), 2),
-            "wait": round(max(0.0, sent - reached), 2),
+            "wait": round(max(0.0, sent - reached - queued), 2),
+            **({"queued": queued} if queued > 0 else {}),
             "translate": round(translated - sent, 2),
             "voice": round(ended - translated, 2),
             "t": timeline,
@@ -2219,6 +2252,9 @@ class Handoff(FrameProcessor):
                     parts = self._breakdown(began, now)
                     if parts is not None and tap_gap is not None:
                         parts["tap_gap"] = tap_gap
+                    if parts is not None and parts.get("queued"):
+                        parts["felt"] = round(secs, 2)  # what the person felt, line-up included
+                        secs = max(0.0, secs - parts["queued"])  # the sentence's own delay: this is what the delay figure and the typical (median) delay use
                     self.seat.marks.clear()
                     if self._on_latency:
                         await (self._on_latency(secs, parts=parts) if parts else self._on_latency(secs))

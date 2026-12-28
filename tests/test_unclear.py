@@ -74,3 +74,10 @@ def test_the_second_reading_must_be_clearly_better():
     s, first, calls = _stt(-0.6, -0.55)
     resp, lang = asyncio.run(s._recheck_pair(b"", first, "en"))
     assert calls == ["hi"] and lang == "en" and resp.text == "first"
+
+
+def test_a_forced_reading_that_is_only_better_than_a_bad_one_is_not_used():
+    # real log: English at -0.75, forced Telugu at -0.40 was nonsense. Better than the first is not enough: it must be good itself.
+    s, first, calls = _stt(-0.75, -0.40)
+    resp, lang = asyncio.run(s._recheck_pair(b"", first, "en"))
+    assert calls == ["hi"] and lang == "en" and resp.text == "first"
