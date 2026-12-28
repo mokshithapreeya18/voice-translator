@@ -2378,3 +2378,37 @@ body { background-color: #0a0c12 !important; background-image: radial-gradient(9
   .app:not(.is-live) > .opts { flex-wrap: wrap; }
   .app:not(.is-live) > .opts > :last-child { flex: 1 1 100%; justify-content: space-between; }
 }
+
+/* update HQ: two devices. One clear top-to-bottom order: region, mode, your name, languages, room options, engine, voice/wait, then "have a code?" and Start */
+.app:not(.is-live) > .region-row { order: 0; }
+.app:not(.is-live) > .modes { order: 1; }
+.app:not(.is-live) > .name-field { order: 2; }
+.app:not(.is-live) > .sides { order: 3; }
+.app:not(.is-live) > label.check { order: 4; }
+.app:not(.is-live) > .multi-row { order: 5; }
+.app:not(.is-live) > .engine-pick { order: 6; }
+.app:not(.is-live) > .opts { order: 7; }
+.app:not(.is-live) > .join { order: 8; }
+.app:not(.is-live) > .stage { order: 9; }
+.app:not(.is-live) > .build-stamp { order: 10; }
+.app:not(.is-live) > .controls { order: 11; }
+
+.app:not(.is-live) .name-field { display: grid; gap: 6px; margin: 0; }
+.app:not(.is-live) .name-field .picker-label { color: rgb(255 255 255 / 62%); font-weight: 600; padding-left: 4px; }
+.app:not(.is-live) .name-field input, .app:not(.is-live) .join input { min-height: 54px; padding: 0 16px; background: var(--panel); border: 1px solid var(--edge); border-radius: 16px; color: #fff; font-size: 1.05rem; }
+.app:not(.is-live) .name-field input:focus, .app:not(.is-live) .join input:focus { border-color: var(--you); outline: none; box-shadow: 0 0 0 3px rgb(255 184 28 / 22%); }
+.app:not(.is-live) .name-field input::placeholder, .app:not(.is-live) .join input::placeholder { color: rgb(255 255 255 / 38%); }
+.app:not(.is-live) .need-note { color: var(--you); padding-left: 4px; }
+
+.app:not(.is-live) .join { display: grid; gap: 8px; padding: 14px; background: var(--panel); border: 1px solid var(--edge); border-radius: 18px; margin: 0; }
+.app:not(.is-live) .join .picker-label.sr { position: static; width: auto; height: auto; margin: 0; clip: auto; overflow: visible; font-weight: 700; font-size: .95rem; color: #fff; }
+.app:not(.is-live) .join-row { display: flex; gap: 10px; }
+.app:not(.is-live) .join-row input { flex: 1; min-width: 0; text-transform: uppercase; letter-spacing: .12em; }
+.app:not(.is-live) .join-row button { min-height: 54px; padding: 0 24px; border-radius: 16px; border: 0; background: #fff; color: #11131a; font-weight: 800; }
+.app:not(.is-live) .join-row button:disabled { background: rgb(255 255 255 / 10%); color: rgb(255 255 255 / 40%); }
+
+.app:not(.is-live) label.check { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: var(--panel); border: 1px solid var(--edge); border-radius: 16px; margin: 0; font-weight: 600; }
+.app:not(.is-live) label.check input { width: 22px; height: 22px; accent-color: var(--you); flex: none; margin: 0; }
+.app:not(.is-live) .join { grid-template-columns: minmax(0, 1fr); }
+.app:not(.is-live) .join-row { display: flex; margin: 0; }
+.app:not(.is-live) .join .join-row button { border: 0; }
