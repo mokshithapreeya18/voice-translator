@@ -70,8 +70,8 @@ STANDARD_DEFAULTS = {
 # English is the one language that has both a Sarvam (India) and a Deepgram (US) voice list. Deepgram publishes no ranking, so the first voice of each
 # kind on its list is the recommended one (thalia and apollo for English are the voices its own examples use).
 _DG_RAW = {
-    "en": ("en", ["thalia", "andromeda", "asteria", "athena", "aurora", "callista", "cora", "helena", "luna", "juno", "harmonia", "iris"],
-           ["apollo", "arcas", "aries", "atlas", "draco", "hermes", "jupiter", "mars", "neptune", "orion", "orpheus", "zeus"]),
+    "en": ("en", ["thalia", "andromeda", "asteria", "athena", "aurora", "callista", "cora", "helena", "luna", "juno", "harmonia", "iris", "pandora", "theia", "amalthea"],
+           ["apollo", "arcas", "aries", "atlas", "draco", "hermes", "jupiter", "mars", "neptune", "orion", "orpheus", "zeus", "hyperion"]),
     "es": ("es", ["carina", "celeste", "diana", "selena", "estrella", "agustina", "antonia", "gloria", "olivia", "silvia"],
            ["sirio", "nestor", "alvaro", "aquila", "javier", "luciano", "valerio"]),
     "nl": ("nl", ["beatrix", "daphne", "cornelia", "hestia", "rhea", "leda"], ["sander", "lars", "roman"]),
@@ -118,8 +118,12 @@ _FLUX_RAW = {  # Flux TTS voice catalogue (developers.deepgram.com/docs/flux-tts
     "vi": "hoa:f minh:m",
 }
 
+# Update HM: Deepgram's own list of Aura-2 English voices with an accent other than American (developers.deepgram.com/docs/tts-models, read 28 Dec 2026).
+# The accent is shown as the voice's style, and the page offers "English (UK)", "English (Australia)"... by picking these voices.
+ENGLISH_ACCENT = {"pandora": "British", "draco": "British", "theia": "Australian", "hyperion": "Australian", "amalthea": "Filipino"}
 _DEEPGRAM = {
-    lang: [(f"aura-2-{n}-{code}", n.capitalize(), "Deepgram", _F) for n in fem] + [(f"aura-2-{n}-{code}", n.capitalize(), "Deepgram", _M) for n in mal]
+    lang: [(f"aura-2-{n}-{code}", n.capitalize(), (ENGLISH_ACCENT.get(n, "American") if lang == "en" else "Deepgram"), _F) for n in fem]
+    + [(f"aura-2-{n}-{code}", n.capitalize(), (ENGLISH_ACCENT.get(n, "American") if lang == "en" else "Deepgram"), _M) for n in mal]
     for lang, (code, fem, mal) in _DG_RAW.items()
 }
 for _lang, _spec in _FLUX_RAW.items():

@@ -93,7 +93,7 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-BACKEND_VERSION = "26 Dec 2026, update HK (Groq connection is opened when the call starts; More languages: Whisper, unsupported-language alert; check page tests Hindi, Telugu, Korean)"
+BACKEND_VERSION = "26 Dec 2026, update HM (English accents with flags: US, UK, Australia, Philippines; noise filter off by default; calmer set-up page; More languages: Thai-style unlisted languages get the alert)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 # Turn timer choices the page offers (ids): 0 = 0.3 s, 1 = 0.5 s (the default), 2 = 0.9 s, 4 = 1.4 s, 5 = 2 s of pause; the number scales every wait. 3 = tap Done.
 PATIENCE = {0: 0.5, 1: 1.0, 2: 2.5, 3: 1.0, 4: 5.0, 5: 10.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
@@ -503,6 +503,7 @@ class AutoLanguageGroqSTT(GroqSTTService):
     force: str | None = None
     pair: tuple = ()
     detected: str | None = None
+    multi: bool = False  # "More languages" is on: a language we do not have is reported by name, not dropped
 
     async def _call(self, audio: bytes, language: str | None):
         kwargs = {
@@ -559,6 +560,10 @@ class AutoLanguageGroqSTT(GroqSTTService):
             if retry and retry in self.pair and heard not in self.pair:
                 logger.info(f"Whisper heard '{response.language}': asking again as '{retry}'")
                 response, heard = await self._call(audio, retry), retry
+            if heard is None and self.multi:
+                # Update HK: Whisper named a language the app does not have (Thai, Dutch, Swahili...). Keep its name so the sentence is refused with the alert,
+                # instead of being handled as if it were the main language.
+                heard = str(getattr(response, "language", "") or "").lower().strip() or None
             self.detected = heard
         response.text = self.judge(response)
         return response
@@ -576,6 +581,8 @@ class DetectedLanguage(FrameProcessor):
         code = getattr(self.stt, "detected", None)
         if isinstance(frame, TranscriptionFrame) and code in LANGUAGES and getattr(frame, "language", None) is None:
             frame.language = LANGUAGES[code]["language"]
+        elif isinstance(frame, TranscriptionFrame) and code and code not in LANGUAGES and getattr(self.stt, "multi", False) and getattr(frame, "language", None) is None:
+            frame.language = code  # update HK: the name of a language we do not have: the sentence gets the "can't translate this language yet" alert
         await self.push_frame(frame, direction)
 
 
@@ -1657,6 +1664,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             )
             stt.fixed = None if (body_mode == "pair" or multi) else first_source  # two devices: this person's language is known (not while "More languages" is on: then Whisper names it)
             stt.pair = (first_source, first_target)
+            stt.multi = bool(multi)
             asyncio.create_task(stt.warm())  # update HK: open the connection to Groq now, not on the first sentence
         stt_by_provider = {provider: stt} if provider in ("sarvam", "deepgram") else {}
         if SEAMLESS_STT and body_mode == "room" and provider in ("sarvam", "deepgram") and os.getenv("DEEPGRAM_API_KEY") and os.getenv("SARVAM_API_KEY") and not stt_is_bad("sarvam" if provider == "deepgram" else "deepgram"):
