@@ -10,7 +10,7 @@
   --brand: #ffb81c; --brand2: #ffb81c;
   --display: "Bricolage Grotesque", "Noto Sans Devanagari", "Noto Sans Telugu", system-ui, sans-serif;
 }
-body { background: var(--booth) !important; }
+body { background: var(--booth) !important; background-image: radial-gradient(900px 520px at 8% -8%, rgb(255 184 28 / 13%), transparent 62%), radial-gradient(800px 520px at 100% 108%, rgb(56 214 196 / 11%), transparent 60%) !important; background-attachment: fixed !important; }
 .welcome { background: var(--booth) !important; }
 
 /* header: a small lamp in front of the name */

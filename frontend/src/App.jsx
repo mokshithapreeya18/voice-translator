@@ -837,7 +837,7 @@ export default function App() {
     return () => window.removeEventListener("pagehide", flush);
   }, []);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 26 Dec 2026, update HO (no flags; English accents as text; set-up page tidied; noise filter off by default)";
+  const PAGE_STAMP = "Page version: 26 Dec 2026, update HQ (region first and labelled; More languages switches inside the call; set-up page redesigned; no flags)";
   useEffect(() => {
     if (!log.length || !pipeline) { repId.current = null; return undefined; }
     // One report per CONVERSATION (not per page visit): a second call in the same visit no longer overwrites the first.
@@ -1886,10 +1886,16 @@ export default function App() {
   };
   const cloneDelete = (lang) => { setClones((p) => { const n = { ...p }; delete n[lang]; return saveClones(n); }); tellClone(lang, null); };
   // update GR: "Any language" can also be switched during a call: the call reconnects once (same steps as a planned restart) so the listener is rebuilt
-  const toggleMultiInCall = () => {
+  const toggleMultiInCall = async () => {
     const v = !multiRef.current;
     multiRef.current = v; setMulti(v);
     try { localStorage.setItem("multiLang", v ? "1" : "0"); } catch { /* ignore */ }
+    if (!clientRef.current || endedByUser.current) return;
+    // update HO: the switch happens inside the running call (the server hands the microphone to the other listener). Nothing disconnects.
+    try {
+      await clientRef.current.sendClientRequest("set-multi", { on: v }, 6000);
+      return;
+    } catch { /* this server cannot switch inside a call: the call reconnects once, the old way (below) */ }
     if (!clientRef.current || endedByUser.current) return;
     setNotice(tr(uiLang, "switchingLang")); setTimeout(() => setNotice(""), 10000);
     rememberUnfinished();
@@ -2257,7 +2263,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 28 Dec 2026, update HO</p>
+          <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 28 Dec 2026, update HQ</p>
     </details>
   );
   // Every alert can be closed. A closed alert stays closed while its cause lasts and comes back if the cause goes away and happens again.
@@ -2424,7 +2430,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={debugSpeed}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 26 Dec 2026, update HO (no flags; English accents as text; set-up page tidied; noise filter off by default)"
+          stamp="Page version: 26 Dec 2026, update HQ (region first and labelled; More languages switches inside the call; set-up page redesigned; no flags)"
           voices={voiceLine}
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
@@ -2596,19 +2602,21 @@ export default function App() {
       {engineLocked && (
         <p className="engine-lock locked" role="status">{t("engineLocked", { engine: engine === "direct" ? t("engineDirect") : t("engineStandard") })}</p>
       )}
+      <div className="region-row" role="group" aria-label={t("zoneTitle")}>
+        <span className="region-text"><span className="zone-ico" aria-hidden="true">{ICONS.globe}</span><b>{t("zoneTitle")}</b></span>
+        <div className="zone-seg" role="radiogroup" aria-label={t("zoneLabel")} title={t("zoneHelp")}>
+          {[["india", t("zoneIndia")], ["us", t("zoneUS")]].map(([z, label]) => (
+            <button key={z} type="button" role="radio" aria-checked={zone === z} disabled={live} className={`zone-btn${zone === z ? " on" : ""}`}
+              onClick={() => { setZone(z); try { localStorage.setItem("zone", z); } catch { /* ignore */ } }}>{label}</button>
+          ))}
+        </div>
+      </div>
       <div className="opts">
         {!live && !(engine === "direct" && noLiveVoices) && (
           <button type="button" className="chip-btn" onClick={() => setVoiceOpen(true)} title={t("voiceTitle")} aria-label={t("voiceTitle")}>
             {VOICE_ICON}<b>{t("voiceBtn")}</b><small>{voiceNow}</small>
           </button>
         )}
-        <div className="zone-seg" role="radiogroup" aria-label={t("zoneLabel")} title={t("zoneHelp")}>
-          <span className="zone-ico" aria-hidden="true">{ICONS.globe}</span>
-          {[["india", t("zoneIndia")], ["us", t("zoneUS")]].map(([z, label]) => (
-            <button key={z} type="button" role="radio" aria-checked={zone === z} disabled={live} className={`zone-btn${zone === z ? " on" : ""}`}
-              onClick={() => { setZone(z); try { localStorage.setItem("zone", z); } catch { /* ignore */ } }}>{label}</button>
-          ))}
-        </div>
         {patienceGroup}
       </div>
       </>
@@ -2814,7 +2822,7 @@ export default function App() {
         </button>
       )}
 
-      {!live && <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 28 Dec 2026, update HO</p>}
+      {!live && <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 28 Dec 2026, update HQ</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (

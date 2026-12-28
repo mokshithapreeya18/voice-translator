@@ -37,6 +37,9 @@ class _Runner:
 CASES = [
     ("standard", None, "pair", "en", "hi"),
     ("standard", None, "room", "te", "en"),
+    ("standard", None, "solo", "en", "hi"),
+    ("standard", None, "solo", "te", "en"),
+    ("standard", None, "solo", "ta", "fr"),
     ("standard", None, "pair", "ta", "fr"),
     ("standard", None, "room", "zu", "sw"),
     ("direct", "gemini", "pair", "en", "hi"),
