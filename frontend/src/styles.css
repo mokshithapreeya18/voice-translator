@@ -2438,3 +2438,13 @@ body { background-color: #0a0c12 !important; background-image: radial-gradient(9
 .hist-turns .hx-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
 .hist-turns .hx-chip { padding: 2px 10px; border-radius: 999px; background: rgb(255 255 255 / 7%); color: #c9ccd4; font-size: .76rem; }
 .hist-turns .hx-chip i { font-style: normal; opacity: .75; }
+
+/* update HT: the call screen uses the same two colours as the set-up page: amber = you / the first card, teal = them. No blue, no coral, no dark bar on the language cards. */
+.app.is-live .turn[data-side="a"], .app.is-live .turn.me { --c: #ffb81c !important; }
+.app.is-live .turn[data-side="b"], .app.is-live .turn.peer, .app.is-live .turn.them { --c: #38d6c4 !important; }
+.turnbar[data-state="you"], .turnbar[data-state="listening"] { background: #ffb81c; }
+.turnbar[data-state="them"], .turnbar[data-state="speaking"] { background: #38d6c4; }
+.app .sides .select, .app.is-live .sides .select { border-left-width: 1px !important; border-left-color: rgb(255 255 255 / 14%) !important; }
+.app.is-live .sides .select { background: rgb(255 255 255 / 7%); border-radius: 16px; }
+.app.is-live .turn { border-radius: 18px; background: rgb(255 255 255 / 5.5%) !important; }
+.app.is-live .turn .trans, .app.is-live .turn p { color: #fff; }

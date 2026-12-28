@@ -81,11 +81,11 @@ def test_a_confident_other_language_is_left_alone_for_the_alert():
     assert code is None
 
 
-def test_hindi_spoken_on_the_english_card_with_hindi_on_the_right_goes_into_english():
+def test_more_languages_is_one_way_hindi_spoken_with_hindi_on_the_right_is_not_turned_into_english():
     hub = conversation.Hub() if hasattr(conversation, "Hub") else None
     seat = conversation.Seat(lang="en", hears="hi", auto=False)
     seat.multi, seat.heard = True, "hi"
-    assert hub.target(seat) == "en" and hub.blocked(seat) is None
+    assert hub.target(seat) == "hi" and hub.blocked(seat) == "same"  # already Hindi: nothing to translate, never turned back into English
     seat.heard = "en"
     assert hub.target(seat) == "hi" and hub.blocked(seat) is None  # the main language still goes to the right card
     seat.heard = "fr"
