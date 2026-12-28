@@ -114,3 +114,29 @@ export function timingsCsv(c) {
   const rows = (c.entries || []).map((x, i) => [i + 1, x.at ? new Date(x.at).toISOString() : "", x.f || "", x.t || "", x.d ?? "", ...keys.map((k) => x.p?.[k] ?? ""), x.v ? Object.entries(x.v).map(([k, v]) => `${k}=${v}`).join(" ") : ""].map(q).join(","));
   return [["n", "time", "from", "to", "delay_s", ...keys, "services"].map(q).join(","), ...rows].join("\n");
 }
+
+
+// update HS: one conversation, each sentence WITH its own timing (what the Copy button gives while "Timings" is on).
+export function timingLine(x, vendors = {}) {
+  const bits = [];
+  if (typeof x.d === "number") bits.push(`${x.d} s`);
+  if (x.p) bits.push("(" + Object.entries(x.p).map(([k, v]) => `${k} ${v}s`).join(", ") + ")");
+  const v = x.v || vendors;
+  const names = Object.values(v || {}).filter(Boolean).join(", ");
+  if (names) bits.push(`[${names}]`);
+  return bits.length ? `timing: ${bits.join(" ")}` : "";
+}
+export function entryFullText(x, name = (v) => v, vendors = {}) {
+  const line = timingLine(x, vendors);
+  return entryText(x, name) + (line ? `\n${line}` : "");
+}
+export function historyFullText(c, name = (x) => x) {
+  const head = `${new Date(c.at).toLocaleString()} · ${c.mode === "two" ? "2" : "1"} · ${c.engine === "direct" ? "Live voice" : "Standard"}`;
+  const lines = c.entries.map((x) => {
+    const who = c.mode === "two" ? `${x.w === "me" ? (c.me || "Me") : (c.peer || "Other")} (${name(x.f)})` : name(x.f);
+    const time = x.at ? new Date(x.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" }) : "";
+    const tl = timingLine(x, c.vendors || {});
+    return `${time ? `[${time}] ` : ""}${who}: ${x.o}\n${name(x.t)}: ${x.r}${tl ? `\n${tl}` : ""}`;
+  });
+  return [head, ...(c.voices ? [c.voices] : []), ...lines].join("\n\n");
+}

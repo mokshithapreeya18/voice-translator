@@ -221,3 +221,21 @@ details.cl > summary::-webkit-details-marker { display: none; }
 .app.is-live .callbar .tb-menu.up { left: 0; right: auto; width: min(270px, 86vw); }
 .app.is-live .callbar .tb-menu.up.right { left: auto; right: 0; }
 .cb.on .disc { background: var(--accent, #ffb81c); color: var(--accent-ink, #1a1500); }
+
+/* update HR: the conversation history uses the same two colours as the rest of the page (amber = you, teal = them); no more indigo and salmon */
+.hist { background: #14161c !important; border: 1px solid rgb(255 255 255 / 11%) !important; border-radius: 24px !important; }
+.hist-head { border-bottom: 1px solid rgb(255 255 255 / 9%); }
+.hist-ico, .hist-btn { background: rgb(255 255 255 / 6%); border: 1px solid rgb(255 255 255 / 11%); color: #fff; border-radius: 14px; }
+.hist-del { background: transparent; border-color: rgb(255 120 100 / 45%); color: #ff9a8a; border-radius: 14px; }
+.hist-row { background: rgb(255 255 255 / 5.5%); border: 1px solid rgb(255 255 255 / 10%); border-radius: 16px; padding: 12px 14px; transition: background .15s, border-color .15s; }
+.hist-row:hover { background: rgb(255 255 255 / 9%); border-color: rgb(255 184 28 / 45%); }
+.hist-row b { color: #fff; font-weight: 700; }
+.hist-row span { color: #ffb81c; font-weight: 600; }
+.hist-row small { color: rgb(255 255 255 / 55%); }
+.hist-row em { color: rgb(255 255 255 / 72%); }
+.hist-turns li { background: rgb(255 255 255 / 5.5%); border-left: 4px solid #ffb81c; border-radius: 14px; }
+.hist-turns li.other { border-left-color: #38d6c4; }
+.hist-turns .tr { color: rgb(255 255 255 / 86%); }
+.hist-turns small, .hist-meta, .hist-empty { color: rgb(255 255 255 / 55%); }
+.hist-tabs button.on { background: #fff; color: #11131a; border-color: #fff; }
+.hist-row:focus-visible, .hist-btn:focus-visible, .hist-del:focus-visible, .hist-ico:focus-visible { outline: 2px solid #ffb81c; }

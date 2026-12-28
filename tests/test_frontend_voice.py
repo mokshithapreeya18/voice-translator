@@ -158,7 +158,7 @@ def test_saved_conversation_keeps_timings_and_has_two_tabs():
     h = open("frontend/src/history.js", encoding="utf-8").read()
     assert "timingBits" in h and "timingsCsv" in h and "timingLog" in h
     v = open("frontend/src/History.jsx", encoding="utf-8").read()
-    assert 'tab === "chat"' in v and "timesTab" in v and "debugStats(timingLog(c))" in v
+    assert "oneView" in v and "historyFullText" in v and "debugStats(timingLog(c))" in v and "timesTab" not in v  # update HS: one view, timings on each sentence
 
 
 def test_connecting_can_be_cancelled_and_mic_loader_times_out():  # update HC
