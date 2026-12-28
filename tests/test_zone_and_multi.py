@@ -256,8 +256,9 @@ def test_who_hears_and_speaks_each_language_matches_the_official_lists(monkeypat
 def test_more_languages_is_heard_by_whisper_that_names_each_language():  # update HE
     import re
     src = open("bot.py").read()
-    assert 'MULTI_WHISPER = os.getenv("MULTI_WHISPER", "1") != "0"' in src
-    assert re.search(r'if multi and MULTI_WHISPER and os.getenv\("GROQ_API_KEY"\):\s*#.*\n(?:\s*#.*\n)*\s*provider = "groq"', src)
+    assert 'MULTI_WHISPER = os.getenv("MULTI_WHISPER", "1").lower()' in src
+    assert re.search(r'elif multi and use_whisper and os.getenv\("GROQ_API_KEY"\):\s*#.*\n\s*provider = "groq"', src)
+    assert re.search(r'if multi and not use_whisper and os.getenv\("DEEPGRAM_API_KEY"\).*\n(?:\s*#.*\n)*\s*provider = "deepgram"', src)
     assert "stt.fixed = None if (body_mode == \"pair\" or multi)" in src
     assert "keep_detecting" in src
 
@@ -282,3 +283,22 @@ def test_deepgram_multi_check_without_a_key_says_so_and_never_shows_a_key(monkey
     voices._multi_cache.clear()
     out = asyncio.run(voices.deepgram_multi_probe("india"))
     assert out["key_on_server"] is False and out["verdict"].startswith("NO KEY")
+
+
+def test_groq_whisper_warms_its_connection_when_the_call_starts():  # update HK
+    src = open("bot.py").read()
+    assert "async def warm(self)" in src and "asyncio.create_task(stt.warm())" in src
+
+
+def test_warm_up_never_raises_when_groq_is_unreachable():
+    import asyncio
+
+    import bot
+
+    stt = bot.AutoLanguageGroqSTT.__new__(bot.AutoLanguageGroqSTT)
+
+    async def boom(audio, language):
+        raise RuntimeError("no network")
+
+    stt._call = boom
+    asyncio.run(stt.warm())
