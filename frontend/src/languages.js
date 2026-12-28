@@ -2,11 +2,6 @@
 // `live`: two devices can use the streaming speech recogniser for this language. Other languages work too, with the
 // slower one that starts after each pause. A call keeps one recogniser, so during a conversation the page only
 // offers languages of the same kind.
-import flagIN from "flag-icons/flags/4x3/in.svg";
-import flagUS from "flag-icons/flags/4x3/us.svg";
-import flagGB from "flag-icons/flags/4x3/gb.svg";
-import flagAU from "flag-icons/flags/4x3/au.svg";
-import flagPH from "flag-icons/flags/4x3/ph.svg";
 
 const ALL = [
   { code: "en", name: "English", native: "English", live: true },
@@ -91,15 +86,15 @@ export function offeredIn(code, engine, model) {
 }
 export const pairOkFor = (model, a, b) => offeredIn(a, "direct", model) && offeredIn(b, "direct", model);
 
-// Update HM: English in the accents Deepgram can speak (its Aura-2 English voices, read 28 Dec 2026). Only English has these: for most languages a flag would
-// mean a country, not a language (and Windows does not draw flag emoji at all), so the flags are small pictures, shown only where they tell accents apart.
+// Update HM: English in the accents Deepgram can speak (its Aura-2 English voices, read 28 Dec 2026). Only English has these.
+// `f` / `m`: the voice used for that accent (India = the app's own Sarvam voice).
 // `f` / `m`: the voice used for that accent (India = the app's own Sarvam voice, so no Deepgram voice).
 export const ENGLISH_ACCENTS = [
-  { id: "IN", label: "India", flag: flagIN, f: "aparna_en_companion", m: null },
-  { id: "US", label: "United States", flag: flagUS, f: "aura-2-thalia-en", m: "aura-2-apollo-en" },
-  { id: "GB", label: "United Kingdom", flag: flagGB, f: "aura-2-pandora-en", m: "aura-2-draco-en" },
-  { id: "AU", label: "Australia", flag: flagAU, f: "aura-2-theia-en", m: "aura-2-hyperion-en" },
-  { id: "PH", label: "Philippines", flag: flagPH, f: "aura-2-amalthea-en", m: null },
+  { id: "IN", label: "India", f: "aparna_en_companion", m: null },
+  { id: "US", label: "United States", f: "aura-2-thalia-en", m: "aura-2-apollo-en" },
+  { id: "GB", label: "United Kingdom", f: "aura-2-pandora-en", m: "aura-2-draco-en" },
+  { id: "AU", label: "Australia", f: "aura-2-theia-en", m: "aura-2-hyperion-en" },
+  { id: "PH", label: "Philippines", f: "aura-2-amalthea-en", m: null },
 ];
 const GB_VOICES = ["pandora", "draco"], AU_VOICES = ["theia", "hyperion"], PH_VOICES = ["amalthea"];
 const MALE_EN = ["apollo", "arcas", "aries", "atlas", "draco", "hermes", "jupiter", "mars", "neptune", "orion", "orpheus", "zeus", "hyperion"];
@@ -120,3 +115,4 @@ export function voiceForAccent(accent, previous) {
   return (isMaleEnglish(previous) && a.m) || a.f;
 }
 export const accentInfo = (id) => ENGLISH_ACCENTS.find((x) => x.id === id) || ENGLISH_ACCENTS[0];
+

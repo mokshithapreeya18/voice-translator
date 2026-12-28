@@ -2239,8 +2239,6 @@ label.opt { display: flex !important; flex-direction: row !important; align-item
 .cb.cb-multi.multi-on .cb-label { font-weight: 700; }
 .cb.cb-multi:disabled { opacity: .5; }
 
-/* update HM: the small flag beside English (it tells accents apart; it is not a country picker) */
-.pick .chosen .flag { display: inline-block; width: 22px; height: 16px; border-radius: 3px; object-fit: cover; margin-right: 8px; vertical-align: -2px; box-shadow: 0 0 0 1px rgb(0 0 0 / 14%); }
 
 /* ===== update HM: calmer set-up page =====
    1. The two things everyone does first, WHO talks (one or two devices) and WHICH languages, come first; engine, voice, region and wait are below them.
@@ -2260,7 +2258,6 @@ label.opt { display: flex !important; flex-direction: row !important; align-item
 .app:not(.is-live) .sides .select { min-height: 54px; border-radius: 14px; }
 .app:not(.is-live) .sides .chosen { display: flex; align-items: center; gap: 0; font-size: 1.15rem; font-weight: 700; flex-wrap: nowrap; white-space: nowrap; }
 .app:not(.is-live) .sides .chosen small { margin-left: 8px; font-size: .74rem; font-weight: 600; opacity: .75; }
-.pick .chosen .flag { flex: none; }
 .app:not(.is-live) > .engine-pick, .app:not(.is-live) > .setup-chips, .app:not(.is-live) > .opts { margin-top: -4px; }
 .app:not(.is-live) .multi-row { border-radius: 16px; }
 .app:not(.is-live) > .build-stamp { opacity: .55; font-size: .72rem; }
@@ -2275,5 +2272,15 @@ label.opt { display: flex !important; flex-direction: row !important; align-item
 @media (max-width: 699px) {
   .app:not(.is-live) .sides .side { padding: 8px 8px 10px; border-radius: 16px; }
   .app:not(.is-live) .sides .select { padding: 2px 6px 2px 8px; gap: 4px; }
-  .app:not(.is-live) .sides .chosen .flag { width: 20px; height: 14px; margin-right: 6px; }
 }
+
+/* update HM (2): voice, region and wait are ONE tidy row of three equal pills; Start lines up with the column; the language card has no dark side bar */
+.app:not(.is-live) > .opts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 2px; }
+.app:not(.is-live) > .opts > * { min-height: 44px; }
+.app:not(.is-live) > .opts .chip-btn { margin: 0; }
+.app:not(.is-live) > .opts .zone-seg { margin: 0; }
+.app:not(.is-live) > .controls { margin-left: 0; margin-right: 0; padding-left: 0; padding-right: 0; }
+.app:not(.is-live) .sides .select { border-left-width: 1px; border-left-color: rgb(255 255 255 / 14%); }
+.app:not(.is-live) .engine-card { min-height: 60px; }
+.app:not(.is-live) > .opts > :last-child { flex: 1 1 100%; justify-content: space-between; }
+.app:not(.is-live) > .opts > :last-child select { min-width: 190px; }

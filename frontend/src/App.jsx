@@ -105,7 +105,7 @@ function WelcomePicker({ onPick, suggested }) {
 
 function LangSelect({ label, value, onPick, allow, glyph, accent, onAccent }) {
   const list = LANGUAGES.filter((l) => !allow || allow(l) || l.code === value);
-  // update HM: English comes in several accents (flag = accent, not country). The list shows one line per accent; the picture beside the chosen English says which.
+  // update HM: English comes in several accents (shown as text: US, UK, AU, PH). The list shows one line per accent; the picture beside the chosen English says which.
   const acc = value === "en" && onAccent ? accentInfo(accent) : null;
   const selected = acc ? `en:${acc.id}` : value;
   const pick = (v) => {
@@ -117,7 +117,6 @@ function LangSelect({ label, value, onPick, allow, glyph, accent, onAccent }) {
       <span className="select">
         {glyph && <span className="pk-ico" aria-hidden="true">{glyph}</span>}
         <span className="chosen" lang={value}>
-          {acc && <img className="flag" src={acc.flag} alt="" width="22" height="16" />}
           {nativeOf(value)}{nativeOf(value) !== nameOf(value) && <small lang="en">{nameOf(value)}</small>}
           {acc && acc.id !== "IN" && <small lang="en">{acc.id === "GB" ? "UK" : acc.id}</small>}
         </span>
@@ -838,7 +837,7 @@ export default function App() {
     return () => window.removeEventListener("pagehide", flush);
   }, []);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 26 Dec 2026, update HM (English accents with flags: US, UK, Australia, Philippines; noise filter off by default; calmer set-up page; More languages: Thai-style unlisted languages get the alert)";
+  const PAGE_STAMP = "Page version: 26 Dec 2026, update HO (no flags; English accents as text; set-up page tidied; noise filter off by default)";
   useEffect(() => {
     if (!log.length || !pipeline) { repId.current = null; return undefined; }
     // One report per CONVERSATION (not per page visit): a second call in the same visit no longer overwrites the first.
@@ -2258,7 +2257,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 26 Dec 2026, update HM (English accents with flags: US, UK, Australia, Philippines; noise filter off by default; calmer set-up page; More languages: Thai-style unlisted languages get the alert)</p>
+          <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 28 Dec 2026, update HO</p>
     </details>
   );
   // Every alert can be closed. A closed alert stays closed while its cause lasts and comes back if the cause goes away and happens again.
@@ -2425,7 +2424,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={debugSpeed}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 26 Dec 2026, update HM (English accents with flags: US, UK, Australia, Philippines; noise filter off by default; calmer set-up page; More languages: Thai-style unlisted languages get the alert)"
+          stamp="Page version: 26 Dec 2026, update HO (no flags; English accents as text; set-up page tidied; noise filter off by default)"
           voices={voiceLine}
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
@@ -2594,17 +2593,15 @@ export default function App() {
       {pairBlocked && <p className="engine-lock live-only" role="alert">{ICONS.bolt}<span>{t("pairBlocked")}</span></p>}
       {modelBlocked && <p className="engine-lock live-only" role="alert">{ICONS.bolt}<span>{noPairText(liveModel)}</span></p>}
       {engine === "direct" && liveModel === "openai" && !live && <p className="engine-lock live-only" role="status"><span>{t("openaiLimit")}</span></p>}
-      {!live && !(engine === "direct" && noLiveVoices) && (
-        <div className="setup-chips">
-          <button type="button" className="chip-btn" onClick={() => setVoiceOpen(true)} title={t("voiceTitle")} aria-label={t("voiceTitle")}>
-            {VOICE_ICON}<b>{t("voiceBtn")}</b><small>{voiceNow}</small>
-          </button>
-        </div>
-      )}
       {engineLocked && (
         <p className="engine-lock locked" role="status">{t("engineLocked", { engine: engine === "direct" ? t("engineDirect") : t("engineStandard") })}</p>
       )}
       <div className="opts">
+        {!live && !(engine === "direct" && noLiveVoices) && (
+          <button type="button" className="chip-btn" onClick={() => setVoiceOpen(true)} title={t("voiceTitle")} aria-label={t("voiceTitle")}>
+            {VOICE_ICON}<b>{t("voiceBtn")}</b><small>{voiceNow}</small>
+          </button>
+        )}
         <div className="zone-seg" role="radiogroup" aria-label={t("zoneLabel")} title={t("zoneHelp")}>
           <span className="zone-ico" aria-hidden="true">{ICONS.globe}</span>
           {[["india", t("zoneIndia")], ["us", t("zoneUS")]].map(([z, label]) => (
@@ -2817,7 +2814,7 @@ export default function App() {
         </button>
       )}
 
-      {!live && <p className="build-stamp">Page version: 26 Dec 2026, update HM (English accents with flags: US, UK, Australia, Philippines; noise filter off by default; calmer set-up page; More languages: Thai-style unlisted languages get the alert)</p>}
+      {!live && <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 28 Dec 2026, update HO</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (
