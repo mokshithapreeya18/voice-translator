@@ -2133,3 +2133,8 @@ def test_one_device_a_new_sentence_waits_for_the_playing_translation():
 
     waited = asyncio.run(run())
     assert 0.3 <= waited < 1.5
+
+
+def test_text_invented_out_of_silence_is_ignored_but_real_short_words_are_kept():
+    assert c.invented_text("Thanks for watching!") and c.invented_text("Subtitles by the Amara.org community") and c.invented_text("a")
+    assert not c.invented_text("Thank you.") and not c.invented_text("Okay") and not c.invented_text("నమస్తే")
