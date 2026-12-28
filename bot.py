@@ -93,7 +93,7 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-BACKEND_VERSION = "26 Dec 2026, update HD (tester pass 2: Japanese backup fixed, call Cancel button, tap sizes, 60 calls per hour)"
+BACKEND_VERSION = "26 Dec 2026, update HF (More languages button in the call bar, and More languages now uses Whisper that names the language of every sentence)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 # Turn timer choices the page offers (ids): 0 = 0.3 s, 1 = 0.5 s (the default), 2 = 0.9 s, 4 = 1.4 s, 5 = 2 s of pause; the number scales every wait. 3 = tap Done.
 PATIENCE = {0: 0.5, 1: 1.0, 2: 2.5, 3: 1.0, 4: 5.0, 5: 10.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
@@ -186,6 +186,8 @@ AUTO_DETECT = STT_PROVIDER in AUTO_PROVIDERS
 # One device with two languages ("pair" mode) needs to know who is speaking without being told, so it uses a
 # recogniser that detects the language: Sarvam Saaras when its key exists (no Groq needed), otherwise Whisper on Groq
 # or Soniox. STT_PAIR_PROVIDER=groq goes back to Whisper if the Sarvam path misbehaves in one-device calls.
+MULTI_WHISPER = os.getenv("MULTI_WHISPER", "1") != "0"  # update HE: "More languages" is heard by Whisper on Groq (names the language of each sentence); 0 = the old Sarvam/Deepgram way
+MULTI_WHISPER_MODEL = os.getenv("MULTI_WHISPER_MODEL", "whisper-large-v3")  # the full model: better for Telugu and Hindi than the turbo one, a little slower
 PAIR_PROVIDER = os.getenv("STT_PAIR_PROVIDER") or ("sarvam" if SARVAM_KEY else "soniox" if STT_PROVIDER == "soniox" else "groq")
 if os.getenv("STT_PAIR_PROVIDER", "").lower() not in ("", "groq", "soniox", "sarvam"):
     PAIR_PROVIDER = "groq"
@@ -1561,6 +1563,12 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             multi, multi_refused = False, True
         elif provider not in ("sarvam", "deepgram"):
             multi, multi_refused = False, True
+        if multi and MULTI_WHISPER and os.getenv("GROQ_API_KEY"):
+            # Update HE: "More languages" needs a recogniser that really tells languages apart per sentence. Sarvam only hears Indian languages and English
+            # (Korean came out as Telugu or Hindi words) and Deepgram's multilingual mode lists about ten. Whisper (free on Groq, about 99 languages) names the language of
+            # every sentence by itself, which is also how most live interpreters do it: language identification on each utterance, then the words. The price is
+            # that Telugu and Hindi are a little less exact than with Sarvam, so this is used ONLY while the person has this switch on.
+            provider = "groq"
         if multi:
             logger.info(f"MULTI-LANGUAGE: {provider} listens for any language; primary {first_source}, translated into {first_target}")
     # Automatic direction (update FI): one device, Standard, heard by Deepgram multilingual or by Sarvam (which detect) and nothing is tapped.
@@ -1625,9 +1633,9 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             # (language=None). It transcribes after each pause instead of while you speak, so it is a little slower.
             stt = AutoLanguageGroqSTT(
                 api_key=os.environ["GROQ_API_KEY"],
-                settings=AutoLanguageGroqSTT.Settings(model="whisper-large-v3-turbo", language=None),
+                settings=AutoLanguageGroqSTT.Settings(model=MULTI_WHISPER_MODEL if multi else "whisper-large-v3-turbo", language=None),
             )
-            stt.fixed = None if body_mode == "pair" else first_source  # two devices: this person's language is known
+            stt.fixed = None if (body_mode == "pair" or multi) else first_source  # two devices: this person's language is known (not while "More languages" is on: then Whisper names it)
             stt.pair = (first_source, first_target)
         stt_by_provider = {provider: stt} if provider in ("sarvam", "deepgram") else {}
         if SEAMLESS_STT and body_mode == "room" and provider in ("sarvam", "deepgram") and os.getenv("DEEPGRAM_API_KEY") and os.getenv("SARVAM_API_KEY") and not stt_is_bad("sarvam" if provider == "deepgram" else "deepgram"):
@@ -1885,8 +1893,9 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             stt_configured[active_key["k"]] = seat.stt_lang
         if isinstance(stt, AutoLanguageGroqSTT):
             detecting = seat.room is None and seat.auto  # one device with two languages: Whisper tells them apart
-            stt.fixed = None if detecting else source
-            stt.pair = (seat.lang, seat.hears) if detecting and seat.hears else ()
+            keep_detecting = detecting or getattr(seat, "multi", False)  # update HE: "More languages" on: Whisper names every sentence's language, whatever card was tapped
+            stt.fixed = None if keep_detecting else source
+            stt.pair = (seat.lang, seat.hears) if keep_detecting and seat.hears else ()
         if frames:  # nothing to change when the other person only joined or left
             if seat.provider == "deepgram" and any(isinstance(f, STTUpdateSettingsFrame) for f in frames):
                 # Deepgram reconnects for the new language and drops audio meanwhile. The microphone is closed until

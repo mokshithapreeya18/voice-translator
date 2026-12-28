@@ -813,13 +813,26 @@ class Narrator(FrameProcessor):
                         self.seat.hears = spoken  # learned the other person's language
                         logger.info(f"Learned the other language: {spoken}")
                 wrong_script = False
-                if not (self.seat.room is None and self.seat.auto) and script_mismatch(text, spoken):
+                if getattr(self.seat, "multi", False) and script_of(text) in (None, "latin"):
+                    heard_multi = language_code(getattr(frame, "language", None))  # update HE: Latin letters can be English, Spanish, French...: the recogniser's own answer decides
+                    if heard_multi in SUPPORTED:
+                        spoken = heard_multi
+                multi_off = (  # update HE: "More languages" is on and even a very short word is written in a script that is not the main language's (Telugu letters on the English card)
+                    getattr(self.seat, "multi", False)
+                    and script_of(text) not in (None, "latin")
+                    and spoken not in candidates(script_of(text))
+                    and len([c for c in text if c.isalpha()]) >= 1
+                )
+                if not (self.seat.room is None and self.seat.auto) and (script_mismatch(text, spoken) or multi_off):
                     # The card says one language but the letters are clearly another (English words came out of a Hindi listener, say). The bubble
                     # is labelled with the language it is really written in; the direction of the translation is left as the person chose it.
-                    wrong_script = True
                     real = script_language(text)
-                    self.seat.mismatches += 1
-                    logger.warning(f"LANGUAGE CHECK: the words heard look like {real}, not {spoken} (count {self.seat.mismatches})")
+                    if multi_off and not script_mismatch(text, spoken):
+                        logger.info(f"MULTI-LANGUAGE: the words are written like {real}, not {spoken}: the line is labelled {real}")  # expected in this mode: no warning, no count
+                    else:
+                        wrong_script = True
+                        self.seat.mismatches += 1
+                        logger.warning(f"LANGUAGE CHECK: the words heard look like {real}, not {spoken} (count {self.seat.mismatches})")
                     if real in SUPPORTED:
                         spoken = real
                 if self.seat.strict_pair and self.seat.room is None:
