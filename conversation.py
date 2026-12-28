@@ -91,6 +91,7 @@ PARALLEL_LISTEN = os.getenv("PARALLEL_LISTEN", "1") == "1"  # update GM: OFF by 
 ECHO_CAL_SECS = 0.4  # update GN: at the start of a voice the microphone can only hear the echo: that level is measured first
 ECHO_FACTOR = float(os.getenv("ECHO_FACTOR", "1.15"))  # a sound this much louder than the echo is the person speaking (the classic double-talk test of echo cancellers: Geigel)
 ECHO_MIN_PEAK = int(os.getenv("ECHO_MIN_PEAK", "450"))
+ECHO_DECAY = float(os.getenv("ECHO_DECAY", "0.985"))  # update IC: per 20 ms the echo level falls back by this much (it was 0.995): a soft voice in a quiet moment of the translated voice is heard
 ECHO_HANG_SECS = 1.0  # after the last clearly loud moment the gate stays open this long, so quiet words and the gaps between words are kept
 PREROLL_FRAMES = 50  # the moments just before they were heard speaking, so the first word is not lost  # ...and cannot claim the floor for this long
 
@@ -206,6 +207,51 @@ def frame_peak(audio: bytes) -> int:
     samples = array("h")
     samples.frombytes(audio[: len(audio) // 2 * 2])
     return max(max(samples), -min(samples)) if samples else 0
+
+
+SOFT_TARGET = int(os.getenv("SOFT_TARGET", "9000"))  # update IC: a quiet voice is lifted towards this peak level
+SOFT_MAX_GAIN = float(os.getenv("SOFT_MAX_GAIN", "6"))  # ...by at most this many times
+
+
+class SoftVoiceBoost(FrameProcessor):
+    """Update IC: a soft speaker's voice is lifted before it reaches the voice detector and the speech recogniser.
+
+    The level of the person's speech is followed slowly (its loudest moments, falling back over a few seconds); the gain is the
+    number that brings it to `SOFT_TARGET`, never below 1 (a loud voice is left alone) and never above `SOFT_MAX_GAIN`. The
+    background noise is followed too, and a moment that is not clearly above it (less than twice) is NOT lifted, so a quiet room
+    does not turn into hiss. Silence stays silence."""
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self._noise = 0.0  # the background: follows quiet moments down quickly, up very slowly
+        self._level = 0.0  # the speech peak
+        self._gain = 1.0
+
+    def _lift(self, audio: bytes) -> bytes:
+        peak = frame_peak(audio)
+        self._noise = peak if self._noise == 0 else (min(self._noise * 1.002 + 1, peak) if peak < self._noise else self._noise * 1.002 + 1)
+        speechy = peak > max(2.2 * self._noise, 250)
+        if speechy:
+            self._level = max(float(peak), self._level * 0.997)
+        else:
+            self._level *= 0.9993
+        want = min(SOFT_MAX_GAIN, max(1.0, SOFT_TARGET / self._level)) if self._level > 250 else 1.0
+        self._gain += (want - self._gain) * (0.35 if want < self._gain else 0.08)  # down fast (no sudden loud), up slowly
+        if not speechy or self._gain < 1.05:
+            return audio
+        samples = array("h")
+        samples.frombytes(audio[: len(audio) // 2 * 2])
+        g = self._gain
+        out = array("h", (max(-32768, min(32767, int(s * g))) for s in samples))
+        return out.tobytes()
+
+    async def process_frame(self, frame, direction):
+        await super().process_frame(frame, direction)
+        if isinstance(frame, InputAudioRawFrame) and frame.num_channels == 1:
+            lifted = self._lift(frame.audio)
+            if lifted is not frame.audio:
+                frame = InputAudioRawFrame(audio=lifted, sample_rate=frame.sample_rate, num_channels=frame.num_channels)
+        await self.push_frame(frame, direction)
 
 
 class SpeechDetector:
@@ -1699,7 +1745,7 @@ class HalfDuplex(FrameProcessor):
             return True
         if now < self._gate_until:
             return True
-        self._echo_level = max(self._echo_level * 0.995, peak)  # only echo reaches here: follow its level (louder words of the voice raise it, slowly falls back)
+        self._echo_level = max(self._echo_level * ECHO_DECAY, peak)  # only echo reaches here: follow its level (louder words of the voice raise it, slowly falls back)
         self._pre.append(frame)
         return False
 

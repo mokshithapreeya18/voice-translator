@@ -64,7 +64,7 @@ from pipecat.turns.user_turn_strategies import UserTurnStrategies
 from pipecat.workers.runner import WorkerRunner
 
 from languages import LANGUAGES as LANGUAGE_TABLE, WHISPER_NAMES, live_pair_ok
-from conversation import SUPPORTED, CleanTranslation, Dispatcher, DropAudio, EngineMismatch, Gate, Handoff, HalfDuplex, Hub, Narrator, RoomFull, RoomGone, ECHO_TAIL_SECS, CONTINUE_CONTEXT, Seat, clean_code, clean_name, clear_stuck_flags, next_speaker, pass_due, sentence_in_flight  # noqa: F401  (SUPPORTED is used by the tests)
+from conversation import SUPPORTED, SoftVoiceBoost, CleanTranslation, Dispatcher, DropAudio, EngineMismatch, Gate, Handoff, HalfDuplex, Hub, Narrator, RoomFull, RoomGone, ECHO_TAIL_SECS, CONTINUE_CONTEXT, Seat, clean_code, clean_name, clear_stuck_flags, next_speaker, pass_due, sentence_in_flight  # noqa: F401  (SUPPORTED is used by the tests)
 import clone as clone_module
 import voices as voice_catalog
 from direct import DirectInterpreter, HOLD_MAX_ROOM_SECS, HOLD_SECS, LEAD_MAX_SECS, LEAD_SECS, google_sessions
@@ -93,7 +93,7 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-BACKEND_VERSION = "26 Dec 2026, update IB (The first word you say is no longer cut off: the half second before the app notices you are speaking is now kept and sent to the listener, soft speakers can talk over a translation, More languages is a small box with a sliding switch; India only)"
+BACKEND_VERSION = "26 Dec 2026, update IC (Soft voices are lifted and heard more easily, also while a translation is playing; the first word is kept; More languages is a small box with a sliding switch; India only)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 # Turn timer choices the page offers (ids): 0 = 0.3 s, 1 = 0.5 s (the default), 2 = 0.9 s, 4 = 1.4 s, 5 = 2 s of pause; the number scales every wait. 3 = tap Done.
 PATIENCE = {0: 0.5, 1: 1.0, 2: 2.5, 3: 1.0, 4: 5.0, 5: 10.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
@@ -131,7 +131,15 @@ def vad_start_secs() -> float:
 
 
 def make_vad(direct: bool):
-    return SileroVADAnalyzer(params=VADParams(start_secs=vad_start_secs(), stop_secs=vad_stop_secs(direct)))
+    # update IC: Pipecat's own limits (confidence 0.7, volume 0.6) are made for a normal voice and a close microphone; a soft voice scored below
+    # them and was not "speech". Lower limits (VAD_CONFIDENCE, VAD_MIN_VOLUME to change) let a soft speaker through.
+    def _num(name, default, lo, hi):
+        try:
+            return min(max(float(os.getenv(name, "").strip() or default), lo), hi)
+        except ValueError:
+            return default
+    return SileroVADAnalyzer(params=VADParams(confidence=_num("VAD_CONFIDENCE", 0.5, 0.3, 0.9), min_volume=_num("VAD_MIN_VOLUME", 0.4, 0.1, 0.8),
+                                              start_secs=vad_start_secs(), stop_secs=vad_stop_secs(direct)))
 
 
 CUSTOM_TIMER_MS = (100, 3000)  # the person may type their own turn timer between these milliseconds
@@ -2004,13 +2012,14 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     )
     pacer = interpreter if direct else dispatcher  # whatever decides how long a pause is (the page's "Wait after I pause")
     pipeline = Pipeline(
-        [transport.input(), half, VADProcessor(vad_analyzer=make_vad(direct)), interpreter,
+        [transport.input(), half, SoftVoiceBoost(), VADProcessor(vad_analyzer=make_vad(direct)), interpreter,
          Narrator(seat, HUB, "original", show_text=LOG_TRANSCRIPTS), Narrator(seat, HUB, "translation", show_text=LOG_TRANSCRIPTS),
          Handoff(seat, HUB), seat.injector, transport.output()]
         if direct
         else [
             transport.input(),
             half,
+            SoftVoiceBoost(),
             stt,
             *([DetectedLanguage(stt)] if isinstance(stt, AutoLanguageGroqSTT) else []),
             *([DetectedLanguage(live_multi["svc"], active=lambda: bool(getattr(seat, "multi", False)) and seat.provider == "groq")] if live_multi["svc"] is not None else []),
