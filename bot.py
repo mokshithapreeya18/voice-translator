@@ -93,7 +93,7 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-BACKEND_VERSION = "26 Dec 2026, update HO (no flags; English accents as text; set-up page tidied; noise filter off by default)"
+BACKEND_VERSION = "26 Dec 2026, update HQ (region first and labelled; More languages switches inside the call; set-up page redesigned; no flags)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 # Turn timer choices the page offers (ids): 0 = 0.3 s, 1 = 0.5 s (the default), 2 = 0.9 s, 4 = 1.4 s, 5 = 2 s of pause; the number scales every wait. 3 = tap Done.
 PATIENCE = {0: 0.5, 1: 1.0, 2: 2.5, 3: 1.0, 4: 5.0, 5: 10.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
@@ -572,12 +572,16 @@ class AutoLanguageGroqSTT(GroqSTTService):
 class DetectedLanguage(FrameProcessor):
     """Puts the language Whisper reported on the sentence it just transcribed, so the next step knows who spoke."""
 
-    def __init__(self, stt, **kwargs):
+    def __init__(self, stt, active=None, **kwargs):
         super().__init__(**kwargs)
         self.stt = stt
+        self.active = active  # update HO: Whisper can be switched on in the middle of a call; until then another recogniser hears and Whisper's last answer must not be used
 
     async def process_frame(self, frame, direction):
         await super().process_frame(frame, direction)
+        if self.active is not None and not self.active():
+            await self.push_frame(frame, direction)
+            return
         code = getattr(self.stt, "detected", None)
         if isinstance(frame, TranscriptionFrame) and code in LANGUAGES and getattr(frame, "language", None) is None:
             frame.language = LANGUAGES[code]["language"]
@@ -1639,6 +1643,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     stt_by_provider: dict = {}
     solo_fixed = False
     active_key = {"k": provider}
+    live_multi: dict = {"svc": None, "home": None, "saved": None}  # update HO: Whisper on standby for the in-call "More languages" switch
     stt_configured: dict = {}  # what each recogniser is set to listen for right now (an idle one keeps its old setting until it is switched on)
     if not direct:
         if provider == "soniox":
@@ -1667,13 +1672,23 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             stt.multi = bool(multi)
             asyncio.create_task(stt.warm())  # update HK: open the connection to Groq now, not on the first sentence
         stt_by_provider = {provider: stt} if provider in ("sarvam", "deepgram") else {}
+        # Update HO: "More languages" can be switched on and off in the middle of a call WITHOUT leaving it. Whisper (Groq) waits next to the recogniser that
+        # hears the call; the switch only changes which one gets the microphone (same way the two-device recognisers already swap). It sends nothing while idle.
+        if (not multi) and body_mode != "pair" and provider in ("sarvam", "deepgram") and not isinstance(stt, AutoLanguageGroqSTT) and os.getenv("GROQ_API_KEY") and (
+                MULTI_WHISPER == "1" or (MULTI_WHISPER == "us" and voice_catalog.zone() == "us")):
+            whisper_live = AutoLanguageGroqSTT(
+                api_key=os.environ["GROQ_API_KEY"],
+                settings=AutoLanguageGroqSTT.Settings(model=MULTI_WHISPER_MODEL, language=None),
+            )
+            whisper_live.fixed, whisper_live.pair, whisper_live.multi = None, (), False
+            live_multi["svc"], live_multi["home"] = whisper_live, stt
         if SEAMLESS_STT and body_mode == "room" and provider in ("sarvam", "deepgram") and os.getenv("DEEPGRAM_API_KEY") and os.getenv("SARVAM_API_KEY") and not stt_is_bad("sarvam" if provider == "deepgram" else "deepgram"):
             # Two devices: Hindi, Telugu and the other Indian languages are heard by Sarvam, English and the rest by Deepgram. Both are kept ready, one is active; changing language between
             # the two groups only switches which one hears the microphone. Nothing reconnects and nothing is lost. (Neither is billed while idle:
             # they are billed for the audio sent to them, and only the active one gets audio.)
             _other = "deepgram" if provider == "sarvam" else "sarvam"
             stt_by_provider[_other] = build_listener(_other, body_mode, first_source, seat.terms)
-            stt = ServiceSwitcher(services=[stt_by_provider[provider], stt_by_provider[_other]], strategy_type=ServiceSwitcherStrategyManual)
+            stt = ServiceSwitcher(services=[stt_by_provider[provider], stt_by_provider[_other]] + ([live_multi["svc"]] if live_multi["svc"] else []), strategy_type=ServiceSwitcherStrategyManual)
             logger.info(f"SEAMLESS STT: {provider} is active, {_other} is ready")
         solo_fixed = False
         if body_mode == "solo" and provider in ("sarvam", "deepgram") and solo_deepgram_possible() and first_source in ("en", "hi", "te"):
@@ -1685,10 +1700,12 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                 if _k in stt_by_provider:
                     continue
                 stt_by_provider[_k] = build_listener("sarvam", body_mode, first_source, seat.terms) if _k == "sarvam" else build_listener("deepgram", body_mode, _k.split(":")[1], seat.terms)
-            stt = ServiceSwitcher(services=list(stt_by_provider.values()), strategy_type=ServiceSwitcherStrategyManual)
+            stt = ServiceSwitcher(services=list(stt_by_provider.values()) + ([live_multi["svc"]] if live_multi["svc"] else []), strategy_type=ServiceSwitcherStrategyManual)
             solo_fixed = True
             seat.can_detect = False  # the person taps the language: nothing is detected
             logger.info(f"SEAMLESS STT (one device): {first_key} is active; English is heard by Deepgram, Hindi and Telugu by Sarvam")
+        if live_multi["svc"] is not None and not isinstance(stt, ServiceSwitcher):
+            stt = ServiceSwitcher(services=[stt, live_multi["svc"]], strategy_type=ServiceSwitcherStrategyManual)
         active_key = {"k": (f"deepgram:{first_source}" if first_source == "en" else "sarvam") if solo_fixed else provider}
         stt_configured.update({p: first_source for p in stt_by_provider})
 
@@ -1875,6 +1892,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             half,
             stt,
             *([DetectedLanguage(stt)] if isinstance(stt, AutoLanguageGroqSTT) else []),
+            *([DetectedLanguage(live_multi["svc"], active=lambda: bool(getattr(seat, "multi", False)) and seat.provider == "groq")] if live_multi["svc"] is not None else []),
             Narrator(seat, HUB, "original", show_text=LOG_TRANSCRIPTS),
             user_aggregator,
             DropAudio(),
@@ -1920,6 +1938,9 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             seat.stt_lang, seat.voice = source, target
         if active_key["k"] in stt_configured:
             stt_configured[active_key["k"]] = seat.stt_lang
+        if live_multi["svc"] is not None and getattr(seat, "multi", False):
+            live_multi["svc"].fixed = None  # "More languages" on: Whisper names every sentence's language, whatever card was tapped
+            live_multi["svc"].pair = (seat.lang, seat.hears) if seat.hears else ()
         if isinstance(stt, AutoLanguageGroqSTT):
             detecting = seat.room is None and seat.auto  # one device with two languages: Whisper tells them apart
             keep_detecting = detecting or getattr(seat, "multi", False)  # update HE: "More languages" on: Whisper names every sentence's language, whatever card was tapped
@@ -2149,6 +2170,46 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             elif hasattr(dispatcher, "end_turn"):
                 await dispatcher.end_turn()
             return
+        if msg.type == "set-multi":
+            # Update HO: "More languages" switched in the middle of a call. Nothing disconnects: Whisper (standing by) takes the microphone, or gives it back.
+            on = bool((msg.data if isinstance(msg.data, dict) else {}).get("on"))
+            whisper = live_multi["svc"]
+            if direct or whisper is None or not isinstance(stt, ServiceSwitcher) or getattr(whisper, "is_usable", True) is False:
+                await rtvi.send_error_response(msg, "multi_unavailable")  # the page then reconnects, the old way
+                return
+            if on == bool(getattr(seat, "multi", False)):
+                await rtvi.send_server_response(msg, {"ok": True, "multi": on})
+                return
+            try:
+                if hasattr(dispatcher, "end_turn"):
+                    await dispatcher.end_turn()  # words heard so far are sent as they were heard, the old way
+                    await asyncio.sleep(0.3)
+                if on:
+                    live_multi["saved"] = (active_key["k"], seat.provider, seat.can_detect, seat.stt_lang, dispatcher.patience)
+                    whisper.multi, whisper.fixed = True, None
+                    whisper.pair = (seat.lang, seat.hears) if seat.hears else ()
+                    stt_configured[active_key["k"]] = seat.stt_lang
+                    await task.queue_frames([ManuallySwitchServiceFrame(service=whisper)])
+                    active_key["k"], seat.provider, seat.can_detect, seat.stt_lang, seat.multi = "groq", "groq", True, None, True
+                    dispatcher.patience = MULTI_PATIENCE
+                    asyncio.create_task(whisper.warm())
+                else:
+                    key, prov, can, lang, pat = live_multi["saved"] or (provider, provider, seat.can_detect, seat.lang, INCOMPLETE_WAIT)
+                    home = stt_by_provider.get(key) or live_multi["home"]
+                    whisper.multi, whisper.fixed, whisper.pair = False, None, ()
+                    if home is not None:
+                        await task.queue_frames([ManuallySwitchServiceFrame(service=home)])
+                    seat.multi = False
+                    active_key["k"], seat.provider, seat.can_detect = key, prov, can
+                    seat.stt_lang = stt_configured.get(key, lang)  # apply() sends the current language to it (only if it differs)
+                    dispatcher.patience = pat
+                await apply()
+                logger.info(f"MULTI-LANGUAGE: switched {'on' if on else 'off'} during the call, no reconnect")
+                await rtvi.send_server_response(msg, {"ok": True, "multi": on})
+            except Exception as e:  # noqa: BLE001
+                logger.warning(f"MULTI-LANGUAGE: could not switch in the call: {type(e).__name__}: {e}")
+                await rtvi.send_error_response(msg, "multi_unavailable")
+            return
         if msg.type != "set-languages":
             return
         data = msg.data
@@ -2158,7 +2219,10 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         logger.info(f"set-languages received (speaker {data.get('source')})")
         try:
             source = validate_language(data.get("source"))
-            if solo_fixed and not direct and seat.room is None and data.get("room") is None:
+            _live_on = live_multi["svc"] is not None and getattr(seat, "multi", False) and seat.provider == "groq"  # update HO: Whisper hears every language: no recogniser to swap
+            if _live_on:
+                pass
+            elif solo_fixed and not direct and seat.room is None and data.get("room") is None:
                 if listener_key(source) != active_key["k"]:
                     if not await switch_recogniser(source):  # one device: the card of another language was tapped: its recogniser takes over, nothing reconnects
                         logger.warning(f"LANGUAGE CHECK: no separate recogniser for {source}; the active one is set to {source} instead")
