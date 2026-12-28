@@ -113,3 +113,12 @@ def test_two_devices_with_more_languages_each_person_always_hears_their_own_chos
     for spoken in ("en", "hi", "te", "ko", "fr", "sw", None):
         assert hub.target(me, spoken) == "hi" and hub.blocked(me, spoken) is None   # whatever I say arrives in the language they chose
         assert hub.target(they, spoken) == "en" and hub.blocked(they, spoken) is None  # whatever they say arrives in mine
+
+
+def test_more_languages_in_call_is_a_box_with_a_sliding_switch_and_home_listener_is_kept_ready():
+    import pathlib
+    app = pathlib.Path("frontend/src/App.jsx").read_text()
+    assert 'role="switch"' in app and 'menu === "multi"' in app and "multi-track" in app
+    assert 'className="region-row"' not in app
+    bot = pathlib.Path("bot.py").read_text()
+    assert "home_provider" in bot and 'live_multi["home"] = ' in bot

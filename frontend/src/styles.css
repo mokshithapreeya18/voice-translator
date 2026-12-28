@@ -2349,14 +2349,6 @@ body { background-color: #0a0c12 !important; background-image: radial-gradient(9
   .duo-hero.phone .dh-swap, .duo-hero.phone .greet-count { display: none; }
 }
 
-/* update HP: "Your region" is the first control on the page, with its own label */
-.app:not(.is-live) > .region-row { order: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 16px; background: var(--panel); border: 1px solid var(--edge); border-radius: 18px; }
-.region-row .region-text { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1rem; }
-.region-row .zone-ico svg { width: 20px; height: 20px; display: block; opacity: .8; }
-.region-row .zone-seg { background: rgb(0 0 0 / 28%); border: 1px solid var(--edge); border-radius: 14px; padding: 4px; gap: 2px; display: inline-flex; }
-.region-row .zone-btn { min-height: 40px; padding: 0 20px; border-radius: 10px; font-weight: 700; color: rgb(255 255 255 / 70%); background: transparent; border: 0; }
-.region-row .zone-btn.on { background: #fff; color: #11131a; }
-
 /* update HP (2): a tidier sample conversation, Voice and Wait side by side, calmer spacing, no stray dot, history tab out of the way on phones */
 .duo-hero .dh-row { flex-direction: column; align-items: flex-start; gap: 6px; }
 .duo-hero .dh-row.me { flex-direction: column-reverse; align-items: flex-end; }
@@ -2448,3 +2440,16 @@ body { background-color: #0a0c12 !important; background-image: radial-gradient(9
 .app.is-live .sides .select { background: rgb(255 255 255 / 7%); border-radius: 16px; }
 .app.is-live .turn { border-radius: 18px; background: rgb(255 255 255 / 5.5%) !important; }
 .app.is-live .turn .trans, .app.is-live .turn p { color: #fff; }
+
+/* update HZ: "More languages" in a call opens a small box with a sliding switch (instead of a bare button that flips by itself) */
+.multi-pop { display: grid; gap: 10px; padding: 12px; width: min(300px, 86vw); text-align: left; left: 50%; right: auto; transform: translateX(-50%); }
+.multi-pop .multi-switch { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 8px 12px; border-radius: 14px; border: 1px solid rgb(255 255 255 / 14%); background: rgb(255 255 255 / 6%); color: inherit; font: inherit; cursor: pointer; text-align: left; }
+.multi-pop .multi-switch b { flex: 1; font-weight: 700; }
+.multi-pop .multi-track { position: relative; width: 46px; height: 26px; border-radius: 999px; background: rgb(255 255 255 / 22%); flex: none; transition: background .15s; }
+.multi-pop .multi-track i { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.multi-pop .multi-switch.on { border-color: #38d6c4; background: color-mix(in srgb, #38d6c4 12%, transparent); }
+.multi-pop .multi-switch.on .multi-track { background: #38d6c4; }
+.multi-pop .multi-switch.on .multi-track i { transform: translateX(20px); }
+.multi-pop .multi-switch:disabled { opacity: .55; cursor: progress; }
+.multi-pop .multi-note { color: inherit; opacity: .8; line-height: 1.35; padding: 0 4px; }
+.multi-pop .multi-done { min-height: 44px; border-radius: 12px; border: 0; background: #fff; color: #11131a; font-weight: 800; cursor: pointer; }

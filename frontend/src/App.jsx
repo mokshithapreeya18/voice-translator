@@ -504,9 +504,8 @@ export default function App() {
   const [voicePrefs, setVoicePrefs] = useState(() => loadVoicePrefs());
   const [voiceCat, setVoiceCat] = useState(null);
   // update GQ: the region (India or US) decides which servers listen and speak (Deepgram's India or US endpoint) and which voice service is preferred
-  const [zone, setZone] = useState(() => { try { const z = localStorage.getItem("zone"); return z === "us" || z === "india" ? z : (import.meta.env.VITE_DEFAULT_ZONE === "us" ? "us" : "india"); } catch { return "india"; } });
-  const zoneRef = useRef(zone);
-  zoneRef.current = zone;
+  const zone = "india"; // update HZ: the India app (the US region is its own app, kept in a separate copy)
+  const zoneRef = { current: zone };
   setVoiceZone(zone);
   useEffect(() => { let off = false; fetchCatalog(BOT_URL).then((c) => { if (!off) { setVoiceCat(c); const { prefs, changed } = pruneVoicePrefs(voicePrefsRef.current, c); if (changed) setVoicePrefs(saveVoicePrefs(prefs)); } }).catch(() => { /* no list yet: the Voice window tries again */ }); return () => { off = true; }; }, [zone]);
   // Live voice can run on Gemini or OpenAI (update FN); the server says which of the two have a key. The choice is remembered in the browser.
@@ -837,7 +836,7 @@ export default function App() {
     return () => window.removeEventListener("pagehide", flush);
   }, []);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 26 Dec 2026, update HY (Two devices + More languages: each person always hears their own chosen language, and changing a language no longer reconnects the call; More languages: the output is ALWAYS the They-hear language, even if you speak that language; More languages one way: your own words are never turned back; call screen in amber and teal; History: one view, timings on each sentence; More languages: Hindi in Latin letters and wrong-language guesses are checked again)";
+  const PAGE_STAMP = "Page version: 26 Dec 2026, update HZ (Two devices + More languages: each person always hears their own chosen language, and changing a language no longer reconnects the call; More languages: the output is ALWAYS the They-hear language, even if you speak that language; More languages one way: your own words are never turned back; call screen in amber and teal; History: one view, timings on each sentence; More languages: Hindi in Latin letters and wrong-language guesses are checked again)";
   useEffect(() => {
     if (!log.length || !pipeline) { repId.current = null; return undefined; }
     // One report per CONVERSATION (not per page visit): a second call in the same visit no longer overwrites the first.
@@ -2263,7 +2262,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 28 Dec 2026, update HY</p>
+          <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 28 Dec 2026, update HZ</p>
     </details>
   );
   // Every alert can be closed. A closed alert stays closed while its cause lasts and comes back if the cause goes away and happens again.
@@ -2602,15 +2601,6 @@ export default function App() {
       {engineLocked && (
         <p className="engine-lock locked" role="status">{t("engineLocked", { engine: engine === "direct" ? t("engineDirect") : t("engineStandard") })}</p>
       )}
-      <div className="region-row" role="group" aria-label={t("zoneTitle")}>
-        <span className="region-text"><span className="zone-ico" aria-hidden="true">{ICONS.globe}</span><b>{t("zoneTitle")}</b></span>
-        <div className="zone-seg" role="radiogroup" aria-label={t("zoneLabel")} title={t("zoneHelp")}>
-          {[["india", t("zoneIndia")], ["us", t("zoneUS")]].map(([z, label]) => (
-            <button key={z} type="button" role="radio" aria-checked={zone === z} disabled={live} className={`zone-btn${zone === z ? " on" : ""}`}
-              onClick={() => { setZone(z); try { localStorage.setItem("zone", z); } catch { /* ignore */ } }}>{label}</button>
-          ))}
-        </div>
-      </div>
       <div className="opts">
         {!live && !(engine === "direct" && noLiveVoices) && (
           <button type="button" className="chip-btn" onClick={() => setVoiceOpen(true)} title={t("voiceTitle")} aria-label={t("voiceTitle")}>
@@ -2822,7 +2812,7 @@ export default function App() {
         </button>
       )}
 
-      {!live && <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 28 Dec 2026, update HY</p>}
+      {!live && <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 28 Dec 2026, update HZ</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (
@@ -2961,12 +2951,24 @@ export default function App() {
                     </span>
                   )}
                   {!directOn && (
-                    <button type="button" className={`cb cb-multi${multi ? " multi-on" : ""}`} aria-pressed={multi} disabled={restarting} onClick={toggleMultiInCall}
-                      title={multi ? t("multiOn", { main: nameOf(source), to: inRoom ? (peerLang ? nameOf(peerLang) : t("otherPerson")) : nameOf(target) }) : t("multiOffNote", { main: nameOf(source) })}
-                      aria-label={`${t("multiTitle")}: ${multi ? t("hpOn") : t("hpOff")}`}>
-                      <span className="disc">{ICONS.globe}</span>
-                      <span className="cb-label">{t("cbMulti")}</span>
-                    </button>
+                    <span className="cb-wrap">
+                      <button type="button" className={`cb cb-multi${multi ? " multi-on" : ""}`} aria-haspopup="dialog" aria-expanded={menu === "multi"} onClick={() => setMenu(menu === "multi" ? null : "multi")}
+                        title={t("multiTitle")} aria-label={`${t("multiTitle")}: ${multi ? t("hpOn") : t("hpOff")}`}>
+                        <span className="disc">{ICONS.globe}</span>
+                        <span className="cb-label">{t("cbMulti")}</span>
+                      </button>
+                      {menu === "multi" && (
+                        <div className="tb-menu up multi-pop" role="dialog" aria-label={t("multiTitle")}>
+                          <button type="button" role="switch" aria-checked={multi} className={`multi-switch${multi ? " on" : ""}`} disabled={restarting} onClick={toggleMultiInCall}>
+                            <span className="multi-ico" aria-hidden="true">{ICONS.globe}</span>
+                            <b>{t("multiTitle")}</b>
+                            <span className="multi-track" aria-hidden="true"><i /></span>
+                          </button>
+                          <small className="multi-note" role="status">{multi ? t("multiOn", { main: nameOf(source), to: inRoom ? (peerLang ? nameOf(peerLang) : t("otherPerson")) : nameOf(target) }) : t("multiOffNote", { main: nameOf(source) })}</small>
+                          <button type="button" className="multi-done" onClick={() => setMenu(null)}>{t("menuDone")}</button>
+                        </div>
+                      )}
+                    </span>
                   )}
                   <span className="cb-wrap">
                     <button type="button" className="cb" aria-haspopup="listbox" aria-expanded={menu === "pause"} onClick={() => setMenu(menu === "pause" ? null : "pause")} title={t("waitAfter")} aria-label={`${t("cbSpeed")}: ${t("waitAfter")}`}>
