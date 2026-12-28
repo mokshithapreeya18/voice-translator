@@ -2453,3 +2453,10 @@ body { background-color: #0a0c12 !important; background-image: radial-gradient(9
 .multi-pop .multi-switch:disabled { opacity: .55; cursor: progress; }
 .multi-pop .multi-note { color: inherit; opacity: .8; line-height: 1.35; padding: 0 4px; }
 .multi-pop .multi-done { min-height: 44px; border-radius: 12px; border: 0; background: #fff; color: #11131a; font-weight: 800; cursor: pointer; }
+
+/* update ID: the other person's lines on the dark call screen: the old white-bubble text colours (dark navy) were still applied, so the translated line was almost invisible */
+.app.is-live .turn.peer, .app.is-live .turn.them { color: #fff !important; }
+.app.is-live .turn.peer .trans, .app.is-live .turn.them .trans, .app.is-live .turn.peer p, .app.is-live .turn.them p { color: #fff !important; }
+.app.is-live .turn.peer .orig, .app.is-live .turn.them .orig { color: rgba(255,255,255,.74) !important; }
+.app.is-live .turn.peer small, .app.is-live .turn.them small { color: color-mix(in srgb, var(--c, #38d6c4) 45%, #fff) !important; }
+.app.is-live .turn.peer .who, .app.is-live .turn.them .who { color: var(--c, #38d6c4) !important; }
