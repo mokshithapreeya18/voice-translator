@@ -527,18 +527,31 @@ async def deepgram_multi_probe(z: str) -> dict:
 
     async def one(session, lang):
         voice = DEEPGRAM_DEFAULTS.get(lang, {}).get("f")
-        if not voice or voice.startswith("flux-") or lang in _dg_failed[z]:
-            rows[lang] = {"result": "no Deepgram voice here to make a test sentence (not tested)"}
-            return
+        wav, ctype, made_by = b"", "audio/wav", "Deepgram voice"
         async with sem:
             try:
-                async with session.post(f"https://{host}/v1/speak?model={voice}&encoding=linear16&container=wav&sample_rate=16000", json={"text": SAMPLES.get(lang) or "Hello."}, headers={"Authorization": "Token " + key}) as r:
-                    wav = await r.read()
-                    if r.status != 200 or len(wav) < 1500:
-                        rows[lang] = {"result": f"test sentence could not be made (status {r.status})"}
+                if voice and not voice.startswith("flux-") and lang not in _dg_failed[z]:
+                    async with session.post(f"https://{host}/v1/speak?model={voice}&encoding=linear16&container=wav&sample_rate=16000", json={"text": SAMPLES.get(lang) or "Hello."}, headers={"Authorization": "Token " + key}) as r:
+                        wav = await r.read() if r.status == 200 else b""
+                if len(wav) < 1500:  # update HG: no Deepgram voice for this language: Edge TTS makes the test sentence (this also shows whether Edge works from this server)
+                    try:
+                        import edge_tts
+
+                        from languages import EDGE_VOICES
+
+                        chunks = []
+                        async for ch in edge_tts.Communicate(SAMPLES.get(lang) or "Hello.", EDGE_VOICES[lang]).stream():
+                            if ch["type"] == "audio":
+                                chunks.append(ch["data"])
+                        wav, ctype, made_by = b"".join(chunks), "audio/mpeg", "Edge TTS voice"
+                    except Exception as e:  # noqa: BLE001
+                        rows[lang] = {"result": f"no test sentence could be made (Deepgram has no voice here; Edge TTS failed: {type(e).__name__})"}
                         return
+                if len(wav) < 1500:
+                    rows[lang] = {"result": "no test sentence could be made"}
+                    return
                 t0 = time.perf_counter()
-                async with session.post(f"https://{host}/v1/listen?model=nova-3&language=multi&punctuate=true", data=wav, headers={"Authorization": "Token " + key, "Content-Type": "audio/wav"}) as r:
+                async with session.post(f"https://{host}/v1/listen?model=nova-3&language=multi&punctuate=true", data=wav, headers={"Authorization": "Token " + key, "Content-Type": ctype}) as r:
                     took = round(time.perf_counter() - t0, 2)
                     if r.status != 200:
                         rows[lang] = {"result": f"Deepgram refused (status {r.status})", "detail": (await r.text())[:120]}
@@ -547,7 +560,7 @@ async def deepgram_multi_probe(z: str) -> dict:
                 alt = data["results"]["channels"][0]["alternatives"][0]
                 words = alt.get("words", [])
                 said = sorted({(w.get("language") or "?") for w in words})
-                rows[lang] = {"heard_as": said, "ok": bool(words) and said == [lang], "text": alt.get("transcript", "")[:70], "seconds": took}
+                rows[lang] = {"heard_as": said, "ok": bool(words) and said == [lang], "text": alt.get("transcript", "")[:70], "seconds": took, "test_voice": made_by}
             except Exception as e:  # noqa: BLE001
                 rows[lang] = {"result": type(e).__name__}
 
