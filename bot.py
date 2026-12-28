@@ -93,7 +93,7 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-BACKEND_VERSION = "26 Dec 2026, update HY (Two devices + More languages: each person always hears their own chosen language, and changing a language no longer reconnects the call; More languages: the output is ALWAYS the They-hear language, even if you speak that language; More languages one way: your own words are never turned back; call screen in amber and teal; History: one view, timings on each sentence; More languages: Hindi in Latin letters and wrong-language guesses are checked again)"
+BACKEND_VERSION = "26 Dec 2026, update HZ (Words said while a translation is playing are kept more reliably, More languages is a small box with a sliding switch and can be turned off inside the call, and this version is India only)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 # Turn timer choices the page offers (ids): 0 = 0.3 s, 1 = 0.5 s (the default), 2 = 0.9 s, 4 = 1.4 s, 5 = 2 s of pause; the number scales every wait. 3 = tap Done.
 PATIENCE = {0: 0.5, 1: 1.0, 2: 2.5, 3: 1.0, 4: 5.0, 5: 10.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
@@ -1645,6 +1645,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     # person's language. Only where a recogniser can detect (Sarvam Saaras, or Deepgram multilingual for both languages); otherwise the mode is switched off and the page is told.
     multi = (not direct) and bool(body.get("multi")) and body_mode != "pair"
     multi_refused = False
+    home_provider = provider  # update HZ: the recogniser this call would use with "More languages" off (kept ready, so the switch can go both ways inside the call)
     if multi:
         if provider == "deepgram" and SARVAM_KEY and all(c in SARVAM_HEARS for c in (first_source, first_target)):
             provider = "sarvam"
@@ -1731,6 +1732,16 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             stt.pair = (first_source, first_target)
             stt.multi = bool(multi)
             asyncio.create_task(stt.warm())  # update HK: open the connection to Groq now, not on the first sentence
+            if multi and not direct and body_mode != "pair" and home_provider in ("sarvam", "deepgram") and os.getenv(needed.get(home_provider, "")) and not stt_is_bad(home_provider):
+                # update HZ: "More languages" was on from the start: the normal listener waits next to Whisper, so switching it OFF inside the call does not reconnect either
+                try:
+                    _home = build_listener(home_provider, body_mode, first_source, seat.terms)
+                    live_multi["svc"], live_multi["home"] = stt, _home
+                    live_multi["saved"] = (home_provider, home_provider, home_provider in AUTO_PROVIDERS, first_source, INCOMPLETE_WAIT)
+                    stt_configured[home_provider] = first_source
+                    stt = ServiceSwitcher(services=[stt, _home], strategy_type=ServiceSwitcherStrategyManual)
+                except Exception as e:  # noqa: BLE001  (an extra: without it the old reconnect still works)
+                    logger.warning(f"MULTI-LANGUAGE: could not keep the normal listener ready: {type(e).__name__}")
         stt_by_provider = {provider: stt} if provider in ("sarvam", "deepgram") else {}
         # Update HO: "More languages" can be switched on and off in the middle of a call WITHOUT leaving it. Whisper (Groq) waits next to the recogniser that
         # hears the call; the switch only changes which one gets the microphone (same way the two-device recognisers already swap). It sends nothing while idle.

@@ -89,8 +89,8 @@ KEEP_SPEECH = os.getenv("KEEP_SPEECH_OFF", "0") != "1"  # update GJ: the old KEE
 PARALLEL_LIVE = os.getenv("PARALLEL_LISTEN_LIVE", "1") == "1"  # update GP: Live voice too (the model translates as a continuous stream, so new speech can go in while it speaks)
 PARALLEL_LISTEN = os.getenv("PARALLEL_LISTEN", "1") == "1"  # update GM: OFF by default (on speakers the microphone hears the translated voice and types it); the page switch "Headphones" is the safe way to keep talking while it translates. Old note:  # update GL: one device, Standard: the microphone stays open while a translation plays (what is said is recognised and translated at once; the voice queues). PARALLEL_LISTEN=0 = the old closed microphone with keep-and-replay
 ECHO_CAL_SECS = 0.4  # update GN: at the start of a voice the microphone can only hear the echo: that level is measured first
-ECHO_FACTOR = 1.8  # a sound this much louder than the echo is the person speaking (the classic double-talk test of echo cancellers: Geigel)
-ECHO_MIN_PEAK = 1000
+ECHO_FACTOR = 1.35  # a sound this much louder than the echo is the person speaking (the classic double-talk test of echo cancellers: Geigel)
+ECHO_MIN_PEAK = 800
 ECHO_HANG_SECS = 1.0  # after the last clearly loud moment the gate stays open this long, so quiet words and the gaps between words are kept
 PREROLL_FRAMES = 50  # the moments just before they were heard speaking, so the first word is not lost  # ...and cannot claim the floor for this long
 
@@ -1585,6 +1585,7 @@ class HalfDuplex(FrameProcessor):
         self._saved_tell_at = 0.0
         self._pb_start = None  # update GN: speakers, one device: when this stretch of playing voice began (None = not playing)
         self._pb_last = 0.0
+        self._cal = []
         self._echo_level = 0.0  # the loudest the microphone is while ONLY the echo is there
         self._gate_until = 0.0
         self._pre = deque(maxlen=PREROLL_FRAMES)
@@ -1680,11 +1681,16 @@ class HalfDuplex(FrameProcessor):
             self._gate_pass = self._gate_cut = 0.0
         if self._pb_start is None or now - self._pb_last > 0.6:
             self._pb_start = now if now >= self._gate_until else None  # already speaking when the voice began: carry on, no measuring
+            self._cal = []
             self._echo_level *= 0.8  # the room and the volume are the same as a moment ago: a good first guess
             self._pre.clear()
         self._pb_last = now
         if self._pb_start is not None and now - self._pb_start < ECHO_CAL_SECS:
-            self._echo_level = max(self._echo_level, peak)
+            # update HZ: the echo level is a low-middle value of what is heard in these first moments, not the loudest: if the person talks over the start
+            # of the translation, their own voice used to become "the echo level" and everything they said was thrown away as echo.
+            self._cal.append(peak)
+            mid = sorted(self._cal)[len(self._cal) * 3 // 10]  # a low-middle value: a few loud words of the person do not set the level
+            self._echo_level = mid
             self._pre.append(frame)
             return False
         threshold = max(ECHO_MIN_PEAK, ECHO_FACTOR * self._echo_level)
@@ -1877,7 +1883,7 @@ class HalfDuplex(FrameProcessor):
                     self._gate_cut += self._secs(frame)
                 if passed:
                     if not was_open:
-                        for old in list(self._pre)[-8:]:  # a few quiet moments (0.16 s) before the loud part, so the first sound is whole but little echo comes with it
+                        for old in list(self._pre)[-30:]:  # update HZ: the last 0.6 s before the loud part (it includes the first moments of the voice), so the start of a word said over the translation is not cut off
                             await self.push_frame(old, direction)
                         self._pre.clear()
                 else:
