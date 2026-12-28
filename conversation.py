@@ -81,7 +81,7 @@ REJOIN_SECS = 180.0  # after a drop, the person may come back to their room for 
 DISCARD_SECS = 2.5  # words recognised this soon after losing the floor belong to speech that lost, and are dropped
 NOISY_AFTER = 4.0  # loud sound that the voice detector never calls speech for this long is treated as noise...
 NOISY_PAUSE = 15.0
-ECHO_MATCH = 0.85  # this share of the words being an in-order copy of the translation just played = the microphone heard its own speaker
+ECHO_MATCH = float(os.getenv("ECHO_MATCH", "0.85"))  # this share of the words being an in-order copy of the translation just played = the microphone heard its own speaker
 ECHO_WINDOW = 40.0  # seconds after a translation was played during which that check applies
 SAVE_MAX_SECS = 60.0  # most that is kept of what someone says while the other person has the floor
 # What someone says while it is not their turn (the other person has the floor, or a translation is playing) used to be
@@ -90,6 +90,7 @@ SAVE_MAX_SECS = 60.0  # most that is kept of what someone says while the other p
 KEEP_SPEECH = os.getenv("KEEP_SPEECH_OFF", "0") != "1"  # update GJ: the old KEEP_SPEECH=0 line in a server file no longer turns this off  # update GA: back ON by default (see the note above: the person asked that talking while a translation plays is recorded and translated right after, with no "please wait" alert). KEEP_SPEECH=0 gives the 2nd behaviour
 PARALLEL_LIVE = os.getenv("PARALLEL_LISTEN_LIVE", "1") == "1"  # update GP: Live voice too (the model translates as a continuous stream, so new speech can go in while it speaks)
 PARALLEL_LISTEN = os.getenv("PARALLEL_LISTEN", "1") == "1"  # update GM: OFF by default (on speakers the microphone hears the translated voice and types it); the page switch "Headphones" is the safe way to keep talking while it translates. Old note:  # update GL: one device, Standard: the microphone stays open while a translation plays (what is said is recognised and translated at once; the voice queues). PARALLEL_LISTEN=0 = the old closed microphone with keep-and-replay
+ECHO_GATE = os.getenv("ECHO_GATE", "0") == "1"  # update IH: OFF by default (see HalfDuplex)
 ECHO_CAL_SECS = 0.25  # update GN: at the start of a voice the microphone can only hear the echo: that level is measured first
 ECHO_FACTOR = float(os.getenv("ECHO_FACTOR", "1.15"))  # a sound this much louder than the echo is the person speaking (the classic double-talk test of echo cancellers: Geigel)
 ECHO_MIN_PEAK = int(os.getenv("ECHO_MIN_PEAK", "450"))
@@ -1936,6 +1937,12 @@ class HalfDuplex(FrameProcessor):
                 and now < self.seat.playing_until + ECHO_TAIL_SECS
             ):
                 # update GN: speakers, one device: the microphone stays open, but only what is clearly the person (louder than the echo) goes on.
+                # update IH: that gate threw away what a soft voice said while a translation played (the person said something and "nothing happened"). Default now: EVERYTHING
+                # the microphone hears goes on (the browser's echo canceller is on, and words that are a copy of the translation are still set aside and shown, see ECHO_MATCH).
+                # ECHO_GATE=1 brings the gate back.
+                if not ECHO_GATE:
+                    await self.push_frame(frame, direction)
+                    return
                 was_open = now < self._gate_until
                 passed = self._echo_gate(frame, now)
                 if passed:
