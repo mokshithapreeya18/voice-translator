@@ -427,8 +427,10 @@ export default function App() {
   // The browser's own noise filter on the microphone (off by default: speech-to-text vendors say it can clip the first words and names). Echo cancelling always stays on.
   // update HM: OFF unless the person switches it on. Deepgram's own guide says a noise filter in front of speech-to-text clips the first words of a sentence and hurts short
   // phrases and names most, and its models are trained on noisy audio. (It used to be on by default; the older saved choice "micFilter2" is no longer read.)
-  const [micFilter, setMicFilter] = useState(() => { try { return localStorage.getItem("micFilter3") === "1"; } catch { return false; } });
-  const chooseMicFilter = (on) => { setMicFilter(on); try { localStorage.setItem("micFilter3", on ? "1" : "0"); } catch { /* private mode */ } };
+  // update IN: three states. null = never chosen: the app decides (on in a two-device call, where noise on one side holds the other person back; off on one device, where it can clip a soft voice).
+  // A choice made by the person always wins and is remembered. (The older saved choice "micFilter3" is still honoured.)
+  const [micFilterPref, setMicFilterPref] = useState(() => { try { return localStorage.getItem("micFilter4") ?? localStorage.getItem("micFilter3"); } catch { return null; } });
+  const chooseMicFilter = (on) => { setMicFilterPref(on ? "1" : "0"); try { localStorage.setItem("micFilter4", on ? "1" : "0"); } catch { /* private mode */ } };
   const nameInput = useRef(null);
   const [langChosen, setLangChosen] = useState(() => {
     try { return localStorage.getItem("langChosen") === "1" || (import.meta.env.DEV && !!new URLSearchParams(window.location.search).get("demo")); } catch { return true; }
@@ -504,7 +506,7 @@ export default function App() {
   const [voicePrefs, setVoicePrefs] = useState(() => loadVoicePrefs());
   const [voiceCat, setVoiceCat] = useState(null);
   // update GQ: the region (India or US) decides which servers listen and speak (Deepgram's India or US endpoint) and which voice service is preferred
-  const zone = "india"; // update IK: the India app (the US region is its own app, kept in a separate copy)
+  const zone = "india"; // update IN: the India app (the US region is its own app, kept in a separate copy)
   const zoneRef = { current: zone };
   setVoiceZone(zone);
   useEffect(() => { let off = false; fetchCatalog(BOT_URL).then((c) => { if (!off) { setVoiceCat(c); const { prefs, changed } = pruneVoicePrefs(voicePrefsRef.current, c); if (changed) setVoicePrefs(saveVoicePrefs(prefs)); } }).catch(() => { /* no list yet: the Voice window tries again */ }); return () => { off = true; }; }, [zone]);
@@ -648,6 +650,7 @@ export default function App() {
   const idRef = useRef(0);
 
   const inRoom = mode === "room";
+  const micFilter = micFilterPref === null ? inRoom : micFilterPref === "1"; // update IN: the choice, or the smart default
   // Said twice in one call: the translator started before the person finished (the server saw them carry on right after a sentence that did not
   // look finished). One gentle suggestion, once per call: a longer wait. Only where the setting is automatic and not already the longest.
   useEffect(() => {
@@ -836,7 +839,7 @@ export default function App() {
     return () => window.removeEventListener("pagehide", flush);
   }, []);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 26 Dec 2026, update IK (Two devices + More languages: each person always hears their own chosen language, and changing a language no longer reconnects the call; More languages: the output is ALWAYS the They-hear language, even if you speak that language; More languages one way: your own words are never turned back; call screen in amber and teal; History: one view, timings on each sentence; More languages: Hindi in Latin letters and wrong-language guesses are checked again)";
+  const PAGE_STAMP = "Page version: 26 Dec 2026, update IN (Two devices + More languages: each person always hears their own chosen language, and changing a language no longer reconnects the call; More languages: the output is ALWAYS the They-hear language, even if you speak that language; More languages one way: your own words are never turned back; call screen in amber and teal; History: one view, timings on each sentence; More languages: Hindi in Latin letters and wrong-language guesses are checked again)";
   useEffect(() => {
     if (!log.length || !pipeline) { repId.current = null; return undefined; }
     // One report per CONVERSATION (not per page visit): a second call in the same visit no longer overwrites the first.
@@ -1290,6 +1293,12 @@ export default function App() {
             setLiveTr("");
             setPhase((p) => (p === "processing" ? "listening" : p));
             setDropped((d) => [...d.slice(-2), { id: ++idRef.current, text: typeof m.text === "string" ? m.text.slice(0, 300) : "", kind: m.why === "unsupported_language" ? "unsupported" : "notinpair" }]);
+          }
+          else if (m.type === "quiet") {
+            // Update IN: the voice stays too soft or too far however much it is lifted: ask the person to speak up or come closer. Nothing was dropped, so no phase change; it goes by itself after a while.
+            const qid = ++idRef.current;
+            setDropped((d) => [...d.filter((x) => x.kind !== "quiet").slice(-2), { id: qid, text: "", kind: "quiet" }]);
+            setTimeout(() => setDropped((d) => d.filter((x) => x.id !== qid)), 9000);
           }
           else if (m.type === "unclear") {
             // Update IE: the listener only guessed (soft or unclear speech): nothing was translated; ask for it again.
@@ -2268,7 +2277,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 28 Dec 2026, update IK</p>
+          <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 28 Dec 2026, update IN</p>
     </details>
   );
   // Every alert can be closed. A closed alert stays closed while its cause lasts and comes back if the cause goes away and happens again.
@@ -2766,7 +2775,7 @@ export default function App() {
               </details>
             </div>
           ) : (
-            log.filter((x) => String(x.original || "").trim() || String(x.translated || "").trim()).map((x) => (  // update IK: an empty line is never shown
+            log.filter((x) => String(x.original || "").trim() || String(x.translated || "").trim()).map((x) => (  // update IN: an empty line is never shown
               <article
                 className={`turn ${inRoom ? x.who : "solo"}`}
                 key={x.id}
@@ -2803,7 +2812,7 @@ export default function App() {
           )}
           {dropped.map((d) => (
             <p key={d.id} className="dropped" role="status">
-              {t(d.kind === "resent" ? "resumeResent" : d.kind === "lost" ? "resumeLost" : d.kind === "repeat" ? (d.text ? "resumeRepeat" : "resumeRepeatBlind") : d.kind === "peercut" ? "peerCut" : d.kind === "notinpair" ? "notInPair" : d.kind === "unsupported" ? "unsupportedLang" : d.kind === "notranslation" ? (d.text ? "noTranslation" : "noTranslationBlind") : d.kind === "unclear" ? "unclearHeard" : "droppedEcho", { text: d.text, a: nameOf(source), b: nameOf(target) })}
+              {t(d.kind === "resent" ? "resumeResent" : d.kind === "lost" ? "resumeLost" : d.kind === "repeat" ? (d.text ? "resumeRepeat" : "resumeRepeatBlind") : d.kind === "peercut" ? "peerCut" : d.kind === "notinpair" ? "notInPair" : d.kind === "unsupported" ? "unsupportedLang" : d.kind === "notranslation" ? (d.text ? "noTranslation" : "noTranslationBlind") : d.kind === "unclear" ? "unclearHeard" : d.kind === "quiet" ? "quietHeard" : "droppedEcho", { text: d.text, a: nameOf(source), b: nameOf(target) })}
               <button type="button" onClick={() => setDropped((list) => list.filter((x) => x.id !== d.id))} aria-label={t("dismiss")} title={t("dismiss")}>×</button>
             </p>
           ))}
@@ -2818,7 +2827,7 @@ export default function App() {
         </button>
       )}
 
-      {!live && <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 28 Dec 2026, update IK</p>}
+      {!live && <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 28 Dec 2026, update IN</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (
@@ -2877,6 +2886,7 @@ export default function App() {
                   </div>
                 </div>
                 {<button type="button" className={`hp-chip${headphones ? " on" : ""}`} onClick={toggleHeadphones} aria-pressed={headphones} title={t("hpHelp")} aria-label={`${t("hpLabel")} ${headphones ? t("hpOn") : t("hpOff")}: ${t("hpHelp")}`}>{ICONS.speaker}<span>{t("hpLabel")}</span><b>{headphones ? t("hpOn") : t("hpOff")}</b></button>}
+                <button type="button" className={`hp-chip nf-chip${micFilter ? " on" : ""}`} onClick={() => chooseMicFilter(!micFilter)} aria-pressed={micFilter} title={t("nfHelp")} aria-label={`${t("nfLabel")} ${micFilter ? t("hpOn") : t("hpOff")}: ${t("nfHelp")}`}>{ICONS.mic}<span>{t("nfLabel")}</span><b>{micFilter ? t("hpOn") : t("hpOff")}</b></button>
                 <div className="auto-mic">
                   <button
                     type="button"
@@ -3011,6 +3021,7 @@ export default function App() {
                       <li><button type="button" role="menuitem" onClick={() => { setMenu(null); setHistOpen(true); }}><span className="tick" aria-hidden="true" />{t("historyTitle")}</button></li>
                       {log.length > 0 && <li><button type="button" role="menuitem" onClick={() => { copy("chat", chatText()); setMenu(null); }}><span className="tick" aria-hidden="true" />{t("copyChat")}</button></li>}
                       <li><button type="button" role="menuitemcheckbox" aria-checked={sameRoom} className={sameRoom ? "stack on" : "stack"} onClick={() => toggleSameRoom(!sameRoom)}><span className="tick" aria-hidden="true">{sameRoom ? "✓" : ""}</span>{t("sameRoom")}<small>{t("sameRoomTip")}</small></button></li>
+                      <li><button type="button" role="menuitemcheckbox" aria-checked={micFilter} className={micFilter ? "on" : ""} title={t("nfHelp")} onClick={() => chooseMicFilter(!micFilter)}><span className="tick" aria-hidden="true">{micFilter ? "✓" : ""}</span>{t("nfLabel")}</button></li>
                       <li><button type="button" role="menuitemcheckbox" aria-checked={bigText} className={bigText ? "on" : ""} onClick={() => setBigText(!bigText)}><span className="tick" aria-hidden="true">{bigText ? "✓" : ""}</span>{t("bigText")}</button></li>
                       <li><button type="button" role="menuitem" onClick={() => { setMenu(null); const el = document.getElementById("settings-panel"); if (el) el.open = true; }}><span className="tick" aria-hidden="true" />{t("techDetails")}</button></li>
                     </ul>

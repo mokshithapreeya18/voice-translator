@@ -1494,7 +1494,7 @@ def test_a_translation_in_flight_or_playing_is_never_interrupted():
     assert not any(asyncio.run(run())[15:])
 
 
-def test_speech_that_never_gives_words_loses_the_floor_after_five_seconds():
+def test_speech_that_never_gives_words_loses_the_floor_after_three_seconds():
     async def run():
         clock, hub, a, b = make_room()
         ga, gb = gate_for(a, hub, clock), gate_for(b, hub, clock)
@@ -1503,7 +1503,7 @@ def test_speech_that_never_gives_words_loses_the_floor_after_five_seconds():
         return got
 
     got = asyncio.run(run())
-    assert not any(got[15:200]) and any(got[300:])  # kept for the first 4 s, gone by 6 s
+    assert not any(got[15:140]) and any(got[250:])  # update IM: kept for the first ~3 s, gone by 5 s
 
 
 def test_no_take_over_when_both_devices_are_in_one_room():

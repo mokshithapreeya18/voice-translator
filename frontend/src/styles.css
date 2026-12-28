@@ -2460,3 +2460,6 @@ body { background-color: #0a0c12 !important; background-image: radial-gradient(9
 .app.is-live .turn.peer .orig, .app.is-live .turn.them .orig { color: rgba(255,255,255,.74) !important; }
 .app.is-live .turn.peer small, .app.is-live .turn.them small { color: color-mix(in srgb, var(--c, #38d6c4) 45%, #fff) !important; }
 .app.is-live .turn.peer .who, .app.is-live .turn.them .who { color: var(--c, #38d6c4) !important; }
+
+/* update IM: the noise-filter chip sits beside the headphones chip */
+.nf-chip { margin-left: 6px; }

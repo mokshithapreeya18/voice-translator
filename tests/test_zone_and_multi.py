@@ -300,9 +300,10 @@ def test_english_accent_voices_exist_on_the_server_and_carry_their_accent():  # 
     assert voices.DEEPGRAM_DEFAULTS["en"]["f"] == "aura-2-thalia-en"  # the recommended voice is still the same
 
 
-def test_noise_filter_is_off_by_default_and_applied_quickly():  # update HM
+def test_noise_filter_default_is_decided_by_the_mode_and_applied_quickly():  # update HM / IM
     src = open("frontend/src/App.jsx").read()
-    assert 'localStorage.getItem("micFilter3") === "1"' in src
+    assert 'micFilterPref === null ? inRoom : micFilterPref === "1"' in src  # never chosen: on in a two-device call, off on one device
+    assert 'localStorage.setItem("micFilter4"' in src
     assert "setTimeout(apply, 300)" in src
 
 

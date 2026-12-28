@@ -39,3 +39,38 @@ def test_whisper_keeps_more_audio_from_before_the_voice_detector_fired():
     s2 = C(api_key="x")
     s2._speech_buffer.set_sample_rate(16000)
     assert s2._speech_buffer._pre_speech_size == int(16000 * 1.6) * 2
+
+
+import asyncio
+
+
+def _stt(first_lp, second_lp, pair=("en", "hi")):
+    s = C(api_key="x")
+    s.pair = pair
+    calls = []
+
+    async def fake(audio, language):
+        calls.append(language)
+        return NS(text="दूसरा", language=language, segments=[{"avg_logprob": second_lp, "compression_ratio": 1.1, "no_speech_prob": 0.1}])
+
+    s._call = fake
+    first = NS(text="first", language="en", segments=[{"avg_logprob": first_lp, "compression_ratio": 1.1, "no_speech_prob": 0.1}])
+    return s, first, calls
+
+
+def test_an_unsure_sentence_is_read_again_as_the_other_language_and_the_better_reading_wins():
+    s, first, calls = _stt(-0.9, -0.2)
+    resp, lang = asyncio.run(s._recheck_pair(b"", first, "en"))
+    assert calls == ["hi"] and lang == "hi" and resp.text == "दूसरा"
+
+
+def test_a_confident_sentence_costs_no_second_reading():
+    s, first, calls = _stt(-0.2, -0.1)
+    resp, lang = asyncio.run(s._recheck_pair(b"", first, "en"))
+    assert calls == [] and lang == "en" and resp.text == "first"
+
+
+def test_the_second_reading_must_be_clearly_better():
+    s, first, calls = _stt(-0.6, -0.55)
+    resp, lang = asyncio.run(s._recheck_pair(b"", first, "en"))
+    assert calls == ["hi"] and lang == "en" and resp.text == "first"
