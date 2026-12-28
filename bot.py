@@ -93,7 +93,7 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-BACKEND_VERSION = "26 Dec 2026, update IC (Soft voices are lifted and heard more easily, also while a translation is playing; the first word is kept; More languages is a small box with a sliding switch; India only)"
+BACKEND_VERSION = "26 Dec 2026, update IE (When the listener is only guessing (soft or unclear speech) nothing is translated and you are asked to say it again; The other person's translated lines are readable again on the call screen; Soft voices are lifted and heard more easily, also while a translation is playing; the first word is kept; More languages is a small box with a sliding switch; India only)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 # Turn timer choices the page offers (ids): 0 = 0.3 s, 1 = 0.5 s (the default), 2 = 0.9 s, 4 = 1.4 s, 5 = 2 s of pause; the number scales every wait. 3 = tap Done.
 PATIENCE = {0: 0.5, 1: 1.0, 2: 2.5, 3: 1.0, 4: 5.0, 5: 10.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
@@ -512,6 +512,10 @@ class AutoLanguageGroqSTT(GroqSTTService):
     pair: tuple = ()
     detected: str | None = None
     multi: bool = False  # "More languages" is on: a language we do not have is reported by name, not dropped
+    on_unsure = None  # update IE: called (no arguments) when what Whisper heard was a guess: the person is asked to say it again
+    UNCLEAR_PAIR = float(os.getenv("UNCLEAR_PAIR", "-0.95"))  # Whisper's confidence (log scale) below which even a language of the call is not trusted
+    UNCLEAR_OTHER = float(os.getenv("UNCLEAR_OTHER", "-0.6"))  # ...and below which a language NOT in the call is a guess (Russian for an English mumble)
+    MAX_COMPRESSION = 2.6  # Whisper looping on the same words (it makes text out of noise) has a very high compression ratio
 
     async def _call(self, audio: bytes, language: str | None):
         kwargs = {
@@ -564,6 +568,20 @@ class AutoLanguageGroqSTT(GroqSTTService):
                    "sab", "sabhi", "milke", "khushi", "thoda", "bohot", "chahiye", "karna", "karo", "raha", "rahi", "tha", "thi", "toh", "bhi", "yeh", "woh", "jaana", "paani"}
     DOUBT_SCORE = float(os.getenv("MULTI_DOUBT_SCORE", "-0.45"))  # Whisper's own average confidence (log scale) below which a language outside the pair is not trusted
     GAIN_SCORE = float(os.getenv("MULTI_GAIN_SCORE", "0.10"))  # how much better the forced reading must score to replace it
+
+    @classmethod
+    def unclear(cls, response, heard, pair) -> bool:
+        """Update IE: was this a guess? Whisper always answers, in some language, even for a soft mumble or noise. Its own confidence
+        (average log-probability) and the "talks in loops" ratio show when it is guessing; then nothing is translated and the person is asked to repeat."""
+        segments = getattr(response, "segments", None) or []
+        if not segments or not (getattr(response, "text", "") or "").strip():
+            return False
+        s = cls.score(response)
+        for seg in segments:
+            r = seg.get("compression_ratio") if isinstance(seg, dict) else getattr(seg, "compression_ratio", None)
+            if r is not None and r > cls.MAX_COMPRESSION:
+                return True
+        return s < (cls.UNCLEAR_PAIR if (heard in pair or not pair) else cls.UNCLEAR_OTHER)
 
     @staticmethod
     def score(response) -> float:
@@ -633,6 +651,14 @@ class AutoLanguageGroqSTT(GroqSTTService):
                 # instead of being handled as if it were the main language.
                 heard = str(getattr(response, "language", "") or "").lower().strip() or None
             self.detected = heard
+            if (response.text or "").strip() and self.unclear(response, heard, [c for c in (self.pair or ()) if c]):
+                logger.info(f"UNCLEAR: Whisper heard '{getattr(response, 'language', '')}' with confidence {self.score(response):.2f}: not translated, the person is asked to repeat")
+                response.text = ""
+                if self.on_unsure is not None:
+                    try:
+                        self.on_unsure()
+                    except Exception:  # noqa: BLE001
+                        pass
         response.text = self.judge(response)
         return response
 
@@ -1733,6 +1759,11 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         # Nothing is detected (detection mixed up Hindi and Telugu) and no turn is assumed.
         auto=((provider in AUTO_PROVIDERS or strict_pair) and body_mode == "pair"),
     )
+    def tell_unclear():
+        """Update IE: Whisper only guessed (soft or unclear speech): the page asks the person to say it again, nothing is translated."""
+        if seat.notify:
+            asyncio.get_running_loop().create_task(seat.notify({"type": "unclear"}))
+
     seat.provider = provider
     seat.strict_pair = strict_pair
     seat.multi, seat.multi_refused = multi, multi_refused
@@ -1789,6 +1820,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             stt.fixed = None if (body_mode == "pair" or multi) else first_source  # two devices: this person's language is known (not while "More languages" is on: then Whisper names it)
             stt.pair = (first_source, first_target)
             stt.multi = bool(multi)
+            stt.on_unsure = tell_unclear
             asyncio.create_task(stt.warm())  # update HK: open the connection to Groq now, not on the first sentence
             if multi and not direct and body_mode != "pair" and home_provider in ("sarvam", "deepgram") and os.getenv(needed.get(home_provider, "")) and not stt_is_bad(home_provider):
                 # update HZ: "More languages" was on from the start: the normal listener waits next to Whisper, so switching it OFF inside the call does not reconnect either
@@ -1810,6 +1842,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                 settings=AutoLanguageGroqSTT.Settings(model=MULTI_WHISPER_MODEL, language=None),
             )
             whisper_live.fixed, whisper_live.pair, whisper_live.multi = None, (), False
+            whisper_live.on_unsure = tell_unclear
             live_multi["svc"], live_multi["home"] = whisper_live, stt
         if SEAMLESS_STT and body_mode == "room" and provider in ("sarvam", "deepgram") and os.getenv("DEEPGRAM_API_KEY") and os.getenv("SARVAM_API_KEY") and not stt_is_bad("sarvam" if provider == "deepgram" else "deepgram"):
             # Two devices: Hindi, Telugu and the other Indian languages are heard by Sarvam, English and the rest by Deepgram. Both are kept ready, one is active; changing language between
