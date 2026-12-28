@@ -260,3 +260,25 @@ def test_more_languages_is_heard_by_whisper_that_names_each_language():  # updat
     assert re.search(r'if multi and MULTI_WHISPER and os.getenv\("GROQ_API_KEY"\):\s*#.*\n(?:\s*#.*\n)*\s*provider = "groq"', src)
     assert "stt.fixed = None if (body_mode == \"pair\" or multi)" in src
     assert "keep_detecting" in src
+
+
+def test_more_languages_gate_translates_everything_into_the_right_card_but_not_itself_or_unknown_languages():  # update HF
+    from conversation import Hub, Seat
+    hub = Hub()
+    seat = Seat(lang="en", hears="hi", auto=False)
+    seat.multi = True
+    assert hub.blocked(seat, "te") is None  # Telugu spoken: goes into Hindi
+    assert hub.blocked(seat, "ko") is None  # Korean is a language we have: goes into Hindi
+    assert hub.blocked(seat, "hi") == "same"  # already Hindi: nothing to translate
+    assert hub.blocked(seat, "sw") == "other_language"  # Swahili: we have no voice or listener: the "sorry" alert
+    seat.multi = False
+    assert hub.blocked(seat, "sw") is None  # the switch off: unchanged behaviour
+
+
+def test_deepgram_multi_check_without_a_key_says_so_and_never_shows_a_key(monkeypatch):  # update HG
+    import asyncio
+    import voices
+    monkeypatch.delenv("DEEPGRAM_API_KEY", raising=False)
+    voices._multi_cache.clear()
+    out = asyncio.run(voices.deepgram_multi_probe("india"))
+    assert out["key_on_server"] is False and out["verdict"].startswith("NO KEY")

@@ -826,7 +826,7 @@ export default function App() {
     return () => window.removeEventListener("pagehide", flush);
   }, []);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 26 Dec 2026, update HF (More languages button in the call bar, and More languages now uses Whisper that names the language of every sentence)";
+  const PAGE_STAMP = "Page version: 26 Dec 2026, update HG (check page /deepgram-multi-check, More languages: Whisper names each sentence, button in the call bar, unsupported-language alert)";
   useEffect(() => {
     if (!log.length || !pipeline) { repId.current = null; return undefined; }
     // One report per CONVERSATION (not per page visit): a second call in the same visit no longer overwrites the first.
@@ -1275,11 +1275,11 @@ export default function App() {
             clearTimeout(liveTrTimer.current);
             if (text) liveTrTimer.current = setTimeout(() => setLiveTr(""), 8000); // if the server never clears it, it does not stay for ever
           }
-          else if (m.type === "dropped" && (m.reason === "not_in_pair" || (m.reason === "no_translation" && m.why === "other_language"))) {
+          else if (m.type === "dropped" && (m.reason === "not_in_pair" || (m.reason === "no_translation" && (m.why === "other_language" || m.why === "unsupported_language")))) {
             // One device: the sentence was in neither of the two chosen languages: nothing was translated, and the person is told which two to use.
             setLiveTr("");
             setPhase((p) => (p === "processing" ? "listening" : p));
-            setDropped((d) => [...d.slice(-2), { id: ++idRef.current, text: typeof m.text === "string" ? m.text.slice(0, 300) : "", kind: "notinpair" }]);
+            setDropped((d) => [...d.slice(-2), { id: ++idRef.current, text: typeof m.text === "string" ? m.text.slice(0, 300) : "", kind: m.why === "unsupported_language" ? "unsupported" : "notinpair" }]);
           }
           else if (m.type === "dropped" && m.reason === "no_translation") {
             // Something was said and nothing came back: say so, instead of "translating" and then silence.
@@ -2242,7 +2242,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 26 Dec 2026, update HF (More languages button in the call bar, and More languages now uses Whisper that names the language of every sentence)</p>
+          <p className="build-stamp">Page version: 26 Dec 2026, update HG (check page /deepgram-multi-check, More languages: Whisper names each sentence, button in the call bar, unsupported-language alert)</p>
     </details>
   );
   // Every alert can be closed. A closed alert stays closed while its cause lasts and comes back if the cause goes away and happens again.
@@ -2409,7 +2409,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={debugSpeed}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 26 Dec 2026, update HF (More languages button in the call bar, and More languages now uses Whisper that names the language of every sentence)"
+          stamp="Page version: 26 Dec 2026, update HG (check page /deepgram-multi-check, More languages: Whisper names each sentence, button in the call bar, unsupported-language alert)"
           voices={voiceLine}
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
@@ -2784,7 +2784,7 @@ export default function App() {
           )}
           {dropped.map((d) => (
             <p key={d.id} className="dropped" role="status">
-              {t(d.kind === "resent" ? "resumeResent" : d.kind === "lost" ? "resumeLost" : d.kind === "repeat" ? (d.text ? "resumeRepeat" : "resumeRepeatBlind") : d.kind === "peercut" ? "peerCut" : d.kind === "notinpair" ? "notInPair" : d.kind === "notranslation" ? (d.text ? "noTranslation" : "noTranslationBlind") : "droppedEcho", { text: d.text, a: nameOf(source), b: nameOf(target) })}
+              {t(d.kind === "resent" ? "resumeResent" : d.kind === "lost" ? "resumeLost" : d.kind === "repeat" ? (d.text ? "resumeRepeat" : "resumeRepeatBlind") : d.kind === "peercut" ? "peerCut" : d.kind === "notinpair" ? "notInPair" : d.kind === "unsupported" ? "unsupportedLang" : d.kind === "notranslation" ? (d.text ? "noTranslation" : "noTranslationBlind") : "droppedEcho", { text: d.text, a: nameOf(source), b: nameOf(target) })}
               <button type="button" onClick={() => setDropped((list) => list.filter((x) => x.id !== d.id))} aria-label={t("dismiss")} title={t("dismiss")}>×</button>
             </p>
           ))}
@@ -2799,7 +2799,7 @@ export default function App() {
         </button>
       )}
 
-      {!live && <p className="build-stamp">Page version: 26 Dec 2026, update HF (More languages button in the call bar, and More languages now uses Whisper that names the language of every sentence)</p>}
+      {!live && <p className="build-stamp">Page version: 26 Dec 2026, update HG (check page /deepgram-multi-check, More languages: Whisper names each sentence, button in the call bar, unsupported-language alert)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (
