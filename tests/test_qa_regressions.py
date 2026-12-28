@@ -25,3 +25,11 @@ def test_phone_header_does_not_overflow_rules_present():
     css = (ROOT / "frontend/src/styles.css").read_text()
     assert "max-width: 420px" in css and ".top .uilang .uicap { display: none; }" in css
     assert ".dev-handle { display: none !important; }" in css
+
+
+def test_headphones_are_detected_automatically_and_choice_wins():
+    app = (ROOT / "frontend/src/App.jsx").read_text()
+    assert "function looksLikeHeadphones" in app and '"devicechange"' in app
+    assert 'hpPref === null ? hpDetected' in app          # auto unless the person chose
+    assert 'headphones2' in app and "headphonesAuto" in app  # a choice is remembered; "Auto" gives control back
+    assert "hp-chip" not in app                           # nothing on the call screen
