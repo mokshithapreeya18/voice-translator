@@ -51,6 +51,7 @@ CODE_LENGTH = (4, 8)
 from languages import CODES as SUPPORTED, candidates, script_of  # noqa: E402  (languages the app can speak)
 HOLD_MAX_SECS = 25.0  # one device: the microphone stays closed for a translation at most this long past its last sound
 PASS_DELAY_SECS = 0.5  # one device: pass the turn this long after the translated voice has ended
+LISTENER_CUTS_VOICE = os.getenv("LISTENER_CUTS_VOICE", "0") == "1"
 ECHO_TAIL_SECS = 0.35  # keep the microphone closed a moment after the translated voice ends
 
 # Turn-taking with two devices: whoever starts speaking first "has the floor"; the other person's microphone stays
@@ -290,10 +291,10 @@ class KeepDetector(SpeechDetector):
     reacts to softer and shorter speech and holds on longer, to keep the gaps between words. It is separate from the
     detector that decides who has the floor, which must not be set off by background noise."""
 
-    MIN_PEAK = 300
+    MIN_PEAK = 200  # update IG: was 300 / factor 2.0: a soft voice stays below those and its words were not kept while the microphone was closed
     RUN = 2
     HANG = 1.2
-    FACTOR = 2.0
+    FACTOR = 1.7
     NOISE_CAP = 800.0
 
 
@@ -2091,9 +2092,11 @@ class Handoff(FrameProcessor):
         if isinstance(frame, self.SOUND):
             listener = self.hub.partner(self.seat) if self.seat.room else None
             if self.seat.room is not None:
+                # update IG: a translation is NEVER cut off because the listener talks (it used to be dropped from that moment on, so the person heard half of it, and
+                # a cough or the room's noise was enough). What the listener says meanwhile is kept and translated right after (see HalfDuplex). LISTENER_CUTS_VOICE=1 restores the old way.
                 if isinstance(frame, TTSStartedFrame):
-                    self._muted = bool(listener and listener.talking)  # a new sentence: play it unless they talk
-                elif listener and listener.talking:
+                    self._muted = LISTENER_CUTS_VOICE and bool(listener and listener.talking)
+                elif LISTENER_CUTS_VOICE and listener and listener.talking:
                     self._muted = True
                 delivered = (
                     listener is not None
