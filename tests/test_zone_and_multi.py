@@ -270,7 +270,7 @@ def test_more_languages_gate_translates_everything_into_the_right_card_but_not_i
     seat.multi = True
     assert hub.blocked(seat, "te") is None  # Telugu spoken: goes into Hindi
     assert hub.blocked(seat, "ko") is None  # Korean is a language we have: goes into Hindi
-    assert hub.blocked(seat, "hi") == "same" and hub.target(seat, "hi") == "hi"  # one way: Hindi spoken while Hindi is the right card is already Hindi: nothing to translate, never turned back into English
+    assert hub.blocked(seat, "hi") is None and hub.target(seat, "hi") == "hi"  # Hindi spoken while Hindi is the right card: the output is still Hindi (repeated), never English
     assert hub.blocked(seat, "sw") == "other_language"  # Swahili: we have no voice or listener: the "sorry" alert
     seat.multi = False
     assert hub.blocked(seat, "sw") is None  # the switch off: unchanged behaviour

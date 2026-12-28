@@ -55,3 +55,12 @@ def test_a_call_can_be_built(monkeypatch, engine, provider, mode, source, target
     monkeypatch.setattr(bot, "WorkerRunner", _Runner)
     body = {"engine": engine, "live_provider": provider, "mode": mode, "source": source, "target": target}
     asyncio.run(bot.run_bot(_Transport(), NS(body=body, handle_sigint=False, runner_type="webrtc")))
+
+
+@pytest.mark.parametrize("mode", ["solo", "room", "pair"])
+def test_a_call_with_more_languages_on_can_be_built(monkeypatch, mode):
+    for key in ("GEMINI_API_KEY", "DEEPGRAM_API_KEY", "SARVAM_API_KEY", "GROQ_API_KEY"):
+        monkeypatch.setenv(key, "FAKE-TEST-VALUE")
+    monkeypatch.setattr(bot, "WorkerRunner", _Runner)
+    body = {"engine": "standard", "mode": mode, "source": "en", "target": "hi", "multi": True}
+    asyncio.run(bot.run_bot(_Transport(), NS(body=body, handle_sigint=False, runner_type="webrtc")))

@@ -20,7 +20,7 @@ def test_page_asks_the_server_first_and_reconnects_only_if_refused():
 
 
 def test_tapping_the_other_card_never_swaps_recogniser_while_whisper_hears():
-    assert "_live_on" in BOT
+    assert "_live_on" in BOT and '_live_on = getattr(seat, "multi", False) and seat.provider == "groq"' in BOT  # also when More languages was on from the start: changing a language in a two-device call must not reconnect
 
 
 # ---- update HR: "More languages" and Indian speakers ----
@@ -81,13 +81,35 @@ def test_a_confident_other_language_is_left_alone_for_the_alert():
     assert code is None
 
 
-def test_more_languages_is_one_way_hindi_spoken_with_hindi_on_the_right_is_not_turned_into_english():
+def test_more_languages_is_one_way_hindi_spoken_with_hindi_on_the_right_is_not_turned_into_english():  # (the output stays Hindi)
     hub = conversation.Hub() if hasattr(conversation, "Hub") else None
     seat = conversation.Seat(lang="en", hears="hi", auto=False)
     seat.multi, seat.heard = True, "hi"
-    assert hub.target(seat) == "hi" and hub.blocked(seat) == "same"  # already Hindi: nothing to translate, never turned back into English
+    assert hub.target(seat) == "hi" and hub.blocked(seat) is None  # the output stays Hindi
     seat.heard = "en"
     assert hub.target(seat) == "hi" and hub.blocked(seat) is None  # the main language still goes to the right card
     seat.heard = "fr"
     assert hub.target(seat) == "hi"
 
+
+
+def test_the_output_is_always_the_right_card_language_even_when_that_language_was_spoken():
+    from conversation import Hub, Seat
+    hub, seat = Hub(), Seat(lang="en", hears="hi", auto=False)
+    seat.multi = True
+    for spoken in ("en", "hi", "te", "ko", "fr"):
+        assert hub.target(seat, spoken) == "hi" and hub.blocked(seat, spoken) is None
+    assert hub.blocked(seat, "sw") == "other_language"  # a language we cannot translate still gets the alert
+    assert "repeat it unchanged" in (ROOT / "bot.py").read_text()  # the interpreter prompt repeats text that is already in the target language
+
+
+def test_two_devices_with_more_languages_each_person_always_hears_their_own_chosen_language():
+    from conversation import Hub, Seat
+    hub = Hub()
+    me, they = Seat(lang="en", hears=None, auto=False), Seat(lang="hi", hears=None, auto=False)
+    me.multi = they.multi = True
+    hub.join("ROOM1", me)
+    hub.join("ROOM1", they)
+    for spoken in ("en", "hi", "te", "ko", "fr", "sw", None):
+        assert hub.target(me, spoken) == "hi" and hub.blocked(me, spoken) is None   # whatever I say arrives in the language they chose
+        assert hub.target(they, spoken) == "en" and hub.blocked(they, spoken) is None  # whatever they say arrives in mine
