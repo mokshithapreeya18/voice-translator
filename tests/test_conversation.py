@@ -136,25 +136,26 @@ def test_one_device_voice_comes_back_to_the_speaker():
     assert sinks[a].audio == 1 and sinks[b].audio == 0
 
 
-def test_listener_who_starts_talking_does_not_hear_the_rest_of_the_sentence():
+def test_listener_who_starts_talking_still_hears_the_whole_sentence():
+    # update IG: a translation is never cut off because the listener talks (what they say is kept and translated after it)
     hub = c.Hub()
     a, b = c.Seat(lang="en"), c.Seat(lang="hi")
     hub.join("ROOM1", a)
     hub.join("ROOM1", b)
 
     async def script(tasks, sinks):
-        await tasks[a].queue_frames([TTSStartedFrame(), sound()])  # heard
+        await tasks[a].queue_frames([TTSStartedFrame(), sound()])
         await asyncio.sleep(0.2)
         b.talking = True
-        await tasks[a].queue_frames([sound(), sound()])  # dropped: b interrupted
+        await tasks[a].queue_frames([sound(), sound()])  # the listener talks: it still plays
         await asyncio.sleep(0.2)
         b.talking = False
-        await tasks[a].queue_frames([sound()])  # still the same interrupted sentence: dropped
+        await tasks[a].queue_frames([sound()])
         await asyncio.sleep(0.2)
-        await tasks[a].queue_frames([TTSStartedFrame(), sound()])  # a new sentence plays again
+        await tasks[a].queue_frames([TTSStartedFrame(), sound()])
 
     sinks = asyncio.run(two_pipelines(hub, a, b, script))
-    assert sinks[b].audio == 2
+    assert sinks[b].audio == 5
 
 
 def test_delay_runs_from_end_of_speech_to_first_translated_sound():
