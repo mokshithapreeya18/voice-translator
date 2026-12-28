@@ -2463,3 +2463,6 @@ body { background-color: #0a0c12 !important; background-image: radial-gradient(9
 
 /* update IM: the noise-filter chip sits beside the headphones chip */
 .nf-chip { margin-left: 6px; }
+
+/* update IO: Start stays in view. The two-device panel is tall (name, languages, options, join code), so Start used to sit below the visible screen. */
+.app:not(.is-live) footer.controls { position: sticky; bottom: 0; z-index: 6; padding-top: 12px; padding-bottom: 12px; background: linear-gradient(to top, rgba(10,10,12,.96) 62%, rgba(10,10,12,0)); }

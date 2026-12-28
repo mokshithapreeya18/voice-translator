@@ -50,7 +50,7 @@ body { background: var(--booth) !important; background-image: radial-gradient(90
 
 html.app-wide main.app:not(.is-live) { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(380px, 520px); column-gap: clamp(24px, calc(var(--app-w, 1200px) * .05), 80px); max-width: 1280px; margin: 0 auto; align-content: start; position: static; }
 html.app-wide main.app:not(.is-live) > .top { grid-column: 1 / -1 !important; }
-html.app-wide main.app:not(.is-live) > .showcase { display: block !important; position: static !important; transform: none !important; grid-column: 1 !important; grid-row: 2 / span 40 !important; align-self: center; width: auto !important; left: auto !important; }
+html.app-wide main.app:not(.is-live) > .showcase { display: block !important; position: static !important; transform: none !important; grid-column: 1 !important; grid-row: 2 / span 40 !important; align-self: start; margin-top: clamp(12px, 4vh, 48px); width: auto !important; left: auto !important; }
 html.app-wide main.app:not(.is-live) > .duo-hero.phone, html.app-wide main.app:not(.is-live) > .hero { display: none !important; }
 html.app-wide main.app:not(.is-live) > :not(.top):not(.showcase):not(.duo-hero) { grid-column: 2 !important; }
 html.app-wide .showcase h2 { font-size: clamp(2rem, calc(var(--app-w, 1200px) * .034), 3.4rem); line-height: 1.05; letter-spacing: -.025em; max-width: 100%; overflow-wrap: normal; word-break: normal; hyphens: none; margin: 0 0 12px; }
