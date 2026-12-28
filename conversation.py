@@ -619,9 +619,7 @@ class Hub:
             # "sorry, no translation for this language" alert, and words already in the right card's language are not translated into themselves.
             if _heard not in SUPPORTED:
                 return "other_language"
-            if _heard == target:
-                return "same"
-            return None
+            return None  # even when it was spoken in the right card's language: the output is ALWAYS that language (the interpreter repeats it unchanged), never the main one
         spoken = seat.lang if (seat.room is not None or not seat.auto or _heard is None) else _heard
         return "same" if target == spoken else None
 
