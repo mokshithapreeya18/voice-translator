@@ -64,7 +64,7 @@ END_TURN_PAGE_SECS = 0.45  # the page waits this long after a tap before it says
 FLOOR_AFTER_STOP = 3.0  # after the person stops: time for late words to arrive and the translation to start
 SPEECH_LINGER = 0.35  # the page still says "speaking" this long after the last speech sound (the detector's own 0.5 s hang already bridges the short gaps between words)
 STEAL_IDLE_SECS = 1.5  # two devices: a floor holder with no confirmed speech, no words and nothing in flight for this long (noise) can lose the floor...
-STEAL_TALKING_IDLE_SECS = 5.0  # ...or this long when the voice detector keeps calling the noise speech but no words ever come out of it
+STEAL_TALKING_IDLE_SECS = float(os.getenv("STEAL_TALKING_IDLE_SECS", "3.0"))  # ...or this long when the voice detector keeps calling the noise speech but no words ever come out of it
 STEAL_SPEECH_SECS = 0.4  # ...to the other person once they have been loud this long without a break
 FLOOR_WAIT_VOICE = 6.0  # the sentence went to translation: how long to wait for its voice before giving up
 KEEPALIVE_SECS = 0.3  # a closed microphone still sends one silent frame this often, so speech recognition stays connected
@@ -214,6 +214,9 @@ def frame_peak(audio: bytes) -> int:
 
 
 SOFT_TARGET = int(os.getenv("SOFT_TARGET", "9000"))  # update IC: a quiet voice is lifted towards this peak level
+SOFT_ALERT_PEAK = int(os.getenv("SOFT_ALERT_PEAK", "2000"))  # update IN: speech that stays below this peak (even after the most the lift can add) is "too soft or too far": the person is told
+SOFT_ALERT_SECS = float(os.getenv("SOFT_ALERT_SECS", "1.2"))  # ...after this much of it
+SOFT_ALERT_EVERY = float(os.getenv("SOFT_ALERT_EVERY", "30"))  # ...and at most this often
 SOFT_MAX_GAIN = float(os.getenv("SOFT_MAX_GAIN", "3.5"))  # update IJ: was 6: lifting noise that high made the recogniser write words out of a quiet room  # ...by at most this many times
 
 
@@ -225,12 +228,35 @@ class SoftVoiceBoost(FrameProcessor):
     background noise is followed too, and a moment that is not clearly above it (less than twice) is NOT lifted, so a quiet room
     does not turn into hiss. Silence stays silence."""
 
-    def __init__(self, **kwargs):
+    def __init__(self, on_soft=None, busy=None, clock=time.monotonic, **kwargs):
         super().__init__(**kwargs)
         self._noise = 0.0  # the background: follows quiet moments down quickly, up very slowly
         self._level = 0.0  # the speech peak
         self._gain = 1.0
         self._run = 0
+        self.on_soft = on_soft  # update IN: called (no arguments) when a voice stays too soft or too far to be heard well
+        self.busy = busy  # ...but not while a translation is playing here: its echo is not the person's voice
+        self._clock = clock
+        self._soft_n = 0
+        self._soft_at = -1e9
+        self._soft_due = False
+
+    def _watch_soft(self, speechy: bool) -> None:
+        """Update IN: a voice that stays quiet however much it is lifted (peak under SOFT_ALERT_PEAK for SOFT_ALERT_SECS of speech) cannot be heard well:
+        flag it, once in a while, so the person can speak up or move closer."""
+        if getattr(self, "on_soft", None) is None or not speechy:
+            return
+        now = self._clock()
+        busy = getattr(self, "busy", None)
+        if busy is not None and busy():
+            self._soft_n = 0
+            return
+        if self._level >= SOFT_ALERT_PEAK:
+            self._soft_n = 0
+            return
+        self._soft_n = getattr(self, "_soft_n", 0) + 1
+        if self._soft_n * 0.02 >= SOFT_ALERT_SECS and now - getattr(self, "_soft_at", -1e9) >= SOFT_ALERT_EVERY:
+            self._soft_at, self._soft_n, self._soft_due = now, 0, True
 
     def _lift(self, audio: bytes) -> bytes:
         peak = frame_peak(audio)
@@ -243,6 +269,7 @@ class SoftVoiceBoost(FrameProcessor):
             self._level = max(float(peak), self._level * 0.997)
         else:
             self._level *= 0.9993
+        self._watch_soft(speechy)
         want = min(SOFT_MAX_GAIN, max(1.0, SOFT_TARGET / self._level)) if self._level > 250 else 1.0
         self._gain += (want - self._gain) * (0.35 if want < self._gain else 0.08)  # down fast (no sudden loud), up slowly
         if not speechy or self._gain < 1.05:
@@ -257,6 +284,12 @@ class SoftVoiceBoost(FrameProcessor):
         await super().process_frame(frame, direction)
         if isinstance(frame, InputAudioRawFrame) and frame.num_channels == 1:
             lifted = self._lift(frame.audio)
+            if getattr(self, "_soft_due", False):
+                self._soft_due = False
+                try:
+                    self.on_soft()
+                except Exception:  # noqa: BLE001  (a notice is an extra: the audio goes on)
+                    pass
             if lifted is not frame.audio:
                 frame = InputAudioRawFrame(audio=lifted, sample_rate=frame.sample_rate, num_channels=frame.num_channels)
         await self.push_frame(frame, direction)

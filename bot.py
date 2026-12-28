@@ -93,7 +93,7 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-BACKEND_VERSION = "26 Dec 2026, update IK (The first words of a sentence are kept even when the voice detector is up to 1.6 s late; Text invented out of silence or noise is no longer written or translated; Speaking during a translation no longer disturbs it: your words are heard at once and translated right after it ends; What you say while a translation plays on one device is no longer silenced, it always goes through; A translation is never cut off when the other person speaks, and quiet voices are kept while it plays; The start of what you say while a translation plays is no longer lost to an echo check; When the listener is only guessing (soft or unclear speech) nothing is translated and you are asked to say it again; The other person's translated lines are readable again on the call screen; Soft voices are lifted and heard more easily, also while a translation is playing; the first word is kept; More languages is a small box with a sliding switch; India only)"
+BACKEND_VERSION = "26 Dec 2026, update IN (When your voice stays too soft or too far to be heard well, you are told to speak up or come closer; In a two-device call a noise on one side now lets the other person speak after 3 s at most (was 5 s); A sentence the listener is unsure of is read once more in the other language of the call, so a wrong language or wrong words are corrected; The first words of a sentence are kept even when the voice detector is up to 1.6 s late; Text invented out of silence or noise is no longer written or translated; Speaking during a translation no longer disturbs it: your words are heard at once and translated right after it ends; What you say while a translation plays on one device is no longer silenced, it always goes through; A translation is never cut off when the other person speaks, and quiet voices are kept while it plays; The start of what you say while a translation plays is no longer lost to an echo check; When the listener is only guessing (soft or unclear speech) nothing is translated and you are asked to say it again; The other person's translated lines are readable again on the call screen; Soft voices are lifted and heard more easily, also while a translation is playing; the first word is kept; More languages is a small box with a sliding switch; India only)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 # Turn timer choices the page offers (ids): 0 = 0.3 s, 1 = 0.5 s (the default), 2 = 0.9 s, 4 = 1.4 s, 5 = 2 s of pause; the number scales every wait. 3 = tap Done.
 PATIENCE = {0: 0.5, 1: 1.0, 2: 2.5, 3: 1.0, 4: 5.0, 5: 10.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
@@ -578,6 +578,33 @@ class AutoLanguageGroqSTT(GroqSTTService):
     DOUBT_SCORE = float(os.getenv("MULTI_DOUBT_SCORE", "-0.45"))  # Whisper's own average confidence (log scale) below which a language outside the pair is not trusted
     GAIN_SCORE = float(os.getenv("MULTI_GAIN_SCORE", "0.10"))  # how much better the forced reading must score to replace it
 
+    RECHECK_BELOW = float(os.getenv("PAIR_RECHECK_BELOW", "-0.45"))  # update IK: below this confidence a sentence heard in one of the two languages is read once more as the other (-9 turns it off)
+
+    async def _recheck_pair(self, audio: bytes, response, heard):
+        """Update IK: Whisper names the language itself, and when it is unsure it often picks the neighbour (Hindi heard as English, or the right language with wrong
+        words). Only when its own confidence is low, the same audio is read once more as the OTHER language of the call; the better-scoring reading wins, and only
+        if it is clearly better. A confident sentence costs nothing extra."""
+        pair = [c for c in (self.pair or ()) if c]
+        try:
+            if len(pair) != 2 or heard not in pair or self.RECHECK_BELOW <= -9 or not getattr(response, "segments", None):
+                return response, heard
+            if not (getattr(response, "text", "") or "").strip():
+                return response, heard
+            first = self.score(response)
+            if first >= self.RECHECK_BELOW:
+                return response, heard
+            other = pair[1] if heard == pair[0] else pair[0]
+            again = await self._call(audio, other)
+            if not (getattr(again, "text", "") or "").strip() or not getattr(again, "segments", None):
+                return response, heard
+            second = self.score(again)
+            logger.info(f"RECHECK: heard as {heard} (confidence {first:.2f}); read again as {other} (confidence {second:.2f})")
+            if second >= first + self.GAIN_SCORE + 0.05:
+                return again, other
+        except Exception as e:  # noqa: BLE001  (an extra: the first answer stands)
+            logger.warning(f"RECHECK failed: {type(e).__name__}")
+        return response, heard
+
     @classmethod
     def unclear(cls, response, heard, pair) -> bool:
         """Update IE: was this a guess? Whisper always answers, in some language, even for a soft mumble or noise. Its own confidence
@@ -655,6 +682,7 @@ class AutoLanguageGroqSTT(GroqSTTService):
                 response, heard = await self._call(audio, retry), retry
             if self.multi:
                 response, heard = await self._second_opinion(audio, response, heard)
+            response, heard = await self._recheck_pair(audio, response, heard)
             if heard is None and self.multi:
                 # Update HK: Whisper named a language the app does not have (Thai, Dutch, Swahili...). Keep its name so the sentence is refused with the alert,
                 # instead of being handled as if it were the main language.
@@ -1773,6 +1801,14 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         if seat.notify:
             asyncio.get_running_loop().create_task(seat.notify({"type": "unclear"}))
 
+    def tell_quiet():
+        """Update IN: the voice stays too soft or too far however much it is lifted: the page tells the person (nothing is dropped)."""
+        if seat.notify:
+            asyncio.get_running_loop().create_task(seat.notify({"type": "quiet"}))
+
+    def translation_playing_here() -> bool:
+        return bool(getattr(seat, "voice_open", False) or getattr(seat, "llm_busy", False) or time.monotonic() < getattr(seat, "playing_until", 0.0) + 0.6)
+
     seat.provider = provider
     seat.strict_pair = strict_pair
     seat.multi, seat.multi_refused = multi, multi_refused
@@ -2054,13 +2090,13 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     )
     pacer = interpreter if direct else dispatcher  # whatever decides how long a pause is (the page's "Wait after I pause")
     pipeline = Pipeline(
-        [transport.input(), SoftVoiceBoost(), half, VADProcessor(vad_analyzer=make_vad(direct)), interpreter,
+        [transport.input(), SoftVoiceBoost(on_soft=tell_quiet, busy=translation_playing_here), half, VADProcessor(vad_analyzer=make_vad(direct)), interpreter,
          Narrator(seat, HUB, "original", show_text=LOG_TRANSCRIPTS), Narrator(seat, HUB, "translation", show_text=LOG_TRANSCRIPTS),
          Handoff(seat, HUB), seat.injector, transport.output()]
         if direct
         else [
             transport.input(),
-            SoftVoiceBoost(),  # update IG: before the half-duplex step, so what it measures (who is speaking, what to keep) also sees a soft voice lifted
+            SoftVoiceBoost(on_soft=tell_quiet, busy=translation_playing_here),  # update IG: before the half-duplex step, so what it measures (who is speaking, what to keep) also sees a soft voice lifted
             half,
             stt,
             *([DetectedLanguage(stt)] if isinstance(stt, AutoLanguageGroqSTT) else []),
