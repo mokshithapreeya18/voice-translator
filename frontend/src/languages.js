@@ -2,6 +2,12 @@
 // `live`: two devices can use the streaming speech recogniser for this language. Other languages work too, with the
 // slower one that starts after each pause. A call keeps one recogniser, so during a conversation the page only
 // offers languages of the same kind.
+import flagIN from "flag-icons/flags/4x3/in.svg";
+import flagUS from "flag-icons/flags/4x3/us.svg";
+import flagGB from "flag-icons/flags/4x3/gb.svg";
+import flagAU from "flag-icons/flags/4x3/au.svg";
+import flagPH from "flag-icons/flags/4x3/ph.svg";
+
 const ALL = [
   { code: "en", name: "English", native: "English", live: true },
   { code: "hi", name: "Hindi", native: "हिन्दी", live: true },
@@ -84,3 +90,33 @@ export function offeredIn(code, engine, model) {
   return model === "openai" ? OPENAI_OUT.includes(code) : GEMINI_LIVE.includes(code);
 }
 export const pairOkFor = (model, a, b) => offeredIn(a, "direct", model) && offeredIn(b, "direct", model);
+
+// Update HM: English in the accents Deepgram can speak (its Aura-2 English voices, read 28 Dec 2026). Only English has these: for most languages a flag would
+// mean a country, not a language (and Windows does not draw flag emoji at all), so the flags are small pictures, shown only where they tell accents apart.
+// `f` / `m`: the voice used for that accent (India = the app's own Sarvam voice, so no Deepgram voice).
+export const ENGLISH_ACCENTS = [
+  { id: "IN", label: "India", flag: flagIN, f: "aparna_en_companion", m: null },
+  { id: "US", label: "United States", flag: flagUS, f: "aura-2-thalia-en", m: "aura-2-apollo-en" },
+  { id: "GB", label: "United Kingdom", flag: flagGB, f: "aura-2-pandora-en", m: "aura-2-draco-en" },
+  { id: "AU", label: "Australia", flag: flagAU, f: "aura-2-theia-en", m: "aura-2-hyperion-en" },
+  { id: "PH", label: "Philippines", flag: flagPH, f: "aura-2-amalthea-en", m: null },
+];
+const GB_VOICES = ["pandora", "draco"], AU_VOICES = ["theia", "hyperion"], PH_VOICES = ["amalthea"];
+const MALE_EN = ["apollo", "arcas", "aries", "atlas", "draco", "hermes", "jupiter", "mars", "neptune", "orion", "orpheus", "zeus", "hyperion"];
+// Which accent an English voice has (the voice is the single source of truth, so the voice window and the language list always agree).
+export function accentOfVoice(id) {
+  const m = /^aura-2-([a-z]+)-en$/.exec(String(id || ""));
+  if (!m) return "IN";
+  if (GB_VOICES.includes(m[1])) return "GB";
+  if (AU_VOICES.includes(m[1])) return "AU";
+  if (PH_VOICES.includes(m[1])) return "PH";
+  return "US";
+}
+export const isMaleEnglish = (id) => { const m = /^aura-2-([a-z]+)-en$/.exec(String(id || "")); return !!m && MALE_EN.includes(m[1]); };
+// The voice to use when the person picks an accent: the same kind (woman or man) as before where that accent has one.
+export function voiceForAccent(accent, previous) {
+  const a = ENGLISH_ACCENTS.find((x) => x.id === accent);
+  if (!a) return null;
+  return (isMaleEnglish(previous) && a.m) || a.f;
+}
+export const accentInfo = (id) => ENGLISH_ACCENTS.find((x) => x.id === id) || ENGLISH_ACCENTS[0];

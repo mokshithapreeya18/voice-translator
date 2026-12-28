@@ -302,3 +302,55 @@ def test_warm_up_never_raises_when_groq_is_unreachable():
 
     stt._call = boom
     asyncio.run(stt.warm())
+
+
+def test_multi_whisper_keeps_the_name_of_a_language_we_do_not_have():  # update HL
+    import asyncio
+    from types import SimpleNamespace
+
+    import bot
+
+    stt = bot.AutoLanguageGroqSTT.__new__(bot.AutoLanguageGroqSTT)
+    stt.fixed, stt.force, stt.pair, stt.multi = None, None, ("en", "hi"), True
+
+    async def fake(audio, language):
+        return SimpleNamespace(text="สวัสดี", language="thai", segments=[])
+
+    stt._call = fake
+    asyncio.run(stt._transcribe(b"x"))
+    assert stt.detected == "thai"
+    stt.multi = False
+    asyncio.run(stt._transcribe(b"x"))
+    assert stt.detected is None
+
+
+def test_a_language_we_do_not_have_is_refused_with_the_alert_not_translated():
+    from conversation import Hub, Seat
+
+    hub = Hub()
+    seat = Seat()
+    seat.room, seat.multi, seat.auto, seat.lang, seat.hears = None, True, False, "en", "hi"
+    assert hub.blocked(seat, "thai") == "other_language"
+    assert hub.blocked(seat, "ko") is None
+
+
+def test_english_accent_voices_exist_on_the_server_and_carry_their_accent():  # update HM
+    import re
+
+    import voices
+
+    en = {r[0]: r for r in voices._DEEPGRAM["en"]}
+    js = open("frontend/src/languages.js").read()
+    ids = set(re.findall(r'"(aura-2-[a-z]+-en)"', js))
+    assert {"aura-2-thalia-en", "aura-2-pandora-en", "aura-2-draco-en", "aura-2-theia-en", "aura-2-hyperion-en", "aura-2-amalthea-en", "aura-2-apollo-en"} <= ids
+    for vid in ids:
+        assert vid in en, f"{vid} is offered by the page but not by the server"
+    assert en["aura-2-pandora-en"][2] == "British" and en["aura-2-theia-en"][2] == "Australian" and en["aura-2-amalthea-en"][2] == "Filipino"
+    assert en["aura-2-thalia-en"][2] == "American"
+    assert voices.DEEPGRAM_DEFAULTS["en"]["f"] == "aura-2-thalia-en"  # the recommended voice is still the same
+
+
+def test_noise_filter_is_off_by_default_and_applied_quickly():  # update HM
+    src = open("frontend/src/App.jsx").read()
+    assert 'localStorage.getItem("micFilter3") === "1"' in src
+    assert "setTimeout(apply, 300)" in src

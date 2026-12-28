@@ -11,7 +11,7 @@ import { loadHistory, saveConversation, deleteConversation, clearHistory, buildR
 import HistoryPanel from "./HistoryPanel.jsx";
 import { debugReport, debugStats, metricStats, loadSaved, saveReport, deleteSaved, clearSaved } from "./DebugPanel.jsx";
 import { tr } from "./strings.js";
-import { LANGUAGES, STANDARD_CODES, needsLive, offeredIn, pairOkFor, colorOf, isLive, nameOf, nativeOf } from "./languages.js";
+import { LANGUAGES, STANDARD_CODES, ENGLISH_ACCENTS, accentOfVoice, accentInfo, voiceForAccent, needsLive, offeredIn, pairOkFor, colorOf, isLive, nameOf, nativeOf } from "./languages.js";
 import { MAX_RETRIES, retryDelayMs } from "./timing.js";
 import { CLOSE_MAX_MS, CONNECT_MAX_MS, linkState, micAfterBack, planBack, planDrop, slowNote } from "./recovery.js";
 const END_TURN_PAGE_MS = 450; // one device: how long after a Stop tap the page says "end of turn" (keep in step with END_TURN_PAGE_SECS in conversation.py)
@@ -103,18 +103,28 @@ function WelcomePicker({ onPick, suggested }) {
   );
 }
 
-function LangSelect({ label, value, onPick, allow, glyph }) {
+function LangSelect({ label, value, onPick, allow, glyph, accent, onAccent }) {
   const list = LANGUAGES.filter((l) => !allow || allow(l) || l.code === value);
+  // update HM: English comes in several accents (flag = accent, not country). The list shows one line per accent; the picture beside the chosen English says which.
+  const acc = value === "en" && onAccent ? accentInfo(accent) : null;
+  const selected = acc ? `en:${acc.id}` : value;
+  const pick = (v) => {
+    if (v.startsWith("en:")) { onPick("en"); onAccent && onAccent(v.slice(3)); } else onPick(v);
+  };
   return (
     <label className="pick" data-lang={value} style={colorOf(value)}>
       <span className="picker-label">{label}</span>
       <span className="select">
         {glyph && <span className="pk-ico" aria-hidden="true">{glyph}</span>}
-        <span className="chosen" lang={value}>{nativeOf(value)}{nativeOf(value) !== nameOf(value) && <small lang="en">{nameOf(value)}</small>}</span>
-        <select value={value} onChange={(e) => onPick(e.target.value)} aria-label={label} title={label}>
-          {list.map((l) => (
-            <option key={l.code} value={l.code}>{l.native === l.name ? l.name : `${l.native} (${l.name})`}</option>
-          ))}
+        <span className="chosen" lang={value}>
+          {acc && <img className="flag" src={acc.flag} alt="" width="22" height="16" />}
+          {nativeOf(value)}{nativeOf(value) !== nameOf(value) && <small lang="en">{nameOf(value)}</small>}
+          {acc && acc.id !== "IN" && <small lang="en">{acc.id === "GB" ? "UK" : acc.id}</small>}
+        </span>
+        <select value={selected} onChange={(e) => pick(e.target.value)} aria-label={label} title={label}>
+          {list.flatMap((l) => (l.code === "en" && onAccent
+            ? ENGLISH_ACCENTS.map((a) => <option key={`en:${a.id}`} value={`en:${a.id}`}>{`English (${a.label})`}</option>)
+            : [<option key={l.code} value={l.code}>{l.native === l.name ? l.name : `${l.native} (${l.name})`}</option>]))}
         </select>
       </span>
     </label>
@@ -416,8 +426,10 @@ export default function App() {
   const wordsRef = useRef(words);
   const peerNameRef = useRef("");
   // The browser's own noise filter on the microphone (off by default: speech-to-text vendors say it can clip the first words and names). Echo cancelling always stays on.
-  const [micFilter, setMicFilter] = useState(() => { try { return localStorage.getItem("micFilter2") !== "0"; } catch { return true; } }); // on unless the person turned it off
-  const chooseMicFilter = (on) => { setMicFilter(on); try { localStorage.setItem("micFilter2", on ? "1" : "0"); } catch { /* private mode */ } };
+  // update HM: OFF unless the person switches it on. Deepgram's own guide says a noise filter in front of speech-to-text clips the first words of a sentence and hurts short
+  // phrases and names most, and its models are trained on noisy audio. (It used to be on by default; the older saved choice "micFilter2" is no longer read.)
+  const [micFilter, setMicFilter] = useState(() => { try { return localStorage.getItem("micFilter3") === "1"; } catch { return false; } });
+  const chooseMicFilter = (on) => { setMicFilter(on); try { localStorage.setItem("micFilter3", on ? "1" : "0"); } catch { /* private mode */ } };
   const nameInput = useRef(null);
   const [langChosen, setLangChosen] = useState(() => {
     try { return localStorage.getItem("langChosen") === "1" || (import.meta.env.DEV && !!new URLSearchParams(window.location.search).get("demo")); } catch { return true; }
@@ -826,7 +838,7 @@ export default function App() {
     return () => window.removeEventListener("pagehide", flush);
   }, []);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 26 Dec 2026, update HK (Groq connection is opened when the call starts; More languages: Whisper, unsupported-language alert; check page tests Hindi, Telugu, Korean)";
+  const PAGE_STAMP = "Page version: 26 Dec 2026, update HM (English accents with flags: US, UK, Australia, Philippines; noise filter off by default; calmer set-up page; More languages: Thai-style unlisted languages get the alert)";
   useEffect(() => {
     if (!log.length || !pipeline) { repId.current = null; return undefined; }
     // One report per CONVERSATION (not per page visit): a second call in the same visit no longer overwrites the first.
@@ -1855,6 +1867,10 @@ export default function App() {
       setVoiceApply(t(applies === "next_connection" ? "voiceAppliesLive" : "voiceAppliesNext"));
     } catch { setVoiceApply(t("voiceNextCall")); } // not connected, or the server could not change it now: used from the next call
   };
+  // update HM: the English accent is the accent of the chosen English voice (so the voice window and this list always agree); picking an accent picks that accent's voice.
+  const enVoiceNow = voicePrefs.standard?.en || voiceCat?.defaults?.standard?.en;
+  const enAccent = accentOfVoice(enVoiceNow);
+  const pickAccent = (id) => { const v = voiceForAccent(id, enVoiceNow); if (v) pickVoice("standard", "en", v); };
   // "My voice": remember it on this device, and (mid-call) tell the server so the NEXT sentence of that speaker uses it.
   const tellClone = async (lang, voiceId) => {
     if (!live) return;
@@ -1940,7 +1956,7 @@ export default function App() {
         console.info("Microphone filter is now", read());
       } catch (e) { console.warn("Could not change the microphone filter:", e); }
     };
-    const first = setTimeout(apply, 1500);
+    const first = setTimeout(apply, 300); // update HM: the microphone setting is applied as soon as the call is up, not 1.5 s later (the first words of a call were spoken before it)
     const check = setInterval(read, 4000);
     return () => { stopped = true; clearTimeout(first); clearInterval(check); };
   }, [live, micFilter]);
@@ -2242,7 +2258,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 26 Dec 2026, update HK (Groq connection is opened when the call starts; More languages: Whisper, unsupported-language alert; check page tests Hindi, Telugu, Korean)</p>
+          <p className="build-stamp">Page version: 26 Dec 2026, update HM (English accents with flags: US, UK, Australia, Philippines; noise filter off by default; calmer set-up page; More languages: Thai-style unlisted languages get the alert)</p>
     </details>
   );
   // Every alert can be closed. A closed alert stays closed while its cause lasts and comes back if the cause goes away and happens again.
@@ -2409,7 +2425,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={debugSpeed}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 26 Dec 2026, update HK (Groq connection is opened when the call starts; More languages: Whisper, unsupported-language alert; check page tests Hindi, Telugu, Korean)"
+          stamp="Page version: 26 Dec 2026, update HM (English accents with flags: US, UK, Australia, Philippines; noise filter off by default; calmer set-up page; More languages: Thai-style unlisted languages get the alert)"
           voices={voiceLine}
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
@@ -2654,6 +2670,8 @@ export default function App() {
             value={source}
             onPick={pickSource}
             allow={onlyStandardLanguages}
+            accent={enAccent}
+            onAccent={pickAccent}
           />
         </div>
         {inRoom ? (
@@ -2673,7 +2691,7 @@ export default function App() {
           <>
           {!live && <button type="button" className="swap-btn" onClick={() => commit(target, source)} disabled={busy} aria-label={t("swapLabel")} title={t("swapLabel")}>{ICONS.swap}</button>}
           <div className="side" data-lang={target} style={colorOf(target)}>
-            <LangSelect label={t("labelTheyHear")} glyph={ICONS.speaker} value={target} onPick={pickTarget} allow={onlyStandardLanguages} />
+            <LangSelect label={t("labelTheyHear")} glyph={ICONS.speaker} value={target} onPick={pickTarget} allow={onlyStandardLanguages} accent={enAccent} onAccent={pickAccent} />
           </div>
           </>
         )}
@@ -2799,7 +2817,7 @@ export default function App() {
         </button>
       )}
 
-      {!live && <p className="build-stamp">Page version: 26 Dec 2026, update HK (Groq connection is opened when the call starts; More languages: Whisper, unsupported-language alert; check page tests Hindi, Telugu, Korean)</p>}
+      {!live && <p className="build-stamp">Page version: 26 Dec 2026, update HM (English accents with flags: US, UK, Australia, Philippines; noise filter off by default; calmer set-up page; More languages: Thai-style unlisted languages get the alert)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (
@@ -2850,11 +2868,11 @@ export default function App() {
               <div className={`solo-auto ${micStateKey}`} role="group" aria-label={t("callControls")}>
                 <div className="pair-row">
                   <div className={`pair-side${heardRecently && heard.lang === source ? " heard" : ""}`} data-lang={source} style={colorOf(source)}>
-                    <LangSelect label={t("labelISpeak")} glyph={ICONS.mic} value={source} onPick={pickSource} />
+                    <LangSelect label={t("labelISpeak")} glyph={ICONS.mic} value={source} onPick={pickSource} accent={enAccent} onAccent={pickAccent} />
                   </div>
                   <button type="button" className="swap-btn live-swap" onClick={() => commit(target, source)} aria-label={t("swapLabel")} title={t("swapLabel")}>{ICONS.swap}</button>
                   <div className={`pair-side${heardRecently && heard.lang === target ? " heard" : ""}`} data-lang={target} style={colorOf(target)}>
-                    <LangSelect label={t("labelTheyHear")} glyph={ICONS.speaker} value={target} onPick={pickTarget} />
+                    <LangSelect label={t("labelTheyHear")} glyph={ICONS.speaker} value={target} onPick={pickTarget} accent={enAccent} onAccent={pickAccent} />
                   </div>
                 </div>
                 {<button type="button" className={`hp-chip${headphones ? " on" : ""}`} onClick={toggleHeadphones} aria-pressed={headphones} title={t("hpHelp")} aria-label={`${t("hpLabel")} ${headphones ? t("hpOn") : t("hpOff")}: ${t("hpHelp")}`}>{ICONS.speaker}<span>{t("hpLabel")}</span><b>{headphones ? t("hpOn") : t("hpOff")}</b></button>}

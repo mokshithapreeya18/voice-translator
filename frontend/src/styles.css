@@ -2238,3 +2238,42 @@ label.opt { display: flex !important; flex-direction: row !important; align-item
 .cb.cb-multi.multi-on .disc { background: #2f6df6; border-color: #7fa6ff; color: #fff; }
 .cb.cb-multi.multi-on .cb-label { font-weight: 700; }
 .cb.cb-multi:disabled { opacity: .5; }
+
+/* update HM: the small flag beside English (it tells accents apart; it is not a country picker) */
+.pick .chosen .flag { display: inline-block; width: 22px; height: 16px; border-radius: 3px; object-fit: cover; margin-right: 8px; vertical-align: -2px; box-shadow: 0 0 0 1px rgb(0 0 0 / 14%); }
+
+/* ===== update HM: calmer set-up page =====
+   1. The two things everyone does first, WHO talks (one or two devices) and WHICH languages, come first; engine, voice, region and wait are below them.
+   2. The language cards are bigger and read as the main control; the English flag sits beside the word.
+   3. The set-up controls share one soft panel look instead of five different boxes. */
+.app:not(.is-live) > .modes { order: 1; }
+.app:not(.is-live) > .sides { order: 2; }
+.app:not(.is-live) > .multi-row { order: 3; }
+.app:not(.is-live) > .engine-pick { order: 4; }
+.app:not(.is-live) > .setup-chips { order: 5; }
+.app:not(.is-live) > .opts { order: 6; }
+.app:not(.is-live) > .build-stamp { order: 8; }
+.app:not(.is-live) > .controls { order: 9; }
+
+.app:not(.is-live) .sides .side { padding: 12px 14px 14px; border-radius: 20px; background: rgb(255 255 255 / 7%); border: 1px solid rgb(255 255 255 / 14%); }
+.app:not(.is-live) .sides .picker-label { font-size: .78rem; letter-spacing: .02em; opacity: .85; }
+.app:not(.is-live) .sides .select { min-height: 54px; border-radius: 14px; }
+.app:not(.is-live) .sides .chosen { display: flex; align-items: center; gap: 0; font-size: 1.15rem; font-weight: 700; flex-wrap: nowrap; white-space: nowrap; }
+.app:not(.is-live) .sides .chosen small { margin-left: 8px; font-size: .74rem; font-weight: 600; opacity: .75; }
+.pick .chosen .flag { flex: none; }
+.app:not(.is-live) > .engine-pick, .app:not(.is-live) > .setup-chips, .app:not(.is-live) > .opts { margin-top: -4px; }
+.app:not(.is-live) .multi-row { border-radius: 16px; }
+.app:not(.is-live) > .build-stamp { opacity: .55; font-size: .72rem; }
+/* the sample bubbles beside the headline were almost invisible: a little more presence */
+.duo-hero .dh-bubble { filter: none; opacity: 1; }
+@media (max-width: 699px) {
+  .app:not(.is-live) .sides .select { min-height: 48px; }
+  .app:not(.is-live) .sides .chosen { font-size: 1rem; }
+  .app:not(.is-live) .sides .chosen small { display: none; }
+}
+.app:not(.is-live) > .stage { order: 7; }
+@media (max-width: 699px) {
+  .app:not(.is-live) .sides .side { padding: 8px 8px 10px; border-radius: 16px; }
+  .app:not(.is-live) .sides .select { padding: 2px 6px 2px 8px; gap: 4px; }
+  .app:not(.is-live) .sides .chosen .flag { width: 20px; height: 14px; margin-right: 6px; }
+}
