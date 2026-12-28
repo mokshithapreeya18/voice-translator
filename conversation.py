@@ -90,6 +90,7 @@ SAVE_MAX_SECS = 60.0  # most that is kept of what someone says while the other p
 KEEP_SPEECH = os.getenv("KEEP_SPEECH_OFF", "0") != "1"  # update GJ: the old KEEP_SPEECH=0 line in a server file no longer turns this off  # update GA: back ON by default (see the note above: the person asked that talking while a translation plays is recorded and translated right after, with no "please wait" alert). KEEP_SPEECH=0 gives the 2nd behaviour
 PARALLEL_LIVE = os.getenv("PARALLEL_LISTEN_LIVE", "1") == "1"  # update GP: Live voice too (the model translates as a continuous stream, so new speech can go in while it speaks)
 PARALLEL_LISTEN = os.getenv("PARALLEL_LISTEN", "1") == "1"  # update GM: OFF by default (on speakers the microphone hears the translated voice and types it); the page switch "Headphones" is the safe way to keep talking while it translates. Old note:  # update GL: one device, Standard: the microphone stays open while a translation plays (what is said is recognised and translated at once; the voice queues). PARALLEL_LISTEN=0 = the old closed microphone with keep-and-replay
+HOLD_FOR_PLAYBACK = os.getenv("HOLD_FOR_PLAYBACK", "1") == "1"  # update IH: one device: a new sentence is translated after the one that is playing
 ECHO_GATE = os.getenv("ECHO_GATE", "0") == "1"  # update IH: OFF by default (see HalfDuplex)
 ECHO_CAL_SECS = 0.25  # update GN: at the start of a voice the microphone can only hear the echo: that level is measured first
 ECHO_FACTOR = float(os.getenv("ECHO_FACTOR", "1.15"))  # a sound this much louder than the echo is the person speaking (the classic double-talk test of echo cancellers: Geigel)
@@ -464,6 +465,8 @@ class Seat:
     noisy_until: float = 0.0  # loud sound without speech: cannot claim the floor until then
     floor_sent: str | None = None  # the floor state the page was last told: "free", "you" or "them"
     stt_lang: str | None = None  # language the speech recognition is listening for (None: not known)
+    llm_busy: bool = False  # update IH: a translation is being written for this person's sentence
+    voice_open: bool = False  # ...or its voice is being made
     switching_until: float = 0.0  # the speech recogniser is being pointed at a new language: until then the microphone is closed
     sealed: bool = False  # two devices: this person's sentence was sent to be translated; nothing more is taken from them until it has played
     sealed_at: float = 0.0
@@ -1333,6 +1336,8 @@ class Dispatcher(FrameProcessor):
             # the stop (which arms its own timer), but not forever in case the stop never arrives.
             while self._speaking and loop.time() - self._last_words < self.max_hold:
                 await asyncio.sleep(0.1)
+            if HOLD_FOR_PLAYBACK and self.seat.room is None and not self.seat.manual:
+                await self._wait_for_playback()
         except asyncio.CancelledError:
             return
         try:
@@ -1342,6 +1347,18 @@ class Dispatcher(FrameProcessor):
         except Exception as e:
             logger.error(f"DISPATCHER: sending a sentence failed: {type(e).__name__}: {e}")
             await self._sentence_lost("")
+
+    async def _wait_for_playback(self, limit: float = 30.0):
+        """Update IH, one device: what the person says while a translation is still being written or played is heard, recognised and shown at once, but its
+        own translation starts only when the one before has finished playing. Sent earlier, it ran at the same time as the playing one and could cut it off
+        (a change of voice or language on the speech service, the voice made twice at once). Nothing is thrown away; it is only put in line."""
+        loop = asyncio.get_running_loop()
+        began = loop.time()
+        seat = self.seat
+        while loop.time() - began < limit and (seat.llm_busy or seat.voice_open or self._now() < seat.playing_until):
+            await asyncio.sleep(0.1)
+        if loop.time() - began > 0.2:
+            logger.info(f"DISPATCHER: this sentence waited {loop.time() - began:.1f} s for the translation before it to finish playing (it is never cut off)")
 
     async def wait_until_turn_ended(self, limit: float = 4.0):
         """Used before a language change on one device: if the person's turn is being ended right now (their last words are still
@@ -2070,6 +2087,14 @@ class Handoff(FrameProcessor):
         await super().process_frame(frame, direction)
         if isinstance(frame, MetricsFrame):
             await self._report_metrics(frame)
+        if isinstance(frame, LLMFullResponseStartFrame):
+            self.seat.llm_busy = True
+        elif isinstance(frame, LLMFullResponseEndFrame):
+            self.seat.llm_busy = False
+        elif isinstance(frame, TTSStartedFrame):
+            self.seat.voice_open = True
+        elif isinstance(frame, TTSStoppedFrame):
+            self.seat.voice_open = False
         if isinstance(frame, UserStartedSpeakingFrame):
             self.seat.talking = True
         elif isinstance(frame, UserStoppedSpeakingFrame):
