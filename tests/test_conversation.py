@@ -2048,7 +2048,8 @@ def _amp(level, secs=0.02):
     return InputAudioRawFrame(audio=struct.pack("<h", level) * int(16000 * secs), sample_rate=16000, num_channels=1)
 
 
-def _run_gate(levels, headphones=False, step=0.02):
+def _run_gate(levels, headphones=False, step=0.02, gate_on=True):
+    c.ECHO_GATE = gate_on
     seat = c.Seat(lang="en")
     seat.engine, seat.headphones = "standard", headphones
     now = [100.0]
@@ -2101,3 +2102,12 @@ def test_parallel_listen_second_voice_has_no_blind_start():
     start = [900] * 3 + [2500] * 20  # next voice begins; the person talks over it from its very first moments
     passed = _run_gate(echo + gap + start)
     assert all(passed[-20:]), "speech over the first moments of a later voice must go through"
+
+
+def test_parallel_listen_default_nothing_the_microphone_hears_is_thrown_away_while_a_translation_plays():
+    # update IH: a soft voice during a translation was silenced by the echo gate ("nothing happened"); by default everything now goes on
+    try:
+        passed = _run_gate([900] * 40 + [1000] * 30, gate_on=False)
+        assert all(passed)
+    finally:
+        c.ECHO_GATE = False
