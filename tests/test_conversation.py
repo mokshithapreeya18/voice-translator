@@ -2091,3 +2091,12 @@ def test_parallel_listen_normal_speech_over_a_moderate_echo_goes_through():
     # update HZ: speech only 1.4x the echo used to be thrown away (needed 1.8x); a person talking over the translation must be heard
     passed = _run_gate([1000] * 40 + [1400] * 20)
     assert all(passed[40:60])
+
+
+def test_parallel_listen_second_voice_has_no_blind_start():
+    # update IF: after the first translated voice the echo level is known, so a person who talks right when the next voice begins is heard from the start
+    echo = [900] * 50  # first voice: measured (silenced)
+    gap = [0] * 40  # the voice ended, a pause
+    start = [900] * 3 + [2500] * 20  # next voice begins; the person talks over it from its very first moments
+    passed = _run_gate(echo + gap + start)
+    assert all(passed[-20:]), "speech over the first moments of a later voice must go through"
