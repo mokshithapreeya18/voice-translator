@@ -251,3 +251,12 @@ def test_who_hears_and_speaks_each_language_matches_the_official_lists(monkeypat
     assert set(voices.catalog()["standard"]) == set(languages.LANGUAGES)  # the same languages are offered in both zones
     voices.set_zone("india")
     assert set(voices.catalog()["standard"]) == set(languages.LANGUAGES)
+
+
+def test_more_languages_is_heard_by_whisper_that_names_each_language():  # update HE
+    import re
+    src = open("bot.py").read()
+    assert 'MULTI_WHISPER = os.getenv("MULTI_WHISPER", "1") != "0"' in src
+    assert re.search(r'if multi and MULTI_WHISPER and os.getenv\("GROQ_API_KEY"\):\s*#.*\n(?:\s*#.*\n)*\s*provider = "groq"', src)
+    assert "stt.fixed = None if (body_mode == \"pair\" or multi)" in src
+    assert "keep_detecting" in src

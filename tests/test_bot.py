@@ -1543,3 +1543,10 @@ def test_piper_choice_is_one_clean_human_voice_per_language_and_edge_covers_the_
     assert all(ns[0].split("-")[0].split("_")[0] == code or code in ("no",) for code, ns in PIPER_CHOICE.items())
     assert set(bot.LANGUAGES) - set(PIPER_CHOICE) == {"ta", "bn", "mr", "gu", "kn", "pa", "or", "hr", "ms", "tl", "ja"}  # these use Edge TTS as their backup
     assert all(code in bot.LANGUAGES for code in PIPER_CHOICE)
+
+
+def test_multi_language_labels_short_words_by_their_script():  # update HE
+    from languages import candidates, script_of
+    assert "te" in candidates(script_of("లూత్."))  # a five-letter Telugu word is Telugu, not the English card
+    assert "hi" in candidates(script_of("लूट।"))
+    assert "en" not in candidates(script_of("లూత్."))

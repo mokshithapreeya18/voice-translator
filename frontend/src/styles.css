@@ -2233,3 +2233,8 @@ label.opt { display: flex !important; flex-direction: row !important; align-item
 .opt select, .opt .timer-select select { min-width: 0 !important; max-width: 100%; width: 100%; text-overflow: ellipsis; }
 
 .sigbtn, .hp-chip { min-height: 40px; }
+
+/* update HE: "More languages" is a call-bar button (it used to be a switch in the middle of the page, which pushed the translations down) */
+.cb.cb-multi.multi-on .disc { background: #2f6df6; border-color: #7fa6ff; color: #fff; }
+.cb.cb-multi.multi-on .cb-label { font-weight: 700; }
+.cb.cb-multi:disabled { opacity: .5; }

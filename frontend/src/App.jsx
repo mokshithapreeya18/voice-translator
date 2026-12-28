@@ -826,7 +826,7 @@ export default function App() {
     return () => window.removeEventListener("pagehide", flush);
   }, []);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 26 Dec 2026, update HD (tester pass 2: Japanese backup fixed, call Cancel button, tap sizes, 60 calls per hour)";
+  const PAGE_STAMP = "Page version: 26 Dec 2026, update HF (More languages button in the call bar, and More languages now uses Whisper that names the language of every sentence)";
   useEffect(() => {
     if (!log.length || !pipeline) { repId.current = null; return undefined; }
     // One report per CONVERSATION (not per page visit): a second call in the same visit no longer overwrites the first.
@@ -2242,7 +2242,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp">Page version: 26 Dec 2026, update HD (tester pass 2: Japanese backup fixed, call Cancel button, tap sizes, 60 calls per hour)</p>
+          <p className="build-stamp">Page version: 26 Dec 2026, update HF (More languages button in the call bar, and More languages now uses Whisper that names the language of every sentence)</p>
     </details>
   );
   // Every alert can be closed. A closed alert stays closed while its cause lasts and comes back if the cause goes away and happens again.
@@ -2409,7 +2409,7 @@ export default function App() {
           mode={inRoom ? "two devices" : "one device"}
           speed={debugSpeed}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 26 Dec 2026, update HD (tester pass 2: Japanese backup fixed, call Cancel button, tap sizes, 60 calls per hour)"
+          stamp="Page version: 26 Dec 2026, update HF (More languages button in the call bar, and More languages now uses Whisper that names the language of every sentence)"
           voices={voiceLine}
           onCopy={(text) => copy("debug", text)}
           copied={copied === "debug"}
@@ -2678,8 +2678,8 @@ export default function App() {
           </>
         )}
       </section>
-      {(!live || inRoom) && <MultiRow on={multi} main={nameOf(source)} to={inRoom ? (peerLang ? nameOf(peerLang) : t("otherPerson")) : nameOf(target)} t={t} disabled={busy}
-        onToggle={live ? toggleMultiInCall : () => { const v = !multi; setMulti(v); try { localStorage.setItem("multiLang", v ? "1" : "0"); } catch { /* ignore */ } }} />}
+      {!live && <MultiRow on={multi} main={nameOf(source)} to={inRoom ? (peerLang ? nameOf(peerLang) : t("otherPerson")) : nameOf(target)} t={t} disabled={busy}
+        onToggle={() => { const v = !multi; setMulti(v); try { localStorage.setItem("multiLang", v ? "1" : "0"); } catch { /* ignore */ } }} />}
       {sameSolo && !live && <p className="warn same-note" role="alert">{t("sameSolo", { lang: nameOf(source) })}</p>}
 
       {settingsBlock}
@@ -2799,7 +2799,7 @@ export default function App() {
         </button>
       )}
 
-      {!live && <p className="build-stamp">Page version: 26 Dec 2026, update HD (tester pass 2: Japanese backup fixed, call Cancel button, tap sizes, 60 calls per hour)</p>}
+      {!live && <p className="build-stamp">Page version: 26 Dec 2026, update HF (More languages button in the call bar, and More languages now uses Whisper that names the language of every sentence)</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (
@@ -2857,7 +2857,6 @@ export default function App() {
                     <LangSelect label={t("labelTheyHear")} glyph={ICONS.speaker} value={target} onPick={pickTarget} />
                   </div>
                 </div>
-                <MultiRow on={multi} main={nameOf(source)} to={nameOf(target)} t={t} disabled={restarting} onToggle={toggleMultiInCall} />
                 {<button type="button" className={`hp-chip${headphones ? " on" : ""}`} onClick={toggleHeadphones} aria-pressed={headphones} title={t("hpHelp")} aria-label={`${t("hpLabel")} ${headphones ? t("hpOn") : t("hpOff")}: ${t("hpHelp")}`}>{ICONS.speaker}<span>{t("hpLabel")}</span><b>{headphones ? t("hpOn") : t("hpOff")}</b></button>}
                 <div className="auto-mic">
                   <button
@@ -2937,6 +2936,14 @@ export default function App() {
                         ))}
                       </ul>)}
                     </span>
+                  )}
+                  {!directOn && (
+                    <button type="button" className={`cb cb-multi${multi ? " multi-on" : ""}`} aria-pressed={multi} disabled={restarting} onClick={toggleMultiInCall}
+                      title={multi ? t("multiOn", { main: nameOf(source), to: inRoom ? (peerLang ? nameOf(peerLang) : t("otherPerson")) : nameOf(target) }) : t("multiOffNote", { main: nameOf(source) })}
+                      aria-label={`${t("multiTitle")}: ${multi ? t("hpOn") : t("hpOff")}`}>
+                      <span className="disc">{ICONS.globe}</span>
+                      <span className="cb-label">{t("cbMulti")}</span>
+                    </button>
                   )}
                   <span className="cb-wrap">
                     <button type="button" className="cb" aria-haspopup="listbox" aria-expanded={menu === "pause"} onClick={() => setMenu(menu === "pause" ? null : "pause")} title={t("waitAfter")} aria-label={`${t("cbSpeed")}: ${t("waitAfter")}`}>
