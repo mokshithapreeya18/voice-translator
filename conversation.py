@@ -89,8 +89,8 @@ KEEP_SPEECH = os.getenv("KEEP_SPEECH_OFF", "0") != "1"  # update GJ: the old KEE
 PARALLEL_LIVE = os.getenv("PARALLEL_LISTEN_LIVE", "1") == "1"  # update GP: Live voice too (the model translates as a continuous stream, so new speech can go in while it speaks)
 PARALLEL_LISTEN = os.getenv("PARALLEL_LISTEN", "1") == "1"  # update GM: OFF by default (on speakers the microphone hears the translated voice and types it); the page switch "Headphones" is the safe way to keep talking while it translates. Old note:  # update GL: one device, Standard: the microphone stays open while a translation plays (what is said is recognised and translated at once; the voice queues). PARALLEL_LISTEN=0 = the old closed microphone with keep-and-replay
 ECHO_CAL_SECS = 0.4  # update GN: at the start of a voice the microphone can only hear the echo: that level is measured first
-ECHO_FACTOR = 1.35  # a sound this much louder than the echo is the person speaking (the classic double-talk test of echo cancellers: Geigel)
-ECHO_MIN_PEAK = 800
+ECHO_FACTOR = float(os.getenv("ECHO_FACTOR", "1.15"))  # a sound this much louder than the echo is the person speaking (the classic double-talk test of echo cancellers: Geigel)
+ECHO_MIN_PEAK = int(os.getenv("ECHO_MIN_PEAK", "450"))
 ECHO_HANG_SECS = 1.0  # after the last clearly loud moment the gate stays open this long, so quiet words and the gaps between words are kept
 PREROLL_FRAMES = 50  # the moments just before they were heard speaking, so the first word is not lost  # ...and cannot claim the floor for this long
 

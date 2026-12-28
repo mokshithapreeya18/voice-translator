@@ -93,7 +93,7 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-BACKEND_VERSION = "26 Dec 2026, update HZ (Words said while a translation is playing are kept more reliably, More languages is a small box with a sliding switch and can be turned off inside the call, and this version is India only)"
+BACKEND_VERSION = "26 Dec 2026, update IB (The first word you say is no longer cut off: the half second before the app notices you are speaking is now kept and sent to the listener, soft speakers can talk over a translation, More languages is a small box with a sliding switch; India only)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 # Turn timer choices the page offers (ids): 0 = 0.3 s, 1 = 0.5 s (the default), 2 = 0.9 s, 4 = 1.4 s, 5 = 2 s of pause; the number scales every wait. 3 = tap Done.
 PATIENCE = {0: 0.5, 1: 1.0, 2: 2.5, 3: 1.0, 4: 5.0, 5: 10.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
@@ -1088,10 +1088,60 @@ def hint_frames(seat, source: str, hears: str | None) -> list:
     return [STTUpdateSettingsFrame(delta=DeepgramSTTService.Settings(language_hint=list(hints)))]
 
 
+_SARVAM_CLASS = None
+SARVAM_PREROLL_SECS = float(os.getenv("SARVAM_PREROLL_SECS", "0.7"))  # update IB: audio kept from just BEFORE the voice detector says "speech"
+
+
+def sarvam_realtime_class():
+    """Update IB: Sarvam, in "manual" mode, only turns audio into words between our `speech_start` and `speech_end` (its own pre-roll,
+    `prefix_padding_ms`, applies to its own detector only: Sarvam docs). Our detector (Silero) says "speech" a moment AFTER the person starts
+    (0.1 s wait plus its own delay), so the first word was sent before the turn opened and was lost. Now the audio of the last
+    `SARVAM_PREROLL_SECS` is held here between turns and sent right after `speech_start`: the first word is whole."""
+    global _SARVAM_CLASS
+    if _SARVAM_CLASS is not None:
+        return _SARVAM_CLASS
+    from collections import deque
+    from pipecat.services.sarvam.stt import SarvamRealtimeSTTService as _Base
+
+    class PrerollSarvamSTT(_Base):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            self._pre = deque()
+            self._pre_bytes = 0
+
+        def _hold_between_turns(self) -> bool:
+            return self._endpointing == "manual" and not self._manual_turn_open
+
+        async def run_stt(self, audio: bytes):
+            if audio and self._hold_between_turns():
+                self._pre.append(audio)
+                self._pre_bytes += len(audio)
+                limit = int(self._bytes_per_second() * SARVAM_PREROLL_SECS)
+                while self._pre and self._pre_bytes - len(self._pre[0]) >= limit:
+                    self._pre_bytes -= len(self._pre.popleft())
+                yield None
+                return
+            async for out in super().run_stt(audio):
+                yield out
+
+        async def process_frame(self, frame, direction):
+            from pipecat.frames.frames import VADUserStartedSpeakingFrame
+            was_closed = self._hold_between_turns()
+            await super().process_frame(frame, direction)
+            if was_closed and isinstance(frame, VADUserStartedSpeakingFrame) and self._manual_turn_open and self._pre:
+                held, self._pre, self._pre_bytes = list(self._pre), deque(), 0
+                for chunk in held:  # oldest first, straight after speech_start
+                    async for _ in super().run_stt(chunk):
+                        pass
+
+    _SARVAM_CLASS = PrerollSarvamSTT
+    return _SARVAM_CLASS
+
+
 def build_listener(name: str, body_mode, first_source: str, terms, first_target: str | None = None):
     """One speech recogniser service (Sarvam Saaras or Deepgram Nova-3), set to listen for `first_source`."""
     if name == "sarvam":
-        from pipecat.services.sarvam.stt import SarvamRealtimeSTTService
+        SarvamRealtimeSTTService = sarvam_realtime_class()
 
         # Two devices: this person's language is known. One device: language=None lets Sarvam tell which of the
         # languages was spoken, and every sentence arrives tagged with it.
