@@ -2111,3 +2111,25 @@ def test_parallel_listen_default_nothing_the_microphone_hears_is_thrown_away_whi
         assert all(passed)
     finally:
         c.ECHO_GATE = False
+
+
+def test_one_device_a_new_sentence_waits_for_the_playing_translation():
+    # update IH: it is put in line behind the translation that is playing, never run at the same time
+    seat = c.Seat(lang="en")
+    seat.voice_open = True
+
+    async def run():
+        d = c.Dispatcher.__new__(c.Dispatcher)
+        d.seat, d.hub = seat, None
+        t0 = asyncio.get_running_loop().time()
+
+        async def end_voice():
+            await asyncio.sleep(0.35)
+            seat.voice_open = False
+
+        asyncio.get_running_loop().create_task(end_voice())
+        await d._wait_for_playback(limit=5)
+        return asyncio.get_running_loop().time() - t0
+
+    waited = asyncio.run(run())
+    assert 0.3 <= waited < 1.5
