@@ -93,7 +93,7 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-BACKEND_VERSION = "26 Dec 2026, update IJ (Text invented out of silence or noise is no longer written or translated; Speaking during a translation no longer disturbs it: your words are heard at once and translated right after it ends; What you say while a translation plays on one device is no longer silenced, it always goes through; A translation is never cut off when the other person speaks, and quiet voices are kept while it plays; The start of what you say while a translation plays is no longer lost to an echo check; When the listener is only guessing (soft or unclear speech) nothing is translated and you are asked to say it again; The other person's translated lines are readable again on the call screen; Soft voices are lifted and heard more easily, also while a translation is playing; the first word is kept; More languages is a small box with a sliding switch; India only)"
+BACKEND_VERSION = "26 Dec 2026, update IK (The first words of a sentence are kept even when the voice detector is up to 1.6 s late; Text invented out of silence or noise is no longer written or translated; Speaking during a translation no longer disturbs it: your words are heard at once and translated right after it ends; What you say while a translation plays on one device is no longer silenced, it always goes through; A translation is never cut off when the other person speaks, and quiet voices are kept while it plays; The start of what you say while a translation plays is no longer lost to an echo check; When the listener is only guessing (soft or unclear speech) nothing is translated and you are asked to say it again; The other person's translated lines are readable again on the call screen; Soft voices are lifted and heard more easily, also while a translation is playing; the first word is kept; More languages is a small box with a sliding switch; India only)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 # Turn timer choices the page offers (ids): 0 = 0.3 s, 1 = 0.5 s (the default), 2 = 0.9 s, 4 = 1.4 s, 5 = 2 s of pause; the number scales every wait. 3 = tap Done.
 PATIENCE = {0: 0.5, 1: 1.0, 2: 2.5, 3: 1.0, 4: 5.0, 5: 10.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
@@ -517,6 +517,13 @@ class AutoLanguageGroqSTT(GroqSTTService):
     UNCLEAR_OTHER = float(os.getenv("UNCLEAR_OTHER", "-0.6"))  # ...and below which a language NOT in the call is a guess (Russian for an English mumble)
     MAX_COMPRESSION = 2.6  # Whisper looping on the same words (it makes text out of noise) has a very high compression ratio
 
+    PREROLL_SECS = float(os.getenv("WHISPER_PREROLL_SECS", "1.6"))  # update IK: audio kept from before the voice detector says "speech" (Pipecat keeps 1.0 s; our logs showed the detector 1.00 s late)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from pipecat.audio.speech_segment_buffer import SpeechSegmentBuffer
+        self._speech_buffer = SpeechSegmentBuffer(pre_speech_secs=max(0.3, self.PREROLL_SECS))
+
     async def _call(self, audio: bytes, language: str | None):
         kwargs = {
             "file": ("audio.wav", audio, "audio/wav"),
@@ -539,8 +546,10 @@ class AutoLanguageGroqSTT(GroqSTTService):
         quiet = [getattr(s, "no_speech_prob", None) if not isinstance(s, dict) else s.get("no_speech_prob") for s in segments]
         quiet = [q for q in quiet if q is not None]
         if quiet and min(quiet) > cls.NO_SPEECH:
+            logger.info(f"DROPPED (Whisper says not speech, score {min(quiet):.2f}): {len(text.split())} words")
             return ""
         if text.lower() in cls.INVENTED:
+            logger.info("DROPPED (a stock phrase Whisper invents)")
             return ""
         return text
 
@@ -1123,7 +1132,7 @@ def hint_frames(seat, source: str, hears: str | None) -> list:
 
 
 _SARVAM_CLASS = None
-SARVAM_PREROLL_SECS = float(os.getenv("SARVAM_PREROLL_SECS", "0.7"))  # update IB: audio kept from just BEFORE the voice detector says "speech"
+SARVAM_PREROLL_SECS = float(os.getenv("SARVAM_PREROLL_SECS", "1.2"))  # update IB: audio kept from just BEFORE the voice detector says "speech"
 
 
 def sarvam_realtime_class():
