@@ -39,6 +39,7 @@ from pipecat.frames.frames import (
     TTSUpdateSettingsFrame,
     UserStartedSpeakingFrame,
     UserStoppedSpeakingFrame,
+    VADUserStartedSpeakingFrame,
     VADUserStoppedSpeakingFrame,
 )
 from pipecat.processors.aggregators.llm_context import LLMContext
@@ -88,7 +89,7 @@ SAVE_MAX_SECS = 60.0  # most that is kept of what someone says while the other p
 KEEP_SPEECH = os.getenv("KEEP_SPEECH_OFF", "0") != "1"  # update GJ: the old KEEP_SPEECH=0 line in a server file no longer turns this off  # update GA: back ON by default (see the note above: the person asked that talking while a translation plays is recorded and translated right after, with no "please wait" alert). KEEP_SPEECH=0 gives the 2nd behaviour
 PARALLEL_LIVE = os.getenv("PARALLEL_LISTEN_LIVE", "1") == "1"  # update GP: Live voice too (the model translates as a continuous stream, so new speech can go in while it speaks)
 PARALLEL_LISTEN = os.getenv("PARALLEL_LISTEN", "1") == "1"  # update GM: OFF by default (on speakers the microphone hears the translated voice and types it); the page switch "Headphones" is the safe way to keep talking while it translates. Old note:  # update GL: one device, Standard: the microphone stays open while a translation plays (what is said is recognised and translated at once; the voice queues). PARALLEL_LISTEN=0 = the old closed microphone with keep-and-replay
-ECHO_CAL_SECS = 0.4  # update GN: at the start of a voice the microphone can only hear the echo: that level is measured first
+ECHO_CAL_SECS = 0.25  # update GN: at the start of a voice the microphone can only hear the echo: that level is measured first
 ECHO_FACTOR = float(os.getenv("ECHO_FACTOR", "1.15"))  # a sound this much louder than the echo is the person speaking (the classic double-talk test of echo cancellers: Geigel)
 ECHO_MIN_PEAK = int(os.getenv("ECHO_MIN_PEAK", "450"))
 ECHO_DECAY = float(os.getenv("ECHO_DECAY", "0.985"))  # update IC: per 20 ms the echo level falls back by this much (it was 0.995): a soft voice in a quiet moment of the translated voice is heard
@@ -1631,6 +1632,8 @@ class HalfDuplex(FrameProcessor):
         self._saved_tell_at = 0.0
         self._pb_start = None  # update GN: speakers, one device: when this stretch of playing voice began (None = not playing)
         self._pb_last = 0.0
+        self._onset = None  # when the latest stretch of loud sound began (for the SPEECH ONSET log line)
+        self._last_loud = -1e9
         self._cal = []
         self._echo_level = 0.0  # the loudest the microphone is while ONLY the echo is there
         self._gate_until = 0.0
@@ -1726,9 +1729,12 @@ class HalfDuplex(FrameProcessor):
             logger.info(f"ECHO GATE: a voice stretch ended: echo level {self._echo_level:.0f}, microphone let through {self._gate_pass:.1f}s, silenced {self._gate_cut:.1f}s")
             self._gate_pass = self._gate_cut = 0.0
         if self._pb_start is None or now - self._pb_last > 0.6:
-            self._pb_start = now if now >= self._gate_until else None  # already speaking when the voice began: carry on, no measuring
+            # update IF: the first 0.25 s of every translated voice used to be spent measuring the echo with the microphone closed: a person who started talking at
+            # that moment lost their first words. The level of the last voice is a good guess (same room, same volume), so measuring is only done the first time.
+            known = self._echo_level > 0
+            self._pb_start = now if (now >= self._gate_until and not known) else None
             self._cal = []
-            self._echo_level *= 0.8  # the room and the volume are the same as a moment ago: a good first guess
+            self._echo_level *= 0.9
             self._pre.clear()
         self._pb_last = now
         if self._pb_start is not None and now - self._pb_start < ECHO_CAL_SECS:
@@ -1879,8 +1885,16 @@ class HalfDuplex(FrameProcessor):
 
     async def process_frame(self, frame, direction):
         await super().process_frame(frame, direction)
+        if isinstance(frame, VADUserStartedSpeakingFrame) and self._onset is not None:
+            # update IF: evidence for the log: how long after the first loud sound the voice detector said "speech" (the audio of that gap is kept and sent: see the pre-rolls)
+            logger.info(f"SPEECH ONSET: the voice detector said speech {self._clock() - self._onset:.2f}s after the first loud sound")
+            self._onset = None
         if isinstance(frame, InputAudioRawFrame):
             now = self._clock()
+            if frame_peak(frame.audio) >= 500:
+                if self._onset is None and now - self._last_loud > 0.8:
+                    self._onset = now
+                self._last_loud = now
             if now < self.seat.switching_until:
                 # The recogniser is switching to another language (it reconnects and drops audio meanwhile): nothing is
                 # heard for a moment, and the page says so, instead of half a sentence being misheard.
