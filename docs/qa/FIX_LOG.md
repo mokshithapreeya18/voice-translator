@@ -113,3 +113,7 @@
 ## JZ - 29 Dec 2026 (History in all 45 languages)
 - Batch 4: 36 texts (History list, conversation and timing tabs) in the 42 languages (`locales/history_*.js`). Machine drafted, NOT checked by native speakers.
 - Still English outside en/hi/te: call status and waiting messages, invite message, some settings and tips, developer panel.
+
+## KA - 29 Dec 2026 (call screen in all 45 languages)
+- Batch 5: status words, waiting/reconnecting/problem messages, privacy lines, invite message, tips and signal labels in the 42 languages (`locales/call_*.js`). Machine drafted, NOT checked by native speakers; the privacy lines in particular need a check.
+- Texts no screen appears to use were left in English.

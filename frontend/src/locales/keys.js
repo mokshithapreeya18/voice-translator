@@ -16,7 +16,7 @@ export const GROUPS = [
   "inviteTitle inviteWaiting copyCode copyLink shareInvite codeWord endedAgain endedDone",
 ].map((g) => g.split(" "));
 // keys that say the same thing as another one
-export const SAME = { startRoom: "startSolo", techDetails: "settings", mutedUnmute: "cbUnmute", voiceTitle: "voiceBtn", connecting: "connectingLong", waking: "connectingLong" };
+export const SAME = { startRoom: "startSolo", techDetails: "settings", mutedUnmute: "cbUnmute", voiceTitle: "voiceBtn", connecting: "connectingLong", waking: "connectingLong", waitThem: "waitPlay", waitYou: "waitPlay", waitSolo: "waitPlay", directFailed_key: "directUnavailable", directFailed_model: "directUnavailable", inviteShareBtn: "share" };
 // update JW: errors, warnings and connection messages (7 lines per language, in this order)
 export const TROUBLE = [
   "unsupported linkCopied peerLostShort goneWait errRoomGone errRoomFull",
@@ -59,11 +59,26 @@ export const HISTORY = [
   "historyCopy historyTxt historyDelete historyMe historyOther histTabChat histTabTimes histNoTimes",
   "histFastest histSlowest histOver3 histServices histVoices other",
 ].map((g) => g.split(" "));
+// update KA: call screen, status words, problems, invite and tips (12 lines per language; ¶ is a line break)
+export const CALL = [
+  "cloneLost micOff theySpeak pauseVeryFast pauseFast pauseNormal pauseSlow pauseVerySlow",
+  "multiHelp multiOff devDrawerOpen devDrawerClose privacyDirect privacy sameRoom",
+  "share sameRoomTip wakingLong pendingPeerLost disconnected listening processing speaking",
+  "iSpeak startNew end waitingPartner resumeLost liveTranslation resumeRepeat resumeRepeatBlind",
+  "unclearHeard quietHeard droppedEcho nfHelp hpHelp enginesYou enginesThem theySaying",
+  "code you measureNone medianDelay copyResults backResent backRepeat backMicOpen",
+  "backTap backRoom catchUp resumeResent slowTranslating problemTranslation problemTranslationBackup problemVoice",
+  "problemListening problemListeningSoft problemListeningGiveUp waitingFor stMuted bandFree bandPlay bandYou",
+  "bandThem bandMuted tipStop bigText callTime stFree stYou stYouWait",
+  "stThem stThemWait signal_offline weakTitle inviteMsgNamed inviteMsg engineLineStandard engineLineDirect",
+  "tipMute tipUnmute tipShare tipLeave callControls cbTalking switchingLang signal_good",
+  "signal_fair signal_weak sig_good sig_fair sig_weak sig_offline directFailed_region directFailed_network directFailed_silent",
+].map((g) => g.split(" "));
 export function unpack(packed, groups = GROUPS) {
   const out = {};
   for (const [code, text] of Object.entries(packed)) {
     const words = {};
-    text.trim().split("\n").forEach((line, i) => line.split("|").forEach((v, j) => { words[groups[i][j]] = v.trim(); }));
+    text.trim().split("\n").forEach((line, i) => line.split("|").forEach((v, j) => { words[groups[i][j]] = v.trim().replaceAll("¶", "\n"); }));
     for (const [k, from] of Object.entries(SAME)) if (words[from]) words[k] = words[from];
     out[code] = words;
   }
