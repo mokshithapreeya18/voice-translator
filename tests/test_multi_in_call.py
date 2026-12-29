@@ -118,7 +118,7 @@ def test_two_devices_with_more_languages_each_person_always_hears_their_own_chos
 def test_more_languages_in_call_is_a_box_with_a_sliding_switch_and_home_listener_is_kept_ready():
     import pathlib
     app = pathlib.Path("frontend/src/App.jsx").read_text()
-    assert 'role="switch"' in app and 'menu === "multi"' in app and "multi-track" in app
+    assert 'role="switch"' in app and 'menu === "langs"' in app and "multi-track" in app
     assert 'className="region-row"' not in app
     bot = pathlib.Path("bot.py").read_text()
     assert "home_provider" in bot and 'live_multi["home"] = ' in bot

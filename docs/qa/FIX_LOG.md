@@ -69,3 +69,10 @@
 - Direction: warm, quick, plainspoken. Quiet graphite surfaces, ONE accent (sky blue #5aa9ff with dark text), solid headline and Start button, no gradients or glows.
 - The colourful hero bubbles stay as the one bright moment; transcript keeps a colour bar per language.
 - Radii by size, call-bar labels 11px (hidden except mic and Stop at 360px and below), no coloured halos.
+
+## JO - 29 Dec 2026 (call screen is a chat thread, design "A" from the 21st canvas)
+- Call screen only: light lavender, white bubbles for one side and peach for the other, translation large with the original small under it, newest at the bottom, a dashed "Hearing you" bubble while you talk. The home screen, Settings, History and the pop-ups are unchanged.
+- Header: the two languages and one word for what is happening (two devices: the other person's name). The three Listening / Processing / Speaking steps are kept for screen readers only.
+- Bottom bar: Languages, mic, End (two devices: Leave). Moved into the Languages sheet: Any language, the pause wait (was Speed), the live model, the screen language, and Settings (one device). Two devices: Invite and More are icons in the header (Copy is inside More). Nothing was removed.
+- One new word, "End", in en/hi/te (Hindi and Telugu need a native check). One test updated (the Any language switch is now in the Languages sheet).
+- Checked with the page's demo mode in a real browser at 390, 320 and 1280 px. Not tested: a real call (no microphone or keys here).

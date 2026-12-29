@@ -310,3 +310,116 @@ body { background: var(--booth) !important; background-image: none !important; }
 .langs-pop, .tb-menu { box-shadow: 0 8px 24px rgba(0,0,0,.4) !important; border: 1px solid var(--line) !important; }
 @media (prefers-reduced-motion: no-preference) { .top h1::before { animation: none !important; } }
 .duo-hero .dh-bubble, .duo-hero .dh-row.them .dh-bubble { color: #101114 !important; }
+
+/* ===== Update JO: the call is a chat thread (design A). Light lavender, plum for what you press, peach for the second voice.
+   Colours are set on the call's own blocks only, so Settings, History and the pop-ups keep their dark look. ===== */
+body:has(.app.is-live) { background: #f7f5fb !important; }
+.app.is-live > .top, .app.is-live > .stage, .app.is-live > footer.controls, .app.is-live > .invite-card, .app.is-live > .auto-hint, .app.is-live > .them-caption, .app.is-live > .note.kept {
+  --ink: #231a33; --muted: #6d6480; --panel: #ffffff; --panel-2: #f7f5fb; --line: #e6e0f0; --line-strong: #cfc6e2; --accent: #6b3fd4; --accent-ink: #ffffff; color: var(--ink);
+}
+.app.is-live { display: flex; flex-direction: column; box-sizing: border-box; height: 100dvh; max-height: 100dvh; max-width: 720px; margin: 0 auto; padding-top: 0 !important; padding-bottom: 0 !important; }
+.app.is-live .turnbar { background: #6b3fd4 !important; }
+
+/* header */
+.app.is-live > .top { display: flex; align-items: center; gap: 8px; flex: none; margin: 0 !important; padding: 12px 4px !important; background: transparent; border-bottom: 1px solid var(--line); }
+.app.is-live .top h1.who-pair { position: static; width: auto; height: auto; clip: auto; overflow: visible; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; margin: 0 auto 0 0; min-width: 0; font-size: 1.05rem !important; line-height: 1.25; color: var(--ink) !important; }
+.app.is-live .top h1.who-pair::before { display: none; }
+.who-pair > span { display: flex; gap: 6px; max-width: 100%; white-space: nowrap; }
+.who-pair i { font-style: normal; color: var(--muted); }
+.who-pair small { font-size: .8rem; font-weight: 600; color: var(--accent); min-height: 1em; }
+.app.is-live .top .uilang, .app.is-live .top .status.connected { display: none !important; }
+.head-tools { display: flex; align-items: center; gap: 2px; }
+.app.is-live .head-tools .copy-chat { position: static !important; }
+.app.is-live .head-btn, .app.is-live .head-tools .copy-chat, .app.is-live .sigbtn { display: grid; place-items: center; width: 40px; height: 40px; min-width: 40px; padding: 0; margin: 0; background: transparent !important; border: 0 !important; color: var(--muted) !important; border-radius: 12px; cursor: pointer; }
+.head-btn svg, .head-tools .copy-chat svg { width: 19px; height: 19px; }
+.app.is-live .sigword { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.app.is-live .timechip { font-size: .75rem; color: var(--muted); border-color: var(--line) !important; }
+.head-more { position: relative; }
+.app.is-live .more-pop { position: absolute !important; top: calc(100% + 6px) !important; bottom: auto !important; right: 0 !important; left: auto !important; z-index: 40; width: min(280px, 82vw); transform: none !important; }
+
+/* the one-word state is in the header; the three steps stay for screen readers */
+.app.is-live .phases { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; padding: 0; }
+
+/* the thread */
+.app.is-live > .stage { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; margin: 0 !important; padding: 0 !important; background: transparent !important; border: 0 !important; }
+.app.is-live .transcript { flex: 1 1 auto; min-height: 0; max-height: none !important; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 14px 4px !important; }
+.app.is-live .transcript > :first-child { margin-top: auto; }
+.app.is-live .transcript > * { flex: none; }
+.app.is-live .transcript .turn.turn, .app.is-live .transcript .turn.turn.solo { align-self: flex-start; box-sizing: border-box; max-width: 84%; width: fit-content; margin: 0 !important; display: flex; flex-direction: column; gap: 4px; padding: 12px 15px; background: #fff !important; border: 1px solid var(--line) !important; border-radius: 20px 20px 20px 6px !important; color: var(--ink) !important; text-align: left; }
+.app.is-live .transcript .turn.turn[data-side="b"] { align-self: flex-end; background: #ffe0d1 !important; border-color: transparent !important; border-radius: 20px 20px 6px 20px !important; }
+.app.is-live .transcript .turn p { margin: 0; overflow-wrap: anywhere; }
+.app.is-live .transcript .turn .who { order: 0; font-size: .75rem; font-weight: 700; color: var(--accent) !important; }
+.app.is-live .transcript .turn .trans { order: 1; font-size: 1.19rem; line-height: 1.35; font-weight: 700; color: var(--ink) !important; }
+.app.is-live .transcript .turn .orig { order: 2; font-size: .84rem; line-height: 1.45; color: var(--muted) !important; }
+.app.is-live .transcript .turn .delay { order: 3; font-size: .72rem; color: var(--muted) !important; }
+.app.is-live .transcript .turn small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.app.is-live .transcript .trans.pending { font-size: .9rem; font-weight: 600; color: var(--muted) !important; }
+html.big-text .app.is-live .transcript .turn .trans { font-size: 1.5rem; }
+.app.is-live .transcript .interim { align-self: flex-start; max-width: 84%; margin: 0; padding: 12px 16px; background: #fff !important; border: 1px dashed var(--accent) !important; border-radius: 20px 20px 20px 6px; color: var(--accent) !important; font-weight: 600; font-style: normal; }
+.hearing-bubble { display: flex; align-items: center; gap: 10px; }
+.hearing-bubble .bars { display: flex; align-items: center; gap: 4px; height: 22px; }
+.hearing-bubble .bars i { width: 4px; height: 8px; border-radius: 4px; background: var(--accent); }
+.hearing-bubble .bars i:nth-child(2), .hearing-bubble .bars i:nth-child(4) { height: 18px; }
+.hearing-bubble .bars i:nth-child(3) { height: 12px; }
+@media (prefers-reduced-motion: no-preference) { .hearing-bubble .bars i { animation: bar-talk .9s ease-in-out infinite alternate; } .hearing-bubble .bars i:nth-child(even) { animation-delay: -.45s; } @keyframes bar-talk { to { transform: scaleY(.45); } } }
+.app.is-live .transcript .empty, .app.is-live .transcript .empty * { color: var(--muted); }
+.app.is-live .transcript .dropped { color: var(--ink) !important; background: #fff !important; border-color: var(--line) !important; }
+
+/* two devices: who is here, as a slim card */
+.app.is-live .duo { flex: none; background: #fff !important; border: 1px solid var(--line) !important; border-radius: 18px; margin: 10px 0 0 !important; box-shadow: none !important; }
+.app.is-live .duo :is(strong, small, .word) { color: var(--ink) !important; }
+.app.is-live .duo-card { background: transparent !important; border-color: transparent !important; }
+.app.is-live > .invite-card { background: #fff; border: 1px solid var(--line); border-radius: 18px; margin: 10px 0 0; }
+
+/* bottom bar: Languages, mic, End */
+.app.is-live > footer.controls { position: static !important; flex: none; margin: 0 !important; padding: 10px 0 max(12px, env(safe-area-inset-bottom)) !important; background: transparent !important; backdrop-filter: none !important; border-top: 1px solid var(--line); }
+.app.is-live .callbar { display: flex; align-items: center !important; justify-content: space-around; background: transparent !important; border: 0 !important; padding: 0 !important; position: static !important; transform: none !important; backdrop-filter: none !important; }
+.app.is-live .callbar .cb { display: flex; flex-direction: column; align-items: center; gap: 6px; overflow: visible !important; background: transparent !important; border: 0; box-shadow: none !important; }
+.app.is-live .callbar .cb .disc, .app.is-live .callbar .cb.cb-end .disc { display: grid; place-items: center; width: 50px !important; height: 50px !important; min-width: 50px; padding: 0 !important; border-radius: 999px !important; background: var(--panel-2) !important; border: 1px solid var(--line) !important; color: var(--ink) !important; }
+.app.is-live .callbar .cb-langs .disc.code { display: inline-flex; justify-content: center; width: auto !important; padding: 0 14px !important; font-size: .82rem !important; height: 50px !important; }
+.app.is-live .callbar .cb-langs.multi-on .disc { border: 2px solid var(--accent) !important; }
+.app.is-live .callbar .cb.cb-mic .disc, .app.is-live .callbar .cb.cb-mic.solo .disc { width: 76px !important; height: 76px !important; background: #6b3fd4 !important; color: #fff !important; border: 6px solid #e4d9fb !important; outline: 0; }
+.app.is-live .callbar .cb.cb-mic .disc svg { width: 26px; height: 26px; }
+.app.is-live .callbar .cb.cb-mic.off .disc, .app.is-live .callbar .cb.cb-mic.solo.muted .disc { background: #6d6480 !important; border-color: #e6e0f0 !important; }
+.app.is-live .callbar .cb.cb-mic.solo.hearing .disc { box-shadow: 0 0 0 4px rgba(107, 63, 212, .3) !important; }
+.app.is-live .callbar .cb.cb-mic.solo.speaking .disc { background: #ffe0d1 !important; color: #231a33 !important; border-color: #fff1ea !important; }
+.app.is-live .callbar .cb.cb-mic.solo.translating .disc { background: #fff !important; color: #6b3fd4 !important; border: 3px dashed #6b3fd4 !important; }
+.app.is-live .callbar .cb-label { display: block !important; max-width: 110px; font-size: .75rem !important; color: var(--muted) !important; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app.is-live .callbar .cb-mic .cb-label { color: var(--accent) !important; font-weight: 700; }
+.app.is-live .callbar .cb.cb-end .disc, .app.is-live .callbar .cb.cb-leave .disc { color: #c4342f !important; }
+.stop-square { width: 14px; height: 14px; border-radius: 3px; background: currentColor; }
+
+/* the Languages sheet holds everything else: any language, speed, model, screen language, settings */
+.app.is-live .callbar .langs-pop { position: fixed !important; left: 50% !important; right: auto !important; bottom: 118px !important; top: auto !important; transform: translateX(-50%) !important; z-index: 40; box-sizing: border-box; width: min(380px, calc(100vw - 24px)); max-height: calc(100dvh - 140px); overflow-y: auto; display: grid; gap: 10px; text-align: left; background: #fff !important; color: var(--ink) !important; border: 1px solid var(--line) !important; box-shadow: 0 18px 50px rgba(35, 26, 51, .22) !important; }
+.app.is-live .langs-pop :is(select, input, .lp-swap, .lp-settings, .multi-done, .multi-switch) { background: var(--panel-2) !important; color: var(--ink) !important; border: 1px solid var(--line-strong) !important; }
+.app.is-live .langs-pop :is(.lp-row > span, .multi-note) { color: var(--muted) !important; }
+.app.is-live .langs-pop .lp-row .timer-select { display: flex; gap: 8px; }
+.app.is-live .langs-pop .lp-row .timer-select select { flex: 1; }
+.app.is-live .langs-pop .multi-switch { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 12px; border-radius: 12px; }
+.app.is-live .langs-pop .multi-switch b { flex: 1; text-align: left; }
+.app.is-live .langs-pop .multi-switch.on { border-color: var(--accent) !important; }
+.app.is-live .langs-pop .multi-switch.on .multi-track { background: var(--accent) !important; }
+.app.is-live .langs-pop .multi-note { text-align: left; padding: 0; }
+.app.is-live .langs-pop .multi-done { justify-content: center; text-align: center; width: 100%; min-height: 44px; }
+.lp-settings { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border-radius: 12px; font: inherit; cursor: pointer; }
+.lp-settings svg { width: 18px; height: 18px; }
+@media (max-height: 620px) { .app.is-live .callbar .cb.cb-mic .disc { width: 60px !important; height: 60px !important; border-width: 4px !important; } }
+.app.is-live .top h1.who-pair, .app.is-live .top h1.who-pair b { color: #231a33 !important; -webkit-text-fill-color: #231a33 !important; }
+.app.is-live .top h1.who-pair i { color: #6d6480 !important; -webkit-text-fill-color: #6d6480 !important; }
+.app.is-live .top h1.who-pair small { color: #6b3fd4 !important; -webkit-text-fill-color: #6b3fd4 !important; }
+/* two devices: the header is tight, so only the call's length is shown (the phone already shows the clock) */
+.app.is-live .top .timechip { padding: 0 !important; border: 0 !important; background: transparent !important; min-height: 0; }
+.app.is-live .top .timechip b, .app.is-live .top .timechip i { display: none; }
+.app.is-live .top .timechip span { color: var(--muted) !important; }
+.app.is-live > .auto-hint { background: #fff !important; border: 1px solid var(--line) !important; }
+.app.is-live > .auto-hint button { background: var(--accent) !important; color: #fff !important; border-color: transparent !important; }
+/* long language names are cut with dots, never pushed under the icons */
+.app.is-live .top h1.who-pair { flex: 1 1 0; overflow: hidden; }
+.who-pair > span { width: 100%; }
+.who-pair b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.who-pair i { flex: none; }
+.app.is-live > .invite-card .invite-btn { background: #6b3fd4 !important; color: #fff !important; }
+@media (max-width: 360px) { .app.is-live .head-btn, .app.is-live .head-tools .copy-chat, .app.is-live .sigbtn { width: 32px; min-width: 32px; } .app.is-live .top .timechip { display: none !important; } }
+.app.is-live:not(.solo-live) > .top { gap: 4px; }
+.app.is-live:not(.solo-live) :is(.head-btn, .sigbtn) { width: 34px; min-width: 34px; }
+.app.is-live:not(.solo-live) .head-tools { gap: 0; }
