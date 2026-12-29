@@ -76,3 +76,7 @@
 - Bottom bar: Languages, mic, End (two devices: Leave). Moved into the Languages sheet: Any language, the pause wait (was Speed), the live model, the screen language, and Settings (one device). Two devices: Invite and More are icons in the header (Copy is inside More). Nothing was removed.
 - One new word, "End", in en/hi/te (Hindi and Telugu need a native check). One test updated (the Any language switch is now in the Languages sheet).
 - Checked with the page's demo mode in a real browser at 390, 320 and 1280 px. Not tested: a real call (no microphone or keys here).
+
+## JP - 29 Dec 2026 (start page and windows match the call screen)
+- The whole page now uses the light lavender look: start page, first language question, Voice & mode, Voice list, Settings, name / invite / leave windows, History and developer details. Plum for what you press, peach for the second voice. Layout, wording and behaviour are unchanged.
+- Checked with screenshots and an automatic text-contrast check in a real browser (demo mode, sample voice list). Not tested: a real call, the voice-recording (own voice) card, and error windows that need a live server.

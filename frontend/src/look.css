@@ -423,3 +423,80 @@ html.big-text .app.is-live .transcript .turn .trans { font-size: 1.5rem; }
 .app.is-live:not(.solo-live) > .top { gap: 4px; }
 .app.is-live:not(.solo-live) :is(.head-btn, .sigbtn) { width: 34px; min-width: 34px; }
 .app.is-live:not(.solo-live) .head-tools { gap: 0; }
+
+/* ===== Update JP: the start page and every window wear the same light look as the call: lavender page, white cards, plum to press, peach for the other voice. ===== */
+:root:root {
+  color-scheme: light;
+  --booth: #f7f5fb; --panel: #ffffff; --panel-2: #f1edf9; --line: #e6e0f0; --line-strong: #cfc6e2; --edge: #e6e0f0;
+  --ink: #231a33; --muted: #635a78; --accent: #6b3fd4; --accent-ink: #ffffff; --brand: #6b3fd4; --brand2: #6b3fd4; --grad: #6b3fd4; --you: #6b3fd4; --them: #b8431a; --sage: #b8431a;
+  --paper: #f7f5fb; --sheet: #ffffff; --rule: #e6e0f0; --en: #4b3bc9; --hi: #b8431a; --te: #0a7564; --warn: #7a5200; --warn-soft: #fff1d6;
+}
+html body { background: #f7f5fb !important; color: var(--ink); }
+html .welcome { background: #f7f5fb !important; color: var(--ink); }
+.turnbar { background: var(--accent) !important; }
+
+/* start page */
+html .app:not(.is-live) { --panel: #ffffff; --edge: #e6e0f0; --you: #6b3fd4; --them: #b8431a; color: var(--ink); }
+html .app:not(.is-live) .top h1, html .app .showcase h2, html .app:not(.is-live) .top h1 * { color: var(--ink) !important; -webkit-text-fill-color: var(--ink) !important; }
+html .app .uilang, html .app .tech-btn { background: #fff !important; color: var(--ink) !important; }
+html .app:not(.is-live) .uilang :is(span, i, .uicode, .uicap) { color: var(--ink) !important; }
+html .app:not(.is-live) .modes { background: #fff !important; border-color: var(--line) !important; }
+html .app:not(.is-live) .modes button { color: var(--muted) !important; background: transparent; }
+html .app:not(.is-live) .modes button.on { background: var(--accent) !important; color: #fff !important; box-shadow: none !important; }
+html .app:not(.is-live) .modes button.on .mode-ico { color: #fff !important; }
+html .app:not(.is-live) .sides .side:last-of-type { background: #ffe0d1 !important; border-color: transparent !important; }
+html .app:not(.is-live) .sides .side .select, html .app:not(.is-live) .pick.fixed .select { background: #fff !important; border-color: var(--line) !important; color: var(--ink) !important; }
+html .app:not(.is-live) .sides .select * { color: var(--ink); }
+html .app:not(.is-live) .sides .picker-label, html .app:not(.is-live) .opt-cap, html .app:not(.is-live) .name-field .picker-label, html .app:not(.is-live) .multi-note, html .app:not(.is-live) .engine-card small { color: var(--muted) !important; }
+html .select small, html .lang-btn small { color: var(--muted) !important; }
+html .app:not(.is-live) .swap-btn { background: #fff !important; color: var(--accent) !important; border: 1px solid var(--line-strong) !important; }
+html .app:not(.is-live) .engine-card.on { background: var(--panel-2) !important; border-color: var(--accent) !important; }
+html .app:not(.is-live) .name-field input, html .app:not(.is-live) .join input { background: #fff !important; color: var(--ink) !important; border-color: var(--line-strong) !important; }
+html .app:not(.is-live) .name-field input::placeholder, html .app:not(.is-live) .join input::placeholder { color: #8b829f !important; }
+html .app:not(.is-live) .join { background: #fff !important; }
+html .app:not(.is-live) .join .picker-label.sr { color: var(--ink) !important; }
+html .app:not(.is-live) .join-row button { background: var(--accent) !important; color: #fff !important; }
+html .app:not(.is-live) .join-row button:disabled { background: var(--panel-2) !important; color: var(--muted) !important; }
+html .app:not(.is-live) .start, html .app:not(.is-live) .start:hover:not(:disabled), html .go, html .go:hover:not(:disabled) { background: var(--accent) !important; color: #fff !important; border-radius: 999px !important; }
+html .app:not(.is-live) .start:hover:not(:disabled), html .go:hover:not(:disabled) { filter: brightness(1.1) !important; }
+html .app:not(.is-live) .start:disabled, html .go:disabled { background: #e4d9fb !important; color: #564a75 !important; }
+html .app:not(.is-live) footer.controls, html .app .controls { background: linear-gradient(to top, #f7f5fb 62%, rgb(247 245 251 / 0)) !important; }
+html .duo-hero .dh-row.me .dh-bubble { background: var(--accent) !important; color: #fff !important; }
+html .duo-hero .dh-row.them .dh-bubble { background: #ffe0d1 !important; color: #231a33 !important; }
+html .duo-hero.wide .dh-swap { color: var(--muted); }
+
+/* windows: welcome, settings, voice, name, invite, leave, ended, history */
+html :is(.tech-pop, .name-dialog, .invite-sheet, .leave-dialog, .all-settings[open], .ended-card, .vp, .hx, .hist) { --ink: #231a33; --muted: #635a78; --paper: #f7f5fb; --sheet: #ffffff; --rule: #e6e0f0; color: var(--ink) !important; }
+html :is(.tech-pop, .name-dialog, .invite-sheet, .leave-dialog, .all-settings[open]), html .app.is-live > .more.all-settings[open] { background: #fff !important; color: #231a33 !important; border: 1px solid #e6e0f0 !important; box-shadow: 0 18px 50px rgb(35 26 51 / 22%) !important; }
+html .app.is-live > .more.all-settings[open] { --ink: #231a33; --muted: #635a78; --rule: #e6e0f0; --sheet: #f7f5fb; --paper: #fff; --panel: #fff; --panel-2: #f1edf9; }
+html :is(.name-dialog, .invite-sheet, .leave-dialog) :is(input, select), html .dlg-field select { background: #fff !important; color: var(--ink) !important; border-color: var(--line-strong) !important; }
+html .leave-dialog .stay, html .ended-card .stay { background: var(--panel-2) !important; color: var(--ink) !important; border-color: var(--line-strong) !important; }
+html .leave-actions .go { background: #b3261e !important; color: #fff !important; }
+html .name-dialog .leave-actions .go, html .invite-sheet .leave-actions .go { background: var(--accent) !important; color: #fff !important; }
+html .name-dialog .leave-actions .go:disabled { background: #e4d9fb !important; color: #564a75 !important; }
+html .dlg-x, html .sheet-close { background: var(--panel-2) !important; color: var(--ink) !important; }
+html .savechat { background: var(--panel-2) !important; color: var(--ink) !important; border-color: var(--line-strong) !important; }
+html .welcome :is(h1, h1 span, .welcome-sub), html .welcome-btn, html .welcome-btn strong, html .welcome-search input { color: var(--ink) !important; }
+html .welcome-btn small { color: var(--muted) !important; }
+html .welcome-btn .say { background: var(--panel-2) !important; color: var(--accent) !important; }
+html .welcome-btn.suggested { background: var(--panel-2) !important; border-color: var(--accent) !important; }
+html .welcome-search input::placeholder { color: #8b829f !important; }
+html .welcome-search svg { color: var(--accent) !important; }
+html .welcome-ico, html .welcome-ico svg { color: #fff !important; }
+html .app .engine-card strong { color: var(--ink) !important; }
+html select, html option { background-color: #fff; color: #231a33; }
+html .app .timer-select select, html .dlg-field select { background-color: #fff !important; color: var(--ink) !important; border: 1px solid var(--line-strong) !important; }
+html :is(.hist, .hx) { background: #fff !important; }
+html :is(.hist, .hx) :is(h2, h3, b, strong, summary, legend, .vp-lang, .vp-name, .vp-for, .vp-choose, .vp-sec) { color: var(--ink) !important; }
+html :is(.hist, .hx) :is(small, .vp-note, .vp-busy, .vp-foot, .vp-gender, .vp-now, .hist-meta, .hist-note, .hist-empty, .hx-meta, .hx-empty, .cl-priv, .cl-foot) { color: var(--muted) !important; }
+html .vp-head-ico, html .vp-tab, html .vp-pick, html .vp-play, html .vp-gchip, html .vp-lchip, html .vp-busy, html .hx-chip, html .hx-list > li, html .hx-sum, html .hist :is(li, .hist-btn, .hist-ico, .hist-del, .cl-card, .cl-btn) { background: var(--panel-2) !important; color: var(--ink) !important; border-color: var(--line) !important; }
+html .vp-row.on .vp-pick, html .vp-tab.on, html .vp-gchip.on { background: #fff !important; border-color: var(--accent) !important; color: var(--ink) !important; }
+html .vp-lchip.on { background: var(--accent) !important; color: #fff !important; }
+html .vp-play[aria-pressed="true"] { background: var(--accent) !important; color: #fff !important; }
+html .vp-tag { background: #e4d9fb !important; color: #4a2aa0 !important; }
+/* the developer details keep their own names for the same colours */
+html .dbg { --bg: #f7f5fb; --surface: #ffffff; --line: #e6e0f0; --text: #231a33; --muted: #635a78; --accent: #6b3fd4; --ok: #0a7564; --warn: #7a5200; --bad: #b3261e; color-scheme: light; }
+html .dbg :is(.dbg-x, .dbg-picks button) { color: var(--text) !important; background: var(--surface) !important; }
+@media (max-width: 340px) { html .app:not(.is-live) .top h1 { font-size: .9rem !important; } }
+html body .name-dialog select, html body .name-dialog .timer-select select, html body .dlg-field select { background: #fff !important; color: #231a33 !important; border: 1px solid #cfc6e2 !important; }
+html .welcome-btn svg, html .welcome-btn .say svg { color: var(--accent) !important; }
