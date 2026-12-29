@@ -80,3 +80,13 @@
 ## JP - 29 Dec 2026 (start page and windows match the call screen)
 - The whole page now uses the light lavender look: start page, first language question, Voice & mode, Voice list, Settings, name / invite / leave windows, History and developer details. Plum for what you press, peach for the second voice. Layout, wording and behaviour are unchanged.
 - Checked with screenshots and an automatic text-contrast check in a real browser (demo mode, sample voice list). Not tested: a real call, the voice-recording (own voice) card, and error windows that need a live server.
+
+## JR - 29 Dec 2026 (every screen on Astryx components)
+- Astryx 0.7.36 added to `frontend/` with our own theme (`src/theme/voiceTheme.js`). After editing the theme run `npx astryx theme build src/theme/voiceTheme.js`.
+- Moved to Astryx components: start page, first language question, name / invite / leave / call-ended windows, call screen, Languages sheet, Settings, voice picker, own-voice card, History, history drawer, developer panel, alerts. The developer panel's tables stay plain HTML.
+- `styles.css`, `theme.css` and `look.css` removed. `app.css` holds layout and motion only.
+- Fixed: see-through alerts; developer-panel handle covering the drawer on wide screens; low-contrast and very small text in the developer panel; the delay explanation in Settings was English only (now en/hi/te, hi/te need a native check).
+- Added: History button in Settings and on the start page, because phones had no way to open History.
+- Motion: mic pulse while listening, soft entrance for new sentences, the three states change visibly; all off with reduced motion.
+- No Python app code changed. Tests that pinned old markup were updated. 732 passed; build succeeded.
+- Checked in a browser with demo data at 390 px and desktop (en; hi and te on phone). Not tested: a real call, a real microphone, two devices, a screen reader.

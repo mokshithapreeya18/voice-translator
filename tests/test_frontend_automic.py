@@ -12,7 +12,7 @@ import pytest
 
 SRC = Path(__file__).resolve().parent.parent / "frontend" / "src"
 APP = (SRC / "App.jsx").read_text(encoding="utf-8")
-CSS = (SRC / "styles.css").read_text(encoding="utf-8") + (SRC / "look.css").read_text(encoding="utf-8")
+CSS = (SRC / "app.css").read_text(encoding="utf-8")
 MAIN = (SRC / "main.jsx").read_text(encoding="utf-8")
 
 
@@ -43,7 +43,7 @@ def test_space_mutes_on_one_device_and_is_push_to_talk_in_a_room():
 
 def test_the_four_states_and_mute_are_all_drawn_and_motion_is_optional():
     for state in ("listening", "hearing", "translating", "speaking", "muted"):
-        assert f".cb-mic.solo.{state}" in CSS or state in ("listening",), state
+        assert f".cb-mic.solo.{state}" in CSS, state
     assert "prefers-reduced-motion: no-preference" in CSS
     assert "prefers-reduced-motion: reduce" in APP  # the level ring is not driven at all when less motion is asked for
 

@@ -22,7 +22,7 @@ def test_page_gives_up_when_translator_never_becomes_ready():
 
 
 def test_phone_header_does_not_overflow_rules_present():
-    css = (ROOT / "frontend/src/styles.css").read_text()
+    css = (ROOT / "frontend/src/app.css").read_text()
     assert "max-width: 420px" in css and ".top .uilang .uicap { display: none; }" in css
     assert ".dev-handle { display: none !important; }" in css
 

@@ -38,7 +38,7 @@ def test_wiring_in_the_page():
     assert "cloneBody(clonesRef.current)" in app and "clonesLine(" in app and "onCloneSaved={cloneSaved}" in app
     assert 'lang: lang === "any" ? "all" : lang, voice_id: voiceId' in app          # mid-call set-voice (update GB: one voice for every language)
     card = (SRC / "CloneCard.jsx").read_text(encoding="utf-8")
-    assert 'type="checkbox"' in card and "disabled={!agreed}" in card   # consent gate: Next is off until ticked
+    assert "<CheckboxInput" in card and "isDisabled={!agreed}" in card   # consent gate: Next is off until ticked
     assert "getUserMedia" not in card                                   # the microphone is only asked for inside startRecorder, on a tap
     assert "echoCancellation: false" in (SRC / "clone.js").read_text(encoding="utf-8")
 

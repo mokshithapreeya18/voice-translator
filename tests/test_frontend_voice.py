@@ -147,7 +147,7 @@ def test_invite_has_copy_code_and_visible_code():
 def test_language_cards_labelled_and_multi_is_a_switch_not_a_button():
     src = open("frontend/src/App.jsx", encoding="utf-8").read()
     assert 't("labelISpeak")' in src and 't("labelTheyHear")' in src
-    assert "function MultiRow" in src and 'role="switch"' in src
+    assert "function MultiRow" in src and "<Toggle" in src  # Toggle is the Astryx switch
     assert "multi-chip" not in src and 'onClick={toggleMultiInCall} title' not in src  # no "Any language" button in the setup options or the call bar
     st = open("frontend/src/strings.js", encoding="utf-8").read()
     for k in ("labelISpeak:", "labelTheyHear:", "multiOn:", "histTabChat:", "histTabTimes:"):
@@ -165,7 +165,7 @@ def test_connecting_can_be_cancelled_and_mic_loader_times_out():  # update HC
     src = (ROOT / "frontend" / "src" / "App.jsx").read_text() if "ROOT" in globals() else open("frontend/src/App.jsx").read()
     assert "cancelConnect" in src and "cancel-connect" in src
     assert "timed out" in src and "Promise.race" in src
-    assert 'aria-label={t("closeSheet")}' in src
+    assert 'label={t("closeSheet")}' in src
 
 
 def test_own_name_is_not_given_to_the_recogniser_as_a_keyterm():

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
+import { Button, Note } from "./ui.jsx";
 import { ANY, createClone, deleteClone, playClonePreview, stopClonePreview, startRecorder } from "./clone.js";
 
 // "My voice" for one language: a guided enrol-once flow. Steps: quiet place -> OK -> read aloud -> listen back -> saved.
@@ -86,12 +88,12 @@ export default function CloneCard({ botUrl, lang, hint = "en", cloning, clone, l
   const pct = Math.min(100, Math.round((secs / cloning.min) * 100));
 
   return (
-    <fieldset className="vp-group cl-card" data-step={step}>
+    <fieldset className="cl-card" data-step={step}>
       <legend><span className="vp-lang">{t("clTitle")}</span><small>{t("clWho")}</small></legend>
       {step === "idle" && (
         <div className="cl-idle">
           <p className="cl-line">{t("clIntro", { n: cloning.min })}</p>
-          <button type="button" className="cl-btn main" onClick={begin} disabled={locked}>{locked ? LOCKI : MIC}<span>{locked ? t("clLocked") : t("clSetUp")}</span></button>
+          <Button variant="primary" label={locked ? t("clLocked") : t("clSetUp")} icon={locked ? LOCKI : MIC} onClick={begin} isDisabled={locked} />
         </div>
       )}
       {["quiet", "ok", "read", "recording", "check", "saving"].includes(step) && (
@@ -101,32 +103,32 @@ export default function CloneCard({ botUrl, lang, hint = "en", cloning, clone, l
           </ol>
           {step === "quiet" && (<>
             <p className="cl-big">{t("clQuiet")}</p><p className="cl-line">{t("clQuietHint")}</p>
-            <div className="cl-actions"><button type="button" className="cl-btn" onClick={cancel}>{t("clCancel")}</button><button type="button" className="cl-btn main" onClick={() => setStep("ok")}>{t("clNext")}</button></div>
+            <div className="cl-actions"><Button variant="secondary" label={t("clCancel")} onClick={cancel} /><Button variant="primary" label={t("clNext")} onClick={() => setStep("ok")} /></div>
           </>)}
           {step === "ok" && (<>
             <p className="cl-big">{t("clOkTitle")}</p>
-            <label className="cl-consent"><input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} /><span lang={lang}>{consentText}</span></label>
+            <div className="cl-consent" lang={lang}><CheckboxInput label={consentText} value={agreed} onChange={(v) => setAgreed(v)} /></div>
             <p className="cl-line cl-priv">{LOCKI}<span>{t("clPrivacy", { h: cloning.ttl })}</span></p>
-            <div className="cl-actions"><button type="button" className="cl-btn" onClick={cancel}>{t("clCancel")}</button><button type="button" className="cl-btn main" disabled={!agreed} onClick={() => setStep("read")}>{t("clNext")}</button></div>
+            <div className="cl-actions"><Button variant="secondary" label={t("clCancel")} onClick={cancel} /><Button variant="primary" label={t("clNext")} isDisabled={!agreed} onClick={() => setStep("read")} /></div>
           </>)}
           {step === "read" && (<>
             <p className="cl-big">{t("clSayAny", { n: cloning.min })}</p>
             <p className="cl-line">{t("clSayAnyHint")}</p>
-            <div className="cl-actions"><button type="button" className="cl-btn" onClick={cancel}>{t("clCancel")}</button><button type="button" className="cl-btn rec" onClick={record} disabled={locked}>{MIC}<span>{t("clRecord")}</span></button></div>
+            <div className="cl-actions"><Button variant="secondary" label={t("clCancel")} onClick={cancel} /><Button variant="primary" label={t("clRecord")} icon={MIC} onClick={record} isDisabled={locked} /></div>
           </>)}
           {step === "recording" && (<>
             <p className="cl-big" role="status"><span className="cl-dot" aria-hidden="true" />{t("clRecording")}</p>
             {meter}
             <div className="cl-prog" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={t("clRecording")}><i style={{ width: `${pct}%` }} /></div>
             <p className="cl-line" role="status">{left > 0 ? t("clKeepGoing", { n: left }) : t("clEnough")}</p>
-            <div className="cl-actions"><button type="button" className="cl-btn" onClick={cancel}>{t("clCancel")}</button><button type="button" className="cl-btn main" onClick={stop} disabled={left > 0}>{t("clStop")}</button></div>
+            <div className="cl-actions"><Button variant="secondary" label={t("clCancel")} onClick={cancel} /><Button variant="primary" label={t("clStop")} onClick={stop} isDisabled={left > 0} /></div>
           </>)}
           {(step === "check" || step === "saving") && (<>
             <p className="cl-big">{t("clListen")}</p>
             {take && <audio className="cl-audio" controls src={take.url} aria-label={t("clListen")} />}
             <div className="cl-actions">
-              <button type="button" className="cl-btn" onClick={() => { setErr(""); setStep("read"); }} disabled={step === "saving"}>{t("clAgain")}</button>
-              <button type="button" className="cl-btn main" onClick={save} disabled={step === "saving"}>{step === "saving" ? SPIN : CHECK}<span>{step === "saving" ? t("clSaving") : t("clSave")}</span></button>
+              <Button variant="secondary" label={t("clAgain")} onClick={() => { setErr(""); setStep("read"); }} isDisabled={step === "saving"} />
+              <Button variant="primary" label={step === "saving" ? t("clSaving") : t("clSave")} icon={step === "saving" ? SPIN : CHECK} onClick={save} isDisabled={step === "saving"} />
             </div>
           </>)}
         </div>
@@ -134,14 +136,14 @@ export default function CloneCard({ botUrl, lang, hint = "en", cloning, clone, l
       {step === "ready" && clone && (
         <div className="cl-ready">
           <p className="cl-big cl-ok">{CHECK}<span>{t("clReady")}</span></p>
-          <label className="cl-use"><input type="checkbox" checked={clone.use !== false} onChange={(e) => onUse(ANY, e.target.checked)} /><span>{t("clUse")}</span></label>
+          <CheckboxInput label={t("clUse")} value={clone.use !== false} onChange={(v) => onUse(ANY, v)} />
           <div className="cl-actions">
-            <button type="button" className="cl-btn" onClick={hear} disabled={hearing}>{hearing ? SPIN : PLAYI}<span>{t("clHear")}</span></button>
-            <button type="button" className="cl-btn danger" onClick={del}>{TRASH}<span>{t("clDelete")}</span></button>
+            <Button variant="secondary" label={t("clHear")} icon={hearing ? SPIN : PLAYI} onClick={hear} isDisabled={hearing} />
+            <Button variant="destructive" label={t("clDelete")} icon={TRASH} onClick={del} />
           </div>
         </div>
       )}
-      {err && <p className="cl-err" role="alert">{err}</p>}
+      {err && <Note status="error" title={err} />}
     </fieldset>
   );
 }
