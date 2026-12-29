@@ -109,3 +109,7 @@
 ## JY - 29 Dec 2026 (voice screens in all 45 languages)
 - Batch 3: 75 texts (voice list and own-voice card, including the consent and privacy lines) in the 42 languages (`locales/voices_*.js`). Machine drafted, NOT checked by native speakers; the consent and privacy wording in particular needs a check.
 - Still English outside en/hi/te: History, developer panel and a few settings.
+
+## JZ - 29 Dec 2026 (History in all 45 languages)
+- Batch 4: 36 texts (History list, conversation and timing tabs) in the 42 languages (`locales/history_*.js`). Machine drafted, NOT checked by native speakers.
+- Still English outside en/hi/te: call status and waiting messages, invite message, some settings and tips, developer panel.

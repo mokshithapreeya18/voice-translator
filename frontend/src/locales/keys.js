@@ -51,6 +51,14 @@ export const VOICES = [
   "clEnough clListen clAgain clSave clSaving clReady clUse clHear clDelete",
   "clNoMic clSilent clShort clLong clBad clNoConsentErr clSlow clDaily clOffErr clFailed clOffline",
 ].map((g) => g.split(" "));
+// update JZ: History and timing screens (5 lines per language)
+export const HISTORY = [
+  "hxCalls hxDev hxThis hxTypical hxEmpty hxHear hxWait",
+  "hxQueued hxQueuedTip hxTranslate hxVoice historyBtn historyEmpty historyBack",
+  "historyTwo historyOne historyLive historyStd historySure historyYes historyNo historyClear",
+  "historyCopy historyTxt historyDelete historyMe historyOther histTabChat histTabTimes histNoTimes",
+  "histFastest histSlowest histOver3 histServices histVoices other",
+].map((g) => g.split(" "));
 export function unpack(packed, groups = GROUPS) {
   const out = {};
   for (const [code, text] of Object.entries(packed)) {
