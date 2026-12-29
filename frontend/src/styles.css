@@ -2810,3 +2810,15 @@ html.dev-open .app.is-live.solo-live-v2 > .top h1 { display: none !important; }
 @media (max-width: 1099px) {
   #dev-drawer.hx { left: 0; right: 0; top: auto; bottom: 0; width: auto; height: min(78dvh, calc(100dvh - 60px)); border-radius: 18px 18px 0 0; border-left: 0; border-top: 1px solid var(--line, rgba(255,255,255,.14)); box-shadow: 0 -12px 40px rgba(0,0,0,.5); }
 }
+.hp-t .hp-bar { width: 34%; padding: 8px 10px; text-align: left; }
+.hp-bar i { display: block; height: 10px; border-radius: 5px; min-width: 3px; }
+.hp-overlap .hp-bar i { opacity: .45; background-image: repeating-linear-gradient(135deg, rgba(0,0,0,.35) 0 4px, transparent 4px 8px); }
+.hp-barh { width: 34%; }
+.hp-around td:last-child { white-space: nowrap; }
+.hp-around td small { max-width: 38ch; }
+.hp-lane { display: block; position: relative; height: 12px; border-radius: 6px; background: rgba(255,255,255,.06); }
+.hp-lane i { position: absolute; top: 0; bottom: 0; border-radius: 6px; min-width: 3px; }
+.hp-overlap .hp-lane i { opacity: .5; background-image: repeating-linear-gradient(135deg, rgba(0,0,0,.35) 0 4px, transparent 4px 8px); }
+.hp-t .hp-bar { width: 26%; min-width: 90px; }
+.hp-zero { margin: 0 0 8px; }
+.hp-t td b + small, .hp-t td small { white-space: normal; }

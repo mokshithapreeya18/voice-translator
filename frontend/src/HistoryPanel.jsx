@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { EngineIcon, debugStats, engineOf, chainFor, chainOf } from "./DebugPanel.jsx";
-import { buildRecord, timingLog, historyText, download } from "./history.js";
+import { buildRecord, timingLog, historyText, download, timingsCsv } from "./history.js";
 
 // ONE history drawer. A list of every conversation (the one in progress first), each as a short summary. Tap one to open it:
 // "Conversation" = the full text, to read and copy; "Latency" = how long each component took (voice detector, turn timer,
@@ -14,6 +14,7 @@ const COPY = I("M9 9h11v11H9zM5 15V5a1 1 0 0 1 1-1h10");
 const TRASH = I("M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3");
 const SAVE = I("M12 4v11m0 0l-4-4m4 4l4-4M5 20h14");
 
+const COLORS = ["#d2bfff", "#f5a524", "#5eb6ff", "#ffb86b", "#8f7bff", "#3ddc97"];
 const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const fmtT = (v) => (num(v) == null ? "n/a" : v >= 1 ? `${v.toFixed(2)} s` : `${Math.round(v * 1000)} ms`);
 const clock = (at) => { try { return new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" }); } catch { return ""; } };
@@ -31,47 +32,68 @@ function summary(c) {
 function latencyRows(c) {
   const { st, direct, median } = summary(c);
   const names = st.vendors || {};
+  const mean = (xs) => { const v = xs.filter((x) => num(x) != null); return v.length ? v.reduce((p, q) => p + q, 0) / v.length : null; };
   if (direct) {
     const rows = [
-      ["After you stopped, until the first sound", "after_you_stopped"],
+      ["Everything, until the first sound", "after_you_stopped"],
       ["Gemini's own time", "model_wait"],
       ["Held on purpose by us", "held"],
-    ].map(([label, k]) => ({ label, ...st.dstage[k] })).filter((r) => r.n);
+    ].map(([label, k]) => ({ label, start: 0, end: st.dstage[k].avg, ...st.dstage[k] })).filter((r) => r.n);
     return { direct, rows, median, st, names, kind: "direct" };
   }
   if (st.chains.length) {
-    const ch = chainFor(null);
-    const rows = [];
-    const arr = (k) => st.chain[k];
-    for (const part of ch) {
-      const a = arr(part.key);
-      const label = part.key === "translate" ? (names.translate || "Translation") : part.key === "voice" ? (names.voice || "Voice") : part.key === "stt" ? `${names.recognise || "Speech recognition"} (extra wait)` : part.name;
-      rows.push({ label, who: part.who, last: a.last, avg: a.avg, max: a.max, n: a.n });
-      if (part.key === "timer") {
-        const words = st.chains.map((x) => x.wordsAt).filter((v) => num(v) != null);
-        if (words.length) rows.push({ label: `${names.recognise || "Speech recognition"} ready`, who: "service", last: words[words.length - 1], avg: words.reduce((x, y) => x + y, 0) / words.length, max: Math.max(...words), n: words.length, overlap: true });
-      }
-    }
+    // Each sentence: when every component ended, counted from the moment you stopped talking (0).
+    const E = st.chains.map((x) => { const vad = x.vad, turn = vad + x.timer, stt = turn + x.stt, disp = stt + x.dispatch, tr = disp + x.translate; return { vad, turn, words: x.wordsAt, stt, disp, tr, snd: tr + x.voice }; });
+    const m = (k) => mean(E.map((e) => e[k]));
+    const A = (k) => st.chain[k];
+    const mk = (label, vendor, key, s, e, extra = {}) => ({ label, vendor, start: s, end: e, avg: A(key)?.avg, max: A(key)?.max, last: A(key)?.last, n: A(key)?.n || 0, ...extra });
+    const rows = [
+      mk("Voice detector (VAD)", "Silero", "vad", 0, m("vad")),
+      mk("Turn timer (your pause setting)", "", "timer", m("vad"), m("turn")),
+      { label: "Speech recognition: words ready", vendor: names.recognise || "", start: 0, end: m("words"), avg: m("words"), max: Math.max(...E.map((e) => e.words)), n: E.length, overlap: true },
+      mk("Speech recognition: extra wait", names.recognise || "", "stt", m("turn"), m("stt")),
+      mk("Dispatcher (our code)", "", "dispatch", m("stt"), m("disp")),
+      mk("Translation", names.translate || "", "translate", m("disp"), m("tr")),
+      mk("Voice (TTS)", names.voice || "", "voice", m("tr"), m("snd")),
+    ];
     return { direct, rows, median, st, names, kind: "chain" };
   }
-  const stage = [["recognise", names.recognise || "Speech recognition"], ["wait", "Built-in wait"], ["translate", names.translate || "Translation"], ["voice", names.voice || "Voice"]];
-  const rows = stage.map(([k, label]) => ({ label, ...st.stage[k] })).filter((r) => r.n);
+  // Older conversations: only the four big steps, one after the other.
+  let at = 0;
+  const rows = [["recognise", "Speech recognition", names.recognise], ["wait", "Built-in wait (our code)", ""], ["translate", "Translation", names.translate], ["voice", "Voice (TTS)", names.voice]]
+    .map(([k, label, vendor]) => { const s = st.stage[k]; const r = { label, vendor, start: at, end: at + (s.avg || 0), ...s }; at = r.end; return r; }).filter((r) => r.n);
   return { direct, rows, median, st, names, kind: "coarse" };
+}
+
+// Everything else on the path that the server's clock does not cover, so nothing involved is left out.
+function aroundRows(c) {
+  const e = c.env || {};
+  const ms = (v) => (num(v) == null ? "not measured" : fmtT(v / 1000));
+  const out = [];
+  out.push({ label: "Your device to our server (network)", vendor: "page ping, median", value: e.ping ? ms(e.ping.median ?? e.ping.last) : "not measured", note: "on top of the total: your voice travels to the server" });
+  out.push({ label: "Voice path round trip (WebRTC)", vendor: e.link?.path ? `route ${e.link.path}` : "", value: e.link ? ms(e.link.rtt_ms) : "not measured", note: "on top of the total: the sound travels back to you" });
+  out.push({ label: "Playback buffer in your browser", vendor: e.link?.jitter_ms != null ? `jitter ${ms(e.link.jitter_ms)}` : "", value: e.link ? ms(e.link.buffer_ms) : "not measured", note: "on top of the total: held before the sound plays" });
+  for (const m of e.svc || []) out.push({ label: `${m.service} (${m.kind || "timing"})`, vendor: m.model || "service's own clock, as Pipecat measures it", value: `avg ${fmtT(m.avg)}, max ${fmtT(m.max)}`, note: "the service's own clock, from its request (not from when you stopped); already inside the rows above" });
+  const q = (c.entries || []).map((x) => x.p && x.p.queued).filter((v) => num(v) != null);
+  if (q.length) out.push({ label: "Queued behind the previous translation", vendor: `${q.length} sentence${q.length === 1 ? "" : "s"}`, value: `avg ${fmtT(q.reduce((a, b) => a + b, 0) / q.length)}`, note: "extra wait when you spoke before the last voice finished (not in the total)" });
+  out.push({ label: "Microphone capture and speaker output", vendor: "your device", value: "not measured", note: "the app cannot see inside your hardware" });
+  return out;
 }
 
 function latencyText(c, nameOf) {
   const { rows, median, st, direct, kind } = latencyRows(c);
   const head = `${when(c.at)} · ${[c.from, c.to].filter(Boolean).map(nameOf).join(" -> ") || "two devices"} · ${direct ? "Live voice" : "Standard"} · ${c.entries.length} sentences`;
-  const lines = rows.map((r) => `${r.label}: avg ${fmtT(r.avg)}, max ${fmtT(r.max)}, last ${fmtT(r.last)}${r.overlap ? " (runs alongside the rows above)" : ""}`);
+  const lines = rows.map((r) => `${r.label}${r.vendor ? ` (${r.vendor})` : ""}: starts +${fmtT(r.start)}, takes ${fmtT(r.avg)} (slowest ${fmtT(r.max)}), ends +${fmtT(r.end)} after you stopped${r.overlap ? " (runs alongside the rows above)" : ""}`);
   const per = (direct ? st.direct : kind === "chain" ? st.withParts : st.std).map((r) => {
-    if (direct) return `#${r.n}: ${fmtT(r.parts.after_you_stopped)}`;
+    if (direct) return `#${r.n}: first sound +${fmtT(r.parts.after_you_stopped)} after you stopped`;
     const ch = r.parts ? chainOf(r.parts) : null;
-    return ch ? `#${r.n}: ${fmtT(r.total)} = VAD ${fmtT(ch.vad)} + timer ${fmtT(ch.timer)} + recogniser extra ${fmtT(ch.stt)} + dispatcher ${fmtT(ch.dispatch)} + translation ${fmtT(ch.translate)} + voice ${fmtT(ch.voice)} (recogniser ready ${fmtT(ch.wordsAt)})` : `#${r.n}: ${fmtT(r.total)}`;
+    if (!ch) return `#${r.n}: first sound +${fmtT(r.total)} after you stopped`; const turn = ch.vad + ch.timer, sent = turn + ch.stt + ch.dispatch, tr = sent + ch.translate; return `#${r.n}: after you stopped: VAD done +${fmtT(ch.vad)}, turn ended +${fmtT(turn)}, words ready +${fmtT(ch.wordsAt)}, sent +${fmtT(sent)}, translated +${fmtT(tr)}, first sound +${fmtT(tr + ch.voice)}`;
   });
-  return [head, `Median: ${fmtT(median)}`, "", ...lines, "", ...per].join("\n");
+  const around = aroundRows(c).map((r) => `${r.label}${r.vendor ? ` (${r.vendor})` : ""}: ${r.value} - ${r.note}`);
+  return [head, `Median: ${fmtT(median)}`, "All times are counted from the moment you stopped talking (0).", ...lines, "", "Also involved:", ...around, "", ...per].join("\n");
 }
 
-export default function HistoryPanel({ open, onToggle, label, t, nameOf, items = [], onDelete, onClear, onCopy, copied, log = [], pipeline, langs, mode, live }) {
+export default function HistoryPanel({ open, onToggle, label, t, nameOf, items = [], onDelete, onClear, onCopy, copied, log = [], pipeline, env, langs, mode, live }) {
   const [openId, setOpenId] = useState(null);
   const [view, setView] = useState("chat");
   const [sure, setSure] = useState(false);
@@ -88,10 +110,10 @@ export default function HistoryPanel({ open, onToggle, label, t, nameOf, items =
   const all = useMemo(() => {
     const list = [...items];
     if (log.length && liveId != null && !list.some((c) => c.id === liveId)) {
-      list.unshift(buildRecord({ id: liveId, log, engine: log[log.length - 1]?.engine || pipeline?.engine, mode: mode === "two devices" ? "room" : "one", from: langs?.from, to: langs?.to }));
+      list.unshift(buildRecord({ id: liveId, log, engine: log[log.length - 1]?.engine || pipeline?.engine, mode: mode === "two devices" ? "room" : "one", from: langs?.from, to: langs?.to, env }));
     }
     return list;
-  }, [items, log, liveId, pipeline, mode, langs]);
+  }, [items, log, liveId, pipeline, mode, langs, env]);
   const c = all.find((x) => x.id === openId) || null;
   const cn = (x) => (x ? nameOf(x) : "");
   const route = (x) => (x.mode === "two" ? t("historyTwo") : [x.from, x.to].filter(Boolean).map(cn).join(" → ") || t("historyOne"));
@@ -144,43 +166,59 @@ export default function HistoryPanel({ open, onToggle, label, t, nameOf, items =
       <>
         <div className="hp-tools">
           <button type="button" className="hx-btn" onClick={() => onCopy(latencyText(x, cn))}>{COPY}<span>{copied ? "Copied" : "Copy latency"}</span></button>
+          <button type="button" className="hx-btn" onClick={() => download(`latency-${new Date(x.at).toISOString().slice(0, 16).replace(/[T:]/g, "-")}.txt`, latencyText(x, cn))}>{SAVE}<span>Download</span></button>
+          <button type="button" className="hx-btn" onClick={() => download(`latency-${new Date(x.at).toISOString().slice(0, 16).replace(/[T:]/g, "-")}.csv`, timingsCsv(x), "text/csv")}>{SAVE}<span>CSV</span></button>
         </div>
         {rows.length === 0 ? <p className="hx-empty">No timings were recorded for this conversation.</p> : (
           <>
+            <p className="hx-note hp-zero"><b>0 = the moment you stopped talking.</b> Every time below is counted from there.</p>
+            <div className="hp-scroll">
             <table className="dbg-t hp-t">
-              <thead><tr><th>Component</th><th>Average</th><th>Slowest</th></tr></thead>
+              <thead><tr><th>Component</th><th className="hp-barh">Timeline</th><th>Starts</th><th>Takes</th><th>Ends</th></tr></thead>
               <tbody>
-                {rows.map((r, i) => (
-                  <tr key={i} className={r.overlap ? "hp-overlap" : ""}>
-                    <td><b>{r.label}</b>{r.overlap && <small>runs alongside the two rows above</small>}</td>
-                    <td>{fmtT(r.avg)}</td><td>{fmtT(r.max)}</td>
-                  </tr>
+                {rows.map((r, i) => {
+                  const scale = Math.max(...rows.map((q) => q.end || 0), 0.001);
+                  return (
+                    <tr key={i} className={r.overlap ? "hp-overlap" : ""}>
+                      <td><b>{r.label}</b>{r.vendor && <small>{r.vendor}</small>}{r.overlap && <small>runs at the same time as the VAD and timer</small>}</td>
+                      <td className="hp-bar"><span className="hp-lane"><i style={{ left: `${((r.start || 0) / scale) * 100}%`, width: `${Math.max(1.5, (((r.end || 0) - (r.start || 0)) / scale) * 100)}%`, background: COLORS[i % COLORS.length] }} /></span></td>
+                      <td>+{fmtT(r.start)}</td><td>{fmtT(r.avg)}{num(r.max) != null && r.max > r.avg + 0.005 && <small>slowest {fmtT(r.max)}</small>}</td><td><b>+{fmtT(r.end)}</b></td>
+                    </tr>
+                  );
+                })}
+                <tr className="hp-total"><td colSpan={2}><b>First sound reaches the server</b><small>after you stopped, median of the sentences</small></td><td></td><td><small>slowest {fmtT(summary(x).slowest)}</small></td><td><b>+{fmtT(median)}</b></td></tr>
+                {!direct && num(x.env?.link?.rtt_ms) != null && <tr className="hp-total"><td colSpan={2}><b>About when you actually hear it</b><small>the above plus the voice path round trip ({fmtT(x.env.link.rtt_ms / 1000)})</small></td><td></td><td></td><td><b>+{fmtT(median + x.env.link.rtt_ms / 1000)}</b></td></tr>}
+              </tbody>
+            </table>
+            </div>
+            <h3 className="hp-h">Also involved (around the server)</h3>
+            <table className="dbg-t hp-t hp-around">
+              <tbody>
+                {aroundRows(x).map((r, i) => (
+                  <tr key={i}><td><b>{r.label}</b>{r.vendor && <small>{r.vendor}</small>}<small>{r.note}</small></td><td>{r.value}</td></tr>
                 ))}
-                <tr className="hp-total"><td><b>{direct ? "Total after you stopped" : "Total until the first sound"}</b></td><td><b>{fmtT(median)}</b><small>median</small></td><td><b>{fmtT(summary(x).slowest)}</b></td></tr>
               </tbody>
             </table>
             {perRows.length > 0 && (
               <>
-                <h3 className="hp-h">Each sentence</h3>
+                <h3 className="hp-h">Each sentence (moments after you stopped)</h3>
                 <div className="hp-scroll">
                   <table className="dbg-t num hp-t">
                     <thead>{direct
-                      ? <tr><th>#</th><th>Total</th><th>Gemini</th><th>Held</th></tr>
-                      : kind === "chain"
-                        ? <tr><th>#</th><th>Total</th><th>VAD</th><th>Timer</th><th>STT</th><th>Disp.</th><th>Transl.</th><th>Voice</th></tr>
-                        : <tr><th>#</th><th>Total</th><th>STT</th><th>Wait</th><th>Transl.</th><th>Voice</th></tr>}</thead>
+                      ? <tr><th>#</th><th>First sound</th><th>Gemini</th><th>Held</th></tr>
+                      : <tr><th>#</th><th>VAD done</th><th>Turn ended</th><th>Words ready</th><th>Sent</th><th>Translated</th><th>First sound</th></tr>}</thead>
                     <tbody>
                       {perRows.slice(-40).map((r) => {
-                        if (direct) return <tr key={r.n}><td>{r.n}</td><td>{fmtT(r.parts.after_you_stopped)}</td><td>{fmtT(r.parts.model_wait)}</td><td>{fmtT(r.parts.held)}</td></tr>;
-                        const ch = kind === "chain" && r.parts ? chainOf(r.parts) : null;
-                        return ch
-                          ? <tr key={r.n}><td>{r.n}</td><td>{fmtT(r.total)}</td><td>{fmtT(ch.vad)}</td><td>{fmtT(ch.timer)}</td><td>{fmtT(ch.wordsAt)}</td><td>{fmtT(ch.dispatch)}</td><td>{fmtT(ch.translate)}</td><td>{fmtT(ch.voice)}</td></tr>
-                          : <tr key={r.n}><td>{r.n}</td><td>{fmtT(r.total)}</td><td>{fmtT(r.parts?.recognise)}</td><td>{fmtT(r.parts?.wait)}</td><td>{fmtT(r.parts?.translate)}</td><td>{fmtT(r.parts?.voice)}</td></tr>;
+                        if (direct) return <tr key={r.n}><td>{r.n}</td><td>+{fmtT(r.parts.after_you_stopped)}</td><td>+{fmtT(r.parts.model_wait)}</td><td>+{fmtT(r.parts.held)}</td></tr>;
+                        const ch = r.parts ? chainOf(r.parts) : null;
+                        if (ch) { const turn = ch.vad + ch.timer, sent = turn + ch.stt + ch.dispatch, tr = sent + ch.translate; return <tr key={r.n}><td>{r.n}</td><td>+{fmtT(ch.vad)}</td><td>+{fmtT(turn)}</td><td>+{fmtT(ch.wordsAt)}</td><td>+{fmtT(sent)}</td><td>+{fmtT(tr)}</td><td><b>+{fmtT(tr + ch.voice)}</b></td></tr>; }
+                        const w = r.parts?.recognise, s2 = (w || 0) + (r.parts?.wait || 0), t2 = s2 + (r.parts?.translate || 0);
+                        return <tr key={r.n}><td>{r.n}</td><td>n/a</td><td>n/a</td><td>{w != null ? `+${fmtT(w)}` : "n/a"}</td><td>{w != null ? `+${fmtT(s2)}` : "n/a"}</td><td>{w != null ? `+${fmtT(t2)}` : "n/a"}</td><td><b>+{fmtT(r.total)}</b></td></tr>;
                       })}
                     </tbody>
                   </table>
                 </div>
-                {kind === "chain" && <p className="hx-note">STT is when the recogniser's final words were ready, counted from when you stopped. It overlaps the VAD and Timer columns.</p>}
+                {kind === "chain" && <p className="hx-note">Every column is a moment, counted from when you stopped talking. "Words ready" runs at the same time as the VAD and timer.</p>}
               </>
             )}
           </>

@@ -6,7 +6,7 @@ import { SmallWebRTCTransport, WavMediaManager } from "@pipecat-ai/small-webrtc-
 import VoicePicker, { VOICE_ICON } from "./VoicePicker.jsx";
 import { loadClones, saveClones, cloneBody, clonesLine } from "./clone.js";
 import { setVoiceZone, loadVoicePrefs, saveVoicePrefs, voiceBody, pruneVoicePrefs, voicesLine, fetchCatalog } from "./voice.js";
-import { loadHistory, saveConversation, deleteConversation, clearHistory, buildRecord } from "./history.js";
+import { loadHistory, saveConversation, deleteConversation, clearHistory, buildRecord, envBits } from "./history.js";
 import HistoryPanel from "./HistoryPanel.jsx";
 import { debugReport, debugStats, metricStats, loadSaved, saveReport, deleteSaved, clearSaved } from "./DebugPanel.jsx";
 import { tr } from "./strings.js";
@@ -892,13 +892,13 @@ export default function App() {
       if (!keepHistoryRef.current) return;
       try {
         const eng = log[log.length - 1]?.engine || engine;
-        setHistItems(saveConversation(buildRecord({ id, log, engine: eng, mode, from: source, to: inRoom ? null : target, me: myName.trim(), peer: peerName, voices: `${voicesLine(voicePrefsRef.current, null)}\n${clonesLine(clonesRef.current)}` })));
+        setHistItems(saveConversation(buildRecord({ id, log, engine: eng, mode, from: source, to: inRoom ? null : target, me: myName.trim(), peer: peerName, voices: `${voicesLine(voicePrefsRef.current, null)}\n${clonesLine(clonesRef.current)}`, env: envBits({ ping, link, metrics: metricStats(svc) }) })));
       } catch { /* saving must never disturb a call */ }
     };
     histNow.current = write;
     const timer = setTimeout(write, 1200);
     return () => clearTimeout(timer);
-  }, [log, engine, mode, source, target, inRoom, myName, peerName]);
+  }, [log, engine, mode, source, target, inRoom, myName, peerName, ping, link, svc]);
   useEffect(() => {
     const flush = () => { if (histNow.current) histNow.current(); };
     window.addEventListener("pagehide", flush);
@@ -2583,6 +2583,7 @@ export default function App() {
           copied={copied === "history"}
           log={log}
           pipeline={pipeline}
+          env={envBits({ ping, link, metrics: metricStats(svc) })}
           mode={inRoom ? "two devices" : "one device"}
           langs={{ from: source, to: inRoom ? null : target }}
         />

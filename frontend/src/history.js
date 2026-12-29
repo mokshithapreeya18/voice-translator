@@ -46,7 +46,14 @@ function timingBits(x) {
   if (x.basis) out.b = String(x.basis).slice(0, 12);
   if (x.parts && typeof x.parts === "object") {
     const p = {};
-    for (const [k, v] of Object.entries(x.parts)) if (typeof v === "number" && Number.isFinite(v)) p[String(k).slice(0, 24)] = Math.round(v * 100) / 100;
+    for (const [k, v] of Object.entries(x.parts)) {
+      if (typeof v === "number" && Number.isFinite(v)) p[String(k).slice(0, 24)] = Math.round(v * 100) / 100;
+      else if (k === "t" && v && typeof v === "object") { // the clock marks (voice detector, turn timer, words, sent, translated, audio): kept, so the Latency view can name every component
+        const t = {};
+        for (const [tk, tv] of Object.entries(v)) if (typeof tv === "number" && Number.isFinite(tv)) t[String(tk).slice(0, 16)] = Math.round(tv * 1000) / 1000;
+        if (Object.keys(t).length) p.t = t;
+      }
+    }
     if (Object.keys(p).length) out.p = p;
   }
   if (x.vendors && typeof x.vendors === "object") {
@@ -57,11 +64,21 @@ function timingBits(x) {
   return out;
 }
 
-export function buildRecord({ id, log, engine, mode, from, to, me, peer, voices }) {
+// What surrounds the server's own steps: your network, the voice path, each service's own timing (small numbers only).
+export function envBits({ ping, link, metrics } = {}) {
+  const r = (v) => (typeof v === "number" && Number.isFinite(v) ? Math.round(v * 1000) / 1000 : null);
+  const env = {};
+  if (ping && (r(ping.last) != null || r(ping.median) != null)) env.ping = { last: r(ping.last), median: r(ping.median) };
+  if (link && typeof link === "object") env.link = { rtt_ms: r(link.rtt_ms), buffer_ms: r(link.buffer_ms), jitter_ms: r(link.jitter_ms), path: typeof link.path === "string" ? link.path.slice(0, 16) : null };
+  if (Array.isArray(metrics) && metrics.length) env.svc = metrics.slice(0, 8).map((m) => ({ service: String(m.service || "").replace(/^.*\./, "").slice(0, 40), kind: String(m.kind || "").slice(0, 24), model: m.model ? String(m.model).slice(0, 40) : null, avg: r(m.avg), max: r(m.max), last: r(m.last), n: m.n || 0 }));
+  return Object.keys(env).length ? env : null;
+}
+
+export function buildRecord({ id, log, engine, mode, from, to, me, peer, voices, env }) {
   const entries = log
     .filter((x) => x.original || x.translated)
     .map((x) => ({ w: x.who === "me" ? "me" : "other", f: x.from || null, t: x.to || null, o: x.original || "", r: x.translated || "", at: x.at || null, d: typeof x.delay === "number" ? Math.round(x.delay * 100) / 100 : null, ...timingBits(x) }));
-  return { id, at: id, end: Date.now(), engine: engine || "standard", mode: mode === "room" ? "two" : "one", from: from || null, to: to || null, me: me || "", peer: peer || "", voices: typeof voices === "string" ? voices.slice(0, 300) : "", entries };
+  return { id, at: id, end: Date.now(), engine: engine || "standard", mode: mode === "room" ? "two" : "one", from: from || null, to: to || null, me: me || "", peer: peer || "", voices: typeof voices === "string" ? voices.slice(0, 300) : "", env: env || null, entries };
 }
 
 // Plain text of one conversation. `name(code)` turns a language code into its name.
