@@ -17,12 +17,22 @@ export const GROUPS = [
 ].map((g) => g.split(" "));
 // keys that say the same thing as another one
 export const SAME = { startRoom: "startSolo", techDetails: "settings", mutedUnmute: "cbUnmute", voiceTitle: "voiceBtn", connecting: "connectingLong", waking: "connectingLong" };
-export function unpack(packed) {
+// update JW: errors, warnings and connection messages (7 lines per language, in this order)
+export const TROUBLE = [
+  "unsupported linkCopied peerLostShort goneWait errRoomGone errRoomFull",
+  "errEngine errBadCode errRestart errTooMany errBusy errLimit errSpeech",
+  "errNetwork errLibrary errMicBusy errGeneric warnSame linkExpired",
+  "linkFull linkInvalid goneStay goneEnd unsupportedLang notInPair",
+  "reconnecting roomStep3 serverDown peerCut noTranslation noTranslationBlind",
+  "peerLinkBad keptRec keptFull roomStep1 roomStep2 micBlocked",
+  "noMic peerJoined peerBack peerLeft peerLost micIdleOff connected",
+].map((g) => g.split(" "));
+export function unpack(packed, groups = GROUPS) {
   const out = {};
   for (const [code, text] of Object.entries(packed)) {
     const words = {};
-    text.trim().split("\n").forEach((line, i) => line.split("|").forEach((v, j) => { words[GROUPS[i][j]] = v.trim(); }));
-    for (const [k, from] of Object.entries(SAME)) words[k] = words[from];
+    text.trim().split("\n").forEach((line, i) => line.split("|").forEach((v, j) => { words[groups[i][j]] = v.trim(); }));
+    for (const [k, from] of Object.entries(SAME)) if (words[from]) words[k] = words[from];
     out[code] = words;
   }
   return out;

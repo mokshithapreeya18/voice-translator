@@ -96,3 +96,8 @@
 - Urdu is shown right to left. Norwegian (nb/nn), Tagalog (fil) and Indonesian browser codes are recognised.
 - The translations are machine drafted and NOT checked by native speakers.
 - New test: every language has every key with the same {blanks}.
+
+## JW - 29 Dec 2026 (error and connection messages in all 45 languages)
+- Batch 1 of the remaining text: 44 error, warning and connection messages translated for the 42 languages (`locales/trouble_*.js`). Machine drafted, NOT checked by native speakers.
+- Still English outside en/hi/te: about 250 texts (voice picker, own-voice card, History, engine notes, developer details).
+- The locales test now covers these messages too.
