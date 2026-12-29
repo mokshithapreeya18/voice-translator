@@ -533,3 +533,7 @@ html .welcome .welcome-card h1 { display: block; margin: 14px 0 18px; font-size:
 html .welcome .welcome-go { width: 100%; min-height: 52px; font: inherit; font-weight: 700; font-size: 1.05rem; cursor: pointer; }
 .welcome-more { margin-top: 10px; min-height: 44px; width: 100%; background: transparent; border: 0; color: var(--t-atext); font: inherit; font-weight: 600; cursor: pointer; }
 html .welcome .welcome-globe span, html .welcome .welcome-globe svg { display: block; position: static; width: 20px; height: 20px; margin: 0; padding: 0; background: none; box-shadow: none; color: var(--t-ink) !important; }
+
+/* ===== Update JV: in a right-to-left page each sentence keeps its own direction; long language names may wrap on very small phones. ===== */
+html[dir="rtl"] .app h2, html[dir="rtl"] .app li *, html[dir="rtl"] .app p, html[dir="rtl"] .app .who-pair b { unicode-bidi: plaintext; }
+@media (max-width: 360px) { html .app.is-live .top h1.who-pair > span { flex-wrap: wrap; column-gap: 6px; row-gap: 0; white-space: normal; } }

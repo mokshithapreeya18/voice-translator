@@ -90,3 +90,9 @@
 ## JU - 29 Dec 2026 (first screen like other apps)
 - The first screen no longer shows the question in three languages over a long list. The page is in the device's language (English if not translated), the language you speak is already picked from it, one tap on Continue, "More languages" opens the full searchable list, and a globe changes the words on the page. On desktop it is a small card in the middle.
 - "More languages" and the question are new keys in en/hi/te (Hindi and Telugu need a native check). The page is still translated only into en/hi/te.
+
+## JV - 29 Dec 2026 (main screens in all 45 languages)
+- The page follows the device's language for any of the 45 languages. About 90 words and sentences (first screen, start page, call screen, common messages) are translated for the 42 that had none (`frontend/src/locales/`). English, Hindi and Telugu stay complete; the rest (detailed errors, History, developer details) shows in English.
+- Urdu is shown right to left. Norwegian (nb/nn), Tagalog (fil) and Indonesian browser codes are recognised.
+- The translations are machine drafted and NOT checked by native speakers.
+- New test: every language has every key with the same {blanks}.

@@ -1,4 +1,4 @@
-// The words on the page, in the three languages the app speaks. The page follows the language the person says
+// The words on the page, in the languages the app speaks. The page follows the language the person says
 // they speak ("I speak"), so people who cannot read English can still use it. Anything missing falls back to English.
 // The Hindi and Telugu text should be checked by a native speaker.
 const en = {
@@ -1121,6 +1121,8 @@ const te = {
   screenShort: "స్క్రీన్",
 };
 const TABLE = { en, hi, te };
+// update JV: the other languages are plugged in by locales/index.js (main screens only; the rest shows in English)
+export const addLanguages = (tables) => Object.assign(TABLE, tables);
 export function tr(lang, key, vars = {}) {
   const text = (TABLE[lang] && TABLE[lang][key]) || en[key] || key;
   return text.replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? ""));

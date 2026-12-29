@@ -11,6 +11,7 @@ import { loadHistory, saveConversation, deleteConversation, clearHistory, buildR
 import HistoryPanel from "./HistoryPanel.jsx";
 import { debugReport, debugStats, metricStats, loadSaved, saveReport, deleteSaved, clearSaved } from "./DebugPanel.jsx";
 import { tr } from "./strings.js";
+import "./locales/index.js"; // update JV: the page's words in the other languages
 import { LANGUAGES, STANDARD_CODES, ENGLISH_ACCENTS, accentOfVoice, accentInfo, voiceForAccent, needsLive, offeredIn, pairOkFor, colorOf, isLive, nameOf, nativeOf } from "./languages.js";
 import { MAX_RETRIES, retryDelayMs } from "./timing.js";
 import { CLOSE_MAX_MS, CONNECT_MAX_MS, linkState, micAfterBack, planBack, planDrop, slowNote } from "./recovery.js";
@@ -226,11 +227,13 @@ const inviteLink = (code, from) =>
 // How long an alert stays: time to notice it (1.5 s) plus time to read it at a slow 2.5 words a second (about 150 words a minute,
 // slower than the average adult), a little longer for Hindi and Telugu. Never shorter than 4 s or longer than 9 s; the x closes it sooner.
 const readMs = (text, lang) => Math.round(Math.min(16000, Math.max(9000, (4000 + (String(text).trim().split(/\s+/).length / 2.5) * 1000) * (lang === "hi" || lang === "te" ? 1.3 : 1)))); // long enough to read twice: never under 9 seconds
+// update JV: browsers name some languages differently from us ("nb" is our Norwegian, "fil" is our Tagalog, which must not read as "fi")
+const ourCode = (tag) => { const c = String(tag || "").toLowerCase().split("-")[0]; return { nb: "no", nn: "no", fil: "tl", in: "id" }[c] || c; };
 const browserLang = () => {
   try {
     for (const l of navigator.languages?.length ? navigator.languages : [navigator.language]) {
-      const c = String(l || "").slice(0, 2).toLowerCase();
-      if (c === "en" || c === "hi" || c === "te") return c;
+      const c = ourCode(l);
+      if (LANGUAGES.some((x) => x.code === c)) return c; // update JV: every language has the main screens
     }
   } catch { /* keep the default */ }
   return "en";
@@ -239,7 +242,7 @@ const browserLang = () => {
 const spokenFromBrowser = () => {
   try {
     for (const l of navigator.languages?.length ? navigator.languages : [navigator.language]) {
-      const c = String(l || "").slice(0, 2).toLowerCase();
+      const c = ourCode(l);
       if (LANGUAGES.some((x) => x.code === c)) return c;
     }
   } catch { /* keep the default */ }
@@ -730,6 +733,7 @@ export default function App() {
     return () => phone?.removeEventListener?.("change", apply);
   }, [theme]);
   const themeOptions = () => [["light", t("themeLight")], ["dark", t("themeDark")], ["auto", t("themeAuto")]].map(([v, label]) => <option key={v} value={v}>{label}</option>);
+  const sayName = (code) => (uiLanguage === "en" ? nameOf(code) : nativeOf(code)); // update JV: a language name inside a sentence is not left in English
   const [restarting, setRestarting] = useState(false); // a planned restart (engine change) is about to reconnect: the start screen must not flash up
   const waitTimer = useRef(null);
   const idRef = useRef(0);
@@ -855,7 +859,7 @@ export default function App() {
   // so nothing stays behind in the old language (the next one appears in the new language).
   const firstUi = useRef(true);
   useEffect(() => { if (firstUi.current) { firstUi.current = false; return; } setNotice(""); setError(null); }, [uiLanguage]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { document.documentElement.lang = uiLanguage; document.title = tr(uiLanguage, "title"); }, [uiLanguage]);
+  useEffect(() => { document.documentElement.lang = uiLanguage; document.documentElement.dir = uiLanguage === "ur" ? "rtl" : "ltr"; document.title = tr(uiLanguage, "title"); }, [uiLanguage]);
   const peerLang = roomState?.partner_lang || null;
   const liveName = (roomState?.partner ? roomState?.partner_name : invite?.partner_name) || "";
   const [rememberedPeer, setRememberedPeer] = useState({ room: null, name: "" }); // keeps the name for "Ravi left the call", when the server no longer lists them
@@ -924,7 +928,7 @@ export default function App() {
     return () => window.removeEventListener("pagehide", flush);
   }, []);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 29 Dec 2026, update JU (first screen guesses your language; light, dark or same as phone; call screen is a chat thread: Languages, Mute, End; Two devices + More languages: each person always hears their own chosen language, and changing a language no longer reconnects the call; More languages: the output is ALWAYS the They-hear language, even if you speak that language; More languages one way: your own words are never turned back; call screen in amber and teal; History: one view, timings on each sentence; More languages: Hindi in Latin letters and wrong-language guesses are checked again)";
+  const PAGE_STAMP = "Page version: 29 Dec 2026, update JV (main screens in all 45 languages; first screen guesses your language; light, dark or same as phone; call screen is a chat thread: Languages, Mute, End; Two devices + More languages: each person always hears their own chosen language, and changing a language no longer reconnects the call; More languages: the output is ALWAYS the They-hear language, even if you speak that language; More languages one way: your own words are never turned back; call screen in amber and teal; History: one view, timings on each sentence; More languages: Hindi in Latin letters and wrong-language guesses are checked again)";
   useEffect(() => {
     if (!log.length || !pipeline) { repId.current = null; return undefined; }
     // One report per CONVERSATION (not per page visit): a second call in the same visit no longer overwrites the first.
@@ -2400,7 +2404,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 29 Dec 2026, update JU{REGION_TAG}</p>
+          <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 29 Dec 2026, update JV{REGION_TAG}</p>
     </details>
   );
   // Every alert can be closed. A closed alert stays closed while its cause lasts and comes back if the cause goes away and happens again.
@@ -2868,9 +2872,9 @@ export default function App() {
           </>
         )}
       </section>
-      {!live && <MultiRow on={multi} main={nameOf(source)} to={inRoom ? (peerLang ? nameOf(peerLang) : t("otherPerson").toLowerCase()) : nameOf(target)} t={t} disabled={busy}
+      {!live && <MultiRow on={multi} main={sayName(source)} to={inRoom ? (peerLang ? sayName(peerLang) : t("otherPerson").toLowerCase()) : sayName(target)} t={t} disabled={busy}
         onToggle={() => { const v = !multi; setMulti(v); try { localStorage.setItem("multiLang", v ? "1" : "0"); } catch { /* ignore */ } }} />}
-      {sameSolo && !live && <p className="warn same-note" role="alert">{t("sameSolo", { lang: nameOf(source) })}</p>}
+      {sameSolo && !live && <p className="warn same-note" role="alert">{t("sameSolo", { lang: sayName(source) })}</p>}
 
       {settingsBlock}
 
@@ -2985,7 +2989,7 @@ export default function App() {
         </button>
       )}
 
-      {!live && <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 29 Dec 2026, update JU{REGION_TAG}</p>}
+      {!live && <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 29 Dec 2026, update JV{REGION_TAG}</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (
@@ -3031,7 +3035,7 @@ export default function App() {
           )
         ) : (
           <>
-            {!inRoom && sameSolo && <p className="warn same-note" role="alert">{t("sameSolo", { lang: nameOf(source) })}</p>}
+            {!inRoom && sameSolo && <p className="warn same-note" role="alert">{t("sameSolo", { lang: sayName(source) })}</p>}
             {!inRoom && <p className="sr-only" role="status" aria-live="polite">{micStateText}</p>}
             <nav className="callbar" aria-label={t("callControls")}>
               {menu === "langs" && <div className="tb-scrim" onClick={() => setMenu(null)} />}
@@ -3064,7 +3068,7 @@ export default function App() {
                           <b>{t("multiTitle")}</b>
                           <span className="multi-track" aria-hidden="true"><i /></span>
                         </button>
-                        <small className="multi-note" role="status">{multi ? t("multiOn", { main: nameOf(source), to: inRoom ? (peerLang ? nameOf(peerLang) : t("otherPerson").toLowerCase()) : nameOf(target) }) : t("multiOffNote", { main: nameOf(source) })}</small>
+                        <small className="multi-note" role="status">{multi ? t("multiOn", { main: sayName(source), to: inRoom ? (peerLang ? sayName(peerLang) : t("otherPerson").toLowerCase()) : sayName(target) }) : t("multiOffNote", { main: sayName(source) })}</small>
                       </>
                     )}
                     {/* update GR: the voice is chosen on the start page only, not during a call */}
