@@ -498,14 +498,6 @@ export function DebugBody({ live, onClose, log, pipeline, svc, ping, link, cuts,
           </div>
         </div>
 
-        <div className="dbg-kpis" tabIndex={0} hidden={tab === "saved"}>
-          <div className="dbg-kpi"><small>Selected sentence</small><b>{row ? fmtT(afterStop(row)) : "n/a"}</b><span>{row ? (!direct && speed === 3 ? "after your tap" : "after you stopped") : "No data"}</span></div>
-          <div className="dbg-kpi"><small>Median</small><b>{fmtT(med)}</b><span>{totals.length} sentences</span></div>
-          <div className="dbg-kpi"><small>Slowest</small><b>{fmtT(slow)}</b><span>of {totals.length} sentences</span></div>
-          <div className="dbg-kpi"><small>Fastest</small><b>{fmtT(fast)}</b><span>of {totals.length} sentences</span></div>
-          {!direct && cuts && <div className="dbg-kpi"><small>Possible cuts</small><b>{cuts.likely}</b><span>likely, plus {cuts.maybe} maybe</span></div>}
-        </div>
-
         <div className="dbg-tabs" role="tablist" aria-label="Panel sections">
           {TABS.map(([k, label]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{label}</button>
@@ -522,6 +514,18 @@ export function DebugBody({ live, onClose, log, pipeline, svc, ping, link, cuts,
                     return <button key={r.n} type="button" className={i === sel ? "on" : ""} onClick={() => setPick(i)}>#{r.n}<small>{fmtT(v)}</small></button>;
                   })}
                 </div>
+              )}
+              {wf && (
+                <table className="dbg-t dbg-comp">
+                  <thead><tr><th>Component (sentence #{row.n})</th><th>Time</th></tr></thead>
+                  <tbody>
+                    {wf.rows.filter((r) => !r.parallel).map((r, i) => (
+                      <tr key={i}><td><i className="dbg-dot" style={{ background: r.color }} /><b>{r.name}</b><Tag who={r.who} /></td><td>{fmtT(r.to - r.from)}</td></tr>
+                    ))}
+                    {!direct && ttsFirst != null && <tr><td><small>of which {short(metrics.find((m) => /TTS/i.test(m.service) && /byte|ttfb|first/i.test(m.kind || ""))?.service)} first byte (average, Pipecat)</small></td><td>{fmtT(ttsFirst)}</td></tr>}
+                    <tr><td><b>Total {direct ? "after you stopped" : "until first sound"}</b></td><td><b>{fmtT(wf.total)}</b></td></tr>
+                  </tbody>
+                </table>
               )}
               {wf ? <Waterfall wf={wf} direct={direct} link={link} /> : (
                 <p className="dbg-empty">{st.std.length && !direct ? "This sentence has a total but no breakdown (the clock could not be matched)." : "Say a sentence and wait for its translation. Its waterfall appears here."}</p>

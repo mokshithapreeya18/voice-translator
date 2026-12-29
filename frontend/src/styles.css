@@ -1,4 +1,4 @@
-/* Live Voice Translator. One colour per language, used wherever that language appears: its card, its talk button, the bar
+﻿/* Live Voice Translator. One colour per language, used wherever that language appears: its card, its talk button, the bar
    across the top (whose turn it is) and the edge of its lines in the conversation. Everything else stays quiet. */
 :root {
   --ink: #0d1330;
@@ -2499,3 +2499,264 @@ input[type="checkbox"] { min-width: 24px; min-height: 24px; }
 .qo-text small { font-size: .78rem; }
 .qo-auto { justify-self: start; background: none; border: 0; padding: 0; color: var(--accent, #2fc4a8); font: inherit; font-size: .78rem; text-decoration: underline; cursor: pointer; }
 .hx-chip.hx-queued { border-style: dashed; opacity: .85; }
+
+/* Welcome picker: one confirm button + a bounded, searchable list (not 45 cards in a page-long scroll) */
+.welcome { align-items: center; }
+.welcome-other { display: inline-flex; align-items: center; gap: 8px; margin: 18px auto 0; padding: 12px 20px; font: inherit; font-size: 1rem; color: #fff; background: transparent; border: 1px solid rgba(255,255,255,.25); border-radius: 999px; cursor: pointer; }
+.welcome-other:hover { border-color: #ffd36b; }
+.welcome-other i { display: grid; place-items: center; } .welcome-other svg { width: 20px; height: 20px; }
+.welcome-pop { margin-top: 14px; }
+.welcome-pop .welcome-search { position: static; }
+.welcome-rows { list-style: none; margin: 0; padding: 4px; max-height: min(42vh, 340px); overflow-y: auto; text-align: left; border-radius: 16px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.14); }
+.welcome-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; padding: 12px 14px; font: inherit; color: #fff; background: transparent; border: 0; border-radius: 12px; cursor: pointer; text-align: left; }
+.welcome-row strong { font-size: 1.1rem; }
+.welcome-row span { color: var(--muted); font-size: .9rem; }
+.welcome-row:hover, .welcome-row:focus-visible { background: rgba(47,196,168,.18); outline: 0; }
+.welcome-row[aria-selected="true"] { box-shadow: inset 3px 0 0 #ffd36b; }
+.welcome-card > .welcome-btn.big { width: 100%; box-sizing: border-box; }
+
+/* Compact setup: slim "any language" row, Voice and Mode as two separate chips */
+.any-switch { min-height: 0 !important; padding: 10px 14px !important; grid-template-columns: 32px minmax(0,1fr) auto !important; gap: 12px !important; }
+.any-ico { width: 32px !important; height: 32px !important; border-radius: 10px !important; } .any-ico svg { width: 18px !important; height: 18px !important; }
+.any-copy { display: flex; flex-direction: column; gap: 1px; min-width: 0; } .any-copy b { font-size: .95rem; }
+.any-copy .any-note { display: block; padding: 0 !important; font-size: .8rem; }
+.more-opts.split { border: 0 !important; background: none !important; margin: 8px 0 4px !important; }
+.more-opts.split > :not(summary) { margin-left: 0; margin-right: 0; }
+.setup-chips-row { display: flex; gap: 8px; }
+.setup-chip { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 8px 12px; font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; cursor: pointer; text-align: left; }
+.setup-chip:hover { border-color: var(--accent); }
+.setup-chip .mo-ico { display: inline-flex; width: 18px; height: 18px; color: var(--accent); flex: none; } .setup-chip .mo-ico svg { width: 18px; height: 18px; }
+.setup-chip .mo-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.setup-chip small { color: var(--muted); font-size: .72rem; line-height: 1.2; }
+.setup-chip b { font-weight: 600; font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.setup-chip[aria-expanded="true"] .mo-chev { transform: rotate(180deg); } .setup-chip .mo-chev { color: var(--muted); transition: transform .15s; }
+.mode-panel { margin-top: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); display: grid; gap: 10px; }
+.wait-row { margin-top: 8px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+.wait-row .opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; }
+.setup-chips-row { flex-wrap: wrap; }
+.setup-chip { flex: 1 1 150px; }
+.wait-chip { cursor: default; }
+.wait-chip .timer-select { display: block; }
+.wait-chip select, .wait-chip .timer-select select { all: unset; display: block; width: 100%; max-width: 100%; box-sizing: border-box; font-weight: 600; font-size: .9rem; color: var(--ink) !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; background: none !important; border: 0 !important; padding: 0 !important; }
+.wait-chip select option { color: #000; }
+
+/* Dialogs are dark now: the typed text must be light on the dark input (it was dark on dark) */
+.name-dialog input, .invite-sheet input, .leave-dialog input, .all-settings[open] input,
+.name-dialog select, .invite-sheet select, .leave-dialog select, .all-settings[open] select {
+  color: #edf2f8 !important; -webkit-text-fill-color: #edf2f8 !important; background-color: #1c2a42 !important; border: 1px solid rgba(200,218,240,.25);
+}
+.name-dialog input::placeholder, .invite-sheet input::placeholder, .leave-dialog input::placeholder, .all-settings[open] input::placeholder { color: #93a3ba !important; -webkit-text-fill-color: #93a3ba !important; }
+.leave-dialog option, .name-dialog option, .invite-sheet option, .all-settings[open] option { color: #edf2f8; background: #1c2a42; }
+
+/* Two devices: the room code comes first (join or start), "We are in the same room" goes to the bottom of the options */
+.app:not(.is-live) > .join { order: 2 !important; margin: 0 0 8px; }
+.app:not(.is-live) > .name-field { order: 2 !important; }
+.app:not(.is-live) > .check { order: 8 !important; }
+
+/* ===== Setup page layout system (one rhythm): 10px between blocks, 16px corners, 48-56px rows, "How it works" slim at the end ===== */
+.app:not(.is-live) { gap: 10px !important; }
+.app:not(.is-live) > .modes, .app:not(.is-live) > .join, .app:not(.is-live) > .name-field, .app:not(.is-live) > .multi-row.any-row,
+.app:not(.is-live) > .more-opts, .app:not(.is-live) > .check, .app:not(.is-live) > .sides { margin: 0 !important; }
+.app:not(.is-live) > .modes { border-radius: 16px !important; padding: 4px !important; }
+.app:not(.is-live) > .modes button { min-height: 44px; border-radius: 12px !important; }
+.app:not(.is-live) > .join { padding: 0; }
+.app:not(.is-live) > .join .join-row { margin-top: 0; }
+.app:not(.is-live) > .join .join-row input, .app:not(.is-live) > .join .join-row button { min-height: 48px; border-radius: 14px !important; }
+.app:not(.is-live) > .name-field { display: block; }
+.app:not(.is-live) > .name-field .picker-label { display: block; margin: 0 0 4px 2px; font-size: .78rem; }
+.app:not(.is-live) > .name-field input { width: 100%; box-sizing: border-box; min-height: 48px; border-radius: 14px !important; }
+.app:not(.is-live) > .multi-row.any-row { border-radius: 16px !important; }
+.app:not(.is-live) .setup-chips-row { gap: 10px; }
+.app:not(.is-live) .setup-chip { min-height: 56px; border-radius: 16px; padding: 8px 14px; }
+.app:not(.is-live) > .check { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 16px !important; border-radius: 16px !important; }
+.app:not(.is-live) > .more-opts.split { order: 6 !important; }
+.app:not(.is-live) > .check { order: 7 !important; }
+.app:not(.is-live) > .stage { order: 9 !important; min-height: 0 !important; flex: 0 0 auto !important; height: auto !important; }
+.app:not(.is-live) .stage .transcript { min-height: 0 !important; height: auto !important; padding: 0 !important; }
+.app:not(.is-live) .stage .empty { padding: 0 !important; min-height: 0 !important; }
+.app:not(.is-live) details.how { border: 0 !important; background: none !important; }
+.app:not(.is-live) details.how > summary { min-height: 0 !important; padding: 8px 4px !important; font-size: .85rem !important; justify-content: center; gap: 8px; color: var(--muted); }
+.app:not(.is-live) details.how > summary .how-ico svg { width: 16px; height: 16px; }
+.app:not(.is-live) > .build-stamp { margin: 0 !important; text-align: center; font-size: .7rem; opacity: .7; }
+.app:not(.is-live) > .controls { margin-top: auto; padding-top: 6px; }
+.app:not(.is-live) > .join { padding: 12px !important; border-radius: 16px !important; background: var(--panel); border: 1px solid var(--line); }
+.app:not(.is-live) > .join .join-row { margin-top: 0; }
+.app:not(.is-live) { padding-bottom: 110px !important; }
+.qo-text small { display: block; color: var(--muted); font-size: .75rem; line-height: 1.3; }
+.qo-range { display: block; width: 100%; margin-top: 6px; accent-color: var(--accent, #2fc4a8); }
+.qo-seg { display: inline-flex; gap: 4px; }
+.qo-seg button { min-width: 38px; min-height: 34px; font: inherit; font-weight: 700; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.qo-seg button.on { background: var(--accent, #2fc4a8); color: #06241e; border-color: transparent; }
+.qo-ico { font-weight: 700; }
+.qo-reset { margin-top: 6px; padding: 10px; font: inherit; color: var(--muted); background: transparent; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
+.qo-reset:hover { color: var(--ink); border-color: var(--accent, #2fc4a8); }
+.qo-pick select { display: block; width: 100%; margin-top: 6px; padding: 8px 10px; font: inherit; font-size: .88rem; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; text-overflow: ellipsis; }
+.qo-pick select option { color: #edf2f8; background: #1c2a42; }
+
+/* In-call "Any language" pop-up: the Done button was white with near-white text */
+.multi-pop .multi-done { background: #2fc4a8 !important; color: #06241e !important; -webkit-text-fill-color: #06241e !important; font-weight: 700; border: 0 !important; }
+.multi-pop .multi-done:hover { filter: brightness(1.08); }
+.multi-pop .multi-done { min-height: 34px !important; padding: 0 18px; font-size: .9rem; justify-self: end; border-radius: 10px !important; }
+.multi-pop { gap: 8px; padding: 10px; }
+.multi-pop .multi-switch { min-height: 46px; }
+
+/* In-call (one device): the language pair and the mic were stacked and took half the screen. Smaller mic; side by side on wide screens so the transcript gets the room. */
+.solo-live .solo-auto { gap: 8px; margin: 0 0 4px; }
+.solo-live .automic { width: 76px; height: 76px; }
+.solo-live .automic .disc { width: 58px; height: 58px; }
+.solo-live .automic .disc svg { width: 26px; height: 26px; }
+.solo-live .auto-mic { gap: 2px; }
+.solo-live .mic-status { min-height: 0; font-size: .8rem; font-weight: 600; }
+@media (min-width: 700px) {
+  .solo-live .solo-auto { display: flex; align-items: center; justify-content: center; gap: 22px; }
+  .solo-live .solo-auto .pair-row { flex: 1 1 auto; width: auto; max-width: 640px; }
+  .solo-live .solo-auto .auto-mic { flex: none; }
+}
+
+/* Muted mic: it looked disabled (dark icon on a dark disc). Make it read as "off, tap to turn on". */
+.automic.muted .disc { background: rgb(220 38 38 / 18%) !important; border: 1px solid rgb(248 113 113 / 55%) !important; color: #fca5a5 !important; }
+.solo-auto.muted .mic-status, .automic.muted + .mic-status { color: #fca5a5 !important; }
+.automic:not(.muted) .disc { cursor: pointer; }
+
+/* Call screen (one device): mic lives in the call bar as the main button; the language pair is a slim row */
+.solo-live .solo-auto { display: block; margin: 0 0 2px; }
+.solo-live .solo-auto .pair-row { width: min(560px, 100%); margin-inline: auto; align-items: center; }
+.solo-live .solo-auto .pair-row .picker-label, .solo-live .solo-auto .pair-row .sr-only-live { display: none; }
+.solo-live .solo-auto .select { height: 44px !important; min-height: 0 !important; }
+.solo-live .callbar .auto-mic { flex: none; display: grid; justify-items: center; gap: 2px; margin-right: 6px; }
+.solo-live .callbar .automic { width: 84px; height: 84px; }
+.solo-live .callbar .automic .disc { width: 64px; height: 64px; }
+.solo-live .callbar .automic .disc svg { width: 28px; height: 28px; }
+.solo-live .callbar .mic-status { font-size: .72rem; font-weight: 600; margin: -6px 0 0; }
+
+/* Call bar: the mic now matches its neighbours (same disc size, same label line) */
+.solo-live .callbar .auto-mic { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 58px; padding: 2px 4px; margin: 0 !important; }
+.solo-live .callbar .automic { width: 48px; height: 48px; }
+.solo-live .callbar .automic .disc { width: 48px; height: 48px; }
+.solo-live .callbar .automic .disc svg { width: 22px; height: 22px; }
+.solo-live .callbar .automic .ring { inset: -5px; }
+.solo-live .callbar .automic .ring.r2 { inset: -10px; }
+.solo-live .callbar .mic-status { margin: 0 !important; font-size: .72rem; font-weight: 600; line-height: 1.2; }
+
+/* ===== One-device call screen: ONE responsive layout for phone, tablet and desktop (video-call pattern) =====
+   top: title + status chips | language pair | conversation (takes all spare height) | floating control bar at the bottom.
+   Only widths and sizes change between devices, never the structure. */
+.app.is-live.solo-live-v2 { display: flex !important; flex-direction: column !important; align-items: stretch !important; width: 100% !important; max-width: none !important; margin: 0 !important; height: 100dvh; box-sizing: border-box; overflow: hidden; gap: 10px !important; padding: 10px clamp(12px, 3vw, 36px) calc(12px + env(safe-area-inset-bottom)) !important; }
+.app.is-live.solo-live-v2 > .turnbar { position: fixed; }
+.app.is-live.solo-live-v2 > .controls, .app.is-live.solo-live-v2 > .controls > .actions { display: contents !important; }
+.app.is-live.solo-live-v2 > .top { order: 1; display: flex !important; align-items: center; justify-content: flex-end; gap: 8px; flex: none; margin: 0 !important; padding: 0 !important; }
+.app.is-live.solo-live-v2 > .top h1 { display: none; margin: 0 auto 0 0; font-size: 1.05rem; font-weight: 700; }
+.app.is-live.solo-live-v2 .solo-auto { order: 2; flex: none; width: min(640px, 100%); align-self: center; margin: 0 !important; }
+.app.is-live.solo-live-v2 .solo-auto .pair-row { width: 100% !important; max-width: none !important; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: center; }
+.app.is-live.solo-live-v2 .solo-auto .select { height: 50px !important; }
+.app.is-live.solo-live-v2 .live-swap { width: 40px; height: 40px; margin: 0 !important; }
+.app.is-live.solo-live-v2 > .stage { order: 3; flex: 1 1 0 !important; min-height: 0 !important; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 0 !important; margin: 0 !important; }
+.app.is-live.solo-live-v2 .phases { flex: none; display: inline-flex; gap: 4px; margin: 0; padding: 4px !important; border: 1px solid var(--line) !important; border-radius: 999px; background: var(--panel); }
+.app.is-live.solo-live-v2 .phases li { padding: 6px 14px; border-radius: 999px; font-size: .86rem; color: var(--muted) !important; }
+.app.is-live.solo-live-v2 .phases li.on { background: rgb(47 196 168 / 18%); color: var(--ink) !important; }
+.app.is-live.solo-live-v2 .transcript { flex: 1 1 0; min-height: 0; width: min(920px, 100%); overflow-y: auto; padding: 4px 2px; }
+.app.is-live.solo-live-v2 .transcript .empty { min-height: 100%; display: grid; align-content: center; justify-items: center; }
+.app.is-live.solo-live-v2 details.how { border: 0 !important; background: none !important; }
+.app.is-live.solo-live-v2 details.how > summary { padding: 8px 12px !important; min-height: 0 !important; font-size: .88rem !important; justify-content: center; color: var(--muted); }
+/* the control bar */
+.app.is-live.solo-live-v2 .callbar { order: 4; flex: none; align-self: center; max-width: 100%; box-sizing: border-box; display: flex !important; align-items: center; justify-content: center; gap: clamp(8px, 2.2vw, 30px); margin: 0 !important; padding: 10px 22px !important; border-radius: 999px; background: var(--panel) !important; border: 1px solid var(--line) !important; box-shadow: 0 10px 30px rgb(0 0 0 / 35%); position: relative; }
+.app.is-live.solo-live-v2 .callbar > * { flex: none; min-width: 0; display: grid; justify-items: center; }
+.app.is-live.solo-live-v2 .callbar .cb-label, .app.is-live.solo-live-v2 .callbar .mic-status { white-space: nowrap; }
+.app.is-live.solo-live-v2 .callbar .cb-end { align-self: center; }
+@media (max-width: 700px) {
+  .app.is-live.solo-live-v2 { gap: 8px !important; }
+  .app.is-live.solo-live-v2 .solo-auto { width: 100%; }
+  .app.is-live.solo-live-v2 .solo-auto .select { height: 46px !important; }
+  .app.is-live.solo-live-v2 .phases li { padding: 5px 10px; font-size: .8rem; }
+  .app.is-live.solo-live-v2 .callbar { align-self: stretch; justify-content: space-between; gap: 2px; padding: 8px 8px !important; border-radius: 24px; }
+  .app.is-live.solo-live-v2 .callbar > :not(.cb-end) { flex: 1 1 0; }
+  .app.is-live.solo-live-v2 .callbar .cb-end { margin-left: 6px; }
+}
+@media (min-width: 700px) { .app.is-live.solo-live-v2 > .top h1 { display: block; } }
+@media (min-width: 1100px) { .app.is-live.solo-live-v2 .transcript { font-size: 1.08rem; } .app.is-live.solo-live-v2 .callbar { padding: 12px 32px !important; } }
+html.dev-open .app.is-live.solo-live-v2 > .top h1 { display: none !important; }
+
+.call-hint { display: grid; gap: 10px; justify-items: center; text-align: center; max-width: 460px; margin: 0 auto 14px; color: var(--muted); }
+.call-hint strong { color: var(--ink); font-size: 1.6rem; font-weight: 700; letter-spacing: .01em; }
+.call-hint strong i { font-style: normal; color: var(--accent, #2fc4a8); margin: 0 6px; }
+.call-hint span { font-size: 1rem; line-height: 1.5; }
+
+/* Side drawers: History and the inspector are the same width, and the page makes room for either */
+@media (min-width: 1100px) { .hx { width: min(640px, 46vw) !important; } html.dev-open #root { margin-right: min(640px, 46vw); } }
+.dbg-comp td:last-child, .dbg-comp th:last-child { text-align: right; white-space: nowrap; }
+
+/* Two-device call: slim invite strip, red Leave button */
+.invite-card { display: flex !important; align-items: center; gap: 12px; padding: 10px 16px !important; border-radius: 16px; }
+.invite-card .ico { width: 38px !important; height: 38px !important; flex: none; }
+.invite-card .ico svg { width: 20px; height: 20px; }
+.invite-card > div { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.invite-card strong { font-size: 1rem; }
+.invite-card p { margin: 0 !important; font-size: .9rem; }
+.invite-card .invite-btn { min-height: 38px !important; padding: 0 18px !important; margin: 0 !important; }
+.invite-card .alone-btn { min-height: 38px !important; padding: 0 14px !important; margin: 0 !important; font-size: .9rem; }
+.invite-card .alone-note { flex-basis: 100%; opacity: .75; }
+@media (min-width: 900px) { .invite-card .alone-note { flex-basis: auto; margin-left: auto !important; } }
+.callbar .cb-leave .disc { background: #d94a3d !important; border-color: #d94a3d !important; color: #fff !important; }
+.callbar .cb-leave .disc svg { color: #fff; }
+.callbar .cb-leave .cb-label { color: #ff8a7a; }
+
+/* Set-up page: the version stamp no longer sits between the options and Start; it is a small quiet line at the very bottom */
+.app:not(.is-live) .build-stamp { position: fixed; left: 0; right: 0; bottom: 6px; margin: 0 !important; text-align: center; font-size: .68rem; opacity: .45; pointer-events: none; z-index: 1; }
+
+/* fix: older rules gave the conversation a 1000px width (left-aligned once its auto margins were removed), and cut the button labels */
+.app.is-live.solo-live-v2 > .stage { width: 100% !important; max-width: none !important; }
+.app.is-live.solo-live-v2 .callbar .cb-label, .app.is-live.solo-live-v2 .callbar .mic-status { overflow: visible !important; text-overflow: clip !important; max-width: none !important; }
+.app.is-live.solo-live-v2 .callbar .cb, .app.is-live.solo-live-v2 .callbar .auto-mic { min-width: 64px; }
+
+/* Wide desktop (1320px+): the language pair joins the top bar (title left | languages centre | status right), so the whole height is conversation */
+@media (min-width: 1320px) {
+  html:not(.dev-open) .app.is-live.solo-live-v2 { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 640px) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; column-gap: 0; row-gap: 14px; padding-top: 14px !important; }
+  html:not(.dev-open) .app.is-live.solo-live-v2 > .top { grid-column: 1 / -1 !important; grid-row: 1 !important; align-self: center; }
+  html:not(.dev-open) .app.is-live.solo-live-v2 .solo-auto { grid-column: 2 !important; grid-row: 1 !important; align-self: center; z-index: 2; width: 100%; }
+  html:not(.dev-open) .app.is-live.solo-live-v2 > .stage { grid-column: 1 / -1 !important; grid-row: 2 !important; }
+  html:not(.dev-open) .app.is-live.solo-live-v2 .callbar { grid-column: 1 / -1 !important; grid-row: 3 !important; justify-self: center; gap: 36px; padding: 14px 40px !important; }
+  html:not(.dev-open) .app.is-live.solo-live-v2 .transcript { width: min(1100px, 100%); }
+}
+
+/* Show the app title on the call screen (tablet and desktop); phones keep it for screen readers only to save room */
+@media (min-width: 700px) {
+  html:not(.dev-open) .app.is-live.solo-live-v2 > .top h1 { position: static !important; width: auto !important; height: auto !important; margin: 0 auto 0 0 !important; overflow: visible !important; clip: auto !important; display: inline-flex !important; white-space: nowrap; font-size: 1.1rem; font-weight: 700; }
+}
+
+/* Set-up page on desktop: air between the headline and the card, and the whole thing sits lower instead of hugging the top */
+@media (min-width: 1000px) {
+  .app:not(.is-live) { column-gap: 56px !important; padding-top: clamp(24px, 9vh, 110px) !important; }
+  .app:not(.is-live) .showcase h2 { font-size: clamp(2.1rem, 3vw, 3rem); line-height: 1.1; }
+}
+
+
+/* One-device call screen (the classic layout, kept): small polish only. Phases centred as one pill, "How it works" slimmer so the conversation gets the room. */
+.app.is-live.solo-live .phases { justify-content: center; }
+.app.is-live.solo-live details.how > summary { min-height: 0; padding: 8px 14px; font-size: .9rem; }
+.app.is-live.solo-live details.how:not([open]) { background: none; border-color: transparent; }
+
+/* Call screen polish: the empty conversation is centred in the free space (not stuck under the pills), "How it works" is centred,
+   and the language pair, mic and control bar read as one tidy group at the bottom. */
+.app.is-live.solo-live > .stage { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
+.app.is-live.solo-live .transcript { flex: 1 1 0; min-height: 0; overflow-y: auto; }
+.app.is-live.solo-live .transcript .empty { min-height: 100%; display: grid; align-content: center; justify-items: center; gap: 4px; }
+.app.is-live.solo-live .transcript .empty details.how { width: auto; margin: 0 auto; border: 0; background: none; }
+.app.is-live.solo-live .transcript .empty details.how > summary { justify-content: center; }
+.app.is-live.solo-live .solo-auto { display: grid; justify-items: center; gap: 10px; }
+.app.is-live.solo-live .solo-auto .auto-mic { margin-top: 2px; }
+/* Even spacing: the conversation, the language pair and the control bar share ONE column width and one rhythm (12px) */
+.app.is-live.solo-live > .stage, .app.is-live.solo-live > .controls { width: min(1000px, 100%) !important; max-width: 1000px !important; margin-inline: auto !important; box-sizing: border-box; }
+.app.is-live.solo-live > .controls { display: grid !important; gap: 12px !important; padding: 8px 0 14px !important; }
+.app.is-live.solo-live > .controls > .actions { display: grid !important; gap: 12px !important; width: 100%; }
+.app.is-live.solo-live .solo-auto { width: 100% !important; margin: 0 !important; }
+.app.is-live.solo-live .solo-auto .pair-row { width: 100% !important; max-width: none !important; display: grid !important; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) !important; gap: 10px !important; align-items: center; }
+.app.is-live.solo-live .solo-auto .select { height: 52px !important; }
+.app.is-live.solo-live .callbar { width: 100% !important; box-sizing: border-box; display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 0 !important; padding: 12px 28px !important; margin: 0 !important; }
+.app.is-live.solo-live .callbar > :not(.cb-end) { flex: 1 1 0 !important; display: flex; justify-content: center; }
+.app.is-live.solo-live .solo-auto { display: block !important; }
+.app.is-live.solo-live .callbar .cb-end { margin-left: 0 !important; }
+/* Desktop: the Listening / Processing / Speaking pills live in the top row, centred between the title and the status chips */
+@media (min-width: 1000px) {
+  .app.is-live.solo-live { position: relative; }
+  .app.is-live.solo-live > .stage .phases { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); margin: 0; z-index: 3; border-bottom: 0; }
+}

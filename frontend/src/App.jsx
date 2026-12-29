@@ -75,32 +75,44 @@ function Greeting({ mine, where }) {
 }
 
 // First screen: every language the app offers, with a search box (a long list is hard to scan). The phone's language comes first.
+// Like Google or Apple: the phone's language is already chosen, one tap confirms it, and "Other language" opens a short searchable list that scrolls inside its own box.
 function WelcomePicker({ onPick, suggested }) {
   const [q, setQ] = useState("");
+  const guess = LANGUAGES.find((l) => l.code === suggested) || LANGUAGES[0];
+  const [open, setOpen] = useState(false);
   const needle = q.trim().toLowerCase();
-  const match = (l) => !needle || l.name.toLowerCase().includes(needle) || l.native.toLowerCase().includes(needle) || l.code === needle;
-  const list = LANGUAGES.filter(match);
-  const first = !needle ? LANGUAGES.find((l) => l.code === suggested) : null;
-  const rest = first ? list.filter((l) => l.code !== first.code) : list;
-  const button = (l, big) => (
-    <button key={l.code} type="button" className={`welcome-btn ${big ? "suggested big" : "small"}`} lang={l.code} style={colorOf(l.code)} onClick={() => onPick(l.code)}>
-      <span className="say" aria-hidden="true">{ICONS.bubble}</span>
-      <strong>{l.native}</strong>
-      {l.native !== l.name && <span className="hello" lang="en">{l.name}</span>}
-    </button>
-  );
+  const list = LANGUAGES.filter((l) => !needle || l.name.toLowerCase().includes(needle) || l.native.toLowerCase().includes(needle) || l.code === needle);
   return (
     <>
-      <label className="welcome-search">
-        <span className="sr">Search</span>
-        <i aria-hidden="true">{ICONS.search}</i>
-        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" autoComplete="off" autoCapitalize="off" spellCheck="false" enterKeyHint="search" />
-      </label>
-      <div className="welcome-list">
-        {first && button(first, true)}
-        <div className="welcome-grid">{rest.map((l) => button(l, false))}</div>
-        {list.length === 0 && <p className="welcome-none" aria-live="polite">—</p>}
-      </div>
+      <button type="button" className="welcome-btn suggested big" lang={guess.code} style={colorOf(guess.code)} onClick={() => onPick(guess.code)} autoFocus>
+        <span className="say" aria-hidden="true">{ICONS.bubble}</span>
+        <strong>{guess.native}</strong>
+        {guess.native !== guess.name && <span className="hello" lang="en">{guess.name}</span>}
+      </button>
+      {!open ? (
+        <button type="button" className="welcome-other" onClick={() => setOpen(true)}>
+          <i aria-hidden="true">{ICONS.globe}</i> Other language · {LANGUAGES.length - 1} more
+        </button>
+      ) : (
+        <div className="welcome-pop">
+          <label className="welcome-search">
+            <span className="sr">Search</span>
+            <i aria-hidden="true">{ICONS.search}</i>
+            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search languages" autoComplete="off" autoCapitalize="off" spellCheck="false" enterKeyHint="search" autoFocus />
+          </label>
+          <ul className="welcome-rows" role="listbox">
+            {list.map((l) => (
+              <li key={l.code}>
+                <button type="button" role="option" aria-selected={l.code === guess.code} className="welcome-row" lang={l.code} onClick={() => onPick(l.code)}>
+                  <strong>{l.native}</strong>
+                  {l.native !== l.name && <span lang="en">{l.name}</span>}
+                </button>
+              </li>
+            ))}
+            {list.length === 0 && <li className="welcome-none" aria-live="polite">—</li>}
+          </ul>
+        </div>
+      )}
     </>
   );
 }
@@ -141,11 +153,10 @@ function MultiRow({ on, onToggle, main, to, t, disabled }) {
         <span className="any-ico" aria-hidden="true">{ICONS.globe}</span>
         <span className="any-copy">
           <b>{t("multiHeading")}</b>
-          <span className="any-flow" aria-hidden="true"><em className={on ? "any" : ""}>{on ? t("multiTitle") : main}</em><i>→</i><em>{to}</em></span>
+          <small className="any-note" role="status">{on ? t("multiOn", { main, to }) : t("multiOffNote", { main })}</small>
         </span>
         <span className="any-track" aria-hidden="true"><i /></span>
       </button>
-      <small className="any-note" role="status">{on ? t("multiOn", { main, to }) : t("multiOffNote", { main })}</small>
     </div>
   );
 }
@@ -469,13 +480,7 @@ export default function App() {
   const [sheetNote, setSheetNote] = useState("");
   const [ended, setEnded] = useState(null); // after I leave: {secs, code, mode, who} for the "Call ended" card
   const callStart = useRef(0);
-  useEffect(() => { // Two devices: ask name and language in a small window, like Zoom and Meet, only until a name is saved (the first time).
-    if (mode !== "room") { welcomed.current = false; return undefined; } // asked again each time Two devices is opened
-    if (live || welcomed.current || !langChosen) return undefined; // the language window comes first
-    if (myNameRef.current.trim()) return undefined; // a name is already saved: nothing to ask. The name and languages can be changed on the page.
-    const id = setTimeout(() => { if (connRef.current === "connected") return; welcomed.current = true; setNameDraft(myNameRef.current); langChangedInDialog.current = false; setLangDraft(langsRef.current.source); setSpeedDraft(langsRef.current.patience ?? 1); setNameDialog(true); }, 120);
-    return () => clearTimeout(id);
-  }, [mode, langChosen]); // eslint-disable-line react-hooks/exhaustive-deps
+  // No name window any more: the name field is on the page, and an empty name is sent as "Guest" (see the room payload).
   const closeNameDialog = () => setNameDialog(false);
   const backToOneDevice = () => { setNameDialog(false); pickMode("solo"); }; // changed their mind: nobody is stuck in this window
   const saveNameDialog = () => { if (!nameDraft.trim() || (invite?.state === "waiting" && invite.partner_lang === langDraft)) return; changeName(nameDraft.trim()); if (langChangedInDialog.current && langDraft !== langsRef.current.source) pickSource(langDraft); if (speedDraft !== langsRef.current.patience) choosePatience(speedDraft); closeNameDialog(); };
@@ -521,6 +526,7 @@ export default function App() {
   const [histOpen, setHistOpen] = useState(false);
   // Voice choice: what the person picked (only explicit choices) and the server's catalog once the picker has loaded it.
   const [voiceOpen, setVoiceOpen] = useState(false);
+  const [modeOpen, setModeOpen] = useState(false);
   const [voicePrefs, setVoicePrefs] = useState(() => loadVoicePrefs());
   const [voiceCat, setVoiceCat] = useState(null);
   // update GQ: the region (India or US) decides which servers listen and speak (Deepgram's India or US endpoint) and which voice service is preferred
@@ -638,10 +644,31 @@ export default function App() {
   const [hpDetected, setHpDetected] = useState(false);
   const headphones = hpPref === null ? hpDetected : hpPref === "1";
   const setHeadphones = (v) => { const p = v ? "1" : "0"; setHpPref(p); try { localStorage.setItem("headphones2", p); } catch { /* private mode */ } };
+  // Settings a normal app has: voice volume, text size, keep-history switch, reset. All saved in this browser only.
+  const [voiceVol, setVoiceVol] = useState(() => { try { const v = parseFloat(localStorage.getItem("voiceVolume")); return v >= 0 && v <= 1 ? v : 1; } catch { return 1; } });
+  const voiceVolRef = useRef(voiceVol); voiceVolRef.current = voiceVol;
+  const chooseVoiceVol = (v) => { setVoiceVol(v); try { localStorage.setItem("voiceVolume", String(v)); } catch { /* private mode */ } if (audioRef.current) audioRef.current.volume = v; };
+  const [textSize, setTextSize] = useState(() => { try { return localStorage.getItem("textSize") || "m"; } catch { return "m"; } });
+  useEffect(() => { document.documentElement.style.fontSize = { s: "14px", m: "", l: "18px" }[textSize] ?? ""; try { localStorage.setItem("textSize", textSize); } catch { /* private mode */ } }, [textSize]);
+  const [keepHistory, setKeepHistory] = useState(() => { try { return localStorage.getItem("saveHistory") !== "0"; } catch { return true; } });
+  const keepHistoryRef = useRef(keepHistory); keepHistoryRef.current = keepHistory;
+  const chooseKeepHistory = (on) => { setKeepHistory(on); try { localStorage.setItem("saveHistory", on ? "1" : "0"); } catch { /* private mode */ } };
+  const resetSettings = () => { try { ["headphones2", "micFilter4", "micFilter3", "voiceVolume", "textSize", "saveHistory", "micId", "speakerId"].forEach((k) => localStorage.removeItem(k)); } catch { /* private mode */ } window.location.reload(); };
+  // Microphone and speaker pickers. "" = the system default. Saved in this browser; an unplugged device falls back to the default by itself.
+  const [devices, setDevices] = useState({ mics: [], speakers: [] });
+  const [micId, setMicId] = useState(() => { try { return localStorage.getItem("micId") || ""; } catch { return ""; } });
+  const [speakerId, setSpeakerId] = useState(() => { try { return localStorage.getItem("speakerId") || ""; } catch { return ""; } });
+  const micIdRef = useRef(micId); micIdRef.current = micId;
+  const speakerIdRef = useRef(speakerId); speakerIdRef.current = speakerId;
+  const canPickSpeaker = typeof HTMLMediaElement !== "undefined" && "setSinkId" in HTMLMediaElement.prototype;
+  const applySpeaker = useCallback(() => { const el = audioRef.current; if (el && canPickSpeaker) el.setSinkId(speakerIdRef.current || "").catch(() => { /* gone or refused: the default plays */ }); }, [canPickSpeaker]);
+  const chooseMic = (id) => { setMicId(id); micIdRef.current = id; try { localStorage.setItem("micId", id); } catch { /* private mode */ } const c = clientRef.current; if (c && !c.retired) c.updateMic(id || undefined).catch(() => {}); };
+  const chooseSpeaker = (id) => { setSpeakerId(id); speakerIdRef.current = id; try { localStorage.setItem("speakerId", id); } catch { /* private mode */ } applySpeaker(); };
   const detectHeadphones = async () => {
     try {
       const list = await navigator.mediaDevices.enumerateDevices();
       setHpDetected(looksLikeHeadphones(list));
+      setDevices({ mics: list.filter((d) => d.kind === "audioinput" && d.deviceId !== "default" && d.deviceId !== "communications"), speakers: list.filter((d) => d.kind === "audiooutput" && d.deviceId !== "default" && d.deviceId !== "communications") });
     } catch { /* no device list: stays as it is */ }
   };
   useEffect(() => {
@@ -863,6 +890,7 @@ export default function App() {
     if (!convId.current) convId.current = log[0].at || Date.now();
     const id = convId.current;
     const write = () => {
+      if (!keepHistoryRef.current) return;
       try {
         const eng = log[log.length - 1]?.engine || engine;
         setHistItems(saveConversation(buildRecord({ id, log, engine: eng, mode, from: source, to: inRoom ? null : target, me: myName.trim(), peer: peerName, voices: `${voicesLine(voicePrefsRef.current, null)}\n${clonesLine(clonesRef.current)}` })));
@@ -1019,7 +1047,7 @@ export default function App() {
   const settings = (withRoom) => {
     const l = langsRef.current;
     if (modeRef.current === "room") {
-      return { source: l.source, terms: termsList(), patience: l.patience, headphones: false, same_room: l.sameRoom, name: myNameRef.current.trim(), client_id: TAB_ID, since: lastN.current, ...(freshRef.current ? { fresh: true } : {}), ...(withRoom ? { room: roomRef.current, create: createRef.current, ...(engineFailed.current ? { engine_failed: true } : {}) } : {}) };
+      return { source: l.source, terms: termsList(), patience: l.patience, headphones: false, same_room: l.sameRoom, name: myNameRef.current.trim() || "Guest", client_id: TAB_ID, since: lastN.current, ...(freshRef.current ? { fresh: true } : {}), ...(withRoom ? { room: roomRef.current, create: createRef.current, ...(engineFailed.current ? { engine_failed: true } : {}) } : {}) };
     }
     // One device: always the pair as chosen (source = the first language, target = the second). The server tells which of the two was spoken, per sentence.
     return { source: l.source, target: l.target, terms: termsList(), patience: l.patience, auto: false, headphones: headphonesRef.current };
@@ -1031,7 +1059,8 @@ export default function App() {
     const el = audioRef.current;
     if (!el || !el.srcObject) return;
     el.muted = false;
-    el.volume = 1;
+    el.volume = voiceVolRef.current;
+    if (speakerIdRef.current && "setSinkId" in el) el.setSinkId(speakerIdRef.current).catch(() => {});
     el.play().then(() => setSoundBlocked(false)).catch((e) => {
       console.warn("The browser did not start the voice:", e);
       setSoundBlocked(true);
@@ -1444,6 +1473,7 @@ export default function App() {
       // limit and the page stayed on "Connecting…" for ever. Now it ends after 20 s with the plain message that says what to try.
       await Promise.race([client.initDevices(), new Promise((_, no) => setTimeout(() => no(new Error("failed to load call object bundle (timed out)")), 20000))]);
       if (cancelledRef.current) throw new Error("cancelled");
+      if (micIdRef.current) { try { await client.updateMic(micIdRef.current); } catch { /* the saved microphone is gone: the default stays */ } }
       // A connection attempt must end: with no answer from the server it would otherwise wait for ever, with the page on "connecting".
       const attemptEnds = new Promise((_, no) => setTimeout(() => no(new Error("connection timed out")), CONNECT_MAX_MS));
       await Promise.race([attemptEnds, client.startBotAndConnect({
@@ -2101,7 +2131,6 @@ export default function App() {
   };
   const joinWithCode = () => {
     const c = cleanCode(codeInput);
-    if (!myNameRef.current.trim()) { setNameDraft(""); langChangedInDialog.current = false; setLangDraft(langsRef.current.source); setNameDialog(true); return; }
     if (!validCode(c)) return setError(t("errBadCode"));
     startRoom(c);
   };
@@ -2314,6 +2343,39 @@ export default function App() {
         <span className="qo-text"><b>{t("nfLabel")}</b></span>
         <input type="checkbox" role="switch" checked={micFilter} onChange={(e) => chooseMicFilter(e.target.checked)} />
       </label>
+      <label className="qo-row qo-pick">
+        <span className="qo-ico" aria-hidden="true">{ICONS.mic}</span>
+        <span className="qo-text"><b>{t("micPick")}</b>
+          <select value={devices.mics.some((d) => d.deviceId === micId) ? micId : ""} onChange={(e) => chooseMic(e.target.value)} aria-label={t("micPick")}>
+            <option value="">{t("devDefault")}</option>
+            {devices.mics.map((d, i) => <option key={d.deviceId} value={d.deviceId}>{d.label || `${t("micPick")} ${i + 1}`}</option>)}
+          </select></span>
+      </label>
+      {canPickSpeaker && (
+        <label className="qo-row qo-pick">
+          <span className="qo-ico" aria-hidden="true">{ICONS.speaker}</span>
+          <span className="qo-text"><b>{t("speakerPick")}</b>
+            <select value={devices.speakers.some((d) => d.deviceId === speakerId) ? speakerId : ""} onChange={(e) => chooseSpeaker(e.target.value)} aria-label={t("speakerPick")}>
+              <option value="">{t("devDefault")}</option>
+              {devices.speakers.map((d, i) => <option key={d.deviceId} value={d.deviceId}>{d.label || `${t("speakerPick")} ${i + 1}`}</option>)}
+            </select></span>
+        </label>
+      )}
+      <label className="qo-row" title={t("volLabel")}>
+        <span className="qo-ico" aria-hidden="true">{ICONS.speaker}</span>
+        <span className="qo-text"><b>{t("volLabel")}</b><input type="range" min="0" max="1" step="0.05" value={voiceVol} onChange={(e) => chooseVoiceVol(parseFloat(e.target.value))} aria-label={t("volLabel")} className="qo-range" /></span>
+      </label>
+      <div className="qo-row" role="group" aria-label={t("textSizeLabel")}>
+        <span className="qo-ico" aria-hidden="true">Aa</span>
+        <span className="qo-text"><b>{t("textSizeLabel")}</b></span>
+        <span className="qo-seg">{[["s", "A−"], ["m", "A"], ["l", "A+"]].map(([k, lab]) => <button key={k} type="button" aria-pressed={textSize === k} className={textSize === k ? "on" : ""} onClick={() => setTextSize(k)}>{lab}</button>)}</span>
+      </div>
+      <label className="qo-row" title={t("keepHistHelp")}>
+        <span className="qo-ico" aria-hidden="true">{ICONS.lines}</span>
+        <span className="qo-text"><b>{t("keepHistLabel")}</b><small>{t("keepHistHelp")}</small></span>
+        <input type="checkbox" role="switch" checked={keepHistory} onChange={(e) => chooseKeepHistory(e.target.checked)} />
+      </label>
+      <button type="button" className="qo-reset" onClick={resetSettings}>{t("resetSettings")}</button>
     </div>
   );
   const techGroup = (popup) => (
@@ -2392,9 +2454,27 @@ export default function App() {
           <div className="welcome-card">
             <span className="welcome-ico" aria-hidden="true">{ICONS.bubble}</span>
             <h1 id="welcome-title">
-              <span lang="en">Which language do you speak?</span>
-              <span lang="hi">आप कौन सी भाषा बोलते हैं?</span>
-              <span lang="te">మీరు ఏ భాష మాట్లాడతారు?</span>
+              {(() => {
+                const g = spokenFromBrowser();
+                const H = {
+                  en: "Which language do you speak?", hi: "आप कौन सी भाषा बोलते हैं?", te: "మీరు ఏ భాష మాట్లాడతారు?",
+                  ta: "நீங்கள் எந்த மொழி பேசுகிறீர்கள்?", bn: "আপনি কোন ভাষায় কথা বলেন?", mr: "तुम्ही कोणती भाषा बोलता?",
+                  gu: "તમે કઈ ભાષા બોલો છો?", kn: "ನೀವು ಯಾವ ಭಾಷೆ ಮಾತನಾಡುತ್ತೀರಿ?", ml: "നിങ്ങൾ ഏത് ഭാഷയാണ് സംസാരിക്കുന്നത്?",
+                  pa: "ਤੁਸੀਂ ਕਿਹੜੀ ਭਾਸ਼ਾ ਬੋਲਦੇ ਹੋ?", or: "ଆପଣ କେଉଁ ଭାଷା କହନ୍ତି?", ur: "آپ کون سی زبان بولتے ہیں؟",
+                  es: "¿Qué idioma hablas?", fr: "Quelle langue parlez-vous ?", de: "Welche Sprache sprichst du?",
+                  it: "Che lingua parli?", pt: "Que idioma você fala?", nl: "Welke taal spreek je?",
+                  ru: "На каком языке вы говорите?", ja: "あなたが話す言語は何ですか？", ko: "어떤 언어를 사용하시나요?",
+                  zh: "你说哪种语言？", tr: "Hangi dili konuşuyorsunuz?", id: "Bahasa apa yang Anda gunakan?",
+                  pl: "Jakim językiem mówisz?", bg: "Какъв език говорите?", ca: "Quina llengua parles?",
+                  hr: "Kojim jezikom govorite?", cs: "Jakým jazykem mluvíte?", da: "Hvilket sprog taler du?",
+                  et: "Mis keelt sa räägid?", fi: "Mitä kieltä puhut?", el: "Ποια γλώσσα μιλάτε;",
+                  hu: "Milyen nyelven beszél?", lv: "Kādā valodā jūs runājat?", lt: "Kuria kalba kalbate?",
+                  ms: "Bahasa apakah yang anda gunakan?", no: "Hvilket språk snakker du?", ro: "Ce limbă vorbiți?",
+                  sk: "Akým jazykom hovoríte?", sl: "Kateri jezik govorite?", sv: "Vilket språk talar du?",
+                  tl: "Anong wika ang sinasalita mo?", uk: "Якою мовою ви розмовляєте?", vi: "Bạn nói ngôn ngữ nào?",
+                };
+                return <span lang={g} dir={g === "ur" ? "rtl" : undefined}>{H[g] || H.en}</span>;
+              })()}
             </h1>
             <WelcomePicker onPick={chooseFirstLanguage} suggested={spokenFromBrowser()} />
           </div>
@@ -2654,7 +2734,6 @@ export default function App() {
             title={t("yourNameHint")}
             aria-label={t("yourName")}
           />
-          {!myName.trim() && <small className="need-note">{t("nameNeeded")}</small>}
         </label>
       )}
 
@@ -2665,8 +2744,23 @@ export default function App() {
       {engineLocked && (
         <p className="engine-lock locked" role="status">{t("engineLocked", { engine: engine === "direct" ? t("engineDirect") : t("engineStandard") })}</p>
       )}
-      <details className="more-opts">
-        <summary><span className="mo-ico" aria-hidden="true">{ICONS.lines}</span><span className="mo-text"><b>{t("optsRow")}</b><small>{voiceNow} · {engine === "direct" ? t("engineDirect") : t("engineStandard")}</small></span><span className="mo-chev" aria-hidden="true">▾</span></summary>
+      <div className="more-opts split">
+        <div className="setup-chips-row">
+          {!live && !(engine === "direct" && noLiveVoices) && (
+            <button type="button" className="setup-chip" onClick={() => setVoiceOpen(true)} title={t("voiceTitle")} aria-label={t("voiceTitle")}>
+              <span className="mo-ico" aria-hidden="true">{VOICE_ICON}</span><span className="mo-text"><small>{t("voiceBtn")}</small><b>{voiceNow}</b></span>
+            </button>
+          )}
+          <button type="button" className="setup-chip" aria-expanded={modeOpen} onClick={() => setModeOpen((o) => !o)}>
+            <span className="mo-ico" aria-hidden="true">{engine === "direct" ? ICONS.bolt : ICONS.lines}</span><span className="mo-text"><small>{t("engineLabel")}</small><b>{engine === "direct" ? t("engineDirect") : t("engineStandard")}</b></span><span className="mo-chev" aria-hidden="true">▾</span>
+          </button>
+          <label className="setup-chip wait-chip">
+            <span className="mo-ico" aria-hidden="true">{ICONS.timer}</span>
+            <span className="mo-text"><small>{t("patienceLabel")}</small><TimerSelect value={patience} onChange={choosePatience} t={t} label={t("patienceLabel")} /></span>
+          </label>
+        </div>
+        {modeOpen && (
+          <div className="mode-panel">
       <div className="engine-pick" role="radiogroup" aria-label={t("engineLabel")}>
         {(forcedLive ? ["direct"] : ["standard", "direct"]).map((value) => (
           <button
@@ -2696,15 +2790,9 @@ export default function App() {
           </select>
         </div>
       )}
-      <div className="opts">
-        {!live && !(engine === "direct" && noLiveVoices) && (
-          <button type="button" className="chip-btn" onClick={() => setVoiceOpen(true)} title={t("voiceTitle")} aria-label={t("voiceTitle")}>
-            {VOICE_ICON}<b>{t("voiceBtn")}</b><small>{voiceNow}</small>
-          </button>
+          </div>
         )}
-        {patienceGroup}
       </div>
-      </details>
       </>
       )}
       {live && !hintSeen && inRoom && micOn && (
@@ -2835,6 +2923,12 @@ export default function App() {
         <div className="transcript" ref={listRef} role="log" aria-live="polite" aria-label={t("regionTranscript")} tabIndex={0}>
           {log.length === 0 && !interim ? (
             <div className="empty">
+              {live && !inRoom && (
+                <div className="call-hint">
+                  <strong lang={source}>{nativeOf(source)} <i aria-hidden="true">→</i> <span lang={target}>{nativeOf(target)}</span></strong>
+                  <span>{t("callHint")}</span>
+                </div>
+              )}
               <details className="how">
               <summary><span className="how-ico" aria-hidden="true">{ICONS.info}</span>{t("howItWorks")}</summary>
               <ol>
@@ -2932,7 +3026,7 @@ export default function App() {
               <button
                 className="start"
                 onClick={startFromRoom}
-                disabled={busy || !myName.trim() || sameAsPartner || pairBlocked || modelBlocked}
+                disabled={busy || sameAsPartner || pairBlocked || modelBlocked}
               >
                 {busy
                   ? t("connectingLong")
@@ -2966,6 +3060,10 @@ export default function App() {
                     <LangSelect label={t("labelTheyHear")} glyph={ICONS.speaker} value={target} onPick={pickTarget} accent={enAccent} onAccent={pickAccent} />
                   </div>
                 </div>
+              </div>
+            )}
+            <nav className="callbar" aria-label={t("callControls")}>
+              {!inRoom && (
                 <div className="auto-mic">
                   <button
                     type="button"
@@ -2984,9 +3082,7 @@ export default function App() {
                   </button>
                   <p className="mic-status" role="status" aria-live="polite">{micStateText}</p>
                 </div>
-              </div>
-            )}
-            <nav className="callbar" aria-label={t("callControls")}>
+              )}
               {inRoom && (
               <button
                 className={`cb cb-mic ${micOn ? "" : "off"} ${holding ? "holding" : ""}`}
