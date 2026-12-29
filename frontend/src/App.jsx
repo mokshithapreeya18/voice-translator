@@ -134,7 +134,7 @@ function LangSelect({ label, value, onPick, allow, glyph, accent, onAccent }) {
 
 // update GZ: "Other languages too" sits right under the two language cards: the left card is my MAIN language, this switch adds the rest.
 function MultiRow({ on, onToggle, main, to, t, disabled }) {
-  // update JJ: the switch shows what it does: left chip = what is understood, right chip = what comes out. Off: only the main language. On: any language.
+  // update JM: the switch shows what it does: left chip = what is understood, right chip = what comes out. Off: only the main language. On: any language.
   return (
     <div className={`multi-row any-row${on ? " on" : ""}`}>
       <button type="button" role="switch" aria-checked={on} className="any-switch" onClick={onToggle} disabled={disabled} title={t("multiHelp")}>
@@ -880,7 +880,7 @@ export default function App() {
     return () => window.removeEventListener("pagehide", flush);
   }, []);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 29 Dec 2026, update JJ (Two devices + More languages: each person always hears their own chosen language, and changing a language no longer reconnects the call; More languages: the output is ALWAYS the They-hear language, even if you speak that language; More languages one way: your own words are never turned back; call screen in amber and teal; History: one view, timings on each sentence; More languages: Hindi in Latin letters and wrong-language guesses are checked again)";
+  const PAGE_STAMP = "Page version: 29 Dec 2026, update JM (Two devices + More languages: each person always hears their own chosen language, and changing a language no longer reconnects the call; More languages: the output is ALWAYS the They-hear language, even if you speak that language; More languages one way: your own words are never turned back; call screen in amber and teal; History: one view, timings on each sentence; More languages: Hindi in Latin letters and wrong-language guesses are checked again)";
   useEffect(() => {
     if (!log.length || !pipeline) { repId.current = null; return undefined; }
     // One report per CONVERSATION (not per page visit): a second call in the same visit no longer overwrites the first.
@@ -1016,7 +1016,7 @@ export default function App() {
   const turnLabel = phase === "processing" ? t("translatingNow") : phase === "speaking" ? t("playingNow") : t("listeningNow");
 
   // What the server needs to know about the languages (and, once, the room).
-  // update JJ: only the words the person typed in 'special words' are given to the recogniser. Their own name used to be added too, and recognisers then wrote it out of noise, coughs and silence.
+  // update JM: only the words the person typed in 'special words' are given to the recogniser. Their own name used to be added too, and recognisers then wrote it out of noise, coughs and silence.
   const termsList = () => [...wordsRef.current.split(/[,;\n]/) ].map((x) => x.trim()).filter(Boolean).slice(0, 30);
   const settings = (withRoom) => {
     const l = langsRef.current;
@@ -2333,7 +2333,7 @@ export default function App() {
               {t("engineRunning")}: <b>{roomState.engine === "direct" ? t("engineDirect") : t("engineStandard")}</b> ({t("enginesYou")}) · <b>{roomState.partner_engine === "direct" ? t("engineDirect") : t("engineStandard")}</b> ({t("enginesThem")})
             </p>
           )}
-          {/* update JJ: the developer panel lives in ONE place (the History drawer, Details tab); it is no longer repeated in Settings */}
+          {/* update JM: the developer panel lives in ONE place (the History drawer, Details tab); it is no longer repeated in Settings */}
           {popup && quickOptions}
       <div className="measure-wrap">
         <div className="measure">
@@ -2356,7 +2356,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 29 Dec 2026, update JJ{REGION_TAG}</p>
+          <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 29 Dec 2026, update JM{REGION_TAG}</p>
     </details>
   );
   // Every alert can be closed. A closed alert stays closed while its cause lasts and comes back if the cause goes away and happens again.
@@ -2910,7 +2910,7 @@ export default function App() {
         </button>
       )}
 
-      {!live && <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 29 Dec 2026, update JJ{REGION_TAG}</p>}
+      {!live && <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 29 Dec 2026, update JM{REGION_TAG}</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (

@@ -3,8 +3,8 @@
 // The Hindi and Telugu text should be checked by a native speaker.
 const en = {
   engineLabel: "Engine",
-  engineStandard: "Accurate",
-  engineDirect: "Instant",
+  engineStandard: "Cascading",
+  engineDirect: "Speech to speech",
   engineRunning: "Running now",
   engineLocked: "Set by the person who started: {engine}.",
   liveOnlyHere: "This language works in Live voice only.",
@@ -339,8 +339,8 @@ const en = {
   peerLeft: "{name} left the call.",
   peerLost: "{name} disconnected. Waiting.",
   closeSheet: "Close",
-  engineLineStandard: "Sentence by sentence: hears, writes, translates, then speaks.",
-  engineLineDirect: "Speaks as you talk: one model listens and speaks directly.",
+  engineLineStandard: "Speech to text, translate, text to speech: one sentence at a time.",
+  engineLineDirect: "One model: your voice in, translated voice out, as you talk.",
   howItWorks: "How it works",
   cbNetwork: "Network",
   tipMute: "Mute your microphone (hold to talk while muted)",
@@ -376,8 +376,8 @@ const en = {
 };
 const hi = {
   engineLabel: "इंजन",
-  engineStandard: "सटीक",
-  engineDirect: "तुरंत",
+  engineStandard: "Cascading",
+  engineDirect: "Speech to speech",
   engineRunning: "अभी चल रहा है",
   engineLocked: "शुरू करने वाले ने चुना है: {engine}।",
   liveOnlyHere: "यह भाषा सिर्फ़ लाइव वॉइस में चलती है।",
@@ -749,8 +749,8 @@ const hi = {
 };
 const te = {
   engineLabel: "ఇంజిన్",
-  engineStandard: "కచ్చితం",
-  engineDirect: "తక్షణం",
+  engineStandard: "Cascading",
+  engineDirect: "Speech to speech",
   engineRunning: "ఇప్పుడు నడుస్తోంది",
   engineLocked: "ప్రారంభించిన వారు ఎంచుకున్నది: {engine}.",
   liveOnlyHere: "ఈ భాష లైవ్ వాయిస్‌లో మాత్రమే పనిచేస్తుంది.",
