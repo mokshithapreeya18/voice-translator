@@ -588,3 +588,9 @@ html .welcome .welcome-go, .app .actions .start { font-size: 17px !important; fo
 html .app:not(.is-live) .sides .side .pick span.select { border: 0 !important; background: transparent !important; box-shadow: none !important; }
 html .app:not(.is-live) > .top h1, html .app:not(.is-live) .how summary { font-size: 15px !important; }
 html .app:not(.is-live) .uicode { font-size: 13px !important; }
+
+/* ===== Update KD: the two modes are back on the start page. ===== */
+.app:not(.is-live) > .engine-pick { order: 6 !important; margin: 16px 0 0 !important; }
+.app:not(.is-live) > .opts.live-model { order: 6 !important; margin: 8px 0 0 !important; }
+.app:not(.is-live) > footer.controls .wake-line { margin: 0; padding: 4px 0 8px; background: var(--t-bg); }
+@media (max-width: 360px) { .app:not(.is-live) .sides .chosen { font-size: 17px !important; } }

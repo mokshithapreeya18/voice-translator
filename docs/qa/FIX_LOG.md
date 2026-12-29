@@ -130,3 +130,6 @@
 - Newest translation is larger than older ones. One type scale and one font on the start and call screens; 16px side margins and gaps.
 - "One device" tab is quieter than Start; swap and picker icons are grey; the repeated "English -> Hindi" chips are gone.
 - "Voice & mode" moved into the gear (Settings) window; the version number shows only there.
+
+## KD - 29 Dec 2026 (modes back on the start page)
+- Cascading and Speech to speech (with the live model list) are on the start page again. Voice and "Wait after I pause" stay in the gear.
