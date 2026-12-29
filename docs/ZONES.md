@@ -1,5 +1,7 @@
 # Zones and where each service runs (update GQ)
 
+> **Update JA:** one code base serves both. The zone is a **server** setting (`ZONE=india` default, `ZONE=us`); a page cannot change it. The US deployment is described in `docs/US_DEPLOY.md`. The page-side region switch described below is not in the app any more.
+
 **The rule.** India zone: Sarvam speaks and hears every language it has; Deepgram only what Sarvam has not. US zone: Deepgram speaks and hears every language it has; Sarvam only what Deepgram has not. English is the one language offered by both in either zone (English India = Sarvam, English US = Deepgram). Everything else (pipeline, turn handling, pause speeds, translation by Sarvam, one-way one device, history) is identical in both zones; only the hosts and the choice of voice service change.
 
 **Deepgram's hosts.** India zone calls `api.in.deepgram.com` (Deepgram says storage and inference happen on Indian infrastructure in Hyderabad), US zone calls `api.us.deepgram.com`. Both endpoints serve speech-to-text, Aura-2 (`/v1/speak`) and Flux TTS (`/v2/speak`) (Deepgram's regional-endpoints reference, read 28 Dec 2026). The app never falls back to the global endpoint, because it makes no promise about where audio is processed.

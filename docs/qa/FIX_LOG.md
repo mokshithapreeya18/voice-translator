@@ -10,3 +10,44 @@
 - update IX: timing separation. A sentence spoken while the previous translation plays is queued (by design); that time is now reported as its own part 'queued' (chip, log line 'QUEUED behind the previous translation', CSV column queued_secs), removed from 'Pause wait', and removed from the delay used for the typical (median) delay; 'felt' keeps the total.
 - update IY: the no-full-stop wait fix generalised: full stops learned per writing system (unicode script) not just latin/other; Chinese/Japanese/Urdu/Greek sentence endings added; Chinese/Japanese counted by letters (2 = a word).
 - update IZ: whisper_weak_pair(): with More languages ON and the call's pair including te/ta/kn/ml/or (env WHISPER_WEAK_LANGS) and both languages heard by Saaras, Saaras listens (language=None detect) instead of Whisper; Deepgram multilingual route and the in-call Whisper standby are skipped for such pairs. Trade-off: other languages outside Sarvam's 22+English are not heard in those calls. Pair is read at call start. NOT tested with live audio; Sarvam credit is used.
+- update JA: US deployment. voices.DEFAULT_ZONE from env ZONE (default india; page cannot change it); US server: DEEPGRAM_ENGLISH default en-US, Hindi and Telugu heard by Sarvam (US_SARVAM_LISTENS, evidence: arXiv 2604.19151); scripts/us_setup.sh, scripts/translator.us.env.example, docs/US_DEPLOY.md; page footer region tag (VITE_REGION); SERVER ZONE startup log. Not tested on a real US server.
+- update JB: US audit against current vendor pages (docs/US_AUDIT.md). US_SARVAM_LISTENS default now empty (Deepgram first for every language it has, per owner rule); US env template sets TRANSLATE_FIRST=gemini; python-dotenv 1.2.5, edge-tts 7.4.3 (loguru kept 0.7.3: Pipecat needs ~=0.7.3); stamp JB.
+
+## Update JC (29 Dec 2026): calmer look, clearer set-up page, one history drawer, speech ledger
+- Look: warm charcoal and clay colours, serif brand, one flat card style (look.css, plus a colour swap in theme.css and styles.css). Voice picker, History, Settings and dialogs use the same colours.
+- "Other languages" became the **Any language** card: two chips show the effect ("English -> Hindi" off, "Any language -> Hindi" on) and one short line says what happens. Same name in the call bar.
+- The developer panel is now in ONE place: History drawer, tab "Speed details". Removed from Settings. The edge tab is labelled "Open history" (it never opened the developer panel).
+- History tabs are named: This call, Earlier calls, Speed details. Settings pop-up is titled "Settings". Engine cards say what they do in plain words.
+- Call bar: Stop is a red pill and no longer overlaps "Network" on phones (checked at 390, 360 and 320 px).
+- Missed speech: new log line `SPEECH LEDGER` when the voice detector heard 0.6 s or more of speech and NO recognised words came back within 3.5 s. It changes no behaviour; it makes the next test log show exactly which moments were lost. Test: tests/test_conversation.py (speech ledger).
+- Not proven live: real audio, Hindi and Telugu wording (needs a native speaker).
+
+## Update JD (29 Dec 2026): new colours, fewer buttons
+- Colours changed from the clay/charcoal set to midnight navy with a teal accent, and plain sans type (no serif).
+- First screen reduced: engine choice, voice and "wait after I pause" now sit behind ONE row ("Standard · Aparna"). Tap to open. Alerts about the engine stay visible outside the row.
+- Faded demo bubbles hidden on phones. "Any language" chips no longer cut off. Page title fits at 360 px.
+
+## Update JE (29 Dec 2026): noise turned into the speaker's own name
+- Cause: the page added the person's own name (and, in a room, the other person's) to the recogniser's "keyterm" list. Keyterm biasing makes Deepgram and Sarvam write a listed word when they hear noise, coughs, claps, TV or silence, and sometimes insert it into real sentences.
+- Fix 1: only words typed into "special words" are sent as keyterms; names are no longer added automatically.
+- Fix 2: a result made only of a listed name (or a near spelling) is ignored; a name inside a real sentence is kept.
+- Fix 3: the translation instruction says a listed name is only for spelling and must never be added.
+- Not changed: translating long speech in parallel while the person is still talking (a larger change, needs live testing).
+
+## Update JF (29 Dec 2026): far or soft voices ask for a repeat
+- A far voice, a TV or a second speaker gave half-right, half-invented sentences that were translated anyway.
+- Now Deepgram's own confidence for each final result is checked. Below `STT_MIN_CONFIDENCE` (default 0.55; set 0 to turn off) nothing is translated and the page shows "Could not hear that clearly. Please say it again." Log line: `UNCLEAR: the recogniser's confidence is ...`.
+- Sarvam and Whisper give no such number here, so they are unchanged (Whisper already had its own check in "Any language" mode).
+- Open: "I heard you, but no translation came back" appeared twice in one test. Needs the server log around it (the translation provider's error line).
+
+## Update JG (29 Dec 2026): "Only my voice", sound tags, murmurs
+- The old "Noise filter" only asked the browser to remove steady noise (a fan). A TV is speech, so it passed. Now the setting is "Only my voice": the server replaces any sound that is not clearly louder than `NEAR_MIN_PEAK` (1500) and `NEAR_REL` (30%) of the person's own recent speech peak with silence; the start of a word is kept (160 ms pre-roll, 0.5 s hold). The browser's auto-gain is turned off while it is on (it would lift a far voice to a close one). If quiet sound is held back for 1.5 s the page says "speak closer/louder" (at most every 30 s) and the log says `NEAR VOICE: ignored ...`.
+- It is a choice now: off by default everywhere (before, it was on by itself in a two-device call).
+- Also ignored when alone: sound tags ("[Music]", "(coughs)", "*applause*", music notes) and murmurs ("Hmm", "Uh", "Mm-hmm", "हम्म"). Real sentences that start with these words are kept.
+- Sarvam's own confidence is used like Deepgram's; HEARD lines now show the confidence.
+- Not tested live (no audio here): the loudness limits are first values, tune with NEAR_MIN_PEAK.
+
+## Update JH (29 Dec 2026): second look at JE to JG
+- Only my voice: the reference level is now the typical loud chunk of the person's speech (moving average), not the maximum, so one shout no longer silences normal speech for many seconds. Tested.
+- Unsure-result check: a single word ("Yes") uses a lower limit (0.35) so short answers are not asked again; sentences still use 0.55.
+- Real-browser audit (overflow, contrast, console) at 768, 390, 320 and 280 px: one low-contrast label and one overflow at 280 px fixed; no horizontal scroll left.

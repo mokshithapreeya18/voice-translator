@@ -50,7 +50,7 @@ say "1/5 Getting the latest code from GitHub..."
 git pull --ff-only || die "git pull failed. Nothing was changed."
 
 say "2/5 Building the new image (takes a few minutes)..."
-podman build -t localhost/translator:new . || die "The build failed. The running app was NOT touched."
+podman build --build-arg PIPER_LANGS="${PIPER_LANGS:-}" -t localhost/translator:new . || die "The build failed. The running app was NOT touched."
 
 say "3/5 Saving the old log and latency file to $LOGS ..."
 podman logs translator > "$LOGS/server-$STAMP.log" 2>&1 || echo "(no old log to save)"
