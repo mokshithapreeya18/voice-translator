@@ -2138,3 +2138,170 @@ def test_one_device_a_new_sentence_waits_for_the_playing_translation():
 def test_text_invented_out_of_silence_is_ignored_but_real_short_words_are_kept():
     assert c.invented_text("Thanks for watching!") and c.invented_text("Subtitles by the Amara.org community") and c.invented_text("a")
     assert not c.invented_text("Thank you.") and not c.invented_text("Okay") and not c.invented_text("నమస్తే")
+
+
+def test_speech_ledger_logs_a_voice_stretch_that_got_no_words_and_stays_quiet_when_words_came():
+    """Update JC: evidence for "it did not catch something": one log line per voice stretch with no words back, none when words came."""
+    from loguru import logger
+
+    lines = []
+    sink = logger.add(lambda m: lines.append(str(m)), level="WARNING")
+
+    async def run(with_words):
+        seat, d, out = _dispatcher()
+        d.LEDGER_WAIT, d.LEDGER_MIN = 0.1, 0.0
+        await d.process_frame(UserStartedSpeakingFrame(), None)
+        await asyncio.sleep(0.02)
+        if with_words:
+            seat.spoken.append("Hello there.")
+            d._on_words()
+        await d.process_frame(UserStoppedSpeakingFrame(), None)
+        await asyncio.sleep(0.3)
+
+    try:
+        asyncio.run(run(False))
+        asyncio.run(run(True))
+    finally:
+        logger.remove(sink)
+    ledger = [x for x in lines if "SPEECH LEDGER" in x]
+    assert len(ledger) == 1 and "NO words came back" in ledger[0] and "1 of 1 voice stretches" in ledger[0]
+
+
+def test_a_result_made_only_of_a_given_name_is_not_speech():
+    """Update JE: keyterm biasing makes recognisers write the listed name out of noise. Name alone: dropped. Name inside a sentence: kept."""
+    assert c.terms_only("Mokshitha.", ["Mokshitha"])
+    assert c.terms_only("Mokshita", ["Mokshitha"])
+    assert not c.terms_only("Hello Mokshitha, how are you", ["Mokshitha"])
+    assert not c.terms_only("Yes", ["Mokshitha"])
+    assert not c.terms_only("Mokshitha", [])
+
+
+def test_low_confidence_result_is_not_translated_and_the_person_is_asked_again():
+    """Update JE: a far voice, a TV or a second speaker gives a guess; Deepgram's own confidence below the limit means "say it again", not a translation."""
+    from pipecat.frames.frames import TranscriptionFrame
+
+    def frame(conf, text="सात ग्रुप बहुत महत्वपूर्ण हैं"):
+        return TranscriptionFrame(text, "u", "t", None, result={"channel": {"alternatives": [{"confidence": conf}]}})
+
+    assert c.stt_confidence(frame(0.31)) == 0.31
+    assert c.stt_confidence(TranscriptionFrame("hi", "u", "t", None)) is None
+
+    async def run(conf):
+        seat = c.Seat(lang="hi")
+        sent, passed = [], []
+
+        async def notify(m):
+            sent.append(m)
+
+        seat.notify = notify
+        n = c.Narrator(seat, c.Hub(), "original")
+
+        async def keep(f, direction=None):
+            passed.append(f)
+
+        n.push_frame = keep
+        await n.process_frame(frame(conf), None)
+        return sent, passed
+
+    sent, passed = asyncio.run(run(0.31))
+    assert sent == [{"type": "unclear"}] and not [f for f in passed if isinstance(f, TranscriptionFrame)]
+    sent, passed = asyncio.run(run(0.93))
+    assert not [m for m in sent if m.get("type") == "unclear"] and [f for f in passed if isinstance(f, TranscriptionFrame)]
+
+
+def _near_gate(filter_on):
+    from pipecat.frames.frames import InputAudioRawFrame
+    import struct
+
+    seat = c.Seat(lang="en")
+    seat.voice_filter = filter_on
+    told, out = [], []
+    g = c.NearVoiceGate(seat, on_quiet=lambda: told.append(1))
+
+    async def keep(f, direction=None):
+        out.append(f)
+
+    g.push_frame = keep
+
+    def chunk(peak):
+        return InputAudioRawFrame(audio=struct.pack("<320h", *([peak, -peak] * 160)), sample_rate=16000, num_channels=1)
+
+    return g, out, told, chunk
+
+
+def _peaks(out):
+    import struct
+    return [max(struct.unpack("<320h", f.audio)) for f in out]
+
+
+def test_only_my_voice_silences_a_quiet_tv_but_passes_a_close_voice_and_the_start_of_a_word():
+    async def run():
+        g, out, told, chunk = _near_gate(True)
+        for _ in range(100):  # a TV across the room: real sound, far below the limit, for 2 s
+            await g.process_frame(chunk(600), None)
+        assert max(_peaks(out)) == 0 and told == [1]  # silence, and the person was told once
+        out.clear()
+        for _ in range(3):
+            await g.process_frame(chunk(700), None)  # quiet start of a word (still below the limit)
+        for _ in range(10):
+            await g.process_frame(chunk(6000), None)  # the close voice
+        peaks = _peaks(out)
+        assert peaks[-10:] == [6000] * 10 and 700 in peaks  # the word's quiet start was replayed, not cut
+        out.clear()
+        for _ in range(5):
+            await g.process_frame(chunk(600), None)  # trailing off: still passes inside the hold time
+        assert _peaks(out) == [600] * 5
+
+    asyncio.run(run())
+
+
+def test_only_my_voice_off_leaves_the_audio_alone():
+    async def run():
+        g, out, told, chunk = _near_gate(False)
+        for _ in range(10):
+            await g.process_frame(chunk(300), None)
+        assert _peaks(out) == [300] * 10 and told == []
+
+    asyncio.run(run())
+
+
+def test_sound_tags_and_filler_murmurs_are_not_speech_but_real_sentences_are_kept():
+    for junk in ("[Music]", "(coughs)", "*applause*", "♪ la la ♪", "Hmm.", "Uh", "Mm-hmm", "हम्म", "...", "(laughs)"):
+        assert c.invented_text(junk), junk
+    for real in ("Oh no, I forgot my keys", "Hmm, let me think about that", "Okay", "Thank you", "Yes.", "[Music] is my favourite"):
+        assert not c.invented_text(real), real
+
+
+def test_only_my_voice_one_shout_does_not_silence_normal_speech_afterwards():
+    async def run():
+        g, out, told, chunk = _near_gate(True)
+        for _ in range(40):
+            await g.process_frame(chunk(4000), None)  # normal close voice
+        await g.process_frame(chunk(25000), None)  # one shout
+        for _ in range(40):
+            await g.process_frame(chunk(0), None)
+        out.clear()
+        for _ in range(60):
+            await g.process_frame(chunk(4000), None)  # normal voice again: must pass
+        assert _peaks(out)[-50:] == [4000] * 50
+
+    asyncio.run(run())
+
+
+def test_a_single_word_with_middling_confidence_is_still_translated():
+    from pipecat.frames.frames import TranscriptionFrame
+
+    async def run(text, conf):
+        seat = c.Seat(lang="en")
+        passed = []
+        n = c.Narrator(seat, c.Hub(), "original")
+
+        async def keep(f, direction=None):
+            passed.append(f)
+
+        n.push_frame = keep
+        await n.process_frame(TranscriptionFrame(text, "u", "t", None, result={"channel": {"alternatives": [{"confidence": conf}]}}), None)
+        return [f for f in passed if isinstance(f, TranscriptionFrame)]
+
+    assert asyncio.run(run("Yes", 0.45))  # one word, 0.45: kept
+    assert not asyncio.run(run("yes I want to go to the station", 0.45))  # a sentence at 0.45: asked again

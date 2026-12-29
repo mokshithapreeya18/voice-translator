@@ -302,7 +302,7 @@ def test_english_accent_voices_exist_on_the_server_and_carry_their_accent():  # 
 
 def test_noise_filter_default_is_decided_by_the_mode_and_applied_quickly():  # update HM / IM
     src = open("frontend/src/App.jsx").read()
-    assert 'micFilterPref === null ? inRoom : micFilterPref === "1"' in src  # never chosen: on in a two-device call, off on one device
+    assert 'const micFilter = micFilterPref === "1"' in src  # update JG: never chosen = off everywhere; "Only my voice" is the person's own choice
     assert 'localStorage.setItem("micFilter4"' in src
     assert "setTimeout(apply, 300)" in src
 

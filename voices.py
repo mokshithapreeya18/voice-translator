@@ -137,12 +137,14 @@ DEEPGRAM_LANGS = tuple(_DEEPGRAM)
 
 import contextvars
 
-DEFAULT_ZONE = "india"  # update HZ: this app is the India one. (The US-region version, with the ZONE setting, is kept in voice-translator-with-US-region.zip and will be its own app later.)
+# update JA: ONE code base, two deployments. The zone is a SERVER setting: ZONE=india (default) or ZONE=us in ~/translator.env. A page can never change it (clean_zone below),
+# so the India server is always India and the US server is always US, whatever the page asks.
+DEFAULT_ZONE = "us" if os.getenv("ZONE", "india").strip().lower() == "us" else "india"
 _zone_var: contextvars.ContextVar = contextvars.ContextVar("zone", default=None)
 
 
 def clean_zone(value) -> str | None:
-    return "india" if value in ("india", "us") else None  # update HZ: whatever a page asks for, the zone is India
+    return None  # update HZ/JA: whatever a page asks for, the zone is the server's own (DEFAULT_ZONE)
 
 
 def set_zone(value) -> str:

@@ -6,9 +6,7 @@ import { DebugBody, EngineIcon, debugStats } from "./DebugPanel.jsx";
 // each part named by the service that did it. Earlier calls and the long developer view are one tap away. Icon-led, little text.
 const I = (d) => <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>;
 const CLOCK = I("M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v5l3 2");
-const CODE = I("M8 8l-4 4 4 4M16 8l4 4-4 4M14 5l-4 14");
 const CLOSE = I("M6 6l12 12M18 6L6 18");
-const PAST = I("M4 6h16M4 12h16M4 18h10");
 
 // "Sarvam Saaras" + "STT" -> "Sarvam STT": the company and the job, so it is clear at a glance which component this time belongs to
 const role = (name, job) => (name ? `${String(name).split(" ")[0]} ${job}` : "");
@@ -43,10 +41,13 @@ export default function HistoryPanel({ open, onToggle, label, t, nameOf, onEarli
         <div id="dev-drawer" className="hx" role="dialog" aria-label={t("historyTitle")}>
           <header className="hx-head">
             <h2>{t("historyTitle")}</h2>
-            <button type="button" className="hx-ico" onClick={onEarlier} aria-label={t("hxCalls")} title={t("hxCalls")}>{PAST}</button>
-            <button type="button" className="hx-ico" onClick={() => setShowDev(true)} aria-label={t("hxDev")} title={t("hxDev")}>{CODE}</button>
             <button type="button" className="hx-ico" onClick={onToggle} aria-label={t("closeSheet")} title={t("closeSheet")}>{CLOSE}</button>
           </header>
+          <nav className="hx-tabs" aria-label={t("historyTitle")}>
+            <button type="button" className="on" aria-current="page">{t("hxThis")}</button>
+            <button type="button" onClick={onEarlier}>{t("hxCalls")}</button>
+            <button type="button" onClick={() => setShowDev(true)}>{t("hxDev")}</button>
+          </nav>
           <div className="hx-body">
             {typical != null && (
               <section className="hx-sum" aria-label={t("hxTypical")}>

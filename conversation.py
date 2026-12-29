@@ -295,6 +295,73 @@ class SoftVoiceBoost(FrameProcessor):
         await self.push_frame(frame, direction)
 
 
+NEAR_MIN_PEAK = int(os.getenv("NEAR_MIN_PEAK", "1500"))  # update JG: with "Only my voice" on, sound whose peak stays below this is not the person's close voice
+NEAR_REL = float(os.getenv("NEAR_REL", "0.30"))  # ...nor is sound below this share of the person's own recent speech peak
+NEAR_HOLD_FRAMES = int(os.getenv("NEAR_HOLD_FRAMES", "25"))  # the gate stays open this many 20 ms chunks after the last loud one (0.5 s: words trail off)
+NEAR_SOUND_PEAK = 500  # quieter than this is hiss or a quiet room, not a voice: nothing to tell the person about
+NEAR_PREROLL = 8  # chunks (160 ms) kept so the start of a word is not cut off while the gate opens
+
+
+class NearVoiceGate(FrameProcessor):
+    """Update JG: the "Only my voice" setting. The browser's noise filter only removes steady noise (a fan); a TV, a radio or a person across the room is
+    speech, so it passes. A voice close to the microphone is much louder than the same sound from across the room, so: while the setting is on, chunks of
+    microphone audio that are not clearly louder than `NEAR_MIN_PEAK` and `NEAR_REL` of the person's own recent speech peak are replaced by silence (same
+    length, so timing is kept). Needs the page to turn the browser's auto-gain off (it would lift a far voice to a close one). Off: audio passes untouched.
+    Quiet sound that was held back for 1.5 s or more tells the person (`on_quiet`) so a soft real speaker is never ignored silently."""
+
+    def __init__(self, seat: "Seat", on_quiet=None, **kwargs):
+        super().__init__(**kwargs)
+        self.seat = seat
+        self.on_quiet = on_quiet
+        self._ref = 0.0  # the person's own recent speech peak
+        self._open = 0  # chunks left in which the gate stays open
+        self._pre = []  # recent chunks, replayed when the gate opens
+        self._held = 0  # chunks of sound-but-too-quiet held back in a row
+        self._noise = 0.0
+        self._held_total = 0
+        self._last_log = -1e9
+
+    def _limit(self) -> float:
+        return max(float(NEAR_MIN_PEAK), self._ref * NEAR_REL)
+
+    async def process_frame(self, frame, direction):
+        await super().process_frame(frame, direction)
+        if not (isinstance(frame, InputAudioRawFrame) and frame.num_channels == 1 and getattr(self.seat, "voice_filter", False)):
+            await self.push_frame(frame, direction)
+            return
+        peak = frame_peak(frame.audio)
+        self._noise = peak if self._noise == 0 else (min(self._noise * 1.002 + 1, peak) if peak < self._noise else self._noise * 1.002 + 1)
+        loud = peak >= self._limit()
+        silent = InputAudioRawFrame(audio=b"\x00" * len(frame.audio), sample_rate=frame.sample_rate, num_channels=frame.num_channels)
+        if loud:
+            self._ref = float(peak) if self._ref == 0 else self._ref * 0.98 + peak * 0.02  # the typical loud chunk of the person's speech (one shout does not raise the limit for long)
+            self._held = 0
+            if self._open == 0:
+                for old in self._pre:  # the start of the word, which came before the gate noticed
+                    await self.push_frame(old, direction)
+                self._pre = []
+            self._open = NEAR_HOLD_FRAMES
+            await self.push_frame(frame, direction)
+            return
+        if self._open > 0:
+            self._open -= 1
+            await self.push_frame(frame, direction)
+            return
+        self._pre = (self._pre + [frame])[-NEAR_PREROLL:]
+        if peak >= NEAR_SOUND_PEAK:  # real sound (not hiss), only too quiet to be the close voice
+            self._held += 1
+            self._held_total += 1
+            if self._held == 75 and time.monotonic() - self._last_log > 30:  # 1.5 s in a row, at most every 30 s
+                self._last_log = time.monotonic()
+                logger.info(f"NEAR VOICE: ignored 1.5 s of quiet sound (peak {peak}, needs {self._limit():.0f}; own speech peak {self._ref:.0f}): a TV or a far voice, or a soft voice (NEAR_MIN_PEAK lowers the limit)")
+                if self.on_quiet is not None:
+                    with contextlib.suppress(Exception):
+                        self.on_quiet()
+        else:
+            self._held = 0
+        await self.push_frame(silent, direction)
+
+
 class SpeechDetector:
     """A cheap, early guess that someone is speaking, from the loudness of the microphone audio alone.
 
@@ -433,12 +500,51 @@ INVENTED_PHRASES = {
 }  # only phrases nobody says in a conversation: a plain "Thank you" or "Okay" can be real, so those are never dropped here
 
 
+FILLER_ONLY = {
+    "hmm", "hm", "hmmm", "mm", "mmm", "mhm", "mm-hmm", "uh", "uhh", "um", "umm", "uh-huh", "ah", "ahh", "oh", "ohh", "huh", "eh", "er", "erm", "ha", "haha", "hehe",
+    "हम्म", "हम्म्", "हम", "ह्म्म", "उम्म", "अम्म", "आह", "ओह", "हा", "హమ్", "హ్మ్", "ఉమ్", "ఆహ్", "ఓహ్",
+}  # update JG: a cough, a laugh or a TV murmur written as a word. A real "Oh" or "Ha" alone is not worth a translation; a longer sentence is never touched
+
+
 def invented_text(text: str) -> bool:
     """Update IJ: speech recognisers write a stock phrase (Thanks for watching. Subtitles by ...) out of silence, noise and echo. A whole sentence made only of
     such a phrase, or less than two letters, is not what anyone said."""
     words = " ".join(_tokens(text))
     letters = sum(1 for ch in text if ch.isalpha())
-    return letters < 2 or words in INVENTED_PHRASES
+    plain = text.strip()
+    if plain and plain[0] in "[(*♪♫" and plain[-1] in "])*♪♫" and len(plain) <= 40:
+        return True  # "[Music]", "(coughs)", "*applause*", "♪ ♪": a sound written as a tag, not words
+    if plain.startswith(("♪", "♫")) or plain.endswith(("♪", "♫")):
+        return True
+    return letters < 2 or words in INVENTED_PHRASES or words in FILLER_ONLY
+
+
+STT_MIN_CONFIDENCE = float(os.getenv("STT_MIN_CONFIDENCE", "0.55") or 0)  # update JE: below this the recogniser's own confidence says it is guessing; 0 turns the check off
+
+
+def stt_confidence(frame):
+    """Update JE: Deepgram's own confidence (0 to 1) for a final result, or None when the recogniser gives none (Sarvam, Whisper)."""
+    result = getattr(frame, "result", None)
+    try:
+        alts = ((result or {}).get("channel") or {}).get("alternatives") or []
+        value = alts[0].get("confidence") if alts else (result or {}).get("confidence")  # Deepgram, or Sarvam's own number
+        return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+    except (AttributeError, TypeError, ValueError):
+        return None
+
+
+def terms_only(text: str, terms) -> bool:
+    """Update JE: a recogniser that is given names to listen for (keyterms) writes one of them out of noise, a cough or a clap. A sentence made ONLY of the given
+    names (each word is, or is nearly, one of them) is not treated as speech. A name inside a real sentence is untouched."""
+    if not terms:
+        return False
+    import difflib
+
+    known = {w for t in terms for w in _tokens(t)}
+    words = _tokens(text)
+    if not known or not words or len(words) > 4:
+        return False
+    return all(w in known or difflib.get_close_matches(w, known, n=1, cutoff=0.8) for w in words)
 
 
 def echo_overlap(heard: str, played: str) -> float:
@@ -479,6 +585,7 @@ class Seat:
     last_target: str = ""  # the language the last sentence of this person was really translated into (decided when it was sent)
     resender: object = None  # async callable(text) -> bool: translates a sentence of THIS person again (set by the bot; the other person's page uses it after changing language)
     retranslate_task: object = None  # one device: the task that translates the last sentence again after the language was changed under it
+    voice_filter: bool = False  # update JG: "Only my voice" is on: sound clearly quieter than the person's own voice (a TV, someone far away) is replaced by silence
     headphones: bool = False  # True lets the person interrupt a translation; False keeps the microphone closed while it plays
     heard: str | None = None  # language detected in the latest sentence
     turn_target: str | None = None  # language the current sentence is being translated into
@@ -900,6 +1007,18 @@ class Narrator(FrameProcessor):
             if isinstance(frame, TranscriptionFrame) and frame.text.strip() and invented_text(frame.text):
                 logger.info("Ignored text that recognisers invent out of silence or noise")
                 return
+            if isinstance(frame, TranscriptionFrame) and frame.text.strip() and STT_MIN_CONFIDENCE > 0:
+                conf = stt_confidence(frame)
+                short = len(frame.text.split()) <= 1  # a single word ("Yes", "Okay") often scores lower and is cheap to get wrong: a lower limit
+                if conf is not None and conf < (min(STT_MIN_CONFIDENCE, 0.35) if short else STT_MIN_CONFIDENCE):
+                    # A far or soft voice, a TV or a second speaker gives a half-right, half-invented sentence. Better to ask again than to translate a guess.
+                    logger.info(f"UNCLEAR: the recogniser's confidence is {conf:.2f} (below {STT_MIN_CONFIDENCE:g}) for {frame.text.strip()[:60]!r}: not translated, the person is asked to repeat")
+                    if self.seat.notify:
+                        await self.seat.notify({"type": "unclear"})
+                    return
+            if isinstance(frame, TranscriptionFrame) and frame.text.strip() and terms_only(frame.text, getattr(self.seat, "terms", None)):
+                logger.info(f"Ignored a result that is only a given name ({frame.text.strip()!r}): recognisers write a listed name out of noise")
+                return
             if isinstance(frame, TranscriptionFrame) and frame.text.strip():
                 text = frame.text.strip()
                 spoken = self.seat.lang
@@ -958,7 +1077,8 @@ class Narrator(FrameProcessor):
                 if self.seat.strict_pair and self.seat.room is None:
                     self.seat.pieces.append((text, spoken))
                     del self.seat.pieces[:-12]
-                logger.info(f"HEARD ({spoken}): {text if self.show_text else str(len(text.split())) + ' words'}")
+                _conf = stt_confidence(frame)
+                logger.info(f"HEARD ({spoken}{'' if _conf is None else f', confidence {_conf:.2f}'}): {text if self.show_text else str(len(text.split())) + ' words'}")
                 self.seat.spoken.append(text)
                 self.seat.said.append(text)
                 del self.seat.said[:-10]
@@ -1239,8 +1359,34 @@ class Dispatcher(FrameProcessor):
         self._pieces = 0  # recognised pieces seen in this call, and how many of them ended with sentence punctuation
         self._punctuated = 0
         self._punct_by_script: dict[str, int] = {}  # update IW/IY: full stops seen, counted per kind of writing, see _script_key
+        self._words_total = 0  # update JC: every piece of recognised words that ever arrived (for the speech ledger below)
+        self._ledger = [0, 0]  # voice stretches the detector heard (0.6 s or more), and how many of them got no words back
+        self._seg_started = None
         seat.on_words = self._on_words
         seat.on_gate = self._drop_pending
+
+    LEDGER_WAIT = 3.5  # seconds after the voice stops in which words must come back
+    LEDGER_MIN = 0.6  # shorter stretches (a click, a cough) are not counted
+
+    def _ledger_check(self, began_words: int, secs: float):
+        """Update JC, evidence for the log: the voice detector heard a stretch of speech, did any words come back for it? If not, one line says so, so a report
+        of "it did not catch something" can be matched with a real moment in the log instead of a guess."""
+        async def later():
+            try:
+                await asyncio.sleep(self.LEDGER_WAIT)
+                self._ledger[0] += 1
+                if self._words_total == began_words:
+                    self._ledger[1] += 1
+                    logger.warning(f"SPEECH LEDGER: the voice detector heard {secs:.1f} s of speech and NO words came back within {self.LEDGER_WAIT:g} s ({self._ledger[1]} of {self._ledger[0]} voice stretches so far); "
+                                   f"possible reasons: too soft or too far, a language the recogniser does not take, or noise")
+            except asyncio.CancelledError:
+                return
+            except Exception:  # noqa: BLE001  (a diagnostic must never hurt a call)
+                return
+        try:
+            asyncio.get_running_loop().create_task(later())
+        except RuntimeError:
+            pass
 
     def _floor(self):
         return self.hub.floor(self.seat) if self.hub is not None else None
@@ -1264,6 +1410,7 @@ class Dispatcher(FrameProcessor):
         set_stage(self.seat, "translating", self._now())
         self.seat.marks["words"] = time.monotonic()
         self._last_words = asyncio.get_running_loop().time()
+        self._words_total += 1
         self._pending_words = False
         floor = self._floor()
         if floor is not None:
@@ -1620,6 +1767,7 @@ class Dispatcher(FrameProcessor):
             self._speaking = True
             self._voiced = True
             self._pending_words = True
+            self._seg_started = (asyncio.get_running_loop().time(), self._words_total)
             self._stopped_loop = None
             self._vad_stop_loop = None
             since = asyncio.get_running_loop().time() - self._flushed_at
@@ -1650,6 +1798,11 @@ class Dispatcher(FrameProcessor):
         elif isinstance(frame, UserStoppedSpeakingFrame):
             self._speaking = False
             self._stopped_loop = asyncio.get_running_loop().time()
+            if self._seg_started is not None:
+                began, words_then = self._seg_started
+                self._seg_started = None
+                if self._stopped_loop - began >= self.LEDGER_MIN:
+                    self._ledger_check(words_then, self._stopped_loop - began)
             self._pending_words = self._pending_words or self._voiced
             if floor is not None:
                 floor.settle(self.seat, self._now() + FLOOR_AFTER_STOP)

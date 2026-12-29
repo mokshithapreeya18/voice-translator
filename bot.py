@@ -65,7 +65,7 @@ from pipecat.workers.runner import WorkerRunner
 
 from languages import LANGUAGES as LANGUAGE_TABLE, WHISPER_NAMES, live_pair_ok
 from aec import EchoCancel
-from conversation import SUPPORTED, SoftVoiceBoost, CleanTranslation, Dispatcher, DropAudio, EngineMismatch, Gate, Handoff, HalfDuplex, Hub, Narrator, RoomFull, RoomGone, ECHO_TAIL_SECS, CONTINUE_CONTEXT, Seat, clean_code, clean_name, clear_stuck_flags, next_speaker, pass_due, sentence_in_flight  # noqa: F401  (SUPPORTED is used by the tests)
+from conversation import SUPPORTED, NearVoiceGate, SoftVoiceBoost, CleanTranslation, Dispatcher, DropAudio, EngineMismatch, Gate, Handoff, HalfDuplex, Hub, Narrator, RoomFull, RoomGone, ECHO_TAIL_SECS, CONTINUE_CONTEXT, Seat, clean_code, clean_name, clear_stuck_flags, next_speaker, pass_due, sentence_in_flight  # noqa: F401  (SUPPORTED is used by the tests)
 import clone as clone_module
 import voices as voice_catalog
 from direct import DirectInterpreter, HOLD_MAX_ROOM_SECS, HOLD_SECS, LEAD_MAX_SECS, LEAD_SECS, google_sessions
@@ -94,7 +94,7 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-BACKEND_VERSION = "26 Dec 2026, update IZ (With More languages on, a call with Telugu, Tamil, Kannada, Malayalam or Odia is now heard by Sarvam Saaras (Whisper is slow and weak at those); English, Hindi and the rest stay on Whisper; The extra wait for a sentence with no full stop is removed for every language, each kind of writing is judged on its own (Hindi, Telugu, Tamil, Bengali, Urdu, Chinese, Japanese, Russian and the rest), and Chinese, Japanese and Urdu full stops are recognised; The delay table keeps time spent waiting behind the previous translation apart from the sentence own delay: shown as its own Queued chip, left out of Pause wait and of the typical delay; A complete Telugu or Hindi sentence no longer waits an extra 1.2 to 1.4 s because the speech reader wrote no full stop (English full stops were wrongly counted for Telugu); A sentence heard in the wrong language is only swapped for the other language when that reading is itself confident (before, Telugu-looking nonsense could replace unclear English); Headphones are now found automatically (your choice in Settings still wins, with an Auto reset); Headphones and Noise filter are switches inside Settings now, not buttons on the call screen; The page now says so when the translator cannot start instead of staying on Connected; phone header no longer runs off the screen; a server with no allowed-origins setting now only answers local pages; The echo cleaner leaves your microphone exactly as it is when no echo comes back (headphones on, or off but worn); Speaking while a translation plays on one device with speakers: the translation is now subtracted from your microphone so your own words come through cleaner; The Speak your language block on the home screen is moved up in One device and Two devices; Start stays in view on the home screen (it was below the screen in Two devices); When your voice stays too soft or too far to be heard well, you are told to speak up or come closer; In a two-device call a noise on one side now lets the other person speak after 3 s at most (was 5 s); A sentence the listener is unsure of is read once more in the other language of the call, so a wrong language or wrong words are corrected; The first words of a sentence are kept even when the voice detector is up to 1.6 s late; Text invented out of silence or noise is no longer written or translated; Speaking during a translation no longer disturbs it: your words are heard at once and translated right after it ends; What you say while a translation plays on one device is no longer silenced, it always goes through; A translation is never cut off when the other person speaks, and quiet voices are kept while it plays; The start of what you say while a translation plays is no longer lost to an echo check; When the listener is only guessing (soft or unclear speech) nothing is translated and you are asked to say it again; The other person's translated lines are readable again on the call screen; Soft voices are lifted and heard more easily, also while a translation is playing; the first word is kept; More languages is a small box with a sliding switch; India only)"
+BACKEND_VERSION = "29 Dec 2026, update JH (checked again: steadier Only my voice limit, single words kept, contrast; JG: Only my voice really ignores a TV or a far voice; sound tags and murmurs dropped; JF: unsure results ask you to repeat; JE: the name you type is no longer fed to the recogniser, so noise stops turning into it); JD (new colours, fewer buttons on the first screen, calmer look, one Any language card, one History drawer, speech ledger in the log; US build checked against current docs: Deepgram listens first in the US zone for every language it has, Sarvam only for the rest; newer dotenv and edge-tts. One code base now serves India or US: the zone is a server setting (ZONE in the server settings) and the US server listens for US English; With More languages on, a call with Telugu, Tamil, Kannada, Malayalam or Odia is now heard by Sarvam Saaras (Whisper is slow and weak at those); English, Hindi and the rest stay on Whisper; The extra wait for a sentence with no full stop is removed for every language, each kind of writing is judged on its own (Hindi, Telugu, Tamil, Bengali, Urdu, Chinese, Japanese, Russian and the rest), and Chinese, Japanese and Urdu full stops are recognised; The delay table keeps time spent waiting behind the previous translation apart from the sentence own delay: shown as its own Queued chip, left out of Pause wait and of the typical delay; A complete Telugu or Hindi sentence no longer waits an extra 1.2 to 1.4 s because the speech reader wrote no full stop (English full stops were wrongly counted for Telugu); A sentence heard in the wrong language is only swapped for the other language when that reading is itself confident (before, Telugu-looking nonsense could replace unclear English); Headphones are now found automatically (your choice in Settings still wins, with an Auto reset); Headphones and Noise filter are switches inside Settings now, not buttons on the call screen; The page now says so when the translator cannot start instead of staying on Connected; phone header no longer runs off the screen; a server with no allowed-origins setting now only answers local pages; The echo cleaner leaves your microphone exactly as it is when no echo comes back (headphones on, or off but worn); Speaking while a translation plays on one device with speakers: the translation is now subtracted from your microphone so your own words come through cleaner; The Speak your language block on the home screen is moved up in One device and Two devices; Start stays in view on the home screen (it was below the screen in Two devices); When your voice stays too soft or too far to be heard well, you are told to speak up or come closer; In a two-device call a noise on one side now lets the other person speak after 3 s at most (was 5 s); A sentence the listener is unsure of is read once more in the other language of the call, so a wrong language or wrong words are corrected; The first words of a sentence are kept even when the voice detector is up to 1.6 s late; Text invented out of silence or noise is no longer written or translated; Speaking during a translation no longer disturbs it: your words are heard at once and translated right after it ends; What you say while a translation plays on one device is no longer silenced, it always goes through; A translation is never cut off when the other person speaks, and quiet voices are kept while it plays; The start of what you say while a translation plays is no longer lost to an echo check; When the listener is only guessing (soft or unclear speech) nothing is translated and you are asked to say it again; The other person's translated lines are readable again on the call screen; Soft voices are lifted and heard more easily, also while a translation is playing; the first word is kept; More languages is a small box with a sliding switch; this build serves the zone set by ZONE in the server settings)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 # Turn timer choices the page offers (ids): 0 = 0.3 s, 1 = 0.5 s (the default), 2 = 0.9 s, 4 = 1.4 s, 5 = 2 s of pause; the number scales every wait. 3 = tap Done.
 PATIENCE = {0: 0.5, 1: 1.0, 2: 2.5, 3: 1.0, 4: 5.0, 5: 10.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
@@ -303,7 +303,7 @@ def clean_terms(raw) -> list[str]:
 def directive(target: str, terms=None) -> str:
     """The first line of every translation request. Names and words the person gave stay on this one line: a model that repeats the line
     is cleaned by CleanTranslation, which drops everything up to the first line break."""
-    keep = f" [names and special words that may be spoken, written by sound in that script; a word that sounds like one of them is that name: {', '.join(terms)}]" if terms else ""
+    keep = f" [names and special words that may be spoken, written by sound in that script; use them only to spell a name that is really in the speech; never add one that was not said: {', '.join(terms)}]" if terms else ""
     return f"Translate into {LANGUAGES[target]['name']} ({LANGUAGES[target]['write']}){keep}:"
 
 
@@ -402,11 +402,17 @@ def provider_for_language(source: str, mode: str) -> str:
     return chosen
 
 
+# update JB: the US server follows the owner's rule: Deepgram listens to every language it has, Sarvam only for what Deepgram does not have (Malayalam, Punjabi, Odia) or when Deepgram is refused.
+# Evidence the owner was shown and weighed: the Voice of India benchmark (arXiv 2604.19151, phone speech) gives word error 13.0% (Hindi) and 43.1% (Telugu) for Deepgram Nova-3 against
+# 6.2% and 18.9% for Sarvam Saarika 2.5 (docs/SCENARIOS.md). US_SARVAM_LISTENS=hi,te hands those languages to Sarvam (one extra trip US to India on the first word, not measured); empty (default) = Deepgram.
+US_SARVAM_LISTENS = frozenset(c.strip() for c in os.getenv("US_SARVAM_LISTENS", "").split(",") if c.strip())
+
+
 def _provider_for_language(source: str, mode: str) -> str:
     """Which speech recogniser a call uses. One device with two languages ("pair") must detect the language itself.
     Two devices know each person's language, so they use the streaming recogniser (Deepgram) when it is trusted for
     that language, and Whisper (with the language fixed) when it is not."""
-    if voice_catalog.zone() == "us" and mode != "pair" and os.getenv("DEEPGRAM_API_KEY") and source in DEEPGRAM_HEARS:
+    if voice_catalog.zone() == "us" and mode != "pair" and os.getenv("DEEPGRAM_API_KEY") and source in DEEPGRAM_HEARS and not (source in US_SARVAM_LISTENS and SARVAM_KEY):
         return "deepgram"  # update GQ, US zone: Deepgram hears every language it can stream (Indian ones too); Sarvam only the rest (Punjabi, Odia)
     if mode == "solo" and solo_deepgram_possible() and source in ("en", "hi", "te"):
         return "deepgram" if source == "en" else "sarvam"  # only when SOLO_DEEPGRAM=1 (English on Deepgram's own free credit); by default Sarvam hears all three
@@ -433,7 +439,7 @@ def provider_for(runner_args) -> str:
     return provider_for_language(requested_languages(runner_args)[0], "pair" if body.get("mode") == "pair" else "room")  # update GQ: one device is one-way now ("solo"): heard like a two-device call
 
 
-DEEPGRAM_ENGLISH = os.getenv("DEEPGRAM_ENGLISH", "en-IN")  # Nova-3 lists en-IN (English, India) as its own monolingual option; "en" is the general one. Set DEEPGRAM_ENGLISH=en to go back.
+DEEPGRAM_ENGLISH = os.getenv("DEEPGRAM_ENGLISH", "en-US" if voice_catalog.DEFAULT_ZONE == "us" else "en-IN")  # update JA: the US server listens for US English by default  # Nova-3 lists en-IN (English, India) as its own monolingual option; "en" is the general one. Set DEEPGRAM_ENGLISH=en to go back.
 
 
 def deepgram_language(code: str):
@@ -1836,6 +1842,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     seat.clones_lost = (not direct) and bool(body.get("clones")) and not seat.clones  # update GI: the page has a voice copy this server no longer knows
     seat.clone_chars = seat.clone_used = seat.clone_fallbacks = seat.clone_failures = 0
     seat.terms = clean_terms(body.get("terms"))
+    seat.voice_filter = bool(body.get("voice_filter", False))  # update JG: "Only my voice"
     if seat.terms:
         logger.info(f"TERMS: {len(seat.terms)} name(s)/word(s) given for listening and translation")
     logger.info("BACKEND VERSION: " + BACKEND_VERSION)
@@ -2107,13 +2114,14 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     echo_cancel = EchoCancel(transport, active=lambda: seat.room is None and not seat.headphones)  # update IQ
     pacer = interpreter if direct else dispatcher  # whatever decides how long a pause is (the page's "Wait after I pause")
     pipeline = Pipeline(
-        [transport.input(), echo_cancel, SoftVoiceBoost(on_soft=tell_quiet, busy=translation_playing_here), half, VADProcessor(vad_analyzer=make_vad(direct)), interpreter,
+        [transport.input(), echo_cancel, NearVoiceGate(seat, on_quiet=tell_quiet), SoftVoiceBoost(on_soft=tell_quiet, busy=translation_playing_here), half, VADProcessor(vad_analyzer=make_vad(direct)), interpreter,
          Narrator(seat, HUB, "original", show_text=LOG_TRANSCRIPTS), Narrator(seat, HUB, "translation", show_text=LOG_TRANSCRIPTS),
          Handoff(seat, HUB), seat.injector, transport.output()]
         if direct
         else [
             transport.input(),
             echo_cancel,  # update IQ: one device with speakers: the translation that was just played is taken out of the microphone
+            NearVoiceGate(seat, on_quiet=tell_quiet),  # update JG: "Only my voice": a TV or a far voice is replaced by silence (only when the page turned it on)
             SoftVoiceBoost(on_soft=tell_quiet, busy=translation_playing_here),  # update IG: before the half-duplex step, so what it measures (who is speaking, what to keep) also sees a soft voice lifted
             half,
             stt,
@@ -2513,6 +2521,8 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                     _ts._user_speech_timeout = turn_timer_secs(pacer.scale)  # Pipecat's turn timer follows the speed setting too, live
                 seat.manual = _p == 3  # one device: 3 = the person ends each turn by tapping the card again; 0 to 2 = by itself after a pause (the mic stays on)
             seat.headphones = bool(data.get("headphones", False))
+            if "voice_filter" in data:
+                seat.voice_filter = bool(data.get("voice_filter"))  # update JG
             seat.same_room = bool(data.get("same_room", False))
             if changed_speaker:
                 # The other card was tapped. If the first translation is still being made or played, the new speaker may start at once:

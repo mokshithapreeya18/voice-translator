@@ -21,6 +21,8 @@ const END_TURN_PAGE_MS = 450; // one device: how long after a Stop tap the page 
 const TEST_WAV = import.meta.env.DEV && new URLSearchParams(window.location.search).get("media") === "wav";
 // Development only: ?retryscale=0.05 shortens the waits between reconnect attempts so the "all attempts failed" screen can be tested in seconds.
 const RETRY_SCALE = import.meta.env.DEV ? Number(new URLSearchParams(window.location.search).get("retryscale")) || 1 : 1;
+// update JA: the same page code is deployed twice (India and US). VITE_REGION=us in the US Vercel project only adds a small tag in the footer so the two cannot be mixed up.
+const REGION_TAG = import.meta.env.VITE_REGION ? ` · ${String(import.meta.env.VITE_REGION).toUpperCase()} region` : "";
 const BOT_URL = (import.meta.env.VITE_BOT_URL || "http://localhost:7860").replace(/\/$/, "");
 
 // Closing a connection that is already dead can wait for ever for an answer that never comes (no network). Never wait longer than CLOSE_MAX_MS.
@@ -132,14 +134,18 @@ function LangSelect({ label, value, onPick, allow, glyph, accent, onAccent }) {
 
 // update GZ: "Other languages too" sits right under the two language cards: the left card is my MAIN language, this switch adds the rest.
 function MultiRow({ on, onToggle, main, to, t, disabled }) {
+  // update JH: the switch shows what it does: left chip = what is understood, right chip = what comes out. Off: only the main language. On: any language.
   return (
-    <div className={`multi-row${on ? " on" : ""}`}>
-      <button type="button" role="switch" aria-checked={on} className="multi-switch" onClick={onToggle} disabled={disabled} title={t("multiHelp")}>
-        <span className="multi-ico" aria-hidden="true">{ICONS.globe}</span>
-        <b>{t("multiTitle")}</b>
-        <span className="multi-track" aria-hidden="true"><i /></span>
+    <div className={`multi-row any-row${on ? " on" : ""}`}>
+      <button type="button" role="switch" aria-checked={on} className="any-switch" onClick={onToggle} disabled={disabled} title={t("multiHelp")}>
+        <span className="any-ico" aria-hidden="true">{ICONS.globe}</span>
+        <span className="any-copy">
+          <b>{t("multiTitle")}</b>
+          <span className="any-flow" aria-hidden="true"><em className={on ? "any" : ""}>{on ? t("multiTitle") : main}</em><i>→</i><em>{to}</em></span>
+        </span>
+        <span className="any-track" aria-hidden="true"><i /></span>
       </button>
-      <small className="multi-note" role="status">{on ? t("multiOn", { main, to }) : t("multiOffNote", { main })}</small>
+      <small className="any-note" role="status">{on ? t("multiOn", { main, to }) : t("multiOffNote", { main })}</small>
     </div>
   );
 }
@@ -249,7 +255,7 @@ const PHASE_ICON = { listening: ICONS.mic, processing: ICONS.swap, speaking: ICO
 let uiLang = "en";
 let lastErrorDetail = ""; // the latest unexplained error, for the Developer report only
 
-// update IZ: do the device names say headphones? Looks at the device the system uses by default (when the list has one), otherwise at all of them.
+// update JA: do the device names say headphones? Looks at the device the system uses by default (when the list has one), otherwise at all of them.
 function looksLikeHeadphones(list) {
   const WORDS = /headphone|headset|earphone|earbud|ear-bud|airpod|buds|hands-?free|in-ear|over-ear/i;
   const NOT = /speaker|soundbar|hdmi|display|monitor|\btv\b|webcam|camera/i;
@@ -439,7 +445,7 @@ export default function App() {
   // The browser's own noise filter on the microphone (off by default: speech-to-text vendors say it can clip the first words and names). Echo cancelling always stays on.
   // update HM: OFF unless the person switches it on. Deepgram's own guide says a noise filter in front of speech-to-text clips the first words of a sentence and hurts short
   // phrases and names most, and its models are trained on noisy audio. (It used to be on by default; the older saved choice "micFilter2" is no longer read.)
-  // update IZ: three states. null = never chosen: the app decides (on in a two-device call, where noise on one side holds the other person back; off on one device, where it can clip a soft voice).
+  // update JA: three states. null = never chosen: the app decides (on in a two-device call, where noise on one side holds the other person back; off on one device, where it can clip a soft voice).
   // A choice made by the person always wins and is remembered. (The older saved choice "micFilter3" is still honoured.)
   const [micFilterPref, setMicFilterPref] = useState(() => { try { return localStorage.getItem("micFilter4") ?? localStorage.getItem("micFilter3"); } catch { return null; } });
   const chooseMicFilter = (on) => { setMicFilterPref(on ? "1" : "0"); try { localStorage.setItem("micFilter4", on ? "1" : "0"); } catch { /* private mode */ } };
@@ -518,7 +524,7 @@ export default function App() {
   const [voicePrefs, setVoicePrefs] = useState(() => loadVoicePrefs());
   const [voiceCat, setVoiceCat] = useState(null);
   // update GQ: the region (India or US) decides which servers listen and speak (Deepgram's India or US endpoint) and which voice service is preferred
-  const zone = "india"; // update IZ: the India app (the US region is its own app, kept in a separate copy)
+  const zone = "india"; // update JB: the page no longer decides the zone (the server ignores this value); US and India are two servers
   const zoneRef = { current: zone };
   setVoiceZone(zone);
   useEffect(() => { let off = false; fetchCatalog(BOT_URL).then((c) => { if (!off) { setVoiceCat(c); const { prefs, changed } = pruneVoicePrefs(voicePrefsRef.current, c); if (changed) setVoicePrefs(saveVoicePrefs(prefs)); } }).catch(() => { /* no list yet: the Voice window tries again */ }); return () => { off = true; }; }, [zone]);
@@ -626,7 +632,7 @@ export default function App() {
   const clientRef = useRef(null);
   const audioRef = useRef(null);
   const listRef = useRef(null);
-  // update IZ: Headphones are found automatically (see detectHeadphones). A choice the person makes in Settings always wins; "Auto" gives control back.
+  // update JA: Headphones are found automatically (see detectHeadphones). A choice the person makes in Settings always wins; "Auto" gives control back.
   // Only a clear match counts (a wrong "headphones" would let the voice into the microphone), so when unsure the answer is "no" and the microphone waits while the voice plays.
   const [hpPref, setHpPref] = useState(() => { try { const v = localStorage.getItem("headphones2"); return v === "1" || v === "0" ? v : null; } catch { return null; } });
   const [hpDetected, setHpDetected] = useState(false);
@@ -683,7 +689,9 @@ export default function App() {
   const idRef = useRef(0);
 
   const inRoom = mode === "room";
-  const micFilter = micFilterPref === null ? inRoom : micFilterPref === "1"; // update IZ: the choice, or the smart default
+  const micFilter = micFilterPref === "1"; // update JH: only the person's own choice turns "Only my voice" on (it used to be on by itself in a room, but it now silences quiet sound, so it must be a choice)
+  const micFilterRef = useRef(micFilter);
+  micFilterRef.current = micFilter; // update JH: sent to the server as "Only my voice"
   // Said twice in one call: the translator started before the person finished (the server saw them carry on right after a sentence that did not
   // look finished). One gentle suggestion, once per call: a longer wait. Only where the setting is automatic and not already the longest.
   useEffect(() => {
@@ -872,7 +880,7 @@ export default function App() {
     return () => window.removeEventListener("pagehide", flush);
   }, []);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 26 Dec 2026, update IZ (Two devices + More languages: each person always hears their own chosen language, and changing a language no longer reconnects the call; More languages: the output is ALWAYS the They-hear language, even if you speak that language; More languages one way: your own words are never turned back; call screen in amber and teal; History: one view, timings on each sentence; More languages: Hindi in Latin letters and wrong-language guesses are checked again)";
+  const PAGE_STAMP = "Page version: 29 Dec 2026, update JH (Two devices + More languages: each person always hears their own chosen language, and changing a language no longer reconnects the call; More languages: the output is ALWAYS the They-hear language, even if you speak that language; More languages one way: your own words are never turned back; call screen in amber and teal; History: one view, timings on each sentence; More languages: Hindi in Latin letters and wrong-language guesses are checked again)";
   useEffect(() => {
     if (!log.length || !pipeline) { repId.current = null; return undefined; }
     // One report per CONVERSATION (not per page visit): a second call in the same visit no longer overwrites the first.
@@ -1008,14 +1016,15 @@ export default function App() {
   const turnLabel = phase === "processing" ? t("translatingNow") : phase === "speaking" ? t("playingNow") : t("listeningNow");
 
   // What the server needs to know about the languages (and, once, the room).
-  const termsList = () => [...wordsRef.current.split(/[,;\n]/), ...(modeRef.current === "room" ? [myNameRef.current, peerNameRef.current] : [myNameRef.current])].map((x) => x.trim()).filter(Boolean).slice(0, 30);
+  // update JH: only the words the person typed in 'special words' are given to the recogniser. Their own name used to be added too, and recognisers then wrote it out of noise, coughs and silence.
+  const termsList = () => [...wordsRef.current.split(/[,;\n]/) ].map((x) => x.trim()).filter(Boolean).slice(0, 30);
   const settings = (withRoom) => {
     const l = langsRef.current;
     if (modeRef.current === "room") {
-      return { source: l.source, terms: termsList(), patience: l.patience, headphones: false, same_room: l.sameRoom, name: myNameRef.current.trim(), client_id: TAB_ID, since: lastN.current, ...(freshRef.current ? { fresh: true } : {}), ...(withRoom ? { room: roomRef.current, create: createRef.current, ...(engineFailed.current ? { engine_failed: true } : {}) } : {}) };
+      return { source: l.source, terms: termsList(), patience: l.patience, headphones: false, voice_filter: micFilterRef.current, same_room: l.sameRoom, name: myNameRef.current.trim(), client_id: TAB_ID, since: lastN.current, ...(freshRef.current ? { fresh: true } : {}), ...(withRoom ? { room: roomRef.current, create: createRef.current, ...(engineFailed.current ? { engine_failed: true } : {}) } : {}) };
     }
     // One device: always the pair as chosen (source = the first language, target = the second). The server tells which of the two was spoken, per sentence.
-    return { source: l.source, target: l.target, terms: termsList(), patience: l.patience, auto: false, headphones: headphonesRef.current };
+    return { source: l.source, target: l.target, terms: termsList(), patience: l.patience, auto: false, headphones: headphonesRef.current, voice_filter: micFilterRef.current };
   };
 
   // Plays the translated voice. Browsers may refuse to start sound on their own; then the person gets a button,
@@ -1822,7 +1831,7 @@ export default function App() {
     (async () => {
       try {
         if (copyOk) { const cp = callTrack.clone(); cp.enabled = true; stream = new MediaStream([cp]); }
-        else stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); // auto-gain: phone microphones are quiet
+        else stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: !micFilterRef.current } }); // auto-gain: phone microphones are quiet (off with "Only my voice": it would lift a far voice to a close one)
         if (stopped) { stream.getTracks().forEach((tk) => tk.stop()); return; }
         ctx = new (window.AudioContext || window.webkitAudioContext)();
         try { await ctx.resume(); } catch { /* starts on the next tap */ }
@@ -2026,7 +2035,7 @@ export default function App() {
         const daily = clientRef.current?.transport?.mediaManager?._daily;
         if (!daily || typeof daily.updateInputSettings !== "function") { read(); return; }
         if (read() === micFilter || read() === undefined) return;
-        await daily.updateInputSettings({ audio: { settings: { echoCancellation: true, noiseSuppression: micFilter, autoGainControl: true } } });
+        await daily.updateInputSettings({ audio: { settings: { echoCancellation: true, noiseSuppression: micFilter, autoGainControl: !micFilter } } });
         await new Promise((ok) => setTimeout(ok, 600));
         console.info("Microphone filter is now", read());
       } catch (e) { console.warn("Could not change the microphone filter:", e); }
@@ -2041,7 +2050,7 @@ export default function App() {
     const id = setTimeout(() => send(), 800);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [termsKey]);
+  }, [termsKey, micFilter]);
   const apply = (s, t) => {
     langsRef.current = { ...langsRef.current, source: s, target: t };
     setSource(s);
@@ -2292,7 +2301,7 @@ export default function App() {
       {t("sameRoom")}
     </label>
   );
-  // update IZ: Headphones and Noise filter were two buttons in the middle of the call screen. They are settings, so they live in Settings now.
+  // update JA: Headphones and Noise filter were two buttons in the middle of the call screen. They are settings, so they live in Settings now.
   const quickOptions = (
     <div className="quick-opts">
       {!inRoom && (
@@ -2324,7 +2333,7 @@ export default function App() {
               {t("engineRunning")}: <b>{roomState.engine === "direct" ? t("engineDirect") : t("engineStandard")}</b> ({t("enginesYou")}) · <b>{roomState.partner_engine === "direct" ? t("engineDirect") : t("engineStandard")}</b> ({t("enginesThem")})
             </p>
           )}
-          <button type="button" className="dev-btn" onClick={() => { setTechOpen(false); setDebugOpen(true); }}>Latency inspector (developer panel)</button>
+          {/* update JH: the developer panel lives in ONE place (the History drawer, Details tab); it is no longer repeated in Settings */}
           {popup && quickOptions}
       <div className="measure-wrap">
         <div className="measure">
@@ -2347,7 +2356,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 28 Dec 2026, update IZ</p>
+          <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 29 Dec 2026, update JH{REGION_TAG}</p>
     </details>
   );
   // Every alert can be closed. A closed alert stays closed while its cause lasts and comes back if the cause goes away and happens again.
@@ -2651,6 +2660,15 @@ export default function App() {
         </label>
       )}
 
+      {forcedLive && !live && !pairBlocked && <p className="engine-lock live-only" role="status">{ICONS.bolt}<span>{t("liveOnlyHere")}</span></p>}
+      {pairBlocked && <p className="engine-lock live-only" role="alert">{ICONS.bolt}<span>{t("pairBlocked")}</span></p>}
+      {modelBlocked && <p className="engine-lock live-only" role="alert">{ICONS.bolt}<span>{noPairText(liveModel)}</span></p>}
+      {engine === "direct" && liveModel === "openai" && !live && <p className="engine-lock live-only" role="status"><span>{t("openaiLimit")}</span></p>}
+      {engineLocked && (
+        <p className="engine-lock locked" role="status">{t("engineLocked", { engine: engine === "direct" ? t("engineDirect") : t("engineStandard") })}</p>
+      )}
+      <details className="more-opts">
+        <summary><span className="mo-ico" aria-hidden="true">{ICONS.lines}</span><span className="mo-text">{engine === "direct" ? t("engineDirect") : t("engineStandard")} · {voiceNow}</span><span className="mo-chev" aria-hidden="true">▾</span></summary>
       <div className="engine-pick" role="radiogroup" aria-label={t("engineLabel")}>
         {(forcedLive ? ["direct"] : ["standard", "direct"]).map((value) => (
           <button
@@ -2680,13 +2698,6 @@ export default function App() {
           </select>
         </div>
       )}
-      {forcedLive && !live && !pairBlocked && <p className="engine-lock live-only" role="status">{ICONS.bolt}<span>{t("liveOnlyHere")}</span></p>}
-      {pairBlocked && <p className="engine-lock live-only" role="alert">{ICONS.bolt}<span>{t("pairBlocked")}</span></p>}
-      {modelBlocked && <p className="engine-lock live-only" role="alert">{ICONS.bolt}<span>{noPairText(liveModel)}</span></p>}
-      {engine === "direct" && liveModel === "openai" && !live && <p className="engine-lock live-only" role="status"><span>{t("openaiLimit")}</span></p>}
-      {engineLocked && (
-        <p className="engine-lock locked" role="status">{t("engineLocked", { engine: engine === "direct" ? t("engineDirect") : t("engineStandard") })}</p>
-      )}
       <div className="opts">
         {!live && !(engine === "direct" && noLiveVoices) && (
           <button type="button" className="chip-btn" onClick={() => setVoiceOpen(true)} title={t("voiceTitle")} aria-label={t("voiceTitle")}>
@@ -2695,6 +2706,7 @@ export default function App() {
         )}
         {patienceGroup}
       </div>
+      </details>
       </>
       )}
       {live && !hintSeen && inRoom && micOn && (
@@ -2846,7 +2858,7 @@ export default function App() {
               </details>
             </div>
           ) : (
-            log.filter((x) => String(x.original || "").trim() || String(x.translated || "").trim()).map((x) => (  // update IZ: an empty line is never shown
+            log.filter((x) => String(x.original || "").trim() || String(x.translated || "").trim()).map((x) => (  // update JA: an empty line is never shown
               <article
                 className={`turn ${inRoom ? x.who : "solo"}`}
                 key={x.id}
@@ -2898,7 +2910,7 @@ export default function App() {
         </button>
       )}
 
-      {!live && <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 28 Dec 2026, update IZ</p>}
+      {!live && <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 29 Dec 2026, update JH{REGION_TAG}</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (

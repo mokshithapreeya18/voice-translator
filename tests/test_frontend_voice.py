@@ -166,3 +166,10 @@ def test_connecting_can_be_cancelled_and_mic_loader_times_out():  # update HC
     assert "cancelConnect" in src and "cancel-connect" in src
     assert "timed out" in src and "Promise.race" in src
     assert 'aria-label={t("closeSheet")}' in src
+
+
+def test_own_name_is_not_given_to_the_recogniser_as_a_keyterm():
+    import re
+    src = (pathlib.Path(__file__).resolve().parents[1] / "frontend" / "src" / "App.jsx").read_text(encoding="utf-8")
+    line = next(l for l in src.splitlines() if "const termsList" in l)
+    assert "myNameRef" not in line and "peerNameRef" not in line

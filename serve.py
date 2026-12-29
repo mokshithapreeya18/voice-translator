@@ -20,6 +20,11 @@ os.environ.setdefault(
     "http://localhost:5173,http://localhost:5199,http://127.0.0.1:5173,http://127.0.0.1:5199,http://localhost:7860,http://127.0.0.1:7860",
 )
 
+# update JA: say which zone this server is (India or US) the moment it starts
+import voices as _voices  # noqa: E402
+
+logger.info(f"SERVER ZONE: {_voices.DEFAULT_ZONE} (every call here uses it; Deepgram host {_voices.deepgram_host(_voices.DEFAULT_ZONE)})")
+
 # The Pipecat runner logs at DEBUG (long candidate lists, every frame). Formatting all of that costs CPU,
 # which matters on small free servers. Default to INFO; set LOG_LEVEL=DEBUG when you need the detail.
 _LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
