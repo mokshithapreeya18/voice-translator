@@ -90,3 +90,9 @@
 - Motion: mic pulse while listening, soft entrance for new sentences, the three states change visibly; all off with reduced motion.
 - No Python app code changed. Tests that pinned old markup were updated. 732 passed; build succeeded.
 - Checked in a browser with demo data at 390 px and desktop (en; hi and te on phone). Not tested: a real call, a real microphone, two devices, a screen reader.
+
+## JS - 29 Dec 2026 (home screen rebuilt in Astryx, light and dark)
+- Only the home screen was redesigned: Astryx Layout (header, content, pinned Start), Grid (two columns from 1000 px), Card, SegmentedControl, Selector, Collapsible, List, StatusDot, Heading and Text. Its old CSS was deleted from `app.css`.
+- New theme: Astryx neutral theme as base, raspberry accent, light and dark. The accent also shows on the other screens. Home follows the phone's light or dark setting; the call screen stays light.
+- Added `@astryxdesign/theme-neutral` 0.7.36 and dev `@types/react`. `astryx doctor`: 0 warnings, 0 failures.
+- No Python app code changed; one layout test updated. Checked with demo data in a browser (390 px and desktop, en/hi/te). Not tested: a real call or a real phone.

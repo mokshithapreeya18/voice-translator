@@ -9,6 +9,19 @@ import { ChatMessage, ChatMessageBubble } from "@astryxdesign/core/Chat";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { Collapsible } from "@astryxdesign/core/Collapsible";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { Grid } from "@astryxdesign/core/Grid";
+import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
+import { useMediaQuery } from "@astryxdesign/core/hooks";
+import { Layout, LayoutContent, LayoutFooter, LayoutHeader } from "@astryxdesign/core/Layout";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { Section } from "@astryxdesign/core/Section";
+import { StackItem } from "@astryxdesign/core/Stack";
+import { StatusDot } from "@astryxdesign/core/StatusDot";
+import { Text } from "@astryxdesign/core/Text";
+import { Theme } from "@astryxdesign/core/theme";
+import { VStack } from "@astryxdesign/core/VStack";
+import { voiceTheme } from "./theme/voice.js";
 import { NumberInput } from "@astryxdesign/core/NumberInput";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { Spinner } from "@astryxdesign/core/Spinner";
@@ -56,7 +69,7 @@ const GREETINGS = [
   ["zh", "你好"], ["ru", "Здравствуйте"], ["pt", "Olá"], ["tr", "Merhaba"], ["th", "สวัสดี"], ["it", "Ciao"], ["id", "Halo"], ["sw", "Habari"],
 ].filter(([c]) => LANGUAGES.some((l) => l.code === c));
 
-function Greeting({ mine, where }) {
+function Greeting({ mine }) {
   const [i, setI] = useState(0);
   useEffect(() => {
     let still = false;
@@ -70,18 +83,16 @@ function Greeting({ mine, where }) {
   const [code, word] = pool[i % pool.length] || ["en", "Hello"];
   const heard = GREETINGS.find(([c]) => c === mine) || ["en", "Hello"];
   return (
-    <div className={`duo-hero ${where || ""}`} aria-hidden="true">
-      <div className="dh-row them" data-lang={code} style={colorOf(code)}>
-        <span key={code} className="dh-bubble" lang={code}>{word}</span>
-        <small className="dh-name" lang={code}>{nativeOf(code)}</small>
-      </div>
-      <i className="dh-swap">{ICONS.swap}</i>
-      <div className="dh-row me" data-lang={heard[0]} style={colorOf(heard[0])}>
-        <small className="dh-name" lang={heard[0]}>{nativeOf(heard[0])}</small>
-        <span key={`${code}-${heard[0]}`} className="dh-bubble" lang={heard[0]}>{heard[1]}</span>
-      </div>
-      <small className="greet-count"><i className="gc-ico">{ICONS.globe}</i>{LANGUAGES.length}</small>
-    </div>
+    <VStack gap={2} aria-hidden="true">
+      <HStack gap={2} vAlign="center">
+        <Card variant="pink" padding={3}><Text type="large" weight="bold" lang={code}>{word}</Text></Card>
+        <Text type="supporting" lang={code}>{nativeOf(code)}</Text>
+      </HStack>
+      <HStack gap={2} vAlign="center" hAlign="end">
+        <Text type="supporting" lang={heard[0]}>{nativeOf(heard[0])}</Text>
+        <Card variant="blue" padding={3}><Text type="large" weight="bold" lang={heard[0]}>{heard[1]}</Text></Card>
+      </HStack>
+    </VStack>
   );
 }
 
@@ -134,7 +145,7 @@ function MultiRow({ on, onToggle, main, to, t, disabled }) {
   return (
     <Card className={`multi-row${on ? " on" : ""}`} padding={3}>
       <Toggle label={t("multiHeading")} value={on} onChange={onToggle} disabled={disabled} description={`${on ? t("multiTitle") : main} → ${to}`} />
-      <small className="any-note" role="status">{on ? t("multiOn", { main, to }) : t("multiOffNote", { main })}</small>
+      <Text type="supporting" as="p" role="status">{on ? t("multiOn", { main, to }) : t("multiOffNote", { main })}</Text>
     </Card>
   );
 }
@@ -434,7 +445,8 @@ export default function App() {
   const [micFilterPref, setMicFilterPref] = useState(() => { try { return localStorage.getItem("micFilter4") ?? localStorage.getItem("micFilter3"); } catch { return null; } });
   const chooseMicFilter = (on) => { setMicFilterPref(on ? "1" : "0"); try { localStorage.setItem("micFilter4", on ? "1" : "0"); } catch { /* private mode */ } };
   const nameInput = useRef(null);
-  const [settingsOpen, setSettingsOpen] = useState(false); // the Settings window during a call
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const wide = useMediaQuery("(min-width: 1000px)"); // the Settings window during a call
   const [langChosen, setLangChosen] = useState(() => {
     try { return localStorage.getItem("langChosen") === "1" || (import.meta.env.DEV && !!new URLSearchParams(window.location.search).get("demo")); } catch { return true; }
   }); // the very first screen: choose a language, shown in every language so anyone can read it
@@ -523,7 +535,6 @@ export default function App() {
     const set = () => {
       const w = Math.round((root || html).clientWidth || window.innerWidth);
       html.style.setProperty("--app-w", `${w}px`);
-      html.classList.toggle("app-wide", w >= 1000);
       html.classList.toggle("app-tab", w >= 700 && w < 1000);
     };
     set();
@@ -864,7 +875,7 @@ export default function App() {
     return () => window.removeEventListener("pagehide", flush);
   }, []);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 29 Dec 2026, update JR (every screen now uses Astryx components with our own theme; one light lavender look everywhere; call screen is a chat thread: Languages, Mute, End; Two devices + More languages: each person always hears their own chosen language, and changing a language no longer reconnects the call; More languages: the output is ALWAYS the They-hear language, even if you speak that language; More languages one way: your own words are never turned back; call screen in amber and teal; History: one view, timings on each sentence; More languages: Hindi in Latin letters and wrong-language guesses are checked again)";
+  const PAGE_STAMP = "Page version: 29 Dec 2026, update JS (home screen rebuilt in Astryx, light and dark; raspberry accent; every screen now uses Astryx components with our own theme; one light lavender look everywhere; call screen is a chat thread: Languages, Mute, End; Two devices + More languages: each person always hears their own chosen language, and changing a language no longer reconnects the call; More languages: the output is ALWAYS the They-hear language, even if you speak that language; More languages one way: your own words are never turned back; call screen in amber and teal; History: one view, timings on each sentence; More languages: Hindi in Latin letters and wrong-language guesses are checked again)";
   useEffect(() => {
     if (!log.length || !pipeline) { repId.current = null; return undefined; }
     // One report per CONVERSATION (not per page visit): a second call in the same visit no longer overwrites the first.
@@ -2308,7 +2319,7 @@ export default function App() {
           {t(directOn ? "delayNoteDirect" : "delayNoteStandard")}
         </p>
       )}
-      <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 29 Dec 2026, update JR{REGION_TAG}</p>
+      <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 29 Dec 2026, update JS{REGION_TAG}</p>
     </div>
   );
   // Every alert can be closed. A closed alert stays closed while its cause lasts and comes back if the cause goes away and happens again.
@@ -2327,8 +2338,230 @@ export default function App() {
   const cancelButton = conn === "connecting" && <Button label={t("cancelConnect")} variant="ghost" className="cancel-connect" onClick={cancelConnect} />;
   const chatCopy = <Button label={copied === "chat" ? t("copied") : t("copyChat")} variant="ghost" icon={copied === "chat" ? ICONS.check : ICONS.copy} onClick={() => copy("chat", chatText())} />;
 
+  const turnRows = log.filter((x) => String(x.original || "").trim() || String(x.translated || "").trim()).map((x) => (  // update JA: an empty line is never shown
+              <article
+                className={`turn ${inRoom ? x.who : "solo"}`}
+                key={x.id}
+                data-lang={x.from || ""}
+                data-side={(inRoom ? x.who === "me" : x.from === source || !x.from) ? "a" : "b"}
+                style={colorOf(x.from)}
+              >
+                <ChatMessage sender={(inRoom ? x.who === "me" : x.from === source || !x.from) ? "assistant" : "user"}>
+                  <ChatMessageBubble>
+                    {inRoom && <p className="who">{x.who === "me" ? myWho : peerName || t("other")}</p>}
+                    {x.translated ? (
+                      <p className="trans" lang={x.to || undefined}><small lang="en">{name(x.to)}</small>{x.translated}</p>
+                    ) : inRoom && x.who === "peer" && !roomState?.partner ? (
+                      <p className="trans pending failed"><span className="ico" aria-hidden="true">{ICONS.wifiOff}</span>{t("pendingPeerLost", { name: peerWho })}</p>
+                    ) : x.engine === "standard" && waitedFor(x) > 30000 ? (
+                      <p className="trans pending failed"><span className="ico" aria-hidden="true">{ICONS.warn}</span>{t("pendingFailed")}</p>
+                    ) : x.engine === "standard" && !offline && slowNote({ phase: "processing", waitedMs: waitedFor(x) }) ? (
+                      <p className="trans pending slow" role="status"><Spinner size="sm" />{t("slowTranslating")}</p>
+                    ) : (
+                      <p className="trans pending"><Spinner size="sm" />{t("translatingNow")}</p>
+                    )}
+                    <p className="orig" lang={x.from || undefined}><small lang="en">{name(x.from)}</small>{x.original}</p>
+                    {showDelays && (
+                      <p className="delay">
+                        <b>{engineName(x.engine)}</b>
+                        {x.delay != null && <> · {t(x.basis === "start" ? "delayFromStart" : "delayFromStop", { s: x.delay.toFixed(1) })}</>}
+                      </p>
+                    )}
+                    {showDelays && x.parts && (
+                      <p className="delay parts">
+                        {t("delayParts", { r: x.parts.recognise.toFixed(1), w: x.parts.wait.toFixed(1), t: x.parts.translate.toFixed(1), v: x.parts.voice.toFixed(1) })}
+                      </p>
+                    )}
+                  </ChatMessageBubble>
+                </ChatMessage>
+              </article>
+            ));
+  const tail = (
+    <>
+          {dropped.map((d) => (
+            <div key={d.id} className="dropped" role="status">
+              <span>{t(d.kind === "resent" ? "resumeResent" : d.kind === "lost" ? "resumeLost" : d.kind === "repeat" ? (d.text ? "resumeRepeat" : "resumeRepeatBlind") : d.kind === "peercut" ? "peerCut" : d.kind === "notinpair" ? "notInPair" : d.kind === "unsupported" ? "unsupportedLang" : d.kind === "notranslation" ? (d.text ? "noTranslation" : "noTranslationBlind") : d.kind === "unclear" ? "unclearHeard" : d.kind === "quiet" ? "quietHeard" : "droppedEcho", { text: d.text, a: nameOf(source), b: nameOf(target) })}</span>
+              <CloseButton label={t("dismiss")} onClick={() => setDropped((list) => list.filter((y) => y.id !== d.id))} />
+            </div>
+          ))}
+          {live && !inRoom && micStateKey === "hearing" && !interim && <p className="interim hearing-bubble" aria-hidden="true"><span className="bars"><i /><i /><i /><i /><i /></span>{micStateText}</p>}
+          {interim && <p className="interim">{interim}</p>}
+          {liveTr && <p className="interim live-tr" aria-live="off">{t("liveTranslation", { text: liveTr })}</p>}
+    </>
+  );
+  const appTitle = t("title");
+
+  const languages = (
+    <VStack gap={2} aria-label={t("regionLanguages")} role="group">
+      <Card variant="pink" padding={3}>
+        <LangSelect label={inRoom && myName.trim() ? myWho : t("labelISpeak")} glyph={ICONS.mic} value={source} onPick={pickSource} allow={onlyStandardLanguages} accent={enAccent} onAccent={pickAccent} />
+      </Card>
+      {inRoom ? (
+        <Card variant="blue" padding={3}>
+          <VStack gap={1} aria-live="polite">
+            <Text type="label">{peerName ? t("nameSpeaks", { name: peerName }) : t("theySpeak")}</Text>
+            <HStack gap={2} vAlign="center" wrap="wrap">
+              <span aria-hidden="true">{ICONS.speaker}</span>
+              <Text weight="bold" lang={peerLang || undefined}>{peerLang ? nativeOf(peerLang) : t("waiting")}</Text>
+              {peerLang && nativeOf(peerLang) !== nameOf(peerLang) && <Text type="supporting" lang="en">{nameOf(peerLang)}</Text>}
+            </HStack>
+          </VStack>
+        </Card>
+      ) : (
+        <>
+          <HStack hAlign="center">
+            <IconButton label={t("swapLabel")} tooltip={t("swapLabel")} icon={ICONS.swap} onClick={() => commit(target, source)} isDisabled={busy} />
+          </HStack>
+          <Card variant="blue" padding={3}>
+            <LangSelect label={t("labelTheyHear")} glyph={ICONS.speaker} value={target} onPick={pickTarget} allow={onlyStandardLanguages} accent={enAccent} onAccent={pickAccent} />
+          </Card>
+        </>
+      )}
+    </VStack>
+  );
+  const homeActions = (
+            inRoom ? (
+              <>
+                {invite?.state === "waiting" && (
+                  <Text type="supporting" as="p" justify="center" aria-live="polite">
+                    {invite.partner_name ? t("waitingForNamed", { who: invite.partner_name, them: name(invite.partner_lang), me: name(source) }) : t("waitingFor", { them: name(invite.partner_lang), me: name(source) })}
+                  </Text>
+                )}
+                {sameAsPartner && <Note status="warning" title={t("sameLangHint", { who: invite.partner_name || t("otherPerson"), lang: name(invite.partner_lang) })} />}
+                {invite?.state === "open" && urlRoom() && <Note status="warning" title={t("linkExpired")} />}
+                {invite?.state === "full" && <Note status="error" title={t("linkFull")} />}
+                {invite?.state === "invalid" && urlRoom() && <Note status="error" title={t("linkInvalid")} />}
+                <Button
+                                    variant="primary"
+                  size="lg"
+                  width="100%"
+                  isLoading={busy}
+                  label={busy
+                    ? t("connectingLong")
+                    : invite?.state === "waiting" || (linkCode.current && !invite)
+                      ? t("join")
+                      : ["full", "open", "invalid"].includes(invite?.state) && urlRoom()
+                        ? t("startNew")
+                        : t("startRoom")}
+                  onClick={startFromRoom}
+                  isDisabled={busy || !myName.trim() || sameAsPartner || pairBlocked || modelBlocked}
+                />
+                {cancelButton}
+              </>
+            ) : (
+              <>
+                <Button variant="primary" size="lg" width="100%" label={busy ? t("connectingLong") : t("startSolo")} onClick={connect} isDisabled={busy || sameSolo || pairBlocked || modelBlocked} />
+                {cancelButton}
+              </>
+            )
+  );
+  const home = () => (
+    <Section height="100dvh" padding={0} variant="section">
+      <Layout
+        height="fill"
+        contentWidth={wide ? 1040 : 560}
+        header={
+          <LayoutHeader padding={3}>
+            <HStack gap={2} vAlign="center">
+              <StackItem size="fill"><Text type="large" weight="bold" as="h1">{appTitle}</Text></StackItem>
+              <VStack width={wide ? 200 : 156}>{uiPick}</VStack>
+              <StatusDot variant={conn === "connected" ? "success" : conn === "connecting" ? "warning" : "neutral"} label={t(conn)} tooltip={t(conn)} />
+              <IconButton label={t("techDetails")} icon={ICONS.gear} variant="ghost" tooltip={t("techDetails")} aria-haspopup="dialog" aria-expanded={techOpen} onClick={() => setTechOpen(true)} />
+            </HStack>
+          </LayoutHeader>
+        }
+        content={
+          <LayoutContent padding={4} label={t("regionLanguages")}>
+            <Grid columns={wide ? 2 : 1} gap={wide ? 10 : 5} align="start">
+              <VStack gap={4}>
+                {wide && (
+                  <VStack gap={3} paddingBlockStart={6}>
+                    <Heading level={2} type="display-2">{t("showTitle")}</Heading>
+                    <Text type="large" color="secondary">{t("showSub", { n: LANGUAGES.length })}</Text>
+                  </VStack>
+                )}
+                <Greeting mine={source} />
+              </VStack>
+              <VStack gap={4}>
+          <SegmentedControl label={t("regionMode")} value={mode} onChange={pickMode} layout="fill" size="lg" isDisabled={busy}>
+            <SegmentedControlItem value="solo" label={t("solo")} icon={ICONS.phone} />
+            <SegmentedControlItem value="room" label={t("room")} icon={ICONS.phones} />
+          </SegmentedControl>
+          {inRoom && !linkCode.current && (
+            <HStack gap={2} vAlign="end" role="group" aria-label={t("codeLabel")}>
+              <StackItem size="fill">
+              <TextInput label={t("codeLabel")} isLabelHidden value={codeInput} onChange={(v) => setCodeInput(cleanCode(v))} onEnter={() => { if (codeInput) joinWithCode(); }}
+                placeholder={t("codeHint")} autoCapitalize="characters" autoComplete="off" enterKeyHint="go" size="lg" width="100%" />
+              </StackItem>
+              <Button label={t("join")} size="lg" onClick={joinWithCode} isDisabled={busy || !cleanCode(codeInput)} />
+            </HStack>
+          )}
+          {inRoom && (
+              <TextInput label={t("yourName")} value={myName} onChange={(v) => changeName(v.slice(0, 24))} ref={nameInput} autoComplete="given-name" enterKeyHint="done" placeholder={t("yourNameHint")} size="lg" width="100%"
+                status={!myName.trim() ? { type: "warning", message: t("nameNeeded") } : undefined} />
+          )}
+
+          {forcedLive && !pairBlocked && <Note className="live-only" title={t("liveOnlyHere")} />}
+          {pairBlocked && <Note status="error" className="live-only" title={t("pairBlocked")} />}
+          {modelBlocked && <Note status="error" className="live-only" title={noPairText(liveModel)} />}
+          {engine === "direct" && liveModel === "openai" && <Note className="live-only" title={t("openaiLimit")} />}
+          {engineLocked && <Note className="locked" title={t("engineLocked", { engine: engineName(engine) })} />}
+          <SegmentedControl label={t("engineLabel")} value={engine} onChange={chooseEngine} layout="fill" size="lg" isDisabled={busy || engineLocked}>
+            {(forcedLive ? ["direct"] : ["standard", "direct"]).map((value) => (
+              <SegmentedControlItem key={value} value={value} label={engineName(value)} icon={wide ? (value === "direct" ? ICONS.bolt : ICONS.lines) : undefined} isDisabled={value === "direct" && !anyModelTakes} />
+            ))}
+          </SegmentedControl>
+          <Text type="supporting" as="p" justify="center">{t(engine === "direct" ? "engineLineDirect" : "engineLineStandard")}</Text>
+                {languages}
+                <MultiRow on={multi} main={nameOf(source)} to={inRoom ? (peerLang ? nameOf(peerLang) : t("otherPerson").toLowerCase()) : nameOf(target)} t={t} disabled={busy}
+                  onToggle={() => { const v = !multi; setMulti(v); try { localStorage.setItem("multiLang", v ? "1" : "0"); } catch { /* ignore */ } }} />
+                {sameSolo && <Note status="warning" title={t("sameSolo", { lang: nameOf(source) })} />}
+          <Card padding={3}>
+          <Collapsible defaultIsOpen={false} trigger={<HStack gap={2} vAlign="center" wrap="wrap"><Text weight="bold">{t("optsRow")}</Text><Text type="supporting">{voiceNow}</Text></HStack>}>
+            <VStack gap={3} paddingBlockStart={3}>
+              {engine === "direct" && (voiceCat?.providers?.length ?? 0) > 1 && (
+                <Pick label={t("liveModel")} value={voiceCat.providers.includes(liveProvider) ? liveProvider : voiceCat.providers[0]} onChange={chooseLiveProvider} disabled={busy}
+                  options={voiceCat.providers.map((p) => ({ value: p, label: `${modelLabel(p)}${!modelTakes(p) ? ` · ${t("liveCannot", { lang: lacking(p) })}` : ""}` }))} />
+              )}
+              {!(engine === "direct" && noLiveVoices) && (
+                <Button className="chip-btn" label={`${t("voiceBtn")}: ${voiceNow}`} icon={VOICE_ICON} tooltip={t("voiceTitle")} size="lg" onClick={() => setVoiceOpen(true)} />
+              )}
+              {patienceGroup}
+              {sameRoomOption}
+            </VStack>
+          </Collapsible>
+          </Card>
+                <VStack gap={2} ref={listRef} role="log" aria-live="polite" aria-label={t("regionTranscript")} tabIndex={0}>
+                  {log.length === 0 && !interim ? (
+                    <Collapsible defaultIsOpen={false} trigger={<Text weight="semibold">{t("howItWorks")}</Text>}>
+                      <VStack gap={2} paddingBlockStart={2}>
+                        <List listStyle="decimal" density="compact">
+                          {(inRoom ? ["roomStep1", "roomStep2", "roomStep3"] : ["soloStep1", "soloStep2", "soloStep3"]).map((k) => <ListItem key={k} label={t(k)} />)}
+                        </List>
+                        <Text type="supporting" as="p">{t(engine === "direct" ? "privacyDirect" : "privacy")}</Text>
+                      </VStack>
+                    </Collapsible>
+                  ) : turnRows}
+                  {tail}
+                </VStack>
+                {log.length > 0 && <HStack hAlign="center">{chatCopy}</HStack>}
+                <Text type="supporting" as="p" justify="center">Page version: 29 Dec 2026, update JS{REGION_TAG}</Text>
+              </VStack>
+            </Grid>
+          </LayoutContent>
+        }
+        footer={
+          <LayoutFooter padding={3} hasDivider>
+            <VStack gap={2}>{homeActions}</VStack>
+          </LayoutFooter>
+        }
+      />
+    </Section>
+  );
+
   return (
-    <main className={`app ${live ? "is-live" : ""} ${live && !inRoom ? "solo-live" : ""}`}>
+    <Theme theme={voiceTheme} mode={live ? "light" : "system"}>
+    <main className={live ? `app is-live ${inRoom ? "" : "solo-live"}` : "home"}>
       <div className="turnbar" data-state={barState} data-lang={barLang || ""} aria-hidden="true" />
       {!langChosen && (
         <Win required width={720} className="welcome" label="Which language do you speak?">
@@ -2341,19 +2574,16 @@ export default function App() {
           <WelcomePicker onPick={chooseFirstLanguage} suggested={spokenFromBrowser()} />
         </Win>
       )}
+      {live && (
       <header className="top">
-        {!live ? <h1>{t("title")}</h1> : (
           <h1 className="who-pair">
-            <span><b lang={source}>{nativeOf(source)}</b><i aria-hidden="true">↔</i><b lang={(inRoom ? peerLang : target) || undefined}>{inRoom ? (peerLang ? nativeOf(peerLang) : t("waiting")) : nativeOf(target)}</b></span>
+          <span><b lang={source}>{nativeOf(source)}</b><i aria-hidden="true">↔</i><b lang={(inRoom ? peerLang : target) || undefined}>{inRoom ? (peerLang ? nativeOf(peerLang) : t("waiting")) : nativeOf(target)}</b></span>
             <small><Badge variant="neutral" label={engineName(directOn ? "direct" : "standard")} />{inRoom && peerName ? <em>{peerName}</em> : null}</small>
           </h1>
-        )}
-        {!live && <div className="uilang">{uiPick}</div>}
         <span className={`status ${conn}`} role="status" aria-live="polite">
           <i aria-hidden="true" />
           <span className="st">{t(conn)}</span>
         </span>
-        {!live && <IconButton className="tech-btn" label={t("techDetails")} icon={ICONS.gear} variant="ghost" tooltip={t("techDetails")} aria-haspopup="dialog" aria-expanded={techOpen} onClick={() => setTechOpen(true)} />}
         {live && (() => {
           const secs = callStart.current ? Math.max(0, Math.floor((nowMs - callStart.current) / 1000)) : 0;
           const mm = String(Math.floor(secs / 60)).padStart(2, "0"), ss = String(secs % 60).padStart(2, "0");
@@ -2379,6 +2609,7 @@ export default function App() {
           </span>
         )}
       </header>
+      )}
       {inRoom && (
         <Sheet open={menu === "more"} onClose={closeMenu} label={t("cbMore")} className="more-pop">
           <Button label={t("historyTitle")} icon={HISTORY_ICON} onClick={() => { closeMenu(); setHistOpen(true); }} />
@@ -2514,61 +2745,6 @@ export default function App() {
         {error && !(retrying > 0 && conn !== "connected") && <Note status="error" title={error} {...x(() => setError(null))} /> /* while it reconnects by itself, the "reconnecting" note says it */}
       </div>
 
-      {!live && <Greeting mine={source} where="phone" />}
-      {!live && (
-        <aside className="showcase" aria-hidden="true">
-          <h2>{t("showTitle")}</h2>
-          <p className="show-sub">{t("showSub", { n: LANGUAGES.length })}</p>
-          <Greeting mine={source} where="wide" />
-        </aside>
-      )}
-
-      {!live && (
-        <>
-          <SegmentedControl label={t("regionMode")} value={mode} onChange={pickMode} layout="fill" size="lg" isDisabled={busy}>
-            <SegmentedControlItem value="solo" label={t("solo")} icon={ICONS.phone} />
-            <SegmentedControlItem value="room" label={t("room")} icon={ICONS.phones} />
-          </SegmentedControl>
-          {inRoom && !linkCode.current && (
-            <div className="join" role="group" aria-label={t("codeLabel")}>
-              <TextInput label={t("codeLabel")} isLabelHidden value={codeInput} onChange={(v) => setCodeInput(cleanCode(v))} onEnter={() => { if (codeInput) joinWithCode(); }}
-                placeholder={t("codeHint")} autoCapitalize="characters" autoComplete="off" enterKeyHint="go" size="lg" width="100%" />
-              <Button label={t("join")} size="lg" onClick={joinWithCode} isDisabled={busy || !cleanCode(codeInput)} />
-            </div>
-          )}
-          {inRoom && (
-            <div className="name-field">
-              <TextInput label={t("yourName")} value={myName} onChange={(v) => changeName(v.slice(0, 24))} ref={nameInput} autoComplete="given-name" enterKeyHint="done" placeholder={t("yourNameHint")} size="lg" width="100%"
-                status={!myName.trim() ? { type: "warning", message: t("nameNeeded") } : undefined} />
-            </div>
-          )}
-
-          {forcedLive && !pairBlocked && <Note className="live-only" title={t("liveOnlyHere")} />}
-          {pairBlocked && <Note status="error" className="live-only" title={t("pairBlocked")} />}
-          {modelBlocked && <Note status="error" className="live-only" title={noPairText(liveModel)} />}
-          {engine === "direct" && liveModel === "openai" && <Note className="live-only" title={t("openaiLimit")} />}
-          {engineLocked && <Note className="locked" title={t("engineLocked", { engine: engineName(engine) })} />}
-          <SegmentedControl label={t("engineLabel")} value={engine} onChange={chooseEngine} layout="fill" size="lg" isDisabled={busy || engineLocked}>
-            {(forcedLive ? ["direct"] : ["standard", "direct"]).map((value) => (
-              <SegmentedControlItem key={value} value={value} label={engineName(value)} icon={value === "direct" ? ICONS.bolt : ICONS.lines} isDisabled={value === "direct" && !anyModelTakes} />
-            ))}
-          </SegmentedControl>
-          <p className="engine-line">{t(engine === "direct" ? "engineLineDirect" : "engineLineStandard")}</p>
-          <Collapsible className="more-opts" defaultIsOpen={false} trigger={<span className="mo-text"><b>{t("optsRow")}</b><small>{voiceNow}</small></span>}>
-            <div className="stack">
-              {engine === "direct" && (voiceCat?.providers?.length ?? 0) > 1 && (
-                <Pick label={t("liveModel")} value={voiceCat.providers.includes(liveProvider) ? liveProvider : voiceCat.providers[0]} onChange={chooseLiveProvider} disabled={busy}
-                  options={voiceCat.providers.map((p) => ({ value: p, label: `${modelLabel(p)}${!modelTakes(p) ? ` · ${t("liveCannot", { lang: lacking(p) })}` : ""}` }))} />
-              )}
-              {!(engine === "direct" && noLiveVoices) && (
-                <Button className="chip-btn" label={`${t("voiceBtn")}: ${voiceNow}`} icon={VOICE_ICON} tooltip={t("voiceTitle")} size="lg" onClick={() => setVoiceOpen(true)} />
-              )}
-              {patienceGroup}
-              {sameRoomOption}
-            </div>
-          </Collapsible>
-        </>
-      )}
       {live && !hintSeen && inRoom && micOn && <Note className="auto-hint" title={t("autoHint")} action={<Button label={t("hintGotIt")} onClick={dismissHint} />} />}
       {live && weakWarn && (quality === "weak" || quality === "offline") && (
         <Note status="warning" className="weak-warn" title={t(quality === "offline" ? "signal_offline" : "weakTitle")} {...x(() => setWeakWarn(false))} />
@@ -2601,34 +2777,8 @@ export default function App() {
           </div>
         </Card>
       )}
-      <section className={`sides ${inRoom ? "room" : "solo"}`} aria-label={t("regionLanguages")} hidden={live}>
-        <Card className="side" padding={3}>
-          <LangSelect label={inRoom && myName.trim() ? myWho : t("labelISpeak")} glyph={ICONS.mic} value={source} onPick={pickSource} allow={onlyStandardLanguages} accent={enAccent} onAccent={pickAccent} />
-        </Card>
-        {inRoom ? (
-          <Card className="side" padding={3}>
-            <div className="pick fixed" aria-live="polite">
-              <span className="picker-label">{peerName ? t("nameSpeaks", { name: peerName }) : t("theySpeak")}</span>
-              <span className="chosen" lang={peerLang || undefined}>
-                <span className="pk-ico" aria-hidden="true">{ICONS.speaker}</span>
-                {peerLang ? nativeOf(peerLang) : t("waiting")}
-                {peerLang && nativeOf(peerLang) !== nameOf(peerLang) && <small lang="en">{nameOf(peerLang)}</small>}
-              </span>
-            </div>
-          </Card>
-        ) : (
-          <>
-            {!live && <IconButton className="swap-btn" label={t("swapLabel")} tooltip={t("swapLabel")} icon={ICONS.swap} onClick={() => commit(target, source)} isDisabled={busy} />}
-            <Card className="side" padding={3}>
-              <LangSelect label={t("labelTheyHear")} glyph={ICONS.speaker} value={target} onPick={pickTarget} allow={onlyStandardLanguages} accent={enAccent} onAccent={pickAccent} />
-            </Card>
-          </>
-        )}
-      </section>
-      {!live && <MultiRow on={multi} main={nameOf(source)} to={inRoom ? (peerLang ? nameOf(peerLang) : t("otherPerson").toLowerCase()) : nameOf(target)} t={t} disabled={busy}
-        onToggle={() => { const v = !multi; setMulti(v); try { localStorage.setItem("multiLang", v ? "1" : "0"); } catch { /* ignore */ } }} />}
-      {sameSolo && !live && <Note status="warning" className="same-note" title={t("sameSolo", { lang: nameOf(source) })} />}
-
+      {!live ? home() : (
+      <>
       <section className={`stage ${inRoom && live ? "with-duo" : ""}`} aria-label={t("regionConversation")}>
         {inRoom && live && (() => {
           const mutedNow = !micOn && (floor === "free" || floor === "you");
@@ -2664,111 +2814,14 @@ export default function App() {
         )}
 
         <div className="transcript" ref={listRef} role="log" aria-live="polite" aria-label={t("regionTranscript")} tabIndex={0}>
-          {log.length === 0 && !interim ? (
-            <div className="empty">
-              <EmptyState isCompact icon={<span className="hero-ico" aria-hidden="true">{ICONS.bubble}</span>} title={t(live ? "emptyLive" : "emptyIdle")} />
-              <Collapsible className="how" defaultIsOpen={false} trigger={<span className="row">{ICONS.info}{t("howItWorks")}</span>}>
-                <ol>
-                  {(inRoom ? ["roomStep1", "roomStep2", "roomStep3"] : ["soloStep1", "soloStep2", "soloStep3"]).map((k) => <li key={k}>{t(k)}</li>)}
-                </ol>
-                {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
-              </Collapsible>
-            </div>
-          ) : (
-            log.filter((x) => String(x.original || "").trim() || String(x.translated || "").trim()).map((x) => (  // update JA: an empty line is never shown
-              <article
-                className={`turn ${inRoom ? x.who : "solo"}`}
-                key={x.id}
-                data-lang={x.from || ""}
-                data-side={(inRoom ? x.who === "me" : x.from === source || !x.from) ? "a" : "b"}
-                style={colorOf(x.from)}
-              >
-                <ChatMessage sender={(inRoom ? x.who === "me" : x.from === source || !x.from) ? "assistant" : "user"}>
-                  <ChatMessageBubble>
-                    {inRoom && <p className="who">{x.who === "me" ? myWho : peerName || t("other")}</p>}
-                    {x.translated ? (
-                      <p className="trans" lang={x.to || undefined}><small lang="en">{name(x.to)}</small>{x.translated}</p>
-                    ) : inRoom && x.who === "peer" && !roomState?.partner ? (
-                      <p className="trans pending failed"><span className="ico" aria-hidden="true">{ICONS.wifiOff}</span>{t("pendingPeerLost", { name: peerWho })}</p>
-                    ) : x.engine === "standard" && waitedFor(x) > 30000 ? (
-                      <p className="trans pending failed"><span className="ico" aria-hidden="true">{ICONS.warn}</span>{t("pendingFailed")}</p>
-                    ) : x.engine === "standard" && !offline && slowNote({ phase: "processing", waitedMs: waitedFor(x) }) ? (
-                      <p className="trans pending slow" role="status"><Spinner size="sm" />{t("slowTranslating")}</p>
-                    ) : (
-                      <p className="trans pending"><Spinner size="sm" />{t("translatingNow")}</p>
-                    )}
-                    <p className="orig" lang={x.from || undefined}><small lang="en">{name(x.from)}</small>{x.original}</p>
-                    {showDelays && (
-                      <p className="delay">
-                        <b>{engineName(x.engine)}</b>
-                        {x.delay != null && <> · {t(x.basis === "start" ? "delayFromStart" : "delayFromStop", { s: x.delay.toFixed(1) })}</>}
-                      </p>
-                    )}
-                    {showDelays && x.parts && (
-                      <p className="delay parts">
-                        {t("delayParts", { r: x.parts.recognise.toFixed(1), w: x.parts.wait.toFixed(1), t: x.parts.translate.toFixed(1), v: x.parts.voice.toFixed(1) })}
-                      </p>
-                    )}
-                  </ChatMessageBubble>
-                </ChatMessage>
-              </article>
-            ))
-          )}
-          {dropped.map((d) => (
-            <div key={d.id} className="dropped" role="status">
-              <span>{t(d.kind === "resent" ? "resumeResent" : d.kind === "lost" ? "resumeLost" : d.kind === "repeat" ? (d.text ? "resumeRepeat" : "resumeRepeatBlind") : d.kind === "peercut" ? "peerCut" : d.kind === "notinpair" ? "notInPair" : d.kind === "unsupported" ? "unsupportedLang" : d.kind === "notranslation" ? (d.text ? "noTranslation" : "noTranslationBlind") : d.kind === "unclear" ? "unclearHeard" : d.kind === "quiet" ? "quietHeard" : "droppedEcho", { text: d.text, a: nameOf(source), b: nameOf(target) })}</span>
-              <CloseButton label={t("dismiss")} onClick={() => setDropped((list) => list.filter((y) => y.id !== d.id))} />
-            </div>
-          ))}
-          {live && !inRoom && micStateKey === "hearing" && !interim && <p className="interim hearing-bubble" aria-hidden="true"><span className="bars"><i /><i /><i /><i /><i /></span>{micStateText}</p>}
-          {interim && <p className="interim">{interim}</p>}
-          {liveTr && <p className="interim live-tr" aria-live="off">{t("liveTranslation", { text: liveTr })}</p>}
+          {log.length === 0 && !interim ? <EmptyState isCompact title={t("emptyLive")} icon={<span className="hero-ico" aria-hidden="true">{ICONS.bubble}</span>} /> : turnRows}
+          {tail}
         </div>
       </section>
 
-      {!live && log.length > 0 && <div className="center">{chatCopy}</div>}
-
-      {!live && <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 29 Dec 2026, update JR{REGION_TAG}</p>}
       <footer className="controls">
         <div className="actions">
-          {!live ? (
-            inRoom ? (
-              <>
-                {invite?.state === "waiting" && (
-                  <p className="invite" aria-live="polite">
-                    {invite.partner_name ? t("waitingForNamed", { who: invite.partner_name, them: name(invite.partner_lang), me: name(source) }) : t("waitingFor", { them: name(invite.partner_lang), me: name(source) })}
-                  </p>
-                )}
-                {sameAsPartner && <Note status="warning" title={t("sameLangHint", { who: invite.partner_name || t("otherPerson"), lang: name(invite.partner_lang) })} />}
-                {invite?.state === "open" && urlRoom() && <Note status="warning" title={t("linkExpired")} />}
-                {invite?.state === "full" && <Note status="error" title={t("linkFull")} />}
-                {invite?.state === "invalid" && urlRoom() && <Note status="error" title={t("linkInvalid")} />}
-                <Button
-                  className="start"
-                  variant="primary"
-                  size="lg"
-                  width="100%"
-                  isLoading={busy}
-                  label={busy
-                    ? t("connectingLong")
-                    : invite?.state === "waiting" || (linkCode.current && !invite)
-                      ? t("join")
-                      : ["full", "open", "invalid"].includes(invite?.state) && urlRoom()
-                        ? t("startNew")
-                        : t("startRoom")}
-                  onClick={startFromRoom}
-                  isDisabled={busy || !myName.trim() || sameAsPartner || pairBlocked || modelBlocked}
-                />
-                {cancelButton}
-              </>
-            ) : (
-              <>
-                <Button className="start" variant="primary" size="lg" width="100%" label={busy ? t("connectingLong") : t("startSolo")} onClick={connect} isDisabled={busy || sameSolo || pairBlocked || modelBlocked} />
-                {cancelButton}
-              </>
-            )
-          ) : (
-            <>
+          <>
               {!inRoom && sameSolo && <Note status="warning" className="same-note" title={t("sameSolo", { lang: nameOf(source) })} />}
               {!inRoom && <p className="sr-only" role="status" aria-live="polite">{micStateText}</p>}
               <nav className="callbar" aria-label={t("callControls")}>
@@ -2821,9 +2874,10 @@ export default function App() {
                 </Button>
               </nav>
             </>
-          )}
         </div>
       </footer>
+      </>
+      )}
 
       {live && (
         <Sheet open={menu === "langs"} onClose={closeMenu} label={t("cbLangs")} className="langs-pop">
@@ -2891,5 +2945,6 @@ export default function App() {
       )}
       <audio ref={audioRef} autoPlay onPause={onVoicePaused} />
     </main>
+    </Theme>
   );
 }

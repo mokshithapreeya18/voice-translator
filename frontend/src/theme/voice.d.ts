@@ -6,5 +6,8 @@
  * Core: @astryxdesign/core@0.7.36
  */
 
+/// <reference path="./voice.variants.d.ts" />
 import type { DefinedTheme } from '@astryxdesign/core/theme';
+import type { IconRegistry } from '@astryxdesign/core/Icon';
+export declare const themeIcons: IconRegistry;
 export declare const voiceTheme: DefinedTheme;
