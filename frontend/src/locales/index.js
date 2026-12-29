@@ -1,10 +1,14 @@
 import { addLanguages } from "../strings.js";
-import { TROUBLE, unpack } from "./keys.js";
+import { NOTES, TROUBLE, unpack } from "./keys.js";
 import india from "./india.js";
 import europe from "./europe.js";
 import troubleIndia from "./trouble_india.js";
 import troubleEurope from "./trouble_europe.js";
+import notesIndia from "./notes_india.js";
+import notesEurope from "./notes_europe.js";
 
 const tables = unpack({ ...india, ...europe });
-for (const [code, words] of Object.entries(unpack({ ...troubleIndia, ...troubleEurope }, TROUBLE))) Object.assign(tables[code], words);
+for (const [packed, groups] of [[{ ...troubleIndia, ...troubleEurope }, TROUBLE], [{ ...notesIndia, ...notesEurope }, NOTES]]) {
+  for (const [code, words] of Object.entries(unpack(packed, groups))) Object.assign(tables[code], words);
+}
 addLanguages(tables);

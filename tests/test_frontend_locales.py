@@ -6,7 +6,7 @@ import subprocess
 import pytest
 
 SCRIPT = r"""
-const { GROUPS, TROUBLE } = await import("./frontend/src/locales/keys.js");
+const { GROUPS, TROUBLE, NOTES } = await import("./frontend/src/locales/keys.js");
 const { tr } = await import("./frontend/src/strings.js");
 await import("./frontend/src/locales/index.js");
 const { LANGUAGES } = await import("./frontend/src/languages.js");
@@ -26,17 +26,20 @@ for (const { code } of LANGUAGES) {
     else if (blanks(mine) !== blanks(en)) bad.push(code + " " + k + " blanks");
   }
 }
-const more = { ...(await import("./frontend/src/locales/trouble_india.js")).default, ...(await import("./frontend/src/locales/trouble_europe.js")).default };
-for (const code of Object.keys(packs)) {
-  const lines = (more[code] || "").trim().split("\n");
-  lines.forEach((l, i) => { if (l.split("|").length !== TROUBLE[i]?.length) bad.push(code + " trouble line " + (i + 1) + " count"); });
-  if (lines.length !== TROUBLE.length) bad.push(code + " trouble has " + lines.length + " lines");
-  for (const k of TROUBLE.flat()) {
-    const fill = new Proxy({}, { get: (_, p) => "{" + p + "}" });
-    const blanks = (s) => (s.match(/\{\w+\}/g) || []).sort().join();
-    const mine = tr(code, k, fill), en = tr("en", k, fill);
-    if (!mine.trim() || mine === en && en.length > 30) bad.push(code + " " + k + " not translated");
-    else if (blanks(mine) !== blanks(en)) bad.push(code + " " + k + " blanks");
+const load = async (f) => (await import("./frontend/src/locales/" + f + ".js")).default;
+for (const [name, groups] of [["trouble", TROUBLE], ["notes", NOTES]]) {
+  const more = { ...(await load(name + "_india")), ...(await load(name + "_europe")) };
+  for (const code of Object.keys(packs)) {
+    const lines = (more[code] || "").trim().split("\n");
+    if (lines.length !== groups.length) bad.push(code + " " + name + " has " + lines.length + " lines");
+    lines.forEach((l, i) => { if (l.split("|").length !== groups[i]?.length) bad.push(code + " " + name + " line " + (i + 1) + " count"); });
+    for (const k of groups.flat()) {
+      const fill = new Proxy({}, { get: (_, p) => "{" + p + "}" });
+      const blanks = (s) => (s.match(/\{\w+\}/g) || []).sort().join();
+      const mine = tr(code, k, fill), en = tr("en", k, fill);
+      if (!mine.trim() || (mine === en && en.length > 30)) bad.push(code + " " + k + " not translated");
+      else if (blanks(mine) !== blanks(en)) bad.push(code + " " + k + " blanks");
+    }
   }
 }
 console.log(JSON.stringify(bad));

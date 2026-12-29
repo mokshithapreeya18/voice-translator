@@ -27,6 +27,18 @@ export const TROUBLE = [
   "peerLinkBad keptRec keptFull roomStep1 roomStep2 micBlocked",
   "noMic peerJoined peerBack peerLeft peerLost micIdleOff connected",
 ].map((g) => g.split(" "));
+// update JX: engine notes, call-ended and waiting messages, timer and delay text (9 lines per language)
+export const NOTES = [
+  "engineLabel engineRunning engineLocked liveOnlyHere openaiLimit modelSwitched modelNoPair modelFailed",
+  "pairBlocked liveCannot engineSwitched inApp directUnavailable directFailed_limit",
+  "pipeStandard pipeDirect delayParts delayFromStart delayFromStop",
+  "timerCustom timerCustomMs liveModel soloStep1 soloStep2 soloStep3",
+  "otherPerson youNamed nameSpeaks waitingForNamed endedTitle soloStoppedTitle",
+  "endedFor endedWith endedRejoin endedIdle endedLimit endedLost",
+  "sameLangHint sameSolo aloneMicOff aloneMicOn aloneMicOnNote inviteCopied",
+  "copyFailed codeCopied regionMode regionLanguages regionConversation regionTranscript speedHint",
+  "railLabel railYou railThem cutTip cutTipBtn waitPlay",
+].map((g) => g.split(" "));
 export function unpack(packed, groups = GROUPS) {
   const out = {};
   for (const [code, text] of Object.entries(packed)) {
