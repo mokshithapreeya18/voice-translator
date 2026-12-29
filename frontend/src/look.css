@@ -594,3 +594,6 @@ html .app:not(.is-live) .uicode { font-size: 13px !important; }
 .app:not(.is-live) > .opts.live-model { order: 6 !important; margin: 8px 0 0 !important; }
 .app:not(.is-live) > footer.controls .wake-line { margin: 0; padding: 4px 0 8px; background: var(--t-bg); }
 @media (max-width: 360px) { .app:not(.is-live) .sides .chosen { font-size: 17px !important; } }
+.app:not(.is-live) > .opts.voice-row { order: 6 !important; margin: 8px 0 0 !important; }
+.app:not(.is-live) > .opts.voice-row:empty { display: none; }
+.tech-pop .more-opts > .opts { margin-top: 12px; }

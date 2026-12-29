@@ -133,3 +133,6 @@
 
 ## KD - 29 Dec 2026 (modes back on the start page)
 - Cascading and Speech to speech (with the live model list) are on the start page again. Voice and "Wait after I pause" stay in the gear.
+
+## KE - 29 Dec 2026 (Voice on the start page)
+- One Voice button under the two modes. The gear keeps "Wait after I pause".
