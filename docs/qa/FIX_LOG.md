@@ -117,3 +117,10 @@
 ## KA - 29 Dec 2026 (call screen in all 45 languages)
 - Batch 5: status words, waiting/reconnecting/problem messages, privacy lines, invite message, tips and signal labels in the 42 languages (`locales/call_*.js`). Machine drafted, NOT checked by native speakers; the privacy lines in particular need a check.
 - Texts no screen appears to use were left in English.
+
+## KB - 29 Dec 2026 (polish from a design audit)
+- Mic button is now in the true middle of the call bar.
+- "Listening" shows once (under the mic), not also in the header.
+- Start page: Continue no longer opens with a black focus ring (keyboard focus still shows one on Tab).
+- Signal bars: the unfilled bars are visible on the light page. Language codes lost their stretched spacing.
+- Removed the heavy shadows on the desktop start card and history tab. Look only; call behaviour unchanged.
