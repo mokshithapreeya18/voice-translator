@@ -61,3 +61,11 @@
 - Call screen: nothing in the middle any more. Mic and a new Languages button (I speak / They hear / swap) live in the bottom bar. Network button removed for one device (top signal pill shows it).
 - Two-device top (invite card + names row) compressed into a few lines.
 - New violet-pink palette; lively colourful hero bubbles restored; phone bar fits 320-390 px.
+
+## JK - 29 Dec 2026
+- Engines are named plainly: "Cascading" (speech to text, translate, text to speech) and "Speech to speech" (one model, voice in, voice out), in every language of the page.
+
+## JM - 29 Dec 2026 (unslop pass, method from github.com/heydamir/unslop, CC BY 4.0)
+- Direction: warm, quick, plainspoken. Quiet graphite surfaces, ONE accent (sky blue #5aa9ff with dark text), solid headline and Start button, no gradients or glows.
+- The colourful hero bubbles stay as the one bright moment; transcript keeps a colour bar per language.
+- Radii by size, call-bar labels 11px (hidden except mic and Stop at 360px and below), no coloured halos.
