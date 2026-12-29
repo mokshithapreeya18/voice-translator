@@ -533,7 +533,15 @@ class AutoLanguageGroqSTT(GroqSTTService):
 
     PREROLL_SECS = float(os.getenv("WHISPER_PREROLL_SECS", "1.6"))  # update IK: audio kept from before the voice detector says "speech" (Pipecat keeps 1.0 s; our logs showed the detector 1.00 s late)
 
+    # Pipecat's turn timer also waits for "the recogniser's P99 delay minus the voice detector's stop time" (Groq's built-in figure is ~0.55 s),
+    # on top of the page's pause setting, so a 0.2 s pause still waited ~0.55 s. Whisper sends ONE final text per spoken segment and the turn
+    # cannot end before that text has arrived (Pipecat requires a transcript), so that extra safety wait only adds delay here. Default 0.15 s;
+    # STT_TTFS_P99 changes it (set it to 0.55 to go back to Pipecat's own figure).
     def __init__(self, *args, **kwargs):
+        try:
+            kwargs.setdefault("ttfs_p99_latency", max(0.0, float(os.getenv("STT_TTFS_P99", "0.15"))))
+        except ValueError:
+            kwargs.setdefault("ttfs_p99_latency", 0.15)
         super().__init__(*args, **kwargs)
         from pipecat.audio.speech_segment_buffer import SpeechSegmentBuffer
         self._speech_buffer = SpeechSegmentBuffer(pre_speech_secs=max(0.3, self.PREROLL_SECS))
