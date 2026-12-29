@@ -124,3 +124,9 @@
 - Start page: Continue no longer opens with a black focus ring (keyboard focus still shows one on Tab).
 - Signal bars: the unfilled bars are visible on the light page. Language codes lost their stretched spacing.
 - Removed the heavy shadows on the desktop start card and history tab. Look only; call behaviour unchanged.
+
+## KC - 29 Dec 2026 (design review fixes)
+- Connecting notice is small text above Start instead of a dark bar with a red button.
+- Newest translation is larger than older ones. One type scale and one font on the start and call screens; 16px side margins and gaps.
+- "One device" tab is quieter than Start; swap and picker icons are grey; the repeated "English -> Hindi" chips are gone.
+- "Voice & mode" moved into the gear (Settings) window; the version number shows only there.

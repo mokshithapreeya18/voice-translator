@@ -169,7 +169,6 @@ function MultiRow({ on, onToggle, main, to, t, disabled }) {
         <span className="any-ico" aria-hidden="true">{ICONS.globe}</span>
         <span className="any-copy">
           <b>{t("multiHeading")}</b>
-          <span className="any-flow" aria-hidden="true"><em className={on ? "any" : ""}>{on ? t("multiTitle") : main}</em><i>→</i><em>{to}</em></span>
         </span>
         <span className="any-track" aria-hidden="true"><i /></span>
       </button>
@@ -928,7 +927,7 @@ export default function App() {
     return () => window.removeEventListener("pagehide", flush);
   }, []);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 29 Dec 2026, update KB (tidier call screen; first screen guesses your language; light, dark or same as phone; call screen is a chat thread: Languages, Mute, End; Two devices + More languages: each person always hears their own chosen language, and changing a language no longer reconnects the call; More languages: the output is ALWAYS the They-hear language, even if you speak that language; More languages one way: your own words are never turned back; call screen in amber and teal; History: one view, timings on each sentence; More languages: Hindi in Latin letters and wrong-language guesses are checked again)";
+  const PAGE_STAMP = "Page version: 29 Dec 2026, update KC (clearer start and call screens; first screen guesses your language; light, dark or same as phone; call screen is a chat thread: Languages, Mute, End; Two devices + More languages: each person always hears their own chosen language, and changing a language no longer reconnects the call; More languages: the output is ALWAYS the They-hear language, even if you speak that language; More languages one way: your own words are never turned back; call screen in amber and teal; History: one view, timings on each sentence; More languages: Hindi in Latin letters and wrong-language guesses are checked again)";
   useEffect(() => {
     if (!log.length || !pipeline) { repId.current = null; return undefined; }
     // One report per CONVERSATION (not per page visit): a second call in the same visit no longer overwrites the first.
@@ -2404,7 +2403,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 29 Dec 2026, update KB{REGION_TAG}</p>
+          <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 29 Dec 2026, update KC{REGION_TAG}</p>
     </details>
   );
   // Every alert can be closed. A closed alert stays closed while its cause lasts and comes back if the cause goes away and happens again.
@@ -2432,6 +2431,49 @@ export default function App() {
     <>
       {sameRoomOption}
     </>
+  );
+
+  const moreOpts = (
+      <details className="more-opts">
+        <summary><span className="mo-ico" aria-hidden="true">{ICONS.lines}</span><span className="mo-text"><b>{t("optsRow")}</b><small>{[voiceNow, engine === "direct" ? t("engineDirect") : t("engineStandard")].filter(Boolean).join(" · ")}</small></span><span className="mo-chev" aria-hidden="true">▾</span></summary>
+      <div className="engine-pick" role="radiogroup" aria-label={t("engineLabel")}>
+        {(forcedLive ? ["direct"] : ["standard", "direct"]).map((value) => (
+          <button
+            key={value}
+            type="button"
+            role="radio"
+            aria-checked={engine === value}
+            className={`engine-card ${engine === value ? "on" : ""}`}
+            data-engine={value}
+            title={t(value === "direct" ? "engineLineDirect" : "engineLineStandard")}
+            onClick={() => chooseEngine(value)}
+            disabled={live || busy || engineLocked || (value === "direct" && !anyModelTakes)}
+          >
+            <span className="eng-ico" aria-hidden="true">{value === "direct" ? ICONS.bolt : ICONS.lines}</span>
+            <span className="eng-text">
+              <strong>{t(value === "direct" ? "engineDirect" : "engineStandard")}</strong>
+              <small>{t(value === "direct" ? "engineLineDirect" : "engineLineStandard").split(/[:：]/)[0]}</small>
+            </span>
+          </button>
+        ))}
+      </div>
+      {engine === "direct" && (voiceCat?.providers?.length ?? 0) > 1 && (
+        <div className="opts live-model">
+          <span className="opt-cap">{t("liveModel")}</span>
+          <select value={voiceCat.providers.includes(liveProvider) ? liveProvider : voiceCat.providers[0]} onChange={(e) => chooseLiveProvider(e.target.value)} disabled={live || busy} aria-label={t("liveModel")} title={t("liveModel")}>
+            {voiceCat.providers.map((p) => <option key={p} value={p}>{modelLabel(p)}{!modelTakes(p) ? ` · ${t("liveCannot", { lang: lacking(p) })}` : ""}</option>)}
+          </select>
+        </div>
+      )}
+      <div className="opts">
+        {!live && !(engine === "direct" && noLiveVoices) && (
+          <button type="button" className="chip-btn" onClick={() => { setTechOpen(false); setVoiceOpen(true); }} title={t("voiceTitle")} aria-label={t("voiceTitle")}>
+            {VOICE_ICON}<b>{t("voiceBtn")}</b><small>{voiceNow}</small>
+          </button>
+        )}
+        {patienceGroup}
+      </div>
+      </details>
   );
 
   return (
@@ -2477,6 +2519,7 @@ export default function App() {
                 <div className="tb-scrim" onClick={() => setTechOpen(false)} />
                 <div className="tech-pop" role="dialog" aria-label={t("techDetails")}>
                   <button type="button" className="tech-x" onClick={() => setTechOpen(false)} aria-label={t("closeSheet")}>×</button>
+                  {moreOpts}
                   {techGroup(true)}
                 </div>
               </>
@@ -2673,7 +2716,6 @@ export default function App() {
         </p>
       )}
       {offline && !gone.offline && <p className="error" role="alert">{t("offline")}{closeBtn("offline")}</p>}
-      {!live && !offline && server === "waking" && !gone.waking && <p className="warn-note" role="status">{t(slowFor === "waking" ? "wakingLong" : "waking")}{closeBtn("waking")}</p>}
       {conn === "connecting" && !offline && slowFor === "connecting" && !gone.slow && <p className="warn-note" role="status">{t("connectSlow")}{closeBtn("slow")}</p>}
       {!live && !offline && server === "down" && !gone.down && <p className="error" role="alert">{t("serverDown")}{closeBtn("down")}</p>}
       {retrying > 0 && conn !== "connected" && !gone.retry && <p className="warn-note" role="status">{t("reconnecting", { n: retrying, max: MAX_RETRIES })}{closeBtn("retry")}</p>}
@@ -2750,46 +2792,6 @@ export default function App() {
       {engineLocked && (
         <p className="engine-lock locked" role="status">{t("engineLocked", { engine: engine === "direct" ? t("engineDirect") : t("engineStandard") })}</p>
       )}
-      <details className="more-opts">
-        <summary><span className="mo-ico" aria-hidden="true">{ICONS.lines}</span><span className="mo-text"><b>{t("optsRow")}</b><small>{voiceNow} · {engine === "direct" ? t("engineDirect") : t("engineStandard")}</small></span><span className="mo-chev" aria-hidden="true">▾</span></summary>
-      <div className="engine-pick" role="radiogroup" aria-label={t("engineLabel")}>
-        {(forcedLive ? ["direct"] : ["standard", "direct"]).map((value) => (
-          <button
-            key={value}
-            type="button"
-            role="radio"
-            aria-checked={engine === value}
-            className={`engine-card ${engine === value ? "on" : ""}`}
-            data-engine={value}
-            title={t(value === "direct" ? "engineLineDirect" : "engineLineStandard")}
-            onClick={() => chooseEngine(value)}
-            disabled={live || busy || engineLocked || (value === "direct" && !anyModelTakes)}
-          >
-            <span className="eng-ico" aria-hidden="true">{value === "direct" ? ICONS.bolt : ICONS.lines}</span>
-            <span className="eng-text">
-              <strong>{t(value === "direct" ? "engineDirect" : "engineStandard")}</strong>
-              <small>{t(value === "direct" ? "engineLineDirect" : "engineLineStandard").split(/[:：]/)[0]}</small>
-            </span>
-          </button>
-        ))}
-      </div>
-      {engine === "direct" && (voiceCat?.providers?.length ?? 0) > 1 && (
-        <div className="opts live-model">
-          <span className="opt-cap">{t("liveModel")}</span>
-          <select value={voiceCat.providers.includes(liveProvider) ? liveProvider : voiceCat.providers[0]} onChange={(e) => chooseLiveProvider(e.target.value)} disabled={live || busy} aria-label={t("liveModel")} title={t("liveModel")}>
-            {voiceCat.providers.map((p) => <option key={p} value={p}>{modelLabel(p)}{!modelTakes(p) ? ` · ${t("liveCannot", { lang: lacking(p) })}` : ""}</option>)}
-          </select>
-        </div>
-      )}
-      <div className="opts">
-        {!live && !(engine === "direct" && noLiveVoices) && (
-          <button type="button" className="chip-btn" onClick={() => setVoiceOpen(true)} title={t("voiceTitle")} aria-label={t("voiceTitle")}>
-            {VOICE_ICON}<b>{t("voiceBtn")}</b><small>{voiceNow}</small>
-          </button>
-        )}
-        {patienceGroup}
-      </div>
-      </details>
       </>
       )}
       {live && !hintSeen && inRoom && micOn && (
@@ -2989,9 +2991,9 @@ export default function App() {
         </button>
       )}
 
-      {!live && <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 29 Dec 2026, update KB{REGION_TAG}</p>}
       <footer className="controls">
         <div className="actions">
+        {!live && !offline && server === "waking" && <p className="wake-line" role="status">{t(slowFor === "waking" ? "wakingLong" : "waking")}</p>}
         {!live ? (
           inRoom ? (
             <>
