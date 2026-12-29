@@ -86,3 +86,7 @@
 - An Appearance choice: Light, Dark, Same as phone. On the start page it is the sun / moon button; during a call it is in the Languages sheet. Light is the default and the choice is remembered on the device. Colours only.
 - The two greeting bubbles on the wide start page are both flat now (only one had a shadow).
 - The new words in Hindi and Telugu need a native check.
+
+## JU - 29 Dec 2026 (first screen like other apps)
+- The first screen no longer shows the question in three languages over a long list. The page is in the device's language (English if not translated), the language you speak is already picked from it, one tap on Continue, "More languages" opens the full searchable list, and a globe changes the words on the page. On desktop it is a small card in the middle.
+- "More languages" and the question are new keys in en/hi/te (Hindi and Telugu need a native check). The page is still translated only into en/hi/te.

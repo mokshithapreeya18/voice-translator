@@ -105,6 +105,33 @@ function WelcomePicker({ onPick, suggested }) {
   );
 }
 
+// update JU: the first screen works like other apps: the page is already in the device's language, the language you speak is already picked from it,
+// one tap continues, and the full list is one tap away. The globe changes only the words on the page.
+function WelcomeCard({ onPick, guess, t, uiLanguage, onScreenLanguage }) {
+  const [more, setMore] = useState(false);
+  return (
+    <div className="welcome-card">
+      <label className="welcome-globe" title={t("screenLang")}>
+        <span aria-hidden="true">{ICONS.globe}</span>
+        <select value={uiLanguage} onChange={(e) => onScreenLanguage(e.target.value)} aria-label={t("screenLang")}>
+          {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.native}{l.native !== l.name ? ` · ${l.name}` : ""}</option>)}
+        </select>
+      </label>
+      <span className="welcome-ico" aria-hidden="true">{ICONS.bubble}</span>
+      <h1 id="welcome-title">{t("whichLang")}</h1>
+      {!more ? (
+        <>
+          <p className="welcome-guess" lang={guess} aria-current="true">
+            <strong>{nativeOf(guess)}</strong>{nativeOf(guess) !== nameOf(guess) && <small lang="en">{nameOf(guess)}</small>}
+          </p>
+          <button type="button" className="go welcome-go" autoFocus onClick={() => onPick(guess)}>{t("nameContinue")}</button>
+          <button type="button" className="welcome-more" onClick={() => setMore(true)}>{t("moreLangs")}</button>
+        </>
+      ) : <WelcomePicker onPick={onPick} suggested="" />}
+    </div>
+  );
+}
+
 function LangSelect({ label, value, onPick, allow, glyph, accent, onAccent }) {
   const list = LANGUAGES.filter((l) => !allow || allow(l) || l.code === value);
   // update HM: English comes in several accents (shown as text: US, UK, AU, PH). The list shows one line per accent; the picture beside the chosen English says which.
@@ -454,9 +481,11 @@ export default function App() {
   const nameInput = useRef(null);
   const [langChosen, setLangChosen] = useState(() => {
     try { return localStorage.getItem("langChosen") === "1" || (import.meta.env.DEV && !!new URLSearchParams(window.location.search).get("demo")); } catch { return true; }
-  }); // the very first screen: choose a language, shown in every language so anyone can read it
+  }); // the very first screen: which language do you speak (guessed from the device)
+  const screenPicked = useRef(false); // the globe on the first screen was used
   const chooseFirstLanguage = (code) => {
-    setUiLanguage(LANGUAGES.some((l) => l.code === code) ? code : "en"); // every language can be chosen; words not yet translated show in English
+    // update JU: the page already follows the device. Only a different language picked by hand moves the page too, and never over the globe's choice.
+    if (!screenPicked.current && code !== spokenFromBrowser()) setUiLanguage(LANGUAGES.some((l) => l.code === code) ? code : "en"); // words not yet translated show in English
     try { localStorage.setItem("langChosen", "1"); } catch { /* private mode: it is asked again next time */ }
     setLangChosen(true);
     if (code !== langsRef.current.source) pickSource(code); // the language they read is the language they speak, until they say otherwise
@@ -895,7 +924,7 @@ export default function App() {
     return () => window.removeEventListener("pagehide", flush);
   }, []);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 29 Dec 2026, update JT (light, dark or same as phone; call screen is a chat thread: Languages, Mute, End; Two devices + More languages: each person always hears their own chosen language, and changing a language no longer reconnects the call; More languages: the output is ALWAYS the They-hear language, even if you speak that language; More languages one way: your own words are never turned back; call screen in amber and teal; History: one view, timings on each sentence; More languages: Hindi in Latin letters and wrong-language guesses are checked again)";
+  const PAGE_STAMP = "Page version: 29 Dec 2026, update JU (first screen guesses your language; light, dark or same as phone; call screen is a chat thread: Languages, Mute, End; Two devices + More languages: each person always hears their own chosen language, and changing a language no longer reconnects the call; More languages: the output is ALWAYS the They-hear language, even if you speak that language; More languages one way: your own words are never turned back; call screen in amber and teal; History: one view, timings on each sentence; More languages: Hindi in Latin letters and wrong-language guesses are checked again)";
   useEffect(() => {
     if (!log.length || !pipeline) { repId.current = null; return undefined; }
     // One report per CONVERSATION (not per page visit): a second call in the same visit no longer overwrites the first.
@@ -2371,7 +2400,7 @@ export default function App() {
           </p>
         )}
       </div>
-          <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 29 Dec 2026, update JT{REGION_TAG}</p>
+          <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 29 Dec 2026, update JU{REGION_TAG}</p>
     </details>
   );
   // Every alert can be closed. A closed alert stays closed while its cause lasts and comes back if the cause goes away and happens again.
@@ -2406,15 +2435,7 @@ export default function App() {
       <div className="turnbar" data-state={barState} data-lang={barLang || ""} aria-hidden="true" />
       {!langChosen && createPortal(
         <section className="welcome" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
-          <div className="welcome-card">
-            <span className="welcome-ico" aria-hidden="true">{ICONS.bubble}</span>
-            <h1 id="welcome-title">
-              <span lang="en">Which language do you speak?</span>
-              <span lang="hi">आप कौन सी भाषा बोलते हैं?</span>
-              <span lang="te">మీరు ఏ భాష మాట్లాడతారు?</span>
-            </h1>
-            <WelcomePicker onPick={chooseFirstLanguage} suggested={spokenFromBrowser()} />
-          </div>
+          <WelcomeCard onPick={chooseFirstLanguage} guess={spokenFromBrowser()} t={t} uiLanguage={uiLanguage} onScreenLanguage={(code) => { screenPicked.current = true; setUiLanguage(code); }} />
         </section>,
         document.body
       )}
@@ -2964,7 +2985,7 @@ export default function App() {
         </button>
       )}
 
-      {!live && <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 29 Dec 2026, update JT{REGION_TAG}</p>}
+      {!live && <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 29 Dec 2026, update JU{REGION_TAG}</p>}
       <footer className="controls">
         <div className="actions">
         {!live ? (
