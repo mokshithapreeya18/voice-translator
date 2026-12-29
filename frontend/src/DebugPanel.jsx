@@ -478,249 +478,59 @@ export function DebugBody({ live, onClose, log, pipeline, svc, ping, link, cuts,
   const slow = totals.length ? Math.max(...totals) : null;
   const fast = totals.length ? Math.min(...totals) : null;
 
+  // One page, latency only: every component with its time, in the order a sentence passes through them.
+  const chain = row && !direct ? chainOf(row.parts) : null;
+  const pauseSet = waits && !direct && speed !== 3 ? (bySpeed ? bySpeed.turn_timer : waits.pause * scaleOf(speed)) : null;
+  const pauseNote = chain && pauseSet != null && chain.wordsAt > chain.vad + pauseSet + 0.05
+    ? `Your pause setting is ${fmtT(pauseSet)}, but this sentence waited ${fmtT(chain.timer)} after the voice detector. The turn cannot end before the recogniser (${names.recognise || "speech recognition"}) hands over the final words, and they arrived ${fmtT(chain.wordsAt)} after you stopped. So the pause setting is a minimum; the recogniser's own delay can be longer.`
+    : null;
+
   return (
     <>
-      <div className={`dbg dbg-drawer ${live ? "live" : ""}`} id="dev-drawer" role="complementary" aria-label="Latency inspector" ref={panel} style={gap ? { "--dev-gap": `${gap}px` } : undefined}>
+      <div className={`dbg dbg-drawer ${live ? "live" : ""}`} id="dev-drawer" role="complementary" aria-label="Latency" ref={panel} style={gap ? { "--dev-gap": `${gap}px` } : undefined}>
         <div className="dbg-grip" onPointerDown={gripDown} onPointerMove={gripMove} onPointerUp={gripUp} onPointerCancel={gripUp} aria-hidden="true"><i /></div>
         <div className="dbg-head">
           <div className="dbg-title">
-            <h2>Latency inspector</h2>
+            <h2>Latency</h2>
             <div className="dbg-badges" tabIndex={0}>
-              <span className={`dbg-badge ${pipeline ? "live" : ""}`}><i />{pipeline ? "Connected to server" : "Waiting for server"}</span>
-              <EngineBadge engine={direct ? "direct" : "standard"} long />
-              {pipeline?.pipecat && <span className="dbg-badge">Pipecat {pipeline.pipecat}</span>}
+              <span className={`dbg-badge ${pipeline ? "live" : ""}`}><i />{pipeline ? "Connected" : "Waiting for server"}</span>
+              <EngineBadge engine={direct ? "direct" : "standard"} />
             </div>
           </div>
           <div className="dbg-actions">
-            <button type="button" className="dbg-copy" onClick={() => setTab("saved")}>Saved ({saved.length})</button>
             <button type="button" className="dbg-copy" onClick={() => onCopy(report)}>{copied ? "Copied" : "Copy report"}</button>
             <button type="button" className="dbg-x" onClick={onClose} aria-label="Close">×</button>
           </div>
         </div>
 
-        <div className="dbg-tabs" role="tablist" aria-label="Panel sections">
-          {TABS.map(([k, label]) => (
-            <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{label}</button>
-          ))}
-        </div>
-
-        <div className="dbg-body" role="tabpanel">
-          {tab === "timeline" && (
-            <>
-              {list.length > 1 && (
-                <div className="dbg-picks" aria-label="Choose a sentence">
-                  {list.map((r, i) => {
-                    const v = direct ? r.parts.after_you_stopped : r.total;
-                    return <button key={r.n} type="button" className={i === sel ? "on" : ""} onClick={() => setPick(i)}>#{r.n}<small>{fmtT(v)}</small></button>;
-                  })}
-                </div>
-              )}
-              {wf && (
-                <table className="dbg-t dbg-comp">
-                  <thead><tr><th>Component (sentence #{row.n})</th><th>Time</th></tr></thead>
-                  <tbody>
-                    {wf.rows.filter((r) => !r.parallel).map((r, i) => (
-                      <tr key={i}><td><i className="dbg-dot" style={{ background: r.color }} /><b>{r.name}</b><Tag who={r.who} /></td><td>{fmtT(r.to - r.from)}</td></tr>
-                    ))}
-                    {!direct && ttsFirst != null && <tr><td><small>of which {short(metrics.find((m) => /TTS/i.test(m.service) && /byte|ttfb|first/i.test(m.kind || ""))?.service)} first byte (average, Pipecat)</small></td><td>{fmtT(ttsFirst)}</td></tr>}
-                    <tr><td><b>Total {direct ? "after you stopped" : "until first sound"}</b></td><td><b>{fmtT(wf.total)}</b></td></tr>
-                  </tbody>
-                </table>
-              )}
-              {wf ? <Waterfall wf={wf} direct={direct} link={link} /> : (
-                <p className="dbg-empty">{st.std.length && !direct ? "This sentence has a total but no breakdown (the clock could not be matched)." : "Say a sentence and wait for its translation. Its waterfall appears here."}</p>
-              )}
-              {!direct && floor != null && (
-                <p className="dbg-note">Our own waiting (turn timer{pipeline?.dispatcher === false ? "" : " + dispatcher"}) is set in code to about <b>{fmtT(floor)}</b> at speed "{speedName(speed)}" ({waits.pause} s silence + {waits.after_stop} s + {(waits.finished * scaleOf(speed)).toFixed(2)} s{otherLang ? ` + ${(waits.extra_other_languages * scaleOf(speed)).toFixed(2)} s for this language` : ""}). This is calculated from the settings, not measured.</p>
-              )}
-              {!direct && speed === 3 && <p className="dbg-note">"I tap Done": the sentence is sent at your tap, so the turn timer and the dispatcher add no wait here.</p>}
-              {direct && pipeline?.direct_waits && <p className="dbg-note">Our own waiting (Live voice): the voice is held until <b>{pipeline.direct_waits.hold} s</b> of quiet{speed === 3 ? "" : ` times the turn timer (x${scaleOf(speed)})`}. This is read from the settings, not measured; the measured part is "Held on purpose" in the waterfall.</p>}
-              <details className="dbg-what">
-                <summary>What this measures ({direct ? "Live voice" : "Standard"}, {mode})</summary>
-                <ul>{measureLines({ direct, mode, speed }).map((l, k) => <li key={k}>{l}</li>)}</ul>
-              </details>
-            </>
+        <div className="dbg-body" role="region" aria-label="Latency per component">
+          {list.length > 1 && (
+            <div className="dbg-picks" aria-label="Choose a sentence">
+              {list.map((r, i) => {
+                const v = direct ? r.parts.after_you_stopped : r.total;
+                return <button key={r.n} type="button" className={i === sel ? "on" : ""} onClick={() => setPick(i)}>#{r.n}<small>{fmtT(v)}</small></button>;
+              })}
+            </div>
           )}
-
-          {tab === "saved" && (
-            <>
-              <p className="dbg-note">Every conversation is saved here as its own report (the numbers, not the words), in this browser, about a second after each sentence. Closing the app does not lose it. Clearing the browser's site data does. The sentences themselves are in History.</p>
-              {saved.length > 0 && (
-                <div className="eng-tabs" role="tablist" aria-label="Engine">
-                  {[["all", saved.length], ["standard", cnt.standard], ["direct", cnt.direct]].map(([k, n]) => (
-                    <button key={k} type="button" role="tab" aria-selected={engFilter === k} className={`${engFilter === k ? "on" : ""} ${k !== "all" ? "eng-" + k : ""}`} onClick={() => { setEngFilter(k); setOpenId(null); }}>
-                      {k !== "all" && <EngineIcon engine={k} />}{k === "all" ? "All" : ENGINES[k].name}<em>{n}</em>
-                    </button>
-                  ))}
-                </div>
-              )}
-              {saved.length === 0 && <p className="dbg-empty">Nothing saved yet. Have a conversation and it appears here.</p>}
-              {saved.length > 0 && shown.length === 0 && <p className="dbg-empty">None for this engine yet.</p>}
-              {shown.map((r) => (
-                <div key={r.id} className={`dbg-saved eng-card-${engineOf(r.engine)} ${openId === r.id ? "open" : ""}`}>
-                  <button type="button" className="dbg-saved-row" onClick={() => setOpenId(openId === r.id ? null : r.id)} aria-expanded={openId === r.id}>
-                    <b>{when(r.at)}{r.id === sessionId ? " (this one, live)" : ""}</b>
-                    <span className="dbg-saved-meta"><EngineBadge engine={r.engine} /> <span>{r.mode} | {r.n} sentence{r.n === 1 ? "" : "s"}{r.median != null ? ` | median ${fmtT(r.median)}` : ""}</span></span>
-                  </button>
-                  {openId === r.id && (
-                    <>
-                      <div className="dbg-saved-act">
-                        <button type="button" className="dbg-copy" onClick={() => onCopy(r.text)}>{copied ? "Copied" : "Copy this report"}</button>
-                        {r.id !== sessionId && <button type="button" className="dbg-del" onClick={() => { setOpenId(null); onDeleteSaved(r.id); }}>Delete</button>}
-                      </div>
-                      <pre className="dbg-saved-text">{r.text}</pre>
-                    </>
-                  )}
-                </div>
-              ))}
-              {saved.length > 1 && (sure
-                ? <p className="dbg-note">Delete all {saved.length} saved reports? <button type="button" className="dbg-del" onClick={() => { setSure(false); setOpenId(null); onClearSaved(); }}>Yes, delete all</button> <button type="button" className="dbg-copy" onClick={() => setSure(false)}>No</button></p>
-                : <p className="dbg-note"><button type="button" className="dbg-del" onClick={() => setSure(true)}>Delete all saved reports</button></p>)}
-            </>
-          )}
-          {tab === "components" && (
-            <>
-              {!direct && st.chains.length > 0 && (
-                <>
-                  <h3>Measured path (average over {st.chains.length} sentences)</h3>
-                  <table className="dbg-t">
-                    <thead><tr><th>Component</th><th>Last</th><th>Avg</th><th>Max</th><th>Share</th></tr></thead>
-                    <tbody>
-                      {chainFor(pipeline).map((c) => {
-                        const a = st.chain[c.key];
-                        const total = chainFor(pipeline).reduce((x, k) => x + (st.chain[k.key].avg || 0), 0) || 1;
-                        const nm = c.key === "stt" ? names.recognise || c.name : c.key === "translate" ? names.translate || c.name : c.key === "voice" ? names.voice || c.name : c.name;
-                        return (
-                          <tr key={c.key}>
-                            <td><i className="dbg-dot" style={{ background: c.color }} /><b>{nm}</b><Tag who={c.who} /><small>{c.what}</small></td>
-                            <td>{fmtT(a.last)}</td><td>{fmtT(a.avg)}</td><td>{fmtT(a.max)}</td><td>{pct((a.avg || 0) / total)}</td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </>
-              )}
-              {direct && st.direct.length > 0 && (
-                <>
-                  <h3>Gemini steps (average over {st.direct.length} sentences)</h3>
-                  <table className="dbg-t">
-                    <thead><tr><th>Step</th><th>Last</th><th>Avg</th><th>Max</th></tr></thead>
-                    <tbody>
-                      {DIRECT.map((d) => { const a = st.dstage[d.key]; return <tr key={d.key}><td><b>{d.label}</b><small>{d.note}</small></td><td>{fmtT(a.last)}</td><td>{fmtT(a.avg)}</td><td>{fmtT(a.max)}</td></tr>; })}
-                    </tbody>
-                  </table>
-                </>
-              )}
-              {metrics.length > 0 && (
-                <>
-                  <h3>Pipecat's own timings</h3>
-                  <table className="dbg-t">
-                    <thead><tr><th>Service</th><th>Last</th><th>Avg</th><th>Max</th><th>Runs</th></tr></thead>
-                    <tbody>
-                      {metrics.map((m) => <tr key={m.service + m.kind}><td><b>{short(m.service)}</b><small>{m.kind}{m.model ? ` · ${m.model}` : ""}</small></td><td>{fmtT(m.last)}</td><td>{fmtT(m.avg)}</td><td>{fmtT(m.max)}</td><td>{m.n}</td></tr>)}
-                    </tbody>
-                  </table>
-                  <p className="dbg-note">Measured by Pipecat inside the server. "First byte" is the time from sending work to a service until its first answer.</p>
-                  {!direct && ttsFirst != null && <p className="dbg-note">Voice stage, split (approximate): the voice service's first byte is about <b>{fmtT(ttsFirst)}</b> (Pipecat's timing above); the rest of the Voice stage ({fmtT(Math.max(0, (st.chain.voice.avg || 0) - ttsFirst))} on average) is the translator finishing its first sentence, because the voice starts on a whole sentence.</p>}
-                </>
-              )}
-              <h3>Pipeline (as the server built it)</h3>
-              {!pipeline && <p className="dbg-empty">Start a call to see the components.</p>}
-              <ol className="dbg-flow">
-                {(pipeline?.components || []).map((c, i) => (
-                  <li key={i}><span className="dbg-n">{i + 1}</span><div><b>{c.name}</b><Tag who={c.who} /><small>{c.detail}</small></div></li>
+          {wf ? (
+            <table className="dbg-t dbg-comp">
+              <thead><tr><th>Component{row ? ` (sentence #${row.n})` : ""}</th><th>Time</th></tr></thead>
+              <tbody>
+                {wf.rows.map((r, i) => (
+                  <tr key={i} className={r.parallel ? "dbg-par" : ""}>
+                    <td><i className="dbg-dot" style={{ background: r.color }} /><b>{r.name}</b><Tag who={r.who} />{r.parallel && <small>runs at the same time as the two rows above; ready {fmtT(r.to)} after you stopped</small>}</td>
+                    <td>{r.parallel ? <span className="dbg-muted">{fmtT(r.to)}</span> : fmtT(r.to - r.from)}</td>
+                  </tr>
                 ))}
-              </ol>
-            </>
+                {!direct && ttsFirst != null && <tr><td><small>voice service first byte (average, from Pipecat)</small></td><td><span className="dbg-muted">{fmtT(ttsFirst)}</span></td></tr>}
+                <tr className="dbg-total"><td><b>{direct ? "Total after you stopped" : "Total until the first sound"}</b></td><td><b>{fmtT(wf.total)}</b></td></tr>
+              </tbody>
+            </table>
+          ) : (
+            <p className="dbg-empty">{st.std.length && !direct ? "This sentence has a total but no breakdown (the clock could not be matched)." : "Say a sentence and wait for its translation. Its latency appears here."}</p>
           )}
-
-          {tab === "sentences" && (
-            st.rows.length ? (
-              <table className="dbg-t num">
-                <thead>{direct
-                  ? <tr><th>#</th><th>After you stopped</th><th>Gemini</th><th>Held</th><th>Text (after stop)</th></tr>
-                  : <tr><th>#</th><th>Total</th><th>VAD</th><th>Timer</th><th>Rec.</th><th>Disp.</th><th>Transl.</th><th>Voice</th></tr>}</thead>
-                <tbody>
-                  {direct
-                    ? st.direct.slice(-30).map((r) => <tr key={r.n} onClick={() => { setPick(st.direct.indexOf(r)); setTab("timeline"); }}><td>{r.n}</td><td>{fmtT(r.parts.after_you_stopped)}</td><td>{fmtT(r.parts.model_wait)}</td><td>{fmtT(r.parts.held)}</td><td>{fmtT(r.parts.text_after_stop)}</td></tr>)
-                    : st.std.slice(-30).map((r) => { const c = r.parts ? chainOf(r.parts) : null; const i = st.withParts.indexOf(r); return (
-                      <tr key={r.n} onClick={() => { if (i >= 0) { setPick(i); setTab("timeline"); } }}>
-                        <td>{r.n}</td><td>{fmtT(r.total)}</td>
-                        {c ? <><td>{fmtT(c.vad)}</td><td>{fmtT(c.timer)}</td><td>{fmtT(c.stt)}</td><td>{fmtT(c.dispatch)}</td><td>{fmtT(c.translate)}</td><td>{fmtT(c.voice)}</td></> : <td colSpan="6">no breakdown</td>}
-                      </tr>); })}
-                </tbody>
-              </table>
-            ) : <p className="dbg-empty">No sentence has been measured yet.</p>
-          )}
-
-          {tab === "system" && (
-            <>
-              <h3>Connection</h3>
-              <dl className="dbg-kv">
-                <div><dt>Signal</dt><dd>{quality}</dd></div>
-                <div><dt>Ping (last)</dt><dd>{ping?.last != null ? `${Math.round(ping.last)} ms` : "n/a"}</dd></div>
-                <div><dt>Ping (median)</dt><dd>{ping?.median != null ? `${Math.round(ping.median)} ms` : "n/a"}</dd></div>
-                <div><dt>Call</dt><dd>{mode}</dd></div>
-                <div><dt>Speed setting</dt><dd>{speedName(speed)}</dd></div>
-                <div><dt>Languages</dt><dd>{langs?.from || "?"} to {langs?.to || "?"}</dd></div>
-              </dl>
-              <p className="dbg-note">Ping is the page asking the server a tiny question over plain HTTP. The voice itself travels over WebRTC; its own numbers are below.</p>
-              <h3>Voice path (WebRTC, read from the browser)</h3>
-              <dl className="dbg-kv">
-                <div><dt>Round trip</dt><dd>{link?.rtt_ms != null ? `${link.rtt_ms} ms` : "n/a"}</dd></div>
-                <div><dt>Playback buffer</dt><dd>{link?.buffer_ms != null ? `${link.buffer_ms} ms` : "n/a"}</dd></div>
-                <div><dt>Jitter</dt><dd>{link?.jitter_ms != null ? `${link.jitter_ms} ms` : "n/a"}</dd></div>
-                <div><dt>Route</dt><dd>{link?.path || "n/a"}</dd></div>
-              </dl>
-              <p className="dbg-note">Round trip: the speed of the voice connection itself. Playback buffer: the average time received audio waited before it played, over the whole call. A high value with a low jitter means the server sends audio faster than it plays, so the later part of a sentence waits; it is shown for the record and is not added to the heard estimate. Route "relay" means the audio goes through a relay server instead of directly. "n/a" means the browser did not give the number.</p>
-              <h3>Server</h3>
-              <dl className="dbg-kv">
-                <div><dt>Busiest delay</dt><dd>{st.lastServer ? `${st.lastServer.lag_ms} ms` : "n/a"}</dd></div>
-                <div><dt>Processor use</dt><dd>{st.lastServer?.cpu_pct == null ? "n/a" : `${st.lastServer.cpu_pct}% of one`}</dd></div>
-                <div><dt>Cores</dt><dd>{st.lastServer?.cpus ?? "n/a"}</dd></div>
-                <div><dt>Engine</dt><dd>{pipeline?.engine || "n/a"}</dd></div>
-                <div><dt>Pipecat</dt><dd>{pipeline?.pipecat || "n/a"}</dd></div>
-                <div><dt>Provider</dt><dd>{pipeline?.provider || "n/a"}</dd></div>
-              </dl>
-              <p className="dbg-note">"Busiest delay" is how late the server's clock ticked since the last sentence. A large value means the server was too busy to keep up with live audio.</p>
-              <h3>Versions</h3>
-              <dl className="dbg-kv one">
-                <div><dt>Server</dt><dd>{pipeline?.version || "not received yet"}</dd></div>
-                <div><dt>Page</dt><dd>{stamp}</dd></div>
-              </dl>
-              {direct && pipeline?.direct_waits && (
-                <>
-                  <h3>Built-in waits, Live voice (settings in the code)</h3>
-                  <dl className="dbg-kv">
-                    <div><dt>Voice held until quiet</dt><dd>{pipeline.direct_waits.hold} s × speed</dd></div>
-                    {pipeline.direct_waits.lead != null && <div><dt>Lead</dt><dd>{pipeline.direct_waits.lead} s (max {pipeline.direct_waits.lead_max} s)</dd></div>}
-                    {pipeline.direct_waits.room_max != null && <div><dt>Two devices, at most</dt><dd>{pipeline.direct_waits.room_max} s</dd></div>}
-                  </dl>
-                </>
-              )}
-              {!direct && waits && (
-                <>
-                  <h3>Built-in waits (settings in the code)</h3>
-                  <dl className="dbg-kv">
-                    <div><dt>Silence</dt><dd>{waits.pause} s</dd></div>
-                    <div><dt>After stop</dt><dd>{waits.after_stop} s</dd></div>
-                    <div><dt>Finished sentence</dt><dd>{waits.finished} s × speed</dd></div>
-                    <div><dt>Extra, non-English</dt><dd>{waits.extra_other_languages} s</dd></div>
-                    <div><dt>Unfinished sentence</dt><dd>{waits.incomplete} s</dd></div>
-                  </dl>
-                </>
-              )}
-            </>
-          )}
-
-          {tab === "findings" && (
-            <>
-              <h3>Findings</h3>
-              <ul className="dbg-hints">{hints.map((h, i) => <li key={i}>{h}</li>)}</ul>
-              <p className="dbg-note">Findings are rules of thumb that point at the biggest part of the delay. Decide from the measured numbers.</p>
-            </>
-          )}
+          {totals.length > 0 && <p className="dbg-note">Median <b>{fmtT(med)}</b> | fastest <b>{fmtT(fast)}</b> | slowest <b>{fmtT(slow)}</b> over {totals.length} sentence{totals.length === 1 ? "" : "s"}.</p>}
+          {pauseNote && <p className="dbg-note">{pauseNote}</p>}
         </div>
       </div>
     </>

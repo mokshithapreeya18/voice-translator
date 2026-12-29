@@ -3,7 +3,6 @@ import { alertBeep, unlockAlert } from "./alert.js";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { PipecatClient } from "@pipecat-ai/client-js";
 import { SmallWebRTCTransport, WavMediaManager } from "@pipecat-ai/small-webrtc-transport";
-import History, { HISTORY_ICON } from "./History.jsx";
 import VoicePicker, { VOICE_ICON } from "./VoicePicker.jsx";
 import { loadClones, saveClones, cloneBody, clonesLine } from "./clone.js";
 import { setVoiceZone, loadVoicePrefs, saveVoicePrefs, voiceBody, pruneVoicePrefs, voicesLine, fetchCatalog } from "./voice.js";
@@ -2569,47 +2568,23 @@ export default function App() {
           busy={(live && (phase === "speaking" || phase === "processing")) || (import.meta.env.DEV && new URLSearchParams(window.location.search).get("voicebusy") === "1")}
         />
       )}
-      {histOpen && (
-        <History
-          items={histItems}
-          onClose={() => setHistOpen(false)}
-          onDelete={(id) => setHistItems(deleteConversation(id))}
-          onClear={() => setHistItems(clearHistory())}
-          onCopy={(text) => copy("history", text)}
-          copied={copied === "history"}
-          t={t}
-          nameOf={(c) => (c ? nameOf(c) : "")}
-          lang={uiLanguage}
-        />
-      )}
       {true && (
         <HistoryPanel
           t={t}
           nameOf={(c) => (c ? nameOf(c) : "")}
-          onEarlier={() => setHistOpen(true)}
           open={debugOpen}
           live={live}
           label={t(debugOpen ? "devDrawerClose" : "devDrawerOpen")}
-          onClose={() => setDebugOpen(false)}
           onToggle={() => setDebugOpen((v) => !v)}
+          items={histItems}
+          onDelete={(id) => setHistItems(deleteConversation(id))}
+          onClear={() => setHistItems(clearHistory())}
+          onCopy={(text) => copy("history", text)}
+          copied={copied === "history"}
           log={log}
           pipeline={pipeline}
-          svc={svc}
-          ping={ping}
-          link={link}
-          cuts={cuts}
-          quality={quality}
           mode={inRoom ? "two devices" : "one device"}
-          speed={debugSpeed}
           langs={{ from: source, to: inRoom ? null : target }}
-          stamp="Page version: 26 Dec 2026, update HV (More languages one way: your own words are never turned back; call screen in amber and teal; History: one view, timings on each sentence; More languages: Hindi in Latin letters and wrong-language guesses are checked again)"
-          voices={voiceLine}
-          onCopy={(text) => copy("debug", text)}
-          copied={copied === "debug"}
-          saved={savedReports}
-          sessionId={liveRepId}
-          onDeleteSaved={(id) => setSavedReports(deleteSaved(id))}
-          onClearSaved={() => setSavedReports(clearSaved())}
         />
       )}
       <div className="popups" aria-live="assertive">
@@ -3193,7 +3168,7 @@ export default function App() {
                   </button>
                   {menu === "more" && (
                     <ul className="tb-menu up right" role="menu" aria-label={t("cbMore")}>
-                      <li><button type="button" role="menuitem" onClick={() => { setMenu(null); setHistOpen(true); }}><span className="tick" aria-hidden="true" />{t("historyTitle")}</button></li>
+                      <li><button type="button" role="menuitem" onClick={() => { setMenu(null); setDebugOpen(true); }}><span className="tick" aria-hidden="true" />{t("historyTitle")}</button></li>
                       {log.length > 0 && <li><button type="button" role="menuitem" onClick={() => { copy("chat", chatText()); setMenu(null); }}><span className="tick" aria-hidden="true" />{t("copyChat")}</button></li>}
                       <li><button type="button" role="menuitemcheckbox" aria-checked={sameRoom} className={sameRoom ? "stack on" : "stack"} onClick={() => toggleSameRoom(!sameRoom)}><span className="tick" aria-hidden="true">{sameRoom ? "✓" : ""}</span>{t("sameRoom")}<small>{t("sameRoomTip")}</small></button></li>
                       <li><button type="button" role="menuitemcheckbox" aria-checked={micFilter} className={micFilter ? "on" : ""} title={t("nfHelp")} onClick={() => chooseMicFilter(!micFilter)}><span className="tick" aria-hidden="true">{micFilter ? "✓" : ""}</span>{t("nfLabel")}</button></li>
