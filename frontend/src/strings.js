@@ -1,4 +1,4 @@
-// The words on the page, in the languages the app speaks. The page follows the language the person says
+// The words on the page, in the three languages the app speaks. The page follows the language the person says
 // they speak ("I speak"), so people who cannot read English can still use it. Anything missing falls back to English.
 // The Hindi and Telugu text should be checked by a native speaker.
 const en = {
@@ -81,7 +81,7 @@ const en = {
   nameAskBody: "The other person will see your name, like in a meeting.",
   nameContinue: "Continue",
   nameBack: "Use one device",
-  whichLang: "Which language do you speak?", moreLangs: "More languages", welcomeTitle: "Before you start",
+  welcomeTitle: "Before you start",
   nameTitle: "What's your name?",
   showTitle: "Speak your language. Be heard in theirs.", showSub: "Live voice translation between {n} languages.",
   sameLangHint: "{who} speaks {lang} too. Pick a different language.",
@@ -360,7 +360,7 @@ const en = {
   leaveRoom: "The other person will be told that you left.",
   leaveSolo: "This chat will be cleared. Copy it first if you need it.",
   leaveStay: "Stay",
-  pleaseWait: "Please wait…", halfEmpty: "Tap the mic and speak. It translates when you pause.", themeLabel: "Appearance", themeLight: "Light", themeDark: "Dark", themeAuto: "Same as phone", cbEnd: "End", cbFlip: "Face to face", tipFlip: "Turn the top half around for the person sitting opposite you",
+  pleaseWait: "Please wait…", halfEmpty: "Tap the mic and speak. It translates when you pause.", cbFlip: "Face to face", tipFlip: "Turn the top half around for the person sitting opposite you",
   autoHint: "Just speak. Tap the mic to mute.",
   hintGotIt: "Got it",
   mutedSpeak: "Your mic is muted.",
@@ -454,7 +454,7 @@ const hi = {
   nameAskBody: "दूसरे व्यक्ति को आपका नाम दिखेगा, जैसे मीटिंग में।",
   nameContinue: "आगे बढ़ें",
   nameBack: "एक डिवाइस इस्तेमाल करें",
-  whichLang: "आप कौन सी भाषा बोलते हैं?", moreLangs: "और भाषाएँ", welcomeTitle: "शुरू करने से पहले",
+  welcomeTitle: "शुरू करने से पहले",
   nameTitle: "आपका नाम क्या है?",
   showTitle: "अपनी भाषा में बोलिए। उनकी भाषा में सुनाई दीजिए।", showSub: "{n} भाषाओं के बीच लाइव आवाज़ अनुवाद।",
   sameLangHint: "{who} भी {lang} बोलते हैं। कोई दूसरी भाषा चुनिए।",
@@ -733,7 +733,7 @@ const hi = {
   leaveRoom: "दूसरे व्यक्ति को बताया जाएगा कि आपने बातचीत छोड़ दी।",
   leaveSolo: "यह चैट मिट जाएगी। ज़रूरत हो तो पहले कॉपी कीजिए।",
   leaveStay: "रुकें",
-  pleaseWait: "कृपया रुकिए…", halfEmpty: "माइक दबाइए और बोलिए। रुकते ही अनुवाद होगा।", themeLabel: "रूप-रंग", themeLight: "लाइट", themeDark: "डार्क", themeAuto: "फ़ोन जैसा", cbEnd: "खत्म", cbFlip: "आमने-सामने", tipFlip: "सामने बैठे व्यक्ति के लिए ऊपर का हिस्सा घुमाइए",
+  pleaseWait: "कृपया रुकिए…", halfEmpty: "माइक दबाइए और बोलिए। रुकते ही अनुवाद होगा।", cbFlip: "आमने-सामने", tipFlip: "सामने बैठे व्यक्ति के लिए ऊपर का हिस्सा घुमाइए",
   autoHint: "बस बोलिए। म्यूट करने के लिए माइक पर टैप कीजिए।",
   hintGotIt: "ठीक है",
   mutedSpeak: "आपका माइक म्यूट है।",
@@ -827,7 +827,7 @@ const te = {
   nameAskBody: "మీటింగ్‌లో లాగే అవతలి వ్యక్తికి మీ పేరు కనిపిస్తుంది.",
   nameContinue: "కొనసాగించండి",
   nameBack: "ఒక పరికరం వాడండి",
-  whichLang: "మీరు ఏ భాష మాట్లాడతారు?", moreLangs: "మరిన్ని భాషలు", welcomeTitle: "ప్రారంభించే ముందు",
+  welcomeTitle: "ప్రారంభించే ముందు",
   nameTitle: "మీ పేరు ఏమిటి?",
   showTitle: "మీ భాషలో మాట్లాడండి. వారి భాషలో వినిపించండి.", showSub: "{n} భాషల మధ్య లైవ్ వాయిస్ అనువాదం.",
   sameLangHint: "{who} కూడా {lang} మాట్లాడతారు. వేరే భాషను ఎంచుకోండి.",
@@ -1106,7 +1106,7 @@ const te = {
   leaveRoom: "మీరు వెళ్లిపోయారని అవతలి వ్యక్తికి తెలియజేస్తాం.",
   leaveSolo: "ఈ చాట్ తొలగించబడుతుంది. అవసరమైతే ముందు కాపీ చేయండి.",
   leaveStay: "ఉండండి",
-  pleaseWait: "దయచేసి వేచి ఉండండి…", halfEmpty: "మైక్ నొక్కి మాట్లాడండి. ఆగగానే అనువదిస్తుంది.", themeLabel: "రూపం", themeLight: "లైట్", themeDark: "డార్క్", themeAuto: "ఫోన్‌లాగే", cbEnd: "ముగించు", cbFlip: "ఎదురెదురుగా", tipFlip: "ఎదురుగా కూర్చున్న వారి కోసం పై భాగాన్ని తిప్పండి",
+  pleaseWait: "దయచేసి వేచి ఉండండి…", halfEmpty: "మైక్ నొక్కి మాట్లాడండి. ఆగగానే అనువదిస్తుంది.", cbFlip: "ఎదురెదురుగా", tipFlip: "ఎదురుగా కూర్చున్న వారి కోసం పై భాగాన్ని తిప్పండి",
   autoHint: "మాట్లాడండి చాలు. మ్యూట్ చేయడానికి మైక్‌ను నొక్కండి.",
   hintGotIt: "సరే",
   mutedSpeak: "మీ మైక్ మ్యూట్‌లో ఉంది.",
@@ -1121,8 +1121,6 @@ const te = {
   screenShort: "స్క్రీన్",
 };
 const TABLE = { en, hi, te };
-// update JV: the other languages are plugged in by locales/index.js (main screens only; the rest shows in English)
-export const addLanguages = (tables) => Object.assign(TABLE, tables);
 export function tr(lang, key, vars = {}) {
   const text = (TABLE[lang] && TABLE[lang][key]) || en[key] || key;
   return text.replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? ""));
