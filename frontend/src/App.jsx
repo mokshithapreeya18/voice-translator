@@ -1,32 +1,8 @@
+import { createPortal } from "react-dom";
 import { alertBeep, unlockAlert } from "./alert.js";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { PipecatClient } from "@pipecat-ai/client-js";
 import { SmallWebRTCTransport, WavMediaManager } from "@pipecat-ai/small-webrtc-transport";
-import { AlertDialog } from "@astryxdesign/core/AlertDialog";
-import { Badge } from "@astryxdesign/core/Badge";
-import { Card } from "@astryxdesign/core/Card";
-import { ChatMessage, ChatMessageBubble } from "@astryxdesign/core/Chat";
-import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
-import { Collapsible } from "@astryxdesign/core/Collapsible";
-import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { Grid } from "@astryxdesign/core/Grid";
-import { Heading } from "@astryxdesign/core/Heading";
-import { HStack } from "@astryxdesign/core/HStack";
-import { useMediaQuery } from "@astryxdesign/core/hooks";
-import { Layout, LayoutContent, LayoutFooter, LayoutHeader } from "@astryxdesign/core/Layout";
-import { List, ListItem } from "@astryxdesign/core/List";
-import { Section } from "@astryxdesign/core/Section";
-import { StackItem } from "@astryxdesign/core/Stack";
-import { StatusDot } from "@astryxdesign/core/StatusDot";
-import { Text } from "@astryxdesign/core/Text";
-import { Theme } from "@astryxdesign/core/theme";
-import { VStack } from "@astryxdesign/core/VStack";
-import { voiceTheme } from "./theme/voice.js";
-import { NumberInput } from "@astryxdesign/core/NumberInput";
-import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
-import { Spinner } from "@astryxdesign/core/Spinner";
-import { TextInput } from "@astryxdesign/core/TextInput";
-import { Button, CloseButton, IconButton, Note, Pick, Sheet, Toggle, Win } from "./ui.jsx";
 import History, { HISTORY_ICON } from "./History.jsx";
 import VoicePicker, { VOICE_ICON } from "./VoicePicker.jsx";
 import { loadClones, saveClones, cloneBody, clonesLine } from "./clone.js";
@@ -69,7 +45,7 @@ const GREETINGS = [
   ["zh", "你好"], ["ru", "Здравствуйте"], ["pt", "Olá"], ["tr", "Merhaba"], ["th", "สวัสดี"], ["it", "Ciao"], ["id", "Halo"], ["sw", "Habari"],
 ].filter(([c]) => LANGUAGES.some((l) => l.code === c));
 
-function Greeting({ mine }) {
+function Greeting({ mine, where }) {
   const [i, setI] = useState(0);
   useEffect(() => {
     let still = false;
@@ -83,16 +59,18 @@ function Greeting({ mine }) {
   const [code, word] = pool[i % pool.length] || ["en", "Hello"];
   const heard = GREETINGS.find(([c]) => c === mine) || ["en", "Hello"];
   return (
-    <VStack gap={2} aria-hidden="true">
-      <HStack gap={2} vAlign="center">
-        <Card variant="pink" padding={3}><Text type="large" weight="bold" lang={code}>{word}</Text></Card>
-        <Text type="supporting" lang={code}>{nativeOf(code)}</Text>
-      </HStack>
-      <HStack gap={2} vAlign="center" hAlign="end">
-        <Text type="supporting" lang={heard[0]}>{nativeOf(heard[0])}</Text>
-        <Card variant="blue" padding={3}><Text type="large" weight="bold" lang={heard[0]}>{heard[1]}</Text></Card>
-      </HStack>
-    </VStack>
+    <div className={`duo-hero ${where || ""}`} aria-hidden="true">
+      <div className="dh-row them" data-lang={code} style={colorOf(code)}>
+        <span key={code} className="dh-bubble" lang={code}>{word}</span>
+        <small className="dh-name" lang={code}>{nativeOf(code)}</small>
+      </div>
+      <i className="dh-swap">{ICONS.swap}</i>
+      <div className="dh-row me" data-lang={heard[0]} style={colorOf(heard[0])}>
+        <small className="dh-name" lang={heard[0]}>{nativeOf(heard[0])}</small>
+        <span key={`${code}-${heard[0]}`} className="dh-bubble" lang={heard[0]}>{heard[1]}</span>
+      </div>
+      <small className="greet-count"><i className="gc-ico">{ICONS.globe}</i>{LANGUAGES.length}</small>
+    </div>
   );
 }
 
@@ -105,13 +83,19 @@ function WelcomePicker({ onPick, suggested }) {
   const first = !needle ? LANGUAGES.find((l) => l.code === suggested) : null;
   const rest = first ? list.filter((l) => l.code !== first.code) : list;
   const button = (l, big) => (
-    <Button key={l.code} className={`welcome-btn ${big ? "suggested big" : "small"}`} variant={big ? "primary" : "secondary"} label={l.native === l.name ? l.name : `${l.native} (${l.name})`} lang={l.code} style={colorOf(l.code)} onClick={() => onPick(l.code)}>
-      <span className="welcome-name"><strong>{l.native}</strong>{l.native !== l.name && <span className="hello" lang="en">{l.name}</span>}</span>
-    </Button>
+    <button key={l.code} type="button" className={`welcome-btn ${big ? "suggested big" : "small"}`} lang={l.code} style={colorOf(l.code)} onClick={() => onPick(l.code)}>
+      <span className="say" aria-hidden="true">{ICONS.bubble}</span>
+      <strong>{l.native}</strong>
+      {l.native !== l.name && <span className="hello" lang="en">{l.name}</span>}
+    </button>
   );
   return (
     <>
-      <TextInput type="search" label="Search" isLabelHidden value={q} onChange={setQ} placeholder="Search" autoComplete="off" autoCapitalize="off" hasSpellCheck={false} enterKeyHint="search" size="lg" width="100%" startIcon={ICONS.search} />
+      <label className="welcome-search">
+        <span className="sr">Search</span>
+        <i aria-hidden="true">{ICONS.search}</i>
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" autoComplete="off" autoCapitalize="off" spellCheck="false" enterKeyHint="search" />
+      </label>
       <div className="welcome-list">
         {first && button(first, true)}
         <div className="welcome-grid">{rest.map((l) => button(l, false))}</div>
@@ -123,30 +107,46 @@ function WelcomePicker({ onPick, suggested }) {
 
 function LangSelect({ label, value, onPick, allow, glyph, accent, onAccent }) {
   const list = LANGUAGES.filter((l) => !allow || allow(l) || l.code === value);
-  // update HM: English comes in several accents (shown as text: US, UK, AU, PH). The list shows one line per accent; the closed box says which.
+  // update HM: English comes in several accents (shown as text: US, UK, AU, PH). The list shows one line per accent; the picture beside the chosen English says which.
   const acc = value === "en" && onAccent ? accentInfo(accent) : null;
   const selected = acc ? `en:${acc.id}` : value;
   const pick = (v) => {
     if (v.startsWith("en:")) { onPick("en"); onAccent && onAccent(v.slice(3)); } else onPick(v);
   };
-  const options = list.flatMap((l) => (l.code === "en" && onAccent
-    ? ENGLISH_ACCENTS.map((a) => ({ value: `en:${a.id}`, label: `English (${a.label})` }))
-    : [{ value: l.code, label: l.native === l.name ? l.name : `${l.native} (${l.name})` }]));
   return (
-    <div className="pick" data-lang={value} style={colorOf(value)}>
-      <Pick label={label} value={selected} onChange={pick} options={options} search icon={glyph} />
-    </div>
+    <label className="pick" data-lang={value} style={colorOf(value)}>
+      <span className="picker-label">{label}</span>
+      <span className="select">
+        {glyph && <span className="pk-ico" aria-hidden="true">{glyph}</span>}
+        <span className="chosen" lang={value}>
+          {nativeOf(value)}{nativeOf(value) !== nameOf(value) && <small lang="en">{nameOf(value)}</small>}
+          {acc && acc.id !== "IN" && <small lang="en">{acc.id === "GB" ? "UK" : acc.id}</small>}
+        </span>
+        <select value={selected} onChange={(e) => pick(e.target.value)} aria-label={label} title={label}>
+          {list.flatMap((l) => (l.code === "en" && onAccent
+            ? ENGLISH_ACCENTS.map((a) => <option key={`en:${a.id}`} value={`en:${a.id}`}>{`English (${a.label})`}</option>)
+            : [<option key={l.code} value={l.code}>{l.native === l.name ? l.name : `${l.native} (${l.name})`}</option>]))}
+        </select>
+      </span>
+    </label>
   );
 }
 
 // update GZ: "Other languages too" sits right under the two language cards: the left card is my MAIN language, this switch adds the rest.
 function MultiRow({ on, onToggle, main, to, t, disabled }) {
-  // update JM: the switch shows what it does: what is understood, and what comes out. Off: only the main language. On: any language.
+  // update JM: the switch shows what it does: left chip = what is understood, right chip = what comes out. Off: only the main language. On: any language.
   return (
-    <Card className={`multi-row${on ? " on" : ""}`} padding={3}>
-      <Toggle label={t("multiHeading")} value={on} onChange={onToggle} disabled={disabled} description={`${on ? t("multiTitle") : main} → ${to}`} />
-      <Text type="supporting" as="p" role="status">{on ? t("multiOn", { main, to }) : t("multiOffNote", { main })}</Text>
-    </Card>
+    <div className={`multi-row any-row${on ? " on" : ""}`}>
+      <button type="button" role="switch" aria-checked={on} className="any-switch" onClick={onToggle} disabled={disabled} title={t("multiHelp")}>
+        <span className="any-ico" aria-hidden="true">{ICONS.globe}</span>
+        <span className="any-copy">
+          <b>{t("multiHeading")}</b>
+          <span className="any-flow" aria-hidden="true"><em className={on ? "any" : ""}>{on ? t("multiTitle") : main}</em><i>→</i><em>{to}</em></span>
+        </span>
+        <span className="any-track" aria-hidden="true"><i /></span>
+      </button>
+      <small className="any-note" role="status">{on ? t("multiOn", { main, to }) : t("multiOffNote", { main })}</small>
+    </div>
   );
 }
 
@@ -396,19 +396,26 @@ const nextLevel = (level) => { const i = SPEED_LEVELS.indexOf(level); return i >
 
 // The turn timer: a list of choices plus "Custom", where the person types the milliseconds themselves.
 function CustomMs({ value, onChange, t }) {
-  const [ms, setMs] = useState(isCustom(value) ? value : 300);
-  useEffect(() => { if (isCustom(value)) setMs(value); }, [value]);
-  const commit = (n) => { const v = Number.isFinite(n) && n > 0 ? Math.min(CUSTOM_MAX, Math.max(CUSTOM_MIN, Math.round(n))) : 300; setMs(v); onChange(v); };
-  return <NumberInput label={t("timerCustomMs")} isLabelHidden value={ms} onChange={commit} min={CUSTOM_MIN} max={CUSTOM_MAX} step={50} units="ms" isIntegerOnly width="100%" />;
+  const [text, setText] = useState(String(isCustom(value) ? value : 300));
+  useEffect(() => { if (isCustom(value)) setText(String(value)); }, [value]);
+  const commitText = () => { const n = Math.round(Number(text)); const v = Number.isFinite(n) && n > 0 ? Math.min(CUSTOM_MAX, Math.max(CUSTOM_MIN, n)) : 300; setText(String(v)); onChange(v); };
+  return (
+    <span className="timer-ms">
+      <input type="number" inputMode="numeric" min={CUSTOM_MIN} max={CUSTOM_MAX} step="50" value={text} aria-label={t("timerCustomMs")} onChange={(e) => setText(e.target.value)} onBlur={commitText} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commitText(); } }} />
+      <em>ms</em>
+    </span>
+  );
 }
 function TimerSelect({ value, onChange, t, label }) {
   const custom = isCustom(value);
-  const options = [...SPEED_LEVELS.map((level) => ({ value: String(level), label: timerLabel(level, t) })), { value: "custom", label: t("timerCustom") }];
   return (
-    <div className="timer-select">
-      <Pick label={label} value={custom ? "custom" : value} options={options} onChange={(v) => onChange(v === "custom" ? 300 : Number(v))} />
+    <span className="timer-select">
+      <select value={custom ? "custom" : value} onChange={(e) => { const v = e.target.value; onChange(v === "custom" ? 300 : Number(v)); }} aria-label={label} title={label}>
+        {SPEED_LEVELS.map((level) => <option key={level} value={level}>{timerLabel(level, t)}</option>)}
+        <option value="custom">{t("timerCustom")}</option>
+      </select>
       {custom && <CustomMs value={value} onChange={onChange} t={t} />}
-    </div>
+    </span>
   );
 }
 
@@ -445,8 +452,6 @@ export default function App() {
   const [micFilterPref, setMicFilterPref] = useState(() => { try { return localStorage.getItem("micFilter4") ?? localStorage.getItem("micFilter3"); } catch { return null; } });
   const chooseMicFilter = (on) => { setMicFilterPref(on ? "1" : "0"); try { localStorage.setItem("micFilter4", on ? "1" : "0"); } catch { /* private mode */ } };
   const nameInput = useRef(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const wide = useMediaQuery("(min-width: 1000px)"); // the Settings window during a call
   const [langChosen, setLangChosen] = useState(() => {
     try { return localStorage.getItem("langChosen") === "1" || (import.meta.env.DEV && !!new URLSearchParams(window.location.search).get("demo")); } catch { return true; }
   }); // the very first screen: choose a language, shown in every language so anyone can read it
@@ -535,6 +540,7 @@ export default function App() {
     const set = () => {
       const w = Math.round((root || html).clientWidth || window.innerWidth);
       html.style.setProperty("--app-w", `${w}px`);
+      html.classList.toggle("app-wide", w >= 1000);
       html.classList.toggle("app-tab", w >= 700 && w < 1000);
     };
     set();
@@ -680,6 +686,21 @@ export default function App() {
   const wasLive = useRef(false);   // a call is (or was a moment ago) running: used to reconnect as soon as the network is back
   const forcing = useRef(false);   // we are closing a dead connection on purpose, so its disconnect must not start another retry
   const [retrying, setRetrying] = useState(0); // 0 = not reconnecting, otherwise the attempt number
+  // update JT: the look can be Light, Dark or Same as phone; remembered on this device (colours only, nothing about the call changes)
+  const [theme, setTheme] = useState(() => { try { const v = localStorage.getItem("theme"); return v === "dark" || v === "auto" ? v : "light"; } catch { return "light"; } });
+  useEffect(() => {
+    const phone = window.matchMedia?.("(prefers-color-scheme: dark)");
+    const apply = () => {
+      const dark = theme === "dark" || (theme === "auto" && !!phone?.matches);
+      document.documentElement.classList.toggle("dark", dark);
+      document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#17121f" : "#f7f5fb");
+    };
+    apply();
+    try { localStorage.setItem("theme", theme); } catch { /* private mode */ }
+    phone?.addEventListener?.("change", apply);
+    return () => phone?.removeEventListener?.("change", apply);
+  }, [theme]);
+  const themeOptions = () => [["light", t("themeLight")], ["dark", t("themeDark")], ["auto", t("themeAuto")]].map(([v, label]) => <option key={v} value={v}>{label}</option>);
   const [restarting, setRestarting] = useState(false); // a planned restart (engine change) is about to reconnect: the start screen must not flash up
   const waitTimer = useRef(null);
   const idRef = useRef(0);
@@ -771,7 +792,6 @@ export default function App() {
     if (q.get("cuttip") === "1") setCuts({ likely: 2, maybe: 0 }); // demo only: shows the one-time "switch to Slowly" suggestion
     if (q.get("floor")) setFloor(q.get("floor"));
     if (q.get("alone")) setRoomState({ type: "room", partner: false });
-    if (q.get("left")) { everHad.current = true; setRoomState({ type: "room", partner: false, gone: "left" }); } // demo only: the other person left
     if (q.get("host")) createRef.current = true;
     if (q.get("pending")) dispatch({ type: "original", who: "peer", id: ++idRef.current, text: "हां, गलतियां नहीं हैं, है. मगर यह user interface जो भी है ना", lang: "hi", engine: "standard" });
     if (q.get("peer")) setPeerEvent({ kind: q.get("peer") });
@@ -875,7 +895,7 @@ export default function App() {
     return () => window.removeEventListener("pagehide", flush);
   }, []);
   // Every conversation is saved for the developer panel, so closing the app does not lose its report.
-  const PAGE_STAMP = "Page version: 29 Dec 2026, update JS (home screen rebuilt in Astryx, light and dark; raspberry accent; every screen now uses Astryx components with our own theme; one light lavender look everywhere; call screen is a chat thread: Languages, Mute, End; Two devices + More languages: each person always hears their own chosen language, and changing a language no longer reconnects the call; More languages: the output is ALWAYS the They-hear language, even if you speak that language; More languages one way: your own words are never turned back; call screen in amber and teal; History: one view, timings on each sentence; More languages: Hindi in Latin letters and wrong-language guesses are checked again)";
+  const PAGE_STAMP = "Page version: 29 Dec 2026, update JT (light, dark or same as phone; call screen is a chat thread: Languages, Mute, End; Two devices + More languages: each person always hears their own chosen language, and changing a language no longer reconnects the call; More languages: the output is ALWAYS the They-hear language, even if you speak that language; More languages one way: your own words are never turned back; call screen in amber and teal; History: one view, timings on each sentence; More languages: Hindi in Latin letters and wrong-language guesses are checked again)";
   useEffect(() => {
     if (!log.length || !pipeline) { repId.current = null; return undefined; }
     // One report per CONVERSATION (not per page visit): a second call in the same visit no longer overwrites the first.
@@ -910,6 +930,11 @@ export default function App() {
     document.body.classList.toggle("in-call", !!(live && inRoom));
     return () => document.body.classList.remove("in-call");
   }, [live, inRoom]);
+  useEffect(() => { // Escape closes the Settings window during a call
+    const onKey = (e) => { if (e.key !== "Escape") return; const sp = document.getElementById("settings-panel"); if (sp && sp.open && sp.closest(".app.is-live")) sp.open = false; };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
   useEffect(() => {
     if (!menu) return undefined;
     const onKey = (e) => { if (e.key === "Escape") setMenu(null); };
@@ -1732,7 +1757,7 @@ export default function App() {
   useEffect(() => {
     // Space is push-to-talk everywhere except where it already means something else (typing, other buttons). On the mic button itself it is
     // push-to-talk too, so it does not depend on where the focus happens to be.
-    const typing = (el) => el && (/^(INPUT|SELECT|TEXTAREA|SUMMARY)$/.test(el.tagName) || ["combobox", "listbox", "option", "radio", "tab"].includes(el.getAttribute("role")) || (el.tagName === "BUTTON" && !el.classList.contains("cb-mic") && !el.classList.contains("mic") && !el.classList.contains("automic")));
+    const typing = (el) => el && (/^(INPUT|SELECT|TEXTAREA|SUMMARY)$/.test(el.tagName) || (el.tagName === "BUTTON" && !el.classList.contains("cb-mic") && !el.classList.contains("mic") && !el.classList.contains("automic")));
     // One device: Space is Mute / Unmute (there is no push to talk: the microphone is already open). Two devices: push to talk as before.
     const down = (e) => { if (e.code === "Space" && !e.repeat && !typing(e.target)) { e.preventDefault(); if (modeRef.current !== "room") toggleSoloMic(); else pttStart(0); } };
     const up = (e) => { if (e.code === "Space" && !typing(e.target)) { e.preventDefault(); if (modeRef.current === "room") pttEnd(); } };
@@ -1974,7 +1999,12 @@ export default function App() {
     if (changed) setVoicePrefs(saveVoicePrefs(prefs));
   };
   const voiceLine = `${voicesLine(voicePrefs, voiceCat)}\n${clonesLine(clones)}`;
-  const openSettings = () => setSettingsOpen(true);
+  const openSettings = () => {
+    const el = document.getElementById("settings-panel");
+    if (!el) return;
+    el.open = !el.open;
+    if (el.open) el.scrollIntoView({ block: "center", behavior: "smooth" });
+  };
   useEffect(() => {
     if (!live) setConfirmLeave(false);
     if (!confirmLeave) return undefined;
@@ -2272,55 +2302,77 @@ export default function App() {
       : phase === "speaking" ? hearing : speaking;
 
 
-  // Settings. Before a call the choices are in sight (the person is choosing). During a call they sit in the Settings window, so the
+  // Settings. Before a call they are all in sight (the person is choosing). During a call they fold into one line, so the
   // conversation gets the screen: nobody needs the wait time or the engine details while they are talking.
-  const patienceGroup = <TimerSelect value={patience} onChange={choosePatience} t={t} label={t("patienceLabel")} />;
-  const sameRoomOption = inRoom && <CheckboxInput label={t("sameRoom")} value={sameRoom} onChange={(v) => toggleSameRoom(v)} />;
+  const patienceGroup = (
+    <label className="opt">
+      <span className="opt-cap">{t("patienceLabel")}</span>
+      <TimerSelect value={patience} onChange={choosePatience} t={t} label={t("patienceLabel")} />
+    </label>
+  );
+  const sameRoomOption = inRoom && (
+    <label className="check">
+      <input type="checkbox" checked={sameRoom} onChange={(e) => toggleSameRoom(e.target.checked)} />
+      {t("sameRoom")}
+    </label>
+  );
   // update JA: Headphones and Noise filter were two buttons in the middle of the call screen. They are settings, so they live in Settings now.
   const quickOptions = (
-    <div className="stack">
+    <div className="quick-opts">
       {!inRoom && (
-        <>
-          <Toggle label={t("hpLabel")} description={hpPref === null ? t("hpAuto") : t("hpHelp")} value={headphones} onChange={toggleHeadphones} />
-          {hpPref !== null && <Button label={t("hpAuto")} variant="ghost" onClick={headphonesAuto} />}
-        </>
+        <label className="qo-row" title={t("hpHelp")}>
+          <span className="qo-ico" aria-hidden="true">{ICONS.speaker}</span>
+          <span className="qo-text"><b>{t("hpLabel")}</b>{hpPref === null ? <small>{t("hpAuto")}</small> : <button type="button" className="qo-auto" onClick={(e) => { e.preventDefault(); headphonesAuto(); }}>{t("hpAuto")}</button>}</span>
+          <input type="checkbox" role="switch" checked={!!headphones} onChange={toggleHeadphones} />
+        </label>
       )}
-      <Toggle label={t("nfLabel")} description={t("nfHelp")} value={micFilter} onChange={chooseMicFilter} />
+      <label className="qo-row" title={t("nfHelp")}>
+        <span className="qo-ico" aria-hidden="true">{ICONS.mic}</span>
+        <span className="qo-text"><b>{t("nfLabel")}</b></span>
+        <input type="checkbox" role="switch" checked={micFilter} onChange={(e) => chooseMicFilter(e.target.checked)} />
+      </label>
     </div>
   );
-  const engineName = (e) => t(e === "direct" ? "engineDirect" : "engineStandard");
   const techGroup = (popup) => (
-    <div className="stack tech">
-      {live && (
-        <div className="engine-live" data-engine={directOn ? "direct" : "standard"}>
-          <strong>{t("engineRunning")}: {engineName(directOn ? "direct" : "standard")}</strong>
-          <span>{directOn ? t("pipeDirect") : t("pipeStandard")}</span>
+
+    <details className="tech" open={popup || undefined}>
+      <summary className="group-label">{t("techDetails")}</summary>
+          {live && (
+            <p className="engine-live" data-engine={directOn ? "direct" : "standard"}>
+              <strong>{t("engineRunning")}: {directOn ? t("engineDirect") : t("engineStandard")}</strong>
+              <span>{directOn ? t("pipeDirect") : t("pipeStandard")}</span>
+            </p>
+          )}
+          {live && inRoom && roomState?.partner && roomState.partner_engine && (
+            <p className="engine-pair">
+              {t("engineRunning")}: <b>{roomState.engine === "direct" ? t("engineDirect") : t("engineStandard")}</b> ({t("enginesYou")}) · <b>{roomState.partner_engine === "direct" ? t("engineDirect") : t("engineStandard")}</b> ({t("enginesThem")})
+            </p>
+          )}
+          {/* update JM: the developer panel lives in ONE place (the History drawer, Details tab); it is no longer repeated in Settings */}
+          {popup && quickOptions}
+      <div className="measure-wrap">
+        <div className="measure">
+          {med == null ? (
+            <span>{t("measureNone")}</span>
+          ) : (
+            <>
+              <span>
+                {t("medianDelay", { x: med.toFixed(1), n: delays.length })}
+              </span>
+              <button onClick={() => copy("delay", delayText())}>{copied === "delay" ? t("copied") : t("copyResults")}</button>
+            </>
+          )}
         </div>
-      )}
-      {live && inRoom && roomState?.partner && roomState.partner_engine && (
-        <p className="engine-pair">
-          {t("engineRunning")}: <b>{engineName(roomState.engine)}</b> ({t("enginesYou")}) · <b>{engineName(roomState.partner_engine)}</b> ({t("enginesThem")})
-        </p>
-      )}
-      {/* update JM: the developer panel lives in ONE place (the History drawer, Details tab); it is no longer repeated in Settings */}
-      {popup && quickOptions}
-      <div className="measure">
-        {med == null ? (
-          <span>{t("measureNone")}</span>
-        ) : (
-          <>
-            <span>{t("medianDelay", { x: med.toFixed(1), n: delays.length })}</span>
-            <Button label={copied === "delay" ? t("copied") : t("copyResults")} onClick={() => copy("delay", delayText())} />
-          </>
+        {med != null && (
+          <p className="note">
+            {directOn
+              ? "Delay is measured on the server: from the moment you stopped speaking to the moment the first translated sound leaves it. Live voice translates while you talk, so part of the wait is the model's own time and part is a short hold so the voice does not play in pieces. Network time is not included (the Developer panel estimates it)."
+              : `Delay is measured on the server: from the moment you stopped speaking (including the short wait to be sure you finished) to the moment the translated voice leaves it. Network time is not included (the Developer panel estimates it).`}
+          </p>
         )}
       </div>
-      {med != null && (
-        <p className="note">
-          {t(directOn ? "delayNoteDirect" : "delayNoteStandard")}
-        </p>
-      )}
-      <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 29 Dec 2026, update JS{REGION_TAG}</p>
-    </div>
+          <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 29 Dec 2026, update JT{REGION_TAG}</p>
+    </details>
   );
   // Every alert can be closed. A closed alert stays closed while its cause lasts and comes back if the cause goes away and happens again.
   const [gone, setGone] = useState({});
@@ -2329,261 +2381,83 @@ export default function App() {
   useEffect(() => {
     if (alertKey) setGone((g) => { const n = { ...g }; alertKey.split(",").forEach((k) => { delete n[k]; }); return n; });
   }, [alertKey]);
-  const x = (close) => ({ onClose: close, closeLabel: t("closeSheet") });
-  const hide = (key) => x(() => setGone((g) => ({ ...g, [key]: true })));
-  const langOption = (l) => ({ value: l.code, label: l.native === l.name ? l.name : `${l.native} (${l.name})` });
-  const uiOptions = LANGUAGES.map((l) => ({ value: l.code, label: `${l.native}${l.native !== l.name ? ` · ${l.name}` : ""}` }));
-  const uiPick = <Pick label={t("screenLang")} value={uiLanguage} onChange={setUiLanguage} options={uiOptions} hideLabel search />;
-  const closeMenu = () => setMenu(null);
-  const cancelButton = conn === "connecting" && <Button label={t("cancelConnect")} variant="ghost" className="cancel-connect" onClick={cancelConnect} />;
-  const chatCopy = <Button label={copied === "chat" ? t("copied") : t("copyChat")} variant="ghost" icon={copied === "chat" ? ICONS.check : ICONS.copy} onClick={() => copy("chat", chatText())} />;
-
-  const turnRows = log.filter((x) => String(x.original || "").trim() || String(x.translated || "").trim()).map((x) => (  // update JA: an empty line is never shown
-              <article
-                className={`turn ${inRoom ? x.who : "solo"}`}
-                key={x.id}
-                data-lang={x.from || ""}
-                data-side={(inRoom ? x.who === "me" : x.from === source || !x.from) ? "a" : "b"}
-                style={colorOf(x.from)}
-              >
-                <ChatMessage sender={(inRoom ? x.who === "me" : x.from === source || !x.from) ? "assistant" : "user"}>
-                  <ChatMessageBubble>
-                    {inRoom && <p className="who">{x.who === "me" ? myWho : peerName || t("other")}</p>}
-                    {x.translated ? (
-                      <p className="trans" lang={x.to || undefined}><small lang="en">{name(x.to)}</small>{x.translated}</p>
-                    ) : inRoom && x.who === "peer" && !roomState?.partner ? (
-                      <p className="trans pending failed"><span className="ico" aria-hidden="true">{ICONS.wifiOff}</span>{t("pendingPeerLost", { name: peerWho })}</p>
-                    ) : x.engine === "standard" && waitedFor(x) > 30000 ? (
-                      <p className="trans pending failed"><span className="ico" aria-hidden="true">{ICONS.warn}</span>{t("pendingFailed")}</p>
-                    ) : x.engine === "standard" && !offline && slowNote({ phase: "processing", waitedMs: waitedFor(x) }) ? (
-                      <p className="trans pending slow" role="status"><Spinner size="sm" />{t("slowTranslating")}</p>
-                    ) : (
-                      <p className="trans pending"><Spinner size="sm" />{t("translatingNow")}</p>
-                    )}
-                    <p className="orig" lang={x.from || undefined}><small lang="en">{name(x.from)}</small>{x.original}</p>
-                    {showDelays && (
-                      <p className="delay">
-                        <b>{engineName(x.engine)}</b>
-                        {x.delay != null && <> · {t(x.basis === "start" ? "delayFromStart" : "delayFromStop", { s: x.delay.toFixed(1) })}</>}
-                      </p>
-                    )}
-                    {showDelays && x.parts && (
-                      <p className="delay parts">
-                        {t("delayParts", { r: x.parts.recognise.toFixed(1), w: x.parts.wait.toFixed(1), t: x.parts.translate.toFixed(1), v: x.parts.voice.toFixed(1) })}
-                      </p>
-                    )}
-                  </ChatMessageBubble>
-                </ChatMessage>
-              </article>
-            ));
-  const tail = (
-    <>
-          {dropped.map((d) => (
-            <div key={d.id} className="dropped" role="status">
-              <span>{t(d.kind === "resent" ? "resumeResent" : d.kind === "lost" ? "resumeLost" : d.kind === "repeat" ? (d.text ? "resumeRepeat" : "resumeRepeatBlind") : d.kind === "peercut" ? "peerCut" : d.kind === "notinpair" ? "notInPair" : d.kind === "unsupported" ? "unsupportedLang" : d.kind === "notranslation" ? (d.text ? "noTranslation" : "noTranslationBlind") : d.kind === "unclear" ? "unclearHeard" : d.kind === "quiet" ? "quietHeard" : "droppedEcho", { text: d.text, a: nameOf(source), b: nameOf(target) })}</span>
-              <CloseButton label={t("dismiss")} onClick={() => setDropped((list) => list.filter((y) => y.id !== d.id))} />
-            </div>
-          ))}
-          {live && !inRoom && micStateKey === "hearing" && !interim && <p className="interim hearing-bubble" aria-hidden="true"><span className="bars"><i /><i /><i /><i /><i /></span>{micStateText}</p>}
-          {interim && <p className="interim">{interim}</p>}
-          {liveTr && <p className="interim live-tr" aria-live="off">{t("liveTranslation", { text: liveTr })}</p>}
-    </>
-  );
-  const appTitle = t("title");
-
-  const languages = (
-    <VStack gap={2} aria-label={t("regionLanguages")} role="group">
-      <Card variant="pink" padding={3}>
-        <LangSelect label={inRoom && myName.trim() ? myWho : t("labelISpeak")} glyph={ICONS.mic} value={source} onPick={pickSource} allow={onlyStandardLanguages} accent={enAccent} onAccent={pickAccent} />
-      </Card>
-      {inRoom ? (
-        <Card variant="blue" padding={3}>
-          <VStack gap={1} aria-live="polite">
-            <Text type="label">{peerName ? t("nameSpeaks", { name: peerName }) : t("theySpeak")}</Text>
-            <HStack gap={2} vAlign="center" wrap="wrap">
-              <span aria-hidden="true">{ICONS.speaker}</span>
-              <Text weight="bold" lang={peerLang || undefined}>{peerLang ? nativeOf(peerLang) : t("waiting")}</Text>
-              {peerLang && nativeOf(peerLang) !== nameOf(peerLang) && <Text type="supporting" lang="en">{nameOf(peerLang)}</Text>}
-            </HStack>
-          </VStack>
-        </Card>
-      ) : (
-        <>
-          <HStack hAlign="center">
-            <IconButton label={t("swapLabel")} tooltip={t("swapLabel")} icon={ICONS.swap} onClick={() => commit(target, source)} isDisabled={busy} />
-          </HStack>
-          <Card variant="blue" padding={3}>
-            <LangSelect label={t("labelTheyHear")} glyph={ICONS.speaker} value={target} onPick={pickTarget} allow={onlyStandardLanguages} accent={enAccent} onAccent={pickAccent} />
-          </Card>
-        </>
+  const closeBtn = (key) => <button type="button" className="x" onClick={() => setGone((g) => ({ ...g, [key]: true }))} aria-label={t("closeSheet")} title={t("dismiss")}>{t("closeSheet")}</button>;
+  const settingsBlock = live ? (
+    <details className="more all-settings" id="settings-panel">
+      <summary>{t("settings")}</summary>
+      {log.length > 0 && (
+        <button type="button" className="savechat" onClick={() => copy("chat", chatText())}>
+          {copied === "chat" ? t("copied") : t("copyChat")}
+        </button>
       )}
-    </VStack>
-  );
-  const homeActions = (
-            inRoom ? (
-              <>
-                {invite?.state === "waiting" && (
-                  <Text type="supporting" as="p" justify="center" aria-live="polite">
-                    {invite.partner_name ? t("waitingForNamed", { who: invite.partner_name, them: name(invite.partner_lang), me: name(source) }) : t("waitingFor", { them: name(invite.partner_lang), me: name(source) })}
-                  </Text>
-                )}
-                {sameAsPartner && <Note status="warning" title={t("sameLangHint", { who: invite.partner_name || t("otherPerson"), lang: name(invite.partner_lang) })} />}
-                {invite?.state === "open" && urlRoom() && <Note status="warning" title={t("linkExpired")} />}
-                {invite?.state === "full" && <Note status="error" title={t("linkFull")} />}
-                {invite?.state === "invalid" && urlRoom() && <Note status="error" title={t("linkInvalid")} />}
-                <Button
-                                    variant="primary"
-                  size="lg"
-                  width="100%"
-                  isLoading={busy}
-                  label={busy
-                    ? t("connectingLong")
-                    : invite?.state === "waiting" || (linkCode.current && !invite)
-                      ? t("join")
-                      : ["full", "open", "invalid"].includes(invite?.state) && urlRoom()
-                        ? t("startNew")
-                        : t("startRoom")}
-                  onClick={startFromRoom}
-                  isDisabled={busy || !myName.trim() || sameAsPartner || pairBlocked || modelBlocked}
-                />
-                {cancelButton}
-              </>
-            ) : (
-              <>
-                <Button variant="primary" size="lg" width="100%" label={busy ? t("connectingLong") : t("startSolo")} onClick={connect} isDisabled={busy || sameSolo || pairBlocked || modelBlocked} />
-                {cancelButton}
-              </>
-            )
-  );
-  const home = () => (
-    <Section height="100dvh" padding={0} variant="section">
-      <Layout
-        height="fill"
-        contentWidth={wide ? 1040 : 560}
-        header={
-          <LayoutHeader padding={3}>
-            <HStack gap={2} vAlign="center">
-              <StackItem size="fill"><Text type="large" weight="bold" as="h1">{appTitle}</Text></StackItem>
-              <VStack width={wide ? 200 : 156}>{uiPick}</VStack>
-              <StatusDot variant={conn === "connected" ? "success" : conn === "connecting" ? "warning" : "neutral"} label={t(conn)} tooltip={t(conn)} />
-              <IconButton label={t("techDetails")} icon={ICONS.gear} variant="ghost" tooltip={t("techDetails")} aria-haspopup="dialog" aria-expanded={techOpen} onClick={() => setTechOpen(true)} />
-            </HStack>
-          </LayoutHeader>
-        }
-        content={
-          <LayoutContent padding={4} label={t("regionLanguages")}>
-            <Grid columns={wide ? 2 : 1} gap={wide ? 10 : 5} align="start">
-              <VStack gap={4}>
-                {wide && (
-                  <VStack gap={3} paddingBlockStart={6}>
-                    <Heading level={2} type="display-2">{t("showTitle")}</Heading>
-                    <Text type="large" color="secondary">{t("showSub", { n: LANGUAGES.length })}</Text>
-                  </VStack>
-                )}
-                <Greeting mine={source} />
-              </VStack>
-              <VStack gap={4}>
-          <SegmentedControl label={t("regionMode")} value={mode} onChange={pickMode} layout="fill" size="lg" isDisabled={busy}>
-            <SegmentedControlItem value="solo" label={t("solo")} icon={ICONS.phone} />
-            <SegmentedControlItem value="room" label={t("room")} icon={ICONS.phones} />
-          </SegmentedControl>
-          {inRoom && !linkCode.current && (
-            <HStack gap={2} vAlign="end" role="group" aria-label={t("codeLabel")}>
-              <StackItem size="fill">
-              <TextInput label={t("codeLabel")} isLabelHidden value={codeInput} onChange={(v) => setCodeInput(cleanCode(v))} onEnter={() => { if (codeInput) joinWithCode(); }}
-                placeholder={t("codeHint")} autoCapitalize="characters" autoComplete="off" enterKeyHint="go" size="lg" width="100%" />
-              </StackItem>
-              <Button label={t("join")} size="lg" onClick={joinWithCode} isDisabled={busy || !cleanCode(codeInput)} />
-            </HStack>
-          )}
-          {inRoom && (
-              <TextInput label={t("yourName")} value={myName} onChange={(v) => changeName(v.slice(0, 24))} ref={nameInput} autoComplete="given-name" enterKeyHint="done" placeholder={t("yourNameHint")} size="lg" width="100%"
-                status={!myName.trim() ? { type: "warning", message: t("nameNeeded") } : undefined} />
-          )}
-
-          {forcedLive && !pairBlocked && <Note className="live-only" title={t("liveOnlyHere")} />}
-          {pairBlocked && <Note status="error" className="live-only" title={t("pairBlocked")} />}
-          {modelBlocked && <Note status="error" className="live-only" title={noPairText(liveModel)} />}
-          {engine === "direct" && liveModel === "openai" && <Note className="live-only" title={t("openaiLimit")} />}
-          {engineLocked && <Note className="locked" title={t("engineLocked", { engine: engineName(engine) })} />}
-          <SegmentedControl label={t("engineLabel")} value={engine} onChange={chooseEngine} layout="fill" size="lg" isDisabled={busy || engineLocked}>
-            {(forcedLive ? ["direct"] : ["standard", "direct"]).map((value) => (
-              <SegmentedControlItem key={value} value={value} label={engineName(value)} icon={wide ? (value === "direct" ? ICONS.bolt : ICONS.lines) : undefined} isDisabled={value === "direct" && !anyModelTakes} />
-            ))}
-          </SegmentedControl>
-          <Text type="supporting" as="p" justify="center">{t(engine === "direct" ? "engineLineDirect" : "engineLineStandard")}</Text>
-                {languages}
-                <MultiRow on={multi} main={nameOf(source)} to={inRoom ? (peerLang ? nameOf(peerLang) : t("otherPerson").toLowerCase()) : nameOf(target)} t={t} disabled={busy}
-                  onToggle={() => { const v = !multi; setMulti(v); try { localStorage.setItem("multiLang", v ? "1" : "0"); } catch { /* ignore */ } }} />
-                {sameSolo && <Note status="warning" title={t("sameSolo", { lang: nameOf(source) })} />}
-          <Card padding={3}>
-          <Collapsible defaultIsOpen={false} trigger={<HStack gap={2} vAlign="center" wrap="wrap"><Text weight="bold">{t("optsRow")}</Text><Text type="supporting">{voiceNow}</Text></HStack>}>
-            <VStack gap={3} paddingBlockStart={3}>
-              {engine === "direct" && (voiceCat?.providers?.length ?? 0) > 1 && (
-                <Pick label={t("liveModel")} value={voiceCat.providers.includes(liveProvider) ? liveProvider : voiceCat.providers[0]} onChange={chooseLiveProvider} disabled={busy}
-                  options={voiceCat.providers.map((p) => ({ value: p, label: `${modelLabel(p)}${!modelTakes(p) ? ` · ${t("liveCannot", { lang: lacking(p) })}` : ""}` }))} />
-              )}
-              {!(engine === "direct" && noLiveVoices) && (
-                <Button className="chip-btn" label={`${t("voiceBtn")}: ${voiceNow}`} icon={VOICE_ICON} tooltip={t("voiceTitle")} size="lg" onClick={() => setVoiceOpen(true)} />
-              )}
-              {patienceGroup}
-              {sameRoomOption}
-            </VStack>
-          </Collapsible>
-          </Card>
-                <VStack gap={2} ref={listRef} role="log" aria-live="polite" aria-label={t("regionTranscript")} tabIndex={0}>
-                  {log.length === 0 && !interim ? (
-                    <Collapsible defaultIsOpen={false} trigger={<Text weight="semibold">{t("howItWorks")}</Text>}>
-                      <VStack gap={2} paddingBlockStart={2}>
-                        <List listStyle="decimal" density="compact">
-                          {(inRoom ? ["roomStep1", "roomStep2", "roomStep3"] : ["soloStep1", "soloStep2", "soloStep3"]).map((k) => <ListItem key={k} label={t(k)} />)}
-                        </List>
-                        <Text type="supporting" as="p">{t(engine === "direct" ? "privacyDirect" : "privacy")}</Text>
-                      </VStack>
-                    </Collapsible>
-                  ) : turnRows}
-                  {tail}
-                </VStack>
-                {log.length > 0 && <HStack hAlign="center">{chatCopy}</HStack>}
-                <Text type="supporting" as="p" justify="center">Page version: 29 Dec 2026, update JS{REGION_TAG}</Text>
-              </VStack>
-            </Grid>
-          </LayoutContent>
-        }
-        footer={
-          <LayoutFooter padding={3} hasDivider>
-            <VStack gap={2}>{homeActions}</VStack>
-          </LayoutFooter>
-        }
-      />
-    </Section>
+      {!inRoom && sameRoomOption}
+      {quickOptions}
+      {techGroup()}
+      {live && <button type="button" className="sheet-close" onClick={() => { const el = document.getElementById("settings-panel"); if (el) el.open = false; }}>{t("closeSheet")}</button>}
+    </details>
+  ) : (
+    <>
+      {sameRoomOption}
+    </>
   );
 
   return (
-    <Theme theme={voiceTheme} mode={live ? "light" : "system"}>
-    <main className={live ? `app is-live ${inRoom ? "" : "solo-live"}` : "home"}>
+    <main className={`app ${live ? "is-live" : ""} ${live && !inRoom ? "solo-live" : ""}`}>
       <div className="turnbar" data-state={barState} data-lang={barLang || ""} aria-hidden="true" />
-      {!langChosen && (
-        <Win required width={720} className="welcome" label="Which language do you speak?">
-          <span className="welcome-ico" aria-hidden="true">{ICONS.bubble}</span>
-          <h1 id="welcome-title">
-            <span lang="en">Which language do you speak?</span>
-            <span lang="hi">आप कौन सी भाषा बोलते हैं?</span>
-            <span lang="te">మీరు ఏ భాష మాట్లాడతారు?</span>
-          </h1>
-          <WelcomePicker onPick={chooseFirstLanguage} suggested={spokenFromBrowser()} />
-        </Win>
+      {!langChosen && createPortal(
+        <section className="welcome" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
+          <div className="welcome-card">
+            <span className="welcome-ico" aria-hidden="true">{ICONS.bubble}</span>
+            <h1 id="welcome-title">
+              <span lang="en">Which language do you speak?</span>
+              <span lang="hi">आप कौन सी भाषा बोलते हैं?</span>
+              <span lang="te">మీరు ఏ భాష మాట్లాడతారు?</span>
+            </h1>
+            <WelcomePicker onPick={chooseFirstLanguage} suggested={spokenFromBrowser()} />
+          </div>
+        </section>,
+        document.body
       )}
-      {live && (
       <header className="top">
+        {!live ? <h1>{t("title")}</h1> : (
           <h1 className="who-pair">
-          <span><b lang={source}>{nativeOf(source)}</b><i aria-hidden="true">↔</i><b lang={(inRoom ? peerLang : target) || undefined}>{inRoom ? (peerLang ? nativeOf(peerLang) : t("waiting")) : nativeOf(target)}</b></span>
-            <small><Badge variant="neutral" label={engineName(directOn ? "direct" : "standard")} />{inRoom && peerName ? <em>{peerName}</em> : null}</small>
+            <span><b lang={source}>{nativeOf(source)}</b><i aria-hidden="true">↔</i><b lang={(inRoom ? peerLang : target) || undefined}>{inRoom ? (peerLang ? nativeOf(peerLang) : t("waiting")) : nativeOf(target)}</b></span>
+            <small aria-hidden="true">{inRoom ? peerName : micStateText}</small>
           </h1>
+        )}
+        <label className="uilang">
+          <span className="ico" aria-hidden="true">{ICONS.globe}</span>
+          <span className="sr">{t("screenLang")}</span>
+          <span className="uicap" aria-hidden="true">{t("screenShort")}</span>
+          <span className="uicode" aria-hidden="true">{{ en: "EN", hi: "हिं", te: "తె" }[uiLanguage] || String(uiLanguage).toUpperCase()}<i>▾</i></span>
+          <select value={uiLanguage} onChange={(e) => setUiLanguage(e.target.value)} aria-label={t("screenLang")} title={t("screenLang")}>
+            {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.native}{l.native !== l.name ? ` · ${l.name}` : ""}</option>)}
+          </select>
+        </label>
         <span className={`status ${conn}`} role="status" aria-live="polite">
           <i aria-hidden="true" />
           <span className="st">{t(conn)}</span>
         </span>
+        {!live && (
+          <label className="theme-btn" title={t("themeLabel")}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{theme === "dark" ? <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" /> : theme === "auto" ? <><circle cx="12" cy="12" r="8" /><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" /></> : <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4" /></>}</svg>
+            <select value={theme} onChange={(e) => setTheme(e.target.value)} aria-label={t("themeLabel")}>{themeOptions()}</select>
+          </label>
+        )}
+        {!live && (
+          <span className="tech-wrap">
+            <button type="button" className="tech-btn" aria-haspopup="dialog" aria-expanded={techOpen} aria-label={t("techDetails")} title={t("techDetails")} onClick={() => setTechOpen(!techOpen)}>{ICONS.gear}</button>
+            {techOpen && (
+              <>
+                <div className="tb-scrim" onClick={() => setTechOpen(false)} />
+                <div className="tech-pop" role="dialog" aria-label={t("techDetails")}>
+                  <button type="button" className="tech-x" onClick={() => setTechOpen(false)} aria-label={t("closeSheet")}>×</button>
+                  {techGroup(true)}
+                </div>
+              </>
+            )}
+          </span>
+        )}
         {live && (() => {
           const secs = callStart.current ? Math.max(0, Math.floor((nowMs - callStart.current) / 1000)) : 0;
           const mm = String(Math.floor(secs / 60)).padStart(2, "0"), ss = String(secs % 60).padStart(2, "0");
@@ -2593,65 +2467,63 @@ export default function App() {
               {inRoom && <span className="timechip" role="timer" aria-label={t("callTime", { clock, elapsed: `${mm}:${ss}` })} title={t("callTime", { clock, elapsed: `${mm}:${ss}` })}>
                 <b>{clock}</b><i aria-hidden="true">·</i><span>{mm}:{ss}</span>
               </span>}
-              <span className="sigwrap">
-                <IconButton className={`sigbtn ${quality}`} variant="ghost" label={`${t(`sig_${quality}`)}: ${t(`signal_${quality}`)}`} tooltip={t(`signal_${quality}`)} onClick={() => setSignalTip(!signalTip)}
-                  icon={<span className={`signal ${quality}`} aria-hidden="true"><i /><i /><i /><i /></span>} />
-                {signalTip && <span className="signal-tip" role="status" onClick={() => setSignalTip(false)}>{t(`signal_${quality}`)}</span>}
+              <span className="cb-wrap sigwrap">
+                <button type="button" className={`sigbtn ${quality}`} onClick={() => setSignalTip(!signalTip)} aria-label={`${t(`sig_${quality}`)}: ${t(`signal_${quality}`)}`} title={t(`signal_${quality}`)}>
+                  <span className={`signal hdr ${quality}`} aria-hidden="true"><i /><i /><i /><i /></span>
+                  <span className="sigword">{t(`sig_${quality}`)}</span>
+                </button>
+                {signalTip && <span className="signal-tip down" role="status" onClick={() => setSignalTip(false)}>{t(`signal_${quality}`)}</span>}
               </span>
             </>
           );
         })()}
         {live && (
           <span className="head-tools">
-            {!inRoom && log.length > 0 && <IconButton className="copy-chat" variant="ghost" label={t("copyChat")} tooltip={t("copyChat")} icon={copied === "chat" ? ICONS.check : ICONS.copy} onClick={() => copy("chat", chatText())} />}
-            {inRoom && room && <IconButton className="head-btn" variant="ghost" label={t("tipShare")} tooltip={t("tipShare")} icon={copied === "invite" ? ICONS.check : ICONS.invite} onClick={openInvite} />}
-            {inRoom && <IconButton className="head-btn" variant="ghost" label={t("cbMore")} tooltip={t("cbMore")} icon={ICONS.more} aria-haspopup="dialog" aria-expanded={menu === "more"} onClick={() => setMenu(menu === "more" ? null : "more")} />}
+            {!inRoom && log.length > 0 && (
+              <button type="button" className="copy-chat" onClick={() => copy("chat", chatText())} aria-label={t("copyChat")} title={t("copyChat")}>
+                {copied === "chat" ? ICONS.check : ICONS.copy}
+              </button>
+            )}
+            {inRoom && room && (
+              <button type="button" className="head-btn" onClick={openInvite} title={t("tipShare")} aria-label={t("tipShare")}>
+                {copied === "invite" ? ICONS.check : ICONS.invite}
+              </button>
+            )}
+            {inRoom && (
+              <span className="head-more">
+                <button type="button" className="head-btn" aria-haspopup="menu" aria-expanded={menu === "more"} onClick={() => setMenu(menu === "more" ? null : "more")} title={t("cbMore")} aria-label={t("cbMore")}>{ICONS.more}</button>
+                {menu === "more" && (
+                  <>
+                    <div className="tb-scrim" onClick={() => setMenu(null)} />
+                    <ul className="tb-menu more-pop" role="menu" aria-label={t("cbMore")}>
+                      <li><button type="button" role="menuitem" onClick={() => { setMenu(null); setHistOpen(true); }}><span className="tick" aria-hidden="true" />{t("historyTitle")}</button></li>
+                      {log.length > 0 && <li><button type="button" role="menuitem" onClick={() => { copy("chat", chatText()); setMenu(null); }}><span className="tick" aria-hidden="true" />{t("copyChat")}</button></li>}
+                      <li><button type="button" role="menuitemcheckbox" aria-checked={sameRoom} className={sameRoom ? "stack on" : "stack"} onClick={() => toggleSameRoom(!sameRoom)}><span className="tick" aria-hidden="true">{sameRoom ? "✓" : ""}</span>{t("sameRoom")}<small>{t("sameRoomTip")}</small></button></li>
+                      <li><button type="button" role="menuitemcheckbox" aria-checked={micFilter} className={micFilter ? "on" : ""} title={t("nfHelp")} onClick={() => chooseMicFilter(!micFilter)}><span className="tick" aria-hidden="true">{micFilter ? "✓" : ""}</span>{t("nfLabel")}</button></li>
+                      <li><button type="button" role="menuitemcheckbox" aria-checked={bigText} className={bigText ? "on" : ""} onClick={() => setBigText(!bigText)}><span className="tick" aria-hidden="true">{bigText ? "✓" : ""}</span>{t("bigText")}</button></li>
+                      <li><button type="button" role="menuitem" onClick={() => { setMenu(null); const el = document.getElementById("settings-panel"); if (el) el.open = true; }}><span className="tick" aria-hidden="true" />{t("techDetails")}</button></li>
+                    </ul>
+                  </>
+                )}
+              </span>
+            )}
           </span>
         )}
       </header>
-      )}
-      {inRoom && (
-        <Sheet open={menu === "more"} onClose={closeMenu} label={t("cbMore")} className="more-pop">
-          <Button label={t("historyTitle")} icon={HISTORY_ICON} onClick={() => { closeMenu(); setHistOpen(true); }} />
-          {log.length > 0 && <Button label={t("copyChat")} icon={ICONS.copy} onClick={() => { copy("chat", chatText()); closeMenu(); }} />}
-          <Toggle label={t("sameRoom")} description={t("sameRoomTip")} value={sameRoom} onChange={toggleSameRoom} />
-          <Toggle label={t("nfLabel")} description={t("nfHelp")} value={micFilter} onChange={chooseMicFilter} />
-          <Toggle label={t("bigText")} value={bigText} onChange={setBigText} />
-          <Button label={t("settings")} icon={ICONS.gear} onClick={() => { closeMenu(); openSettings(); }} />
-          <Button label={t("menuDone")} variant="primary" onClick={closeMenu} />
-        </Sheet>
-      )}
-      {!live && (
-        <Win open={techOpen} onClose={() => setTechOpen(false)} title={t("techDetails")} className="tech-pop">
-          <Button label={t("historyTitle")} icon={HISTORY_ICON} onClick={() => { setTechOpen(false); setHistOpen(true); }} />
-          {techGroup(true)}
-        </Win>
-      )}
-      {live && (
-        <Win open={settingsOpen} onClose={() => setSettingsOpen(false)} title={t("settings")} className="all-settings">
-          {!inRoom && <Button label={t("historyTitle")} icon={HISTORY_ICON} onClick={() => { setSettingsOpen(false); setHistOpen(true); }} />}
-          {log.length > 0 && chatCopy}
-          {!inRoom && sameRoomOption}
-          {quickOptions}
-          {techGroup()}
-          <Button label={t("closeSheet")} variant="primary" onClick={() => setSettingsOpen(false)} />
-        </Win>
-      )}
 
-      {ended && !live && !busy && (
-        <Win onClose={() => setEnded(null)} label={t(ended.mode === "room" ? "endedTitle" : "soloStoppedTitle")} className="ended-card">
-          <div className="center" role="status" aria-live="polite">
-            <span className="hero-ico" aria-hidden="true">{ICONS.hangup}</span>
-            <h2>{t(ended.mode === "room" ? "endedTitle" : "soloStoppedTitle")}</h2>
-            {ended.why && <p className="ended-why">{t(ended.why)}</p>}
-            {ended.mode === "room" && <p>{ended.who ? t("endedWith", { name: ended.who }) + " · " : ""}{t("endedFor", { time: `${Math.floor(ended.secs / 60)}:${String(ended.secs % 60).padStart(2, "0")}` })}</p>}
+      {ended && !live && !busy && createPortal(
+        <section className="ended-card" role="status" aria-live="polite">
+          <span className="ended-ico" aria-hidden="true">{ICONS.hangup}</span>
+          <strong>{t(ended.mode === "room" ? "endedTitle" : "soloStoppedTitle")}</strong>
+          {ended.why && <p className="ended-why">{t(ended.why)}</p>}
+          {ended.mode === "room" && <p>{ended.who ? t("endedWith", { name: ended.who }) + " · " : ""}{t("endedFor", { time: `${Math.floor(ended.secs / 60)}:${String(ended.secs % 60).padStart(2, "0")}` })}</p>}
+          <div className="ended-actions">
+            {ended.code ? <button type="button" className="go" onClick={() => startRoom(ended.code)}>{t("endedRejoin")}</button> : <button type="button" className="go" onClick={() => { setEnded(null); connect(); }}>{t("endedAgain")}</button>}
+            {log.length > 0 && <button type="button" className="stay" onClick={() => copy("chat", chatText())}>{copied === "chat" ? t("copied") : t("copyChat")}</button>}
+            <button type="button" className="stay" onClick={() => setEnded(null)}>{t("endedDone")}</button>
           </div>
-          <div className="stack">
-            {ended.code ? <Button label={t("endedRejoin")} variant="primary" size="lg" onClick={() => startRoom(ended.code)} /> : <Button label={t("endedAgain")} variant="primary" size="lg" onClick={() => { setEnded(null); connect(); }} />}
-            {log.length > 0 && chatCopy}
-            <Button label={t("endedDone")} onClick={() => setEnded(null)} />
-          </div>
-        </Win>
+        </section>,
+        document.body
       )}
       {voiceOpen && (
         <VoicePicker
@@ -2721,37 +2593,201 @@ export default function App() {
         />
       )}
       <div className="popups" aria-live="assertive">
-        {inApp && <Note status="warning" title={t("inApp")} {...x(() => setInApp(false))} />}
-        {live && sayAgain && !gone.sayagain && <Note title={t("sayAgain")} {...hide("sayagain")} />}
-        {live && switching && !gone.switching && <Note title={<span className="row"><Spinner size="sm" />{t("switchingLang")}</span>} {...hide("switching")} />}
-        {roomState?.partner && peerLink === "bad" && !gone.link && <Note status="warning" title={t("peerLinkBad")} {...hide("link")} />}
+        {inApp && (
+          <p className="warn-note" role="status">
+            {t("inApp")}
+            <button className="x" onClick={() => setInApp(false)} aria-label={t("closeSheet")} title={t("dismiss")}>{t("closeSheet")}</button>
+          </p>
+        )}
+        {live && sayAgain && !gone.sayagain && <p className="pop switching" role="status">{t("sayAgain")}{closeBtn("sayagain")}</p>}
+        {live && switching && !gone.switching && <p className="pop switching" role="status"><span className="spin" aria-hidden="true" />{t("switchingLang")}{closeBtn("switching")}</p>}
+        {roomState?.partner && peerLink === "bad" && !gone.link && <p className="warn pop" role="status">{t("peerLinkBad")}{closeBtn("link")}</p>}
         {peerEvent && (peerEvent.kind === "joined" || peerEvent.kind === "back") && (
-          <Note status="success" className={`peer ${peerEvent.kind}`} title={t({ joined: "peerJoined", back: "peerBack" }[peerEvent.kind], { name: peerWho })} {...x(() => setPeerEvent(null))} />
+          <p className={`pop peer ${peerEvent.kind}`} role={peerEvent.kind === "left" || peerEvent.kind === "lost" ? "alert" : "status"}>
+            <span className="ico" aria-hidden="true">{{ joined: ICONS.person, back: ICONS.person, left: ICONS.leave, lost: ICONS.wifiOff }[peerEvent.kind]}</span>
+            <span>{t({ joined: "peerJoined", back: "peerBack", left: "peerLeft", lost: "peerLost" }[peerEvent.kind], { name: peerWho })}</span>
+            <button className="x" onClick={() => setPeerEvent(null)} aria-label={t("closeSheet")} title={t("dismiss")}>{t("closeSheet")}</button>
+          </p>
         )}
-        {live && micLost && <Note status="error" title={t("micLost")} {...x(() => setMicLost(false))} />}
+        {live && micLost && (
+          <p className="pop wait" role="alert">
+            <span className="ico" aria-hidden="true">{ICONS.micOff}</span>
+            <span>{t("micLost")}</span>
+            <button className="x" onClick={() => setMicLost(false)} aria-label={t("closeSheet")} title={t("dismiss")}>{t("closeSheet")}</button>
+          </p>
+        )}
         {live && cutTip != null && nextLevel(patience) != null && (
-          <Note className="tip" title={t("cutTip", { level: timerLabel(cutTip) })} {...x(() => setCutTip(null))}
-            action={<Button label={t("cutTipBtn", { level: timerLabel(cutTip) })} onClick={() => { choosePatience(cutTip); setCutTip(null); }} />} />
+          <p className="pop wait tip" role="status">
+            <span className="ico" aria-hidden="true">{ICONS.pause}</span>
+            <span>{t("cutTip", { level: timerLabel(cutTip) })}</span>
+            <button className="x" onClick={() => setCutTip(null)} aria-label={t("closeSheet")} title={t("dismiss")}>{t("closeSheet")}</button>
+            <button type="button" className="act" onClick={() => { choosePatience(cutTip); setCutTip(null); }}>{t("cutTipBtn", { level: timerLabel(cutTip) })}</button>
+          </p>
         )}
-        {waitAlert && <Note status="warning" title={t(waitAlert === "solo" ? "waitSolo" : waitAlert === "you" ? "waitYou" : waitAlert === "play" ? "waitPlay" : "waitThem", { name: peerWho })} {...x(() => setWaitAlert(null))} />}
-        {roomState?.problem === "same" && !gone.same && <Note status="warning" title={t("warnSame", { lang: name(source) })} {...hide("same")} />}
-        {notice && <Note title={notice} {...x(() => setNotice(""))} />}
-        {soundBlocked && live && !gone.sound && <Note status="error" title={t("soundBlocked")} action={<Button label={t("soundOn")} variant="primary" onClick={playVoice} />} {...hide("sound")} />}
-        {offline && !gone.offline && <Note status="error" title={t("offline")} {...hide("offline")} />}
-        {!live && !offline && server === "waking" && !gone.waking && <Note status="warning" title={<span className="row"><Spinner size="sm" />{t(slowFor === "waking" ? "wakingLong" : "waking")}</span>} {...hide("waking")} />}
-        {conn === "connecting" && !offline && slowFor === "connecting" && !gone.slow && <Note status="warning" title={t("connectSlow")} {...hide("slow")} />}
-        {!live && !offline && server === "down" && !gone.down && <Note status="error" title={t("serverDown")} {...hide("down")} />}
-        {retrying > 0 && conn !== "connected" && !gone.retry && <Note status="warning" title={<span className="row"><Spinner size="sm" />{t("reconnecting", { n: retrying, max: MAX_RETRIES })}</span>} {...hide("retry")} />}
-        {error && !(retrying > 0 && conn !== "connected") && <Note status="error" title={error} {...x(() => setError(null))} /> /* while it reconnects by itself, the "reconnecting" note says it */}
+        {waitAlert && (
+          <p className="pop wait" role="alert">
+            <span className="ico" aria-hidden="true">{ICONS.pause}</span>
+            <span>{t(waitAlert === "solo" ? "waitSolo" : waitAlert === "you" ? "waitYou" : waitAlert === "play" ? "waitPlay" : "waitThem", { name: peerWho })}</span>
+            <button className="x" onClick={() => setWaitAlert(null)} aria-label={t("closeSheet")} title={t("dismiss")}>{t("closeSheet")}</button>
+          </p>
+        )}
+        {roomState?.problem === "same" && !gone.same && (
+          <p className="warn pop">{t("warnSame", { lang: name(source) })}{closeBtn("same")}</p>
+        )}
+      {notice && (
+        <p className="warn-note" role="status">
+          {notice}
+          <button className="x" onClick={() => setNotice("")} aria-label={t("closeSheet")} title={t("dismiss")}>{t("closeSheet")}</button>
+        </p>
+      )}
+      {soundBlocked && live && !gone.sound && (
+        <p className="error" role="alert">
+          {t("soundBlocked")}
+          <button className="sound" onClick={playVoice}>{t("soundOn")}</button>
+          {closeBtn("sound")}
+        </p>
+      )}
+      {offline && !gone.offline && <p className="error" role="alert">{t("offline")}{closeBtn("offline")}</p>}
+      {!live && !offline && server === "waking" && !gone.waking && <p className="warn-note" role="status">{t(slowFor === "waking" ? "wakingLong" : "waking")}{closeBtn("waking")}</p>}
+      {conn === "connecting" && !offline && slowFor === "connecting" && !gone.slow && <p className="warn-note" role="status">{t("connectSlow")}{closeBtn("slow")}</p>}
+      {!live && !offline && server === "down" && !gone.down && <p className="error" role="alert">{t("serverDown")}{closeBtn("down")}</p>}
+      {retrying > 0 && conn !== "connected" && !gone.retry && <p className="warn-note" role="status">{t("reconnecting", { n: retrying, max: MAX_RETRIES })}{closeBtn("retry")}</p>}
+      {error && !(retrying > 0 && conn !== "connected") && ( // while it reconnects by itself, the "reconnecting" note says it; the error of the dropped line would only confuse
+        <p className="error" role="alert">
+          {error}
+          <button type="button" className="x" onClick={() => setError(null)} aria-label={t("closeSheet")} title={t("dismiss")}>{t("closeSheet")}</button>
+        </p>
+      )}
       </div>
 
-      {live && !hintSeen && inRoom && micOn && <Note className="auto-hint" title={t("autoHint")} action={<Button label={t("hintGotIt")} onClick={dismissHint} />} />}
+      {!live && <Greeting mine={source} where="phone" />}
+      {!live && (
+        <aside className="showcase" aria-hidden="true">
+          <h2>{t("showTitle")}</h2>
+          <p className="show-sub">{t("showSub", { n: LANGUAGES.length })}</p>
+          <Greeting mine={source} where="wide" />
+        </aside>
+      )}
+
+      {!live && (
+      <>
+      <div className="modes" role="group" aria-label={t("regionMode")}>
+        {[["solo", t("solo")], ["room", t("room")]].map(([m, label]) => (
+          <button key={m} className={mode === m ? "on" : ""} aria-pressed={mode === m} onClick={() => pickMode(m)} disabled={live || busy}>
+            <span className="mode-ico" aria-hidden="true">{m === "solo" ? ICONS.phone : ICONS.phones}</span>
+            {label}
+          </button>
+        ))}
+      </div>
+      {inRoom && !live && !linkCode.current && (
+        <div className="join" role="group" aria-label={t("codeLabel")}>
+          <span className="picker-label sr">{t("codeLabel")}</span>
+          <div className="join-row">
+            <input
+              value={codeInput}
+              onChange={(e) => setCodeInput(cleanCode(e.target.value))}
+              onKeyDown={(e) => { if (e.key === "Enter" && codeInput) joinWithCode(); }}
+              placeholder={t("codeHint")}
+              aria-label={t("codeLabel")}
+              autoCapitalize="characters"
+              autoComplete="off"
+              enterKeyHint="go"
+              maxLength={8}
+            />
+            <button type="button" onClick={joinWithCode} disabled={busy || !cleanCode(codeInput)}>{t("join")}</button>
+          </div>
+        </div>
+      )}
+
+      {inRoom && !live && (
+        <label className="name-field">
+          <span className="picker-label">{t("yourName")}</span>
+          <input
+            type="text"
+            value={myName}
+            onChange={(e) => changeName(e.target.value)}
+            maxLength={24}
+            ref={nameInput}
+          autoComplete="given-name"
+            enterKeyHint="done"
+            placeholder={t("yourName")}
+            title={t("yourNameHint")}
+            aria-label={t("yourName")}
+          />
+          {!myName.trim() && <small className="need-note">{t("nameNeeded")}</small>}
+        </label>
+      )}
+
+      {forcedLive && !live && !pairBlocked && <p className="engine-lock live-only" role="status">{ICONS.bolt}<span>{t("liveOnlyHere")}</span></p>}
+      {pairBlocked && <p className="engine-lock live-only" role="alert">{ICONS.bolt}<span>{t("pairBlocked")}</span></p>}
+      {modelBlocked && <p className="engine-lock live-only" role="alert">{ICONS.bolt}<span>{noPairText(liveModel)}</span></p>}
+      {engine === "direct" && liveModel === "openai" && !live && <p className="engine-lock live-only" role="status"><span>{t("openaiLimit")}</span></p>}
+      {engineLocked && (
+        <p className="engine-lock locked" role="status">{t("engineLocked", { engine: engine === "direct" ? t("engineDirect") : t("engineStandard") })}</p>
+      )}
+      <details className="more-opts">
+        <summary><span className="mo-ico" aria-hidden="true">{ICONS.lines}</span><span className="mo-text"><b>{t("optsRow")}</b><small>{voiceNow} · {engine === "direct" ? t("engineDirect") : t("engineStandard")}</small></span><span className="mo-chev" aria-hidden="true">▾</span></summary>
+      <div className="engine-pick" role="radiogroup" aria-label={t("engineLabel")}>
+        {(forcedLive ? ["direct"] : ["standard", "direct"]).map((value) => (
+          <button
+            key={value}
+            type="button"
+            role="radio"
+            aria-checked={engine === value}
+            className={`engine-card ${engine === value ? "on" : ""}`}
+            data-engine={value}
+            title={t(value === "direct" ? "engineLineDirect" : "engineLineStandard")}
+            onClick={() => chooseEngine(value)}
+            disabled={live || busy || engineLocked || (value === "direct" && !anyModelTakes)}
+          >
+            <span className="eng-ico" aria-hidden="true">{value === "direct" ? ICONS.bolt : ICONS.lines}</span>
+            <span className="eng-text">
+              <strong>{t(value === "direct" ? "engineDirect" : "engineStandard")}</strong>
+              <small>{t(value === "direct" ? "engineLineDirect" : "engineLineStandard").split(/[:：]/)[0]}</small>
+            </span>
+          </button>
+        ))}
+      </div>
+      {engine === "direct" && (voiceCat?.providers?.length ?? 0) > 1 && (
+        <div className="opts live-model">
+          <span className="opt-cap">{t("liveModel")}</span>
+          <select value={voiceCat.providers.includes(liveProvider) ? liveProvider : voiceCat.providers[0]} onChange={(e) => chooseLiveProvider(e.target.value)} disabled={live || busy} aria-label={t("liveModel")} title={t("liveModel")}>
+            {voiceCat.providers.map((p) => <option key={p} value={p}>{modelLabel(p)}{!modelTakes(p) ? ` · ${t("liveCannot", { lang: lacking(p) })}` : ""}</option>)}
+          </select>
+        </div>
+      )}
+      <div className="opts">
+        {!live && !(engine === "direct" && noLiveVoices) && (
+          <button type="button" className="chip-btn" onClick={() => setVoiceOpen(true)} title={t("voiceTitle")} aria-label={t("voiceTitle")}>
+            {VOICE_ICON}<b>{t("voiceBtn")}</b><small>{voiceNow}</small>
+          </button>
+        )}
+        {patienceGroup}
+      </div>
+      </details>
+      </>
+      )}
+      {live && !hintSeen && inRoom && micOn && (
+        <div className="auto-hint" role="note">
+          <span>{t("autoHint")}</span>
+          <button type="button" onClick={dismissHint}>{t("hintGotIt")}</button>
+        </div>
+      )}
       {live && weakWarn && (quality === "weak" || quality === "offline") && (
-        <Note status="warning" className="weak-warn" title={t(quality === "offline" ? "signal_offline" : "weakTitle")} {...x(() => setWeakWarn(false))} />
+        <div className="weak-warn" role="alert">
+          <span className="ico" aria-hidden="true">{ICONS.wifiOff}</span>
+          <div>
+            <strong>{t(quality === "offline" ? "signal_offline" : "weakTitle")}</strong>
+          </div>
+          <button type="button" className="x" onClick={() => setWeakWarn(false)} aria-label={t("closeSheet")} title={t("dismiss")}>{t("closeSheet")}</button>
+        </div>
       )}
       {live && mutedSpeech && !micOn && !aloneNow && (
-        <Note status="warning" className="muted-speech" title={t("mutedSpeak")}
-          action={<Button label={t("mutedUnmute")} variant="primary" onClick={() => { setMutedSpeech(false); if (inRoom) toggleMic(); else openMic(); }} />} />
+        <div className="muted-speech" role="alert">
+          <span className="ico" aria-hidden="true">{ICONS.micOff}</span>
+          <strong>{t("mutedSpeak")}</strong>
+          <button type="button" onClick={() => { setMutedSpeech(false); if (inRoom) toggleMic(); else openMic(); }}>{t("mutedUnmute")}</button>
+        </div>
       )}
       {live && saved && <p className={`note kept${saved === "saving" ? " rec" : ""}`} role="status" aria-live="polite">{saved === "full" ? t("keptFull", { s: savedMax }) : <><i className="rec-dot" aria-hidden="true" />{t("keptRec", { n: Math.round(savedSecs) })}</>}</p>}
       {inRoom && live && roomState?.partner && (() => {
@@ -2766,185 +2802,416 @@ export default function App() {
         );
       })()}
       {inRoom && live && !roomState?.partner && (
-        <Card className="invite-card">
-          <div className="stack center" role="region" aria-label={t("inviteTitle")}>
-            <span className="hero-ico" aria-hidden="true">{ICONS.person}</span>
+        <section className="invite-card" aria-label={t("inviteTitle")}>
+          <span className="ico" aria-hidden="true">{ICONS.person}</span>
+          <div>
             <strong>{everHad.current ? t("goneWait") : createRef.current && room ? t("inviteTitle") : t("inviteWaiting")}</strong>
             {!everHad.current && <p className="soft" aria-live="polite">{createRef.current && room ? t("inviteWaiting") : t("waitingPartner")}</p>}
-            {!everHad.current && createRef.current && room && <Button label={t("inviteShareBtn")} variant="primary" size="lg" icon={ICONS.invite} onClick={openInvite} />}
+            {!everHad.current && createRef.current && room && <button type="button" className="invite-btn" onClick={openInvite}>{t("inviteShareBtn")}</button>}
             <p className="alone-note" role="status">{aloneOk && micOn ? t("aloneMicOnNote") : t("aloneMicOff")}</p>
-            {!(aloneOk && micOn) && <Button label={t("aloneMicOn")} onClick={() => { aloneMuted.current = false; setAloneOk(true); try { clientRef.current?.enableMic(true); } catch { /* not connected */ } setMicOn(true); }} />}
+            {!(aloneOk && micOn) && <button type="button" className="alone-btn" onClick={() => { aloneMuted.current = false; setAloneOk(true); try { clientRef.current?.enableMic(true); } catch { /* not connected */ } setMicOn(true); }}>{t("aloneMicOn")}</button>}
           </div>
-        </Card>
+        </section>
       )}
-      {!live ? home() : (
-      <>
+      <section className={`sides ${inRoom ? "room" : "solo"} `} aria-label={t("regionLanguages")} hidden={live}>
+        <div className="side" data-lang={source} style={colorOf(source)}>
+          <LangSelect
+            label={inRoom && myName.trim() ? myWho : t("labelISpeak")}
+            glyph={ICONS.mic}
+            value={source}
+            onPick={pickSource}
+            allow={onlyStandardLanguages}
+            accent={enAccent}
+            onAccent={pickAccent}
+          />
+        </div>
+        {inRoom ? (
+          <div className="side" data-lang={peerLang || ""} style={colorOf(peerLang)}>
+            <div className="pick fixed" aria-live="polite">
+              <span className="picker-label">{peerName ? t("nameSpeaks", { name: peerName }) : t("theySpeak")}</span>
+              <span className="select">
+                <span className="pk-ico" aria-hidden="true">{ICONS.speaker}</span>
+                <span className="chosen" lang={peerLang || undefined}>
+                  {peerLang ? nativeOf(peerLang) : t("waiting")}
+                  {peerLang && nativeOf(peerLang) !== nameOf(peerLang) && <small lang="en">{nameOf(peerLang)}</small>}
+                </span>
+              </span>
+            </div>
+          </div>
+        ) : (
+          <>
+          {!live && <button type="button" className="swap-btn" onClick={() => commit(target, source)} disabled={busy} aria-label={t("swapLabel")} title={t("swapLabel")}>{ICONS.swap}</button>}
+          <div className="side" data-lang={target} style={colorOf(target)}>
+            <LangSelect label={t("labelTheyHear")} glyph={ICONS.speaker} value={target} onPick={pickTarget} allow={onlyStandardLanguages} accent={enAccent} onAccent={pickAccent} />
+          </div>
+          </>
+        )}
+      </section>
+      {!live && <MultiRow on={multi} main={nameOf(source)} to={inRoom ? (peerLang ? nameOf(peerLang) : t("otherPerson").toLowerCase()) : nameOf(target)} t={t} disabled={busy}
+        onToggle={() => { const v = !multi; setMulti(v); try { localStorage.setItem("multiLang", v ? "1" : "0"); } catch { /* ignore */ } }} />}
+      {sameSolo && !live && <p className="warn same-note" role="alert">{t("sameSolo", { lang: nameOf(source) })}</p>}
+
+      {settingsBlock}
+
       <section className={`stage ${inRoom && live ? "with-duo" : ""}`} aria-label={t("regionConversation")}>
         {inRoom && live && (() => {
           const mutedNow = !micOn && (floor === "free" || floor === "you");
           const state = mutedNow ? "off" : floor === "you" ? "talking" : floor === "free" ? "ready" : "";
           const midState = floor === "you_wait" ? "busy" : floor === "them_wait" ? "play" : "";
           return (
-            <Card className="duo" padding={2}>
-              <div className="duo-row" role="group" aria-label={t("railLabel")}>
-                <div className={`duo-card me ${state}`}>
-                  <span className="avatar" aria-hidden="true">{initialOf(myName) || ICONS.mic}{mutedNow && <i className="mbadge">{ICONS.micOff}</i>}</span>
-                  <strong>{myName.trim() || t("railYou")}</strong>
-                  <small lang={source}>{nativeOf(source)}</small>
-                </div>
-                <div className={`duo-mid ${midState || (mutedNow ? "muted" : floor)}`}><span className="pill"><span className="chip" aria-hidden="true">{midState === "play" ? ICONS.speaker : midState === "busy" ? ICONS.swap : mutedNow ? ICONS.micOff : floor === "them" ? ICONS.voice : ICONS.mic}</span><span className="word">{midState === "busy" ? t("translatingNow") : midState === "play" ? t("bandPlay") : mutedNow ? t("bandMuted") : floor === "them" ? t("bandThem") : floor === "you" ? t("bandYou") : t("bandFree")}</span></span></div>
-                <div className={`duo-card peer ${floor === "them" ? "talking" : ""} ${roomState?.partner ? "" : "away"}`}>
-                  <span className="avatar" aria-hidden="true">{initialOf(peerName) || ICONS.person}</span>
-                  <strong>{peerName || t("railThem")}</strong>
-                  <small lang={peerLang || undefined}>{peerLang ? nativeOf(peerLang) : t("waiting")}</small>
-                </div>
+            <div className="duo" role="group" aria-label={t("railLabel")}>
+              <div className={`duo-card me ${state}`}>
+                <span className="avatar" aria-hidden="true">{initialOf(myName) || ICONS.mic}{mutedNow && <i className="mbadge">{ICONS.micOff}</i>}</span>
+                <strong>{myName.trim() || t("railYou")}</strong>
+                <small lang={source}>{nativeOf(source)}</small>
               </div>
-            </Card>
+              <div className={`duo-mid ${midState || (mutedNow ? "muted" : floor)}`}><span className="pill"><span className="chip" aria-hidden="true">{midState === "play" ? ICONS.speaker : midState === "busy" ? ICONS.swap : mutedNow ? ICONS.micOff : floor === "them" ? ICONS.voice : ICONS.mic}</span><span className="word">{midState === "busy" ? t("translatingNow") : midState === "play" ? t("bandPlay") : mutedNow ? t("bandMuted") : floor === "them" ? t("bandThem") : floor === "you" ? t("bandYou") : t("bandFree")}</span></span></div>
+              <div className={`duo-card peer ${floor === "them" ? "talking" : ""} ${roomState?.partner ? "" : "away"}`}>
+                <span className="avatar" aria-hidden="true">{initialOf(peerName) || ICONS.person}</span>
+                <strong>{peerName || t("railThem")}</strong>
+                <small lang={peerLang || undefined}>{peerLang ? nativeOf(peerLang) : t("waiting")}</small>
+              </div>
+            </div>
           );
         })()}
-        {!inRoom && live && (
-          <ol className="phases" aria-live="polite">
+        {!inRoom && (
+          <>
+          {live && <ol className="phases" aria-live="polite">
             {PHASES.map((p) => (
-              <li key={p} className={`${p}${phase === p ? " on" : ""}`} aria-current={phase === p ? "step" : undefined}>
+              <li key={p} className={live && phase === p ? "on" : ""} aria-current={live && phase === p ? "step" : undefined}>
                 <span className="ico" aria-hidden="true">{PHASE_ICON[p]}</span>
-                <span>{t(p)}</span>
+                {t(p)}
               </li>
             ))}
-          </ol>
+          </ol>}
+          </>
         )}
 
         <div className="transcript" ref={listRef} role="log" aria-live="polite" aria-label={t("regionTranscript")} tabIndex={0}>
-          {log.length === 0 && !interim ? <EmptyState isCompact title={t("emptyLive")} icon={<span className="hero-ico" aria-hidden="true">{ICONS.bubble}</span>} /> : turnRows}
-          {tail}
+          {log.length === 0 && !interim ? (
+            <div className="empty">
+              <details className="how">
+              <summary><span className="how-ico" aria-hidden="true">{ICONS.info}</span>{t("howItWorks")}</summary>
+              <ol>
+                {inRoom ? (
+                  <>
+                    <li>{t("roomStep1")}</li>
+                    <li>{t("roomStep2")}</li>
+                    <li>{t("roomStep3")}</li>
+                  </>
+                ) : (
+                  <>
+                    <li>{t("soloStep1")}</li>
+                    <li>{t("soloStep2")}</li>
+                    <li>{t("soloStep3")}</li>
+                  </>
+                )}
+              </ol>
+              {!live && <p className="privacy">{t(engine === "direct" ? "privacyDirect" : "privacy")}</p>}
+              </details>
+            </div>
+          ) : (
+            log.filter((x) => String(x.original || "").trim() || String(x.translated || "").trim()).map((x) => (  // update JA: an empty line is never shown
+              <article
+                className={`turn ${inRoom ? x.who : "solo"}`}
+                key={x.id}
+                data-lang={x.from || ""}
+                data-side={(inRoom ? x.who === "me" : x.from === source || !x.from) ? "a" : "b"}
+                style={colorOf(x.from)}
+              >
+                {inRoom && <p className="who">{x.who === "me" ? myWho : peerName || t("other")}</p>}
+                <p className="orig" lang={x.from || undefined}><small lang="en">{name(x.from)}</small>{x.original}</p>
+                {x.translated ? (
+                  <p className="trans" lang={x.to || undefined}><small lang="en">{name(x.to)}</small>{x.translated}</p>
+                ) : inRoom && x.who === "peer" && !roomState?.partner ? (
+                  <p className="trans pending failed"><span className="ico" aria-hidden="true">{ICONS.wifiOff}</span>{t("pendingPeerLost", { name: peerWho })}</p>
+                ) : x.engine === "standard" && waitedFor(x) > 30000 ? (
+                  <p className="trans pending failed"><span className="ico" aria-hidden="true">{ICONS.warn}</span>{t("pendingFailed")}</p>
+                ) : x.engine === "standard" && !offline && slowNote({ phase: "processing", waitedMs: waitedFor(x) }) ? (
+                  <p className="trans pending slow" role="status"><span className="spin" aria-hidden="true" />{t("slowTranslating")}</p>
+                ) : (
+                  <p className="trans pending"><span className="spin" aria-hidden="true" />{t("translatingNow")}</p>
+                )}
+                {showDelays && (
+                  <p className="delay">
+                    <b>{x.engine === "direct" ? t("engineDirect") : t("engineStandard")}</b>
+                    {x.delay != null && <> · {t(x.basis === "start" ? "delayFromStart" : "delayFromStop", { s: x.delay.toFixed(1) })}</>}
+                  </p>
+                )}
+                {showDelays && x.parts && (
+                  <p className="delay parts">
+                    {t("delayParts", { r: x.parts.recognise.toFixed(1), w: x.parts.wait.toFixed(1), t: x.parts.translate.toFixed(1), v: x.parts.voice.toFixed(1) })}
+                  </p>
+                )}
+              </article>
+            ))
+          )}
+          {dropped.map((d) => (
+            <p key={d.id} className="dropped" role="status">
+              {t(d.kind === "resent" ? "resumeResent" : d.kind === "lost" ? "resumeLost" : d.kind === "repeat" ? (d.text ? "resumeRepeat" : "resumeRepeatBlind") : d.kind === "peercut" ? "peerCut" : d.kind === "notinpair" ? "notInPair" : d.kind === "unsupported" ? "unsupportedLang" : d.kind === "notranslation" ? (d.text ? "noTranslation" : "noTranslationBlind") : d.kind === "unclear" ? "unclearHeard" : d.kind === "quiet" ? "quietHeard" : "droppedEcho", { text: d.text, a: nameOf(source), b: nameOf(target) })}
+              <button type="button" onClick={() => setDropped((list) => list.filter((x) => x.id !== d.id))} aria-label={t("dismiss")} title={t("dismiss")}>×</button>
+            </p>
+          ))}
+          {live && !inRoom && micStateKey === "hearing" && !interim && <p className="interim hearing-bubble" aria-hidden="true"><span className="bars"><i /><i /><i /><i /><i /></span>{micStateText}</p>}
+          {interim && <p className="interim">{interim}</p>}
+          {liveTr && <p className="interim live-tr" aria-live="off">{t("liveTranslation", { text: liveTr })}</p>}
         </div>
       </section>
 
-      <footer className="controls">
-        <div className="actions">
-          <>
-              {!inRoom && sameSolo && <Note status="warning" className="same-note" title={t("sameSolo", { lang: nameOf(source) })} />}
-              {!inRoom && <p className="sr-only" role="status" aria-live="polite">{micStateText}</p>}
-              <nav className="callbar" aria-label={t("callControls")}>
-                <Button
-                  variant="ghost"
-                  className={`cb cb-langs${multi && !directOn ? " multi-on" : ""}`}
-                  aria-haspopup="dialog"
-                  aria-expanded={menu === "langs"}
-                  onClick={() => setMenu(menu === "langs" ? null : "langs")}
-                  label={`${t("cbLangs")}: ${nameOf(source)}${inRoom ? "" : ` → ${nameOf(target)}`}`}
-                >
-                  <span className="disc code"><span lang={source}>{shortCode(source)}</span>{(inRoom ? peerLang : target) && <><i aria-hidden="true">›</i><span lang={inRoom ? peerLang : target}>{shortCode(inRoom ? peerLang : target)}</span></>}</span>
-                  <span className="cb-label">{t("cbLangs")}</span>
-                </Button>
-                {inRoom && (
-                  <Button
-                    variant="ghost"
-                    className={`cb cb-mic ${micOn ? "" : "off"} ${holding ? "holding" : ""}`}
-                    onClick={micClick}
-                    onPointerDown={() => pttStart(350)}
-                    onPointerUp={pttEnd}
-                    onPointerCancel={pttEnd}
-                    onPointerLeave={pttEnd}
-                    onContextMenu={(e) => e.preventDefault()}
-                    aria-pressed={!micOn}
-                    label={micOn ? t("tipMute") : t("tipUnmute")}
-                  >
-                    <span className="disc">{micOn ? ICONS.mic : ICONS.micOff}</span>
-                    <span className="cb-label">{holding ? t("cbTalking") : micOn ? t("cbMute") : t("cbUnmute")}</span>
-                  </Button>
-                )}
-                {!inRoom && (
-                  <Button
-                    variant="ghost"
-                    className={`cb cb-mic solo ${micStateKey}`}
-                    ref={levelEl}
-                    style={{ "--lvl": 0 }}
-                    aria-pressed={rec === null}
-                    label={`${rec === null ? t("cbUnmute") : t("cbMute")}. ${micStateText}`}
-                    isDisabled={busy || sameSolo}
-                    onClick={toggleSoloMic}
-                  >
-                    <span className="disc">{rec === null ? ICONS.micOff : ICONS.mic}</span>
-                    <span className="cb-label">{micStateText}</span>
-                  </Button>
-                )}
-                <Button variant="ghost" className={`cb ${inRoom ? "cb-leave" : "cb-end"}`} onClick={() => (inRoom ? setConfirmLeave(true) : endCall())} label={inRoom ? t("tipLeave") : t("tipStop")}>
-                  <span className="disc">{inRoom ? ICONS.hangup : <i className="stop-square" aria-hidden="true" />}</span>
-                  <span className="cb-label">{t(inRoom ? "cbLeave" : "cbEnd")}</span>
-                </Button>
-              </nav>
-            </>
-        </div>
-      </footer>
-      </>
+      {!live && log.length > 0 && (
+        <button className="savechat" onClick={() => copy("chat", chatText())}>
+          {copied === "chat" ? t("copied") : t("copyChat")}
+        </button>
       )}
 
-      {live && (
-        <Sheet open={menu === "langs"} onClose={closeMenu} label={t("cbLangs")} className="langs-pop">
-          <Pick label={t("labelISpeak")} value={source} onChange={pickSource} search
-            options={LANGUAGES.filter((l) => !inRoom || (onlyStandardLanguages ? onlyStandardLanguages(l) : true) || l.code === source).map(langOption)} />
-          {!inRoom && (
+      {!live && <p className="build-stamp" title="English accents; noise filter off by default; calmer set-up page; More languages: unlisted languages get the alert">Page version: 29 Dec 2026, update JT{REGION_TAG}</p>}
+      <footer className="controls">
+        <div className="actions">
+        {!live ? (
+          inRoom ? (
             <>
-              <IconButton className="lp-swap" label={t("swapLabel")} tooltip={t("swapLabel")} icon={ICONS.swap} onClick={() => commit(target, source)} />
-              <Pick label={t("labelTheyHear")} value={target} onChange={pickTarget} search options={LANGUAGES.map(langOption)} />
+              {invite?.state === "waiting" && (
+                <p className="invite" aria-live="polite">
+                  {invite.partner_name ? t("waitingForNamed", { who: invite.partner_name, them: name(invite.partner_lang), me: name(source) }) : t("waitingFor", { them: name(invite.partner_lang), me: name(source) })}
+                </p>
+              )}
+              {sameAsPartner && <p className="warn" role="alert">{t("sameLangHint", { who: invite.partner_name || t("otherPerson"), lang: name(invite.partner_lang) })}</p>}
+              {invite?.state === "open" && urlRoom() && (
+                <p className="warn" role="alert">{t("linkExpired")}</p>
+              )}
+              {invite?.state === "full" && (
+                <p className="warn" role="alert">{t("linkFull")}</p>
+              )}
+              {invite?.state === "invalid" && urlRoom() && (
+                <p className="warn" role="alert">{t("linkInvalid")}</p>
+              )}
+              <button
+                className="start"
+                onClick={startFromRoom}
+                disabled={busy || !myName.trim() || sameAsPartner || pairBlocked || modelBlocked}
+              >
+                {busy
+                  ? t("connectingLong")
+                  : invite?.state === "waiting" || (linkCode.current && !invite)
+                    ? t("join")
+                    : ["full", "open", "invalid"].includes(invite?.state) && urlRoom()
+                      ? t("startNew")
+                      : t("startRoom")}
+              </button>
+              {conn === "connecting" && <button type="button" className="cancel-connect" onClick={cancelConnect}>{t("cancelConnect")}</button>}
             </>
-          )}
-          {!directOn && (
-            <Toggle className="multi-switch" label={t("multiTitle")} value={multi} disabled={restarting} onChange={toggleMultiInCall}
-              description={multi ? t("multiOn", { main: nameOf(source), to: inRoom ? (peerLang ? nameOf(peerLang) : t("otherPerson").toLowerCase()) : nameOf(target) }) : t("multiOffNote", { main: nameOf(source) })} />
-          )}
-          {/* update GR: the voice is chosen on the start page only, not during a call */}
-          {directOn && providersList.length > 1 && (
-            <Pick label={t("liveModel")} value={liveModel} onChange={switchLiveModel}
-              options={providersList.map((m) => ({ value: m, label: `${m === "openai" ? "OpenAI" : "Gemini"}${!modelTakes(m) ? ` · ${t("liveCannot", { lang: lacking(m) })}` : ""}`, disabled: !modelTakes(m) }))} />
-          )}
-          <TimerSelect value={patience} onChange={choosePatience} t={t} label={t("patienceLabel")} />
-          <Pick label={t("screenLang")} value={uiLanguage} onChange={setUiLanguage} options={uiOptions} search />
-          {!inRoom && <Button label={t("settings")} icon={ICONS.gear} onClick={() => { closeMenu(); openSettings(); }} />}
-          <Button label={t("menuDone")} variant="primary" className="multi-done" onClick={closeMenu} />
-        </Sheet>
-      )}
-      {confirmLeave && (
-        <AlertDialog isOpen onOpenChange={(v) => { if (!v) setConfirmLeave(false); }} title={t("leaveTitle")} description={inRoom && roomState?.partner ? t("leaveRoom") : t("leaveSolo")}
-          cancelLabel={t("leaveStay")} actionLabel={t("cbLeave")} actionVariant="destructive" onAction={() => { setConfirmLeave(false); endCall(); }} />
-      )}
-      {inRoom && live && !roomState?.partner && everHad.current && !goneSeen && !confirmLeave && (
-        <AlertDialog isOpen onOpenChange={(v) => { if (!v) setGoneSeen(true); }} title={t(roomState?.gone === "left" ? "peerLeft" : "peerLostShort", { name: peerWho })} description={t("goneWait")}
-          cancelLabel={t("goneStay")} actionLabel={t("goneEnd")} actionVariant="destructive" onAction={endCall} />
-      )}
-      {inviteSheet && (
-        <Win onClose={() => setInviteSheet(false)} title={t("inviteTitle")} className="invite-sheet">
-          <div className="invite-code-big" aria-label={`${t("codeWord")}: ${showCode(room)}`}>
-            <small>{t("codeWord")}</small><b>{showCode(room)}</b>
+          ) : (
+            <>
+              <button className="start" onClick={connect} disabled={busy || sameSolo || pairBlocked || modelBlocked}>
+                {busy ? t("connectingLong") : t("startSolo")}
+              </button>
+              {conn === "connecting" && <button type="button" className="cancel-connect" onClick={cancelConnect}>{t("cancelConnect")}</button>}
+            </>
+          )
+        ) : (
+          <>
+            {!inRoom && sameSolo && <p className="warn same-note" role="alert">{t("sameSolo", { lang: nameOf(source) })}</p>}
+            {!inRoom && <p className="sr-only" role="status" aria-live="polite">{micStateText}</p>}
+            <nav className="callbar" aria-label={t("callControls")}>
+              {menu === "langs" && <div className="tb-scrim" onClick={() => setMenu(null)} />}
+              <span className="cb-wrap">
+                <button type="button" className={`cb cb-langs${multi && !directOn ? " multi-on" : ""}`} aria-haspopup="dialog" aria-expanded={menu === "langs"} onClick={() => setMenu(menu === "langs" ? null : "langs")} title={t("cbLangs")} aria-label={`${t("cbLangs")}: ${nameOf(source)}${inRoom ? "" : ` → ${nameOf(target)}`}`}>
+                  <span className="disc code"><span lang={source}>{shortCode(source)}</span>{(inRoom ? peerLang : target) && <><i aria-hidden="true">›</i><span lang={inRoom ? peerLang : target}>{shortCode(inRoom ? peerLang : target)}</span></>}</span>
+                  <span className="cb-label">{t("cbLangs")}</span>
+                </button>
+                {menu === "langs" && (
+                  <div className="tb-menu up langs-pop" role="dialog" aria-label={t("cbLangs")}>
+                    <label className="lp-row"><span>{t("labelISpeak")}</span>
+                      <select value={source} onChange={(e) => pickSource(e.target.value)} aria-label={t("labelISpeak")}>
+                        {LANGUAGES.filter((l) => !inRoom || (onlyStandardLanguages ? onlyStandardLanguages(l) : true) || l.code === source).map((l) => <option key={l.code} value={l.code}>{l.native === l.name ? l.name : `${l.native} (${l.name})`}</option>)}
+                      </select>
+                    </label>
+                    {!inRoom && (
+                      <>
+                        <button type="button" className="lp-swap" onClick={() => commit(target, source)} aria-label={t("swapLabel")} title={t("swapLabel")}>{ICONS.swap}</button>
+                        <label className="lp-row"><span>{t("labelTheyHear")}</span>
+                          <select value={target} onChange={(e) => pickTarget(e.target.value)} aria-label={t("labelTheyHear")}>
+                            {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.native === l.name ? l.name : `${l.native} (${l.name})`}</option>)}
+                          </select>
+                        </label>
+                      </>
+                    )}
+                    {!directOn && (
+                      <>
+                        <button type="button" role="switch" aria-checked={multi} className={`multi-switch${multi ? " on" : ""}`} disabled={restarting} onClick={toggleMultiInCall}>
+                          <span className="multi-ico" aria-hidden="true">{ICONS.globe}</span>
+                          <b>{t("multiTitle")}</b>
+                          <span className="multi-track" aria-hidden="true"><i /></span>
+                        </button>
+                        <small className="multi-note" role="status">{multi ? t("multiOn", { main: nameOf(source), to: inRoom ? (peerLang ? nameOf(peerLang) : t("otherPerson").toLowerCase()) : nameOf(target) }) : t("multiOffNote", { main: nameOf(source) })}</small>
+                      </>
+                    )}
+                    {/* update GR: the voice is chosen on the start page only, not during a call */}
+                    {directOn && providersList.length > 1 && (
+                      <label className="lp-row"><span>{t("liveModel")}</span>
+                        <select value={liveModel} onChange={(e) => switchLiveModel(e.target.value)} aria-label={t("liveModel")}>
+                          {providersList.map((m) => <option key={m} value={m} disabled={!modelTakes(m)}>{m === "openai" ? "OpenAI" : "Gemini"}{!modelTakes(m) ? ` · ${t("liveCannot", { lang: lacking(m) })}` : ""}</option>)}
+                        </select>
+                      </label>
+                    )}
+                    <label className="lp-row"><span>{t("patienceLabel")}</span>
+                      <TimerSelect value={patience} onChange={choosePatience} t={t} label={t("patienceLabel")} />
+                    </label>
+                    <label className="lp-row"><span>{t("screenLang")}</span>
+                      <select value={uiLanguage} onChange={(e) => setUiLanguage(e.target.value)} aria-label={t("screenLang")}>
+                        {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.native}{l.native !== l.name ? ` · ${l.name}` : ""}</option>)}
+                      </select>
+                    </label>
+                    <label className="lp-row"><span>{t("themeLabel")}</span>
+                      <select value={theme} onChange={(e) => setTheme(e.target.value)} aria-label={t("themeLabel")}>{themeOptions()}</select>
+                    </label>
+                    {!inRoom && <button type="button" className="lp-settings" onClick={() => { setMenu(null); openSettings(); }}>{ICONS.gear}<span>{t("settings")}</span></button>}
+                    <button type="button" className="multi-done" onClick={() => setMenu(null)}>{t("menuDone")}</button>
+                  </div>
+                )}
+              </span>
+              {inRoom && (
+              <button
+                className={`cb cb-mic ${micOn ? "" : "off"} ${holding ? "holding" : ""}`}
+                onClick={micClick}
+                onPointerDown={() => pttStart(350)}
+                onPointerUp={pttEnd}
+                onPointerCancel={pttEnd}
+                onPointerLeave={pttEnd}
+                onContextMenu={(e) => e.preventDefault()}
+                aria-pressed={!micOn}
+                aria-label={micOn ? t("tipMute") : t("tipUnmute")}
+                title={micOn ? t("tipMute") : t("tipUnmute")}
+              >
+                <span className="disc">{micOn ? ICONS.mic : ICONS.micOff}</span>
+                <span className="cb-label">{holding ? t("cbTalking") : micOn ? t("cbMute") : t("cbUnmute")}</span>
+              </button>
+              )}
+              {!inRoom && (
+                <button
+                  type="button"
+                  className={`cb cb-mic solo ${micStateKey}`}
+                  ref={levelEl}
+                  style={{ "--lvl": 0 }}
+                  aria-pressed={rec === null}
+                  aria-label={`${rec === null ? t("cbUnmute") : t("cbMute")}. ${micStateText}`}
+                  title={rec === null ? t("cbUnmute") : t("cbMute")}
+                  disabled={busy || sameSolo}
+                  onClick={toggleSoloMic}
+                >
+                  <span className="disc">{rec === null ? ICONS.micOff : ICONS.mic}</span>
+                  <span className="cb-label">{micStateText}</span>
+                </button>
+              )}
+              <button className={`cb ${inRoom ? "cb-leave" : "cb-end"}`} onClick={() => (inRoom ? setConfirmLeave(true) : endCall())} title={inRoom ? t("tipLeave") : t("tipStop")} aria-label={inRoom ? t("tipLeave") : t("tipStop")}>
+                {inRoom ? (
+                  <>
+                    <span className="disc">{ICONS.hangup}</span>
+                    <span className="cb-label">{t("cbLeave")}</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="disc"><i className="stop-square" aria-hidden="true" /></span>
+                    <span className="cb-label">{t("cbEnd")}</span>
+                  </>
+                )}
+              </button>
+            </nav>
+          </>
+        )}
+        </div>
+      </footer>
+
+      {confirmLeave && createPortal(
+        <div className="leave-backdrop" onClick={() => setConfirmLeave(false)}>
+          <div className="leave-dialog" role="alertdialog" aria-modal="true" aria-labelledby="leave-title" onClick={(e) => e.stopPropagation()}>
+            <strong id="leave-title">{t("leaveTitle")}</strong>
+            <p>{inRoom && roomState?.partner ? t("leaveRoom") : t("leaveSolo")}</p>
+            <div className="leave-actions">
+              <button type="button" className="stay" autoFocus onClick={() => setConfirmLeave(false)}>{t("leaveStay")}</button>
+              <button type="button" className="go" onClick={() => { setConfirmLeave(false); endCall(); }}>{t("cbLeave")}</button>
+            </div>
           </div>
-          <p className="invite-link">{inviteLink(room, source)}</p>
-          <div className="stack">
-            <Button label={t("shareInvite")} variant="primary" size="lg" icon={ICONS.invite} onClick={shareInvite} />
-            <Button label={t("copyLink")} icon={ICONS.copy} onClick={copyLink} />
-            <Button label={t("copyCode")} icon={ICONS.copy} onClick={copyCode} />
-          </div>
-          <p className="sheet-note" role="status" aria-live="polite">{sheetNote}</p>
-          <Button label={t("closeSheet")} variant="ghost" onClick={() => setInviteSheet(false)} />
-        </Win>
+        </div>,
+        document.body
       )}
-      {nameDialog && (
-        <Win form onClose={backToOneDevice} title={t("nameTitle")} subtitle={t("nameAskBody")} className="name-dialog">
-          <form className="stack" onSubmit={(e) => { e.preventDefault(); saveNameDialog(); }}>
-            <TextInput label={t("yourName")} value={nameDraft} onChange={(v) => setNameDraft(v.slice(0, 24))} autoComplete="given-name" enterKeyHint="done" placeholder={t("yourNameHint")} hasAutoFocus size="lg" width="100%"
-              onEnter={() => { if (nameDraft.trim() && !(invite?.state === "waiting" && invite.partner_lang === langDraft)) saveNameDialog(); }} />
-            {invite?.state === "waiting" && (
-              <Pick label={t("iSpeak")} value={langDraft} search onChange={(v) => { langChangedInDialog.current = true; setLangDraft(v); }}
-                options={LANGUAGES.filter((l) => l.code === langDraft || (invite?.engine === "standard" ? STANDARD_CODES.includes(l.code) : invite?.engine === "direct" ? offeredIn(l.code, "direct", liveModel) : true)).map(langOption)} />
-            )}
-            <TimerSelect value={speedDraft} onChange={setSpeedDraft} t={t} label={t("patienceLabel")} />
+      {inRoom && live && !roomState?.partner && everHad.current && !goneSeen && !confirmLeave && createPortal(
+        <div className="leave-backdrop">
+          <div className="leave-dialog gone-dialog" role="alertdialog" aria-modal="true" aria-labelledby="gone-title">
+            <span className="gone-ico" aria-hidden="true">{roomState?.gone === "left" ? ICONS.leave : ICONS.wifiOff}</span>
+            <strong id="gone-title">{t(roomState?.gone === "left" ? "peerLeft" : "peerLostShort", { name: peerWho })}</strong>
+            <p>{t("goneWait")}</p>
+            <div className="leave-actions">
+              <button type="button" className="stay" autoFocus onClick={() => setGoneSeen(true)}>{t("goneStay")}</button>
+              <button type="button" className="go" onClick={endCall}>{t("goneEnd")}</button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+      {inviteSheet && createPortal(
+        <div className="leave-backdrop" onClick={() => setInviteSheet(false)}>
+          <div className="leave-dialog invite-sheet" role="dialog" aria-modal="true" aria-labelledby="invite-sheet-title" onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => { if (e.key === "Escape") setInviteSheet(false); }}>
+            <strong id="invite-sheet-title">{t("inviteTitle")}</strong>
+            <div className="invite-code-big" aria-label={`${t("codeWord")}: ${showCode(room)}`}>
+              <small>{t("codeWord")}</small><b>{showCode(room)}</b>
+            </div>
+            <p className="invite-link">{inviteLink(room, source)}</p>
+            <div className="leave-actions invite-three">
+              <button type="button" className="stay" onClick={copyCode}>{t("copyCode")}</button>
+              <button type="button" className="stay" onClick={copyLink}>{t("copyLink")}</button>
+              <button type="button" className="go" onClick={shareInvite}>{t("shareInvite")}</button>
+            </div>
+            <p className="sheet-note" role="status" aria-live="polite">{sheetNote}</p>
+            <button type="button" className="sheet-close" onClick={() => setInviteSheet(false)}>{t("closeSheet")}</button>
+          </div>
+        </div>,
+        document.body
+      )}
+      {nameDialog && createPortal(
+        <div className="leave-backdrop">
+          <form className="leave-dialog name-dialog" role="dialog" aria-modal="true" aria-labelledby="name-title" onClick={(e) => e.stopPropagation()}
+            onSubmit={(e) => { e.preventDefault(); saveNameDialog(); }}
+            onKeyDown={(e) => { if (e.key === "Escape") backToOneDevice(); }}
+            >
+            <button type="button" className="dlg-x" onClick={backToOneDevice} aria-label={t("closeSheet")} title={t("closeSheet")}>×</button>
+            <strong id="name-title">{t("nameTitle")}</strong>
+            <p>{t("nameAskBody")}</p>
+            <span className="picker-label">{t("yourName")}</span>
+            <input
+              type="text"
+              value={nameDraft}
+              onChange={(e) => setNameDraft(e.target.value.slice(0, 24))}
+              maxLength={24}
+              autoComplete="given-name"
+              enterKeyHint="done"
+              placeholder={t("yourNameHint")}
+              aria-label={t("yourName")}
+              ref={(el) => { if (el && !el.dataset.f) { el.dataset.f = "1"; setTimeout(() => el.focus(), 50); } }}
+            />
+            {invite?.state === "waiting" && <label className="dlg-field">
+              <span className="picker-label">{t("iSpeak")}</span>
+              <select value={langDraft} onChange={(e) => { langChangedInDialog.current = true; setLangDraft(e.target.value); }} aria-label={t("iSpeak")}>
+                {LANGUAGES.filter((l) => l.code === langDraft || (invite?.engine === "standard" ? STANDARD_CODES.includes(l.code) : invite?.engine === "direct" ? offeredIn(l.code, "direct", liveModel) : true)).map((l) => (
+                  <option key={l.code} value={l.code}>{l.native === l.name ? l.name : `${l.native} (${l.name})`}</option>
+                ))}
+              </select>
+            </label>}
+            <label className="dlg-field">
+              <span className="picker-label">{t("patienceLabel")}</span>
+              <TimerSelect value={speedDraft} onChange={setSpeedDraft} t={t} label={t("patienceLabel")} />
+            </label>
             {((speedDraft >= 2 && speedDraft < CUSTOM_MIN) || speedDraft >= 600) && <small className="soft">{t("speedHint")}</small>}
-            {invite?.state === "waiting" && invite.partner_lang === langDraft && <Note status="warning" title={t("sameLangHint", { who: invite.partner_name || t("otherPerson"), lang: name(langDraft) })} />}
-            <Button type="submit" label={t("nameContinue")} variant="primary" size="lg" isDisabled={!nameDraft.trim() || (invite?.state === "waiting" && invite.partner_lang === langDraft)} />
+            {invite?.state === "waiting" && invite.partner_lang === langDraft && <small className="need-note" role="status">{t("sameLangHint", { who: invite.partner_name || t("otherPerson"), lang: name(langDraft) })}</small>}
+            <div className="leave-actions">
+              <button type="submit" className="go" disabled={!nameDraft.trim() || (invite?.state === "waiting" && invite.partner_lang === langDraft)}>{t("nameContinue")}</button>
+            </div>
           </form>
-        </Win>
+        </div>,
+        document.body
       )}
       <audio ref={audioRef} autoPlay onPause={onVoicePaused} />
     </main>
-    </Theme>
   );
 }

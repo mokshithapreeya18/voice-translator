@@ -1,8 +1,5 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { TabList, Tab } from "@astryxdesign/core/TabList";
-import { CloseButton, IconButton } from "./ui.jsx";
 import { DebugBody, EngineIcon, debugStats } from "./DebugPanel.jsx";
 
 // The right-hand drawer: this call's conversation with the time and the delay of each sentence, and what each part of the delay is made of,
@@ -39,18 +36,18 @@ export default function HistoryPanel({ open, onToggle, label, t, nameOf, onEarli
   const typical = direct ? st.directMedian : st.median;
   return createPortal(
     <>
-      <IconButton className={`dev-handle ${open ? "on" : ""}`} onClick={onToggle} aria-expanded={!!open} aria-controls="dev-drawer" label={label} tooltip={label} icon={CLOCK} />
+      <button type="button" className={`dev-handle ${open ? "on" : ""}`} onClick={onToggle} aria-expanded={!!open} aria-controls="dev-drawer" aria-label={label} title={label}>{CLOCK}</button>
       {open && !showDev && (
         <div id="dev-drawer" className="hx" role="dialog" aria-label={t("historyTitle")}>
           <header className="hx-head">
             <h2>{t("historyTitle")}</h2>
-            <CloseButton label={t("closeSheet")} onClick={onToggle} />
+            <button type="button" className="hx-ico" onClick={onToggle} aria-label={t("closeSheet")} title={t("closeSheet")}>{CLOSE}</button>
           </header>
-          <TabList value="this" onChange={(v) => { if (v === "calls") onEarlier(); if (v === "dev") setShowDev(true); }} layout="fill" hasDivider aria-label={t("historyTitle")}>
-            <Tab value="this" label={t("hxThis")} />
-            <Tab value="calls" label={t("hxCalls")} />
-            <Tab value="dev" label={t("hxDev")} />
-          </TabList>
+          <nav className="hx-tabs" aria-label={t("historyTitle")}>
+            <button type="button" className="on" aria-current="page">{t("hxThis")}</button>
+            <button type="button" onClick={onEarlier}>{t("hxCalls")}</button>
+            <button type="button" onClick={() => setShowDev(true)}>{t("hxDev")}</button>
+          </nav>
           <div className="hx-body">
             {typical != null && (
               <section className="hx-sum" aria-label={t("hxTypical")}>
@@ -63,7 +60,7 @@ export default function HistoryPanel({ open, onToggle, label, t, nameOf, onEarli
                 })}
               </section>
             )}
-            {rows.length === 0 && <EmptyState icon={CLOCK} title={t("hxEmpty")} />}
+            {rows.length === 0 && <p className="hx-empty">{t("hxEmpty")}</p>}
             <ol className="hx-list">
               {rows.map((x, i) => {
                 const v = x.vendors || names;

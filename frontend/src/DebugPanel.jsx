@@ -2,7 +2,6 @@
 // (its own marks, plus the timings Pipecat takes of each service) or read from the code's settings and labelled so.
 // English only, on purpose: it is a tool for the people who debug the app, and for the report they can copy from it.
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@astryxdesign/core/Button";
 import { createPortal } from "react-dom";
 
 const STAGES = [
@@ -493,9 +492,9 @@ export function DebugBody({ live, onClose, log, pipeline, svc, ping, link, cuts,
             </div>
           </div>
           <div className="dbg-actions">
-            <Button variant="secondary" label={`Saved (${saved.length})`} className="dbg-copy" onClick={() => setTab("saved")} />
-            <Button variant="secondary" label={copied ? "Copied" : "Copy report"} className="dbg-copy" onClick={() => onCopy(report)} />
-            <Button variant="ghost" label="Close" isIconOnly icon={<span aria-hidden="true">×</span>} className="dbg-x" onClick={onClose} />
+            <button type="button" className="dbg-copy" onClick={() => setTab("saved")}>Saved ({saved.length})</button>
+            <button type="button" className="dbg-copy" onClick={() => onCopy(report)}>{copied ? "Copied" : "Copy report"}</button>
+            <button type="button" className="dbg-x" onClick={onClose} aria-label="Close">×</button>
           </div>
         </div>
 
@@ -509,7 +508,7 @@ export function DebugBody({ live, onClose, log, pipeline, svc, ping, link, cuts,
 
         <div className="dbg-tabs" role="tablist" aria-label="Panel sections">
           {TABS.map(([k, label]) => (
-            <Button variant="secondary" label={label} key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)} />
+            <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{label}</button>
           ))}
         </div>
 
@@ -520,7 +519,7 @@ export function DebugBody({ live, onClose, log, pipeline, svc, ping, link, cuts,
                 <div className="dbg-picks" aria-label="Choose a sentence">
                   {list.map((r, i) => {
                     const v = direct ? r.parts.after_you_stopped : r.total;
-                    return <Button variant="secondary" label={`#${r.n}`} key={r.n} className={i === sel ? "on" : ""} onClick={() => setPick(i)}>#{r.n}<small>{fmtT(v)}</small></Button>;
+                    return <button key={r.n} type="button" className={i === sel ? "on" : ""} onClick={() => setPick(i)}>#{r.n}<small>{fmtT(v)}</small></button>;
                   })}
                 </div>
               )}
@@ -545,9 +544,9 @@ export function DebugBody({ live, onClose, log, pipeline, svc, ping, link, cuts,
               {saved.length > 0 && (
                 <div className="eng-tabs" role="tablist" aria-label="Engine">
                   {[["all", saved.length], ["standard", cnt.standard], ["direct", cnt.direct]].map(([k, n]) => (
-                    <Button variant="secondary" label={k === "all" ? "All" : ENGINES[k].name} key={k} role="tab" aria-selected={engFilter === k} className={`${engFilter === k ? "on" : ""} ${k !== "all" ? "eng-" + k : ""}`} onClick={() => { setEngFilter(k); setOpenId(null); }}>
+                    <button key={k} type="button" role="tab" aria-selected={engFilter === k} className={`${engFilter === k ? "on" : ""} ${k !== "all" ? "eng-" + k : ""}`} onClick={() => { setEngFilter(k); setOpenId(null); }}>
                       {k !== "all" && <EngineIcon engine={k} />}{k === "all" ? "All" : ENGINES[k].name}<em>{n}</em>
-                    </Button>
+                    </button>
                   ))}
                 </div>
               )}
@@ -555,15 +554,15 @@ export function DebugBody({ live, onClose, log, pipeline, svc, ping, link, cuts,
               {saved.length > 0 && shown.length === 0 && <p className="dbg-empty">None for this engine yet.</p>}
               {shown.map((r) => (
                 <div key={r.id} className={`dbg-saved eng-card-${engineOf(r.engine)} ${openId === r.id ? "open" : ""}`}>
-                  <Button variant="ghost" label={`${when(r.at)} · ${r.mode}`} className="dbg-saved-row" onClick={() => setOpenId(openId === r.id ? null : r.id)} aria-expanded={openId === r.id}>
+                  <button type="button" className="dbg-saved-row" onClick={() => setOpenId(openId === r.id ? null : r.id)} aria-expanded={openId === r.id}>
                     <b>{when(r.at)}{r.id === sessionId ? " (this one, live)" : ""}</b>
                     <span className="dbg-saved-meta"><EngineBadge engine={r.engine} /> <span>{r.mode} | {r.n} sentence{r.n === 1 ? "" : "s"}{r.median != null ? ` | median ${fmtT(r.median)}` : ""}</span></span>
-                  </Button>
+                  </button>
                   {openId === r.id && (
                     <>
                       <div className="dbg-saved-act">
-                        <Button variant="secondary" label={copied ? "Copied" : "Copy this report"} className="dbg-copy" onClick={() => onCopy(r.text)} />
-                        {r.id !== sessionId && <Button variant="destructive" label="Delete" className="dbg-del" onClick={() => { setOpenId(null); onDeleteSaved(r.id); }} />}
+                        <button type="button" className="dbg-copy" onClick={() => onCopy(r.text)}>{copied ? "Copied" : "Copy this report"}</button>
+                        {r.id !== sessionId && <button type="button" className="dbg-del" onClick={() => { setOpenId(null); onDeleteSaved(r.id); }}>Delete</button>}
                       </div>
                       <pre className="dbg-saved-text">{r.text}</pre>
                     </>
@@ -571,8 +570,8 @@ export function DebugBody({ live, onClose, log, pipeline, svc, ping, link, cuts,
                 </div>
               ))}
               {saved.length > 1 && (sure
-                ? <p className="dbg-note">Delete all {saved.length} saved reports? <Button variant="destructive" label="Yes, delete all" className="dbg-del" onClick={() => { setSure(false); setOpenId(null); onClearSaved(); }} /> <Button variant="secondary" label="No" className="dbg-copy" onClick={() => setSure(false)} /></p>
-                : <p className="dbg-note"><Button variant="destructive" label="Delete all saved reports" className="dbg-del" onClick={() => setSure(true)} /></p>)}
+                ? <p className="dbg-note">Delete all {saved.length} saved reports? <button type="button" className="dbg-del" onClick={() => { setSure(false); setOpenId(null); onClearSaved(); }}>Yes, delete all</button> <button type="button" className="dbg-copy" onClick={() => setSure(false)}>No</button></p>
+                : <p className="dbg-note"><button type="button" className="dbg-del" onClick={() => setSure(true)}>Delete all saved reports</button></p>)}
             </>
           )}
           {tab === "components" && (

@@ -1,12 +1,9 @@
 import { Component, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { Theme } from "@astryxdesign/core/theme";
 import App from "./App.jsx";
-import { voiceTheme } from "./theme/voice.js";
-import "@astryxdesign/core/reset.css";
-import "@astryxdesign/core/astryx.css";
-import "./theme/voice.css";
-import "./app.css";
+import "./styles.css";
+import "./theme.css";
+import "./look.css";
 
 // If the page itself ever fails to draw, show this instead of an empty white screen. It does not depend on the app's own code.
 const CRASH = {
@@ -53,9 +50,7 @@ class Crash extends Component {
 createRoot(document.getElementById("root")).render(
   <StrictMode>
     <Crash>
-      <Theme theme={voiceTheme} mode="light">
-        <App />
-      </Theme>
+      <App />
     </Crash>
   </StrictMode>
 );
