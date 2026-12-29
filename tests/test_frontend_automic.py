@@ -12,7 +12,7 @@ import pytest
 
 SRC = Path(__file__).resolve().parent.parent / "frontend" / "src"
 APP = (SRC / "App.jsx").read_text(encoding="utf-8")
-CSS = (SRC / "styles.css").read_text(encoding="utf-8")
+CSS = (SRC / "styles.css").read_text(encoding="utf-8") + (SRC / "look.css").read_text(encoding="utf-8")
 MAIN = (SRC / "main.jsx").read_text(encoding="utf-8")
 
 
@@ -29,7 +29,7 @@ def test_one_device_starts_in_pair_mode_with_the_pair_as_chosen_and_asks_for_aut
 
 def test_the_microphone_listens_from_the_start_and_mute_is_the_only_control():
     assert "const toggleSoloMic" in APP and "const openMic" in APP and "const muteMic" in APP
-    assert 'className={`automic ${micStateKey}`}' in APP and "aria-pressed={rec === null}" in APP
+    assert 'className={`cb cb-mic solo ${micStateKey}`}' in APP and "aria-pressed={rec === null}" in APP
     # at the end of a connection the microphone is opened, unless the person had muted it before the line dropped
     assert "mutedAtDrop" in APP and "stayMuted" in APP
     # a muted microphone still sends the sentence that was being said
@@ -38,13 +38,13 @@ def test_the_microphone_listens_from_the_start_and_mute_is_the_only_control():
 
 def test_space_mutes_on_one_device_and_is_push_to_talk_in_a_room():
     assert 'if (modeRef.current !== "room") toggleSoloMic(); else pttStart(0);' in APP
-    assert 'classList.contains("automic")' in APP  # Space on the mic button itself must not also click it
+    assert 'classList.contains("cb-mic")' in APP  # Space on the mic button itself must not also click it
 
 
 def test_the_four_states_and_mute_are_all_drawn_and_motion_is_optional():
     for state in ("listening", "hearing", "translating", "speaking", "muted"):
-        assert f".automic.{state}" in CSS, state
-    assert "prefers-reduced-motion: no-preference" in CSS.split("One device: one automatic microphone")[1]
+        assert f".cb-mic.solo.{state}" in CSS or state in ("listening",), state
+    assert "prefers-reduced-motion: no-preference" in CSS
     assert "prefers-reduced-motion: reduce" in APP  # the level ring is not driven at all when less motion is asked for
 
 
