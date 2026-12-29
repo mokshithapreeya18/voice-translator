@@ -39,6 +39,18 @@ export const NOTES = [
   "copyFailed codeCopied regionMode regionLanguages regionConversation regionTranscript speedHint",
   "railLabel railYou railThem cutTip cutTipBtn waitPlay",
 ].map((g) => g.split(" "));
+// update JY: voice list and own-voice card (9 lines per language)
+export const VOICES = [
+  "idle voiceModelChanged voiceAppliesNext voiceAppliesLive voiceNextCall voiceAny voiceFor voiceOtherLang",
+  "voiceRecommended voiceMore voiceRegion voiceSlow voiceDaily voiceRefused voiceLoading voiceUnavailable",
+  "voicePreview voiceStop voiceBusy voiceLimited voicePreviewOff voiceOffline voicePreviewFailed voiceNoPreview",
+  "voiceDefault voiceLiveAll voiceNone voiceMakeOwn voiceOwnOn voiceNow voiceFemale voiceMale",
+  "clLockedNote clFallback clLiveNote clOff clTitle clIntro clWho",
+  "clSayAny clSayAnyHint clSetUp clLocked clStepOf clQuiet clQuietHint",
+  "clOkTitle clConsentDefault clPrivacy clNext clCancel clRecord clStop clRecording clKeepGoing",
+  "clEnough clListen clAgain clSave clSaving clReady clUse clHear clDelete",
+  "clNoMic clSilent clShort clLong clBad clNoConsentErr clSlow clDaily clOffErr clFailed clOffline",
+].map((g) => g.split(" "));
 export function unpack(packed, groups = GROUPS) {
   const out = {};
   for (const [code, text] of Object.entries(packed)) {

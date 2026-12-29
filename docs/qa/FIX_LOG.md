@@ -105,3 +105,7 @@
 ## JX - 29 Dec 2026 (call notes in all 45 languages)
 - Batch 2: 56 texts (engine notes, delay line, timer, waiting and call-ended messages, sharing) in the 42 languages (`locales/notes_*.js`). Machine drafted, NOT checked by native speakers.
 - Still English outside en/hi/te: about 190 texts (voice picker, own-voice card, History, developer panel).
+
+## JY - 29 Dec 2026 (voice screens in all 45 languages)
+- Batch 3: 75 texts (voice list and own-voice card, including the consent and privacy lines) in the 42 languages (`locales/voices_*.js`). Machine drafted, NOT checked by native speakers; the consent and privacy wording in particular needs a check.
+- Still English outside en/hi/te: History, developer panel and a few settings.
