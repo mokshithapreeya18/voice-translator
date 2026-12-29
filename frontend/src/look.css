@@ -597,3 +597,19 @@ html .app:not(.is-live) .uicode { font-size: 13px !important; }
 .app:not(.is-live) > .opts.voice-row { order: 6 !important; margin: 8px 0 0 !important; }
 .app:not(.is-live) > .opts.voice-row:empty { display: none; }
 .tech-pop .more-opts > .opts { margin-top: 12px; }
+
+/* ===== Update KF: dropdown lists readable in dark; a tidier desktop start page. ===== */
+html select option, html .app select option, html .welcome select option, html body select optgroup { background-color: var(--t-card) !important; color: var(--t-ink) !important; }
+html select, html .tech-pop { color-scheme: var(--t-scheme) !important; }
+.app:not(.is-live) > .turnbar { display: none !important; }
+.app:not(.is-live) > .opts.voice-row .chip-btn { display: flex; justify-content: flex-start !important; gap: 12px; min-height: 52px; padding: 0 16px; border-radius: 16px !important; font-size: 17px; }
+.app:not(.is-live) > .opts.voice-row .chip-btn small { margin-left: auto; font-size: 13px; }
+.app:not(.is-live) > .modes, .app:not(.is-live) > .any-row, .app:not(.is-live) .engine-card { border-radius: 16px !important; }
+@media (min-width: 1000px) {
+  .app:not(.is-live) > .showcase { top: 104px !important; transform: none !important; width: min(480px, 40vw) !important; }
+  .app:not(.is-live) .showcase h2 { font-size: clamp(2.25rem, 3vw, 3rem) !important; line-height: 1.15 !important; text-wrap: balance; }
+  .app:not(.is-live) .showcase .show-sub { margin-bottom: 24px; }
+  .app:not(.is-live) .showcase .duo-hero.wide { box-sizing: border-box; max-width: 100% !important; gap: 16px !important; padding: 24px; background: var(--t-card); border: 1px solid var(--t-line); border-radius: 24px; }
+  .app:not(.is-live) .showcase .duo-hero :is(.dh-swap, .greet-count) { display: none !important; }
+}
+@media (min-width: 1000px) { html .app:not(.is-live) { row-gap: 0 !important; align-content: start; } }

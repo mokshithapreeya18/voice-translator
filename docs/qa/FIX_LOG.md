@@ -136,3 +136,7 @@
 
 ## KE - 29 Dec 2026 (Voice on the start page)
 - One Voice button under the two modes. The gear keeps "Wait after I pause".
+
+## KF - 29 Dec 2026 (owner report: dark dropdowns white, desktop start page)
+- Dark mode: dropdown lists showed near-white text on white. They now use the theme's card and text colours.
+- Desktop start page: no stray top strip, headline lines up with the right column, greeting bubbles sit in one card, Voice row laid out like the other rows.
