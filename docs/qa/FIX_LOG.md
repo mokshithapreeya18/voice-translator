@@ -51,3 +51,13 @@
 - Only my voice: the reference level is now the typical loud chunk of the person's speech (moving average), not the maximum, so one shout no longer silences normal speech for many seconds. Tested.
 - Unsure-result check: a single word ("Yes") uses a lower limit (0.35) so short answers are not asked again; sentences still use 0.55.
 - Real-browser audit (overflow, contrast, console) at 768, 390, 320 and 280 px: one low-contrast label and one overflow at 280 px fixed; no horizontal scroll left.
+
+## Update JI (29 Dec 2026): plain words, Only my voice removed
+- First screen wording: engines are now "Accurate" (sentence by sentence) and "Instant" (speaks as you talk); the options row says "Voice & mode" with the current voice and mode under it; the any-language card says "Understand any language". Calmer headline weight.
+- "Only my voice" (JG) is REMOVED: a loudness limit cannot tell a TV from a soft or distant real voice, and the owner prefers never losing a soft voice. The setting is "Noise filter" again (browser filter for steady noise; it does not remove a TV). A far or soft voice is still caught afterwards by the confidence check (JF), which asks the person to say it again.
+- Open (needs the server log of a test): speaking while a translation plays (standard and Live voice), and a far voice that is half-right.
+
+## JJ - 29 Dec 2026
+- Call screen: nothing in the middle any more. Mic and a new Languages button (I speak / They hear / swap) live in the bottom bar. Network button removed for one device (top signal pill shows it).
+- Two-device top (invite card + names row) compressed into a few lines.
+- New violet-pink palette; lively colourful hero bubbles restored; phone bar fits 320-390 px.
