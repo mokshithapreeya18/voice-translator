@@ -1,0 +1,353 @@
+/* The look: dark and light colours (Violet and lime), the sun/moon button, the blinking live dot, plain Wait row. All scoped to html[data-design="k"]. */
+html:is([data-design="k"][data-mode="light"], [data-design="k"][data-mode="light"]) { color-scheme: light; }
+html:is([data-design="k"][data-mode="light"], [data-design="k"][data-mode="light"]) body { background-image: none !important; }
+:is([data-design="k"][data-mode="light"], [data-design="k"][data-mode="light"]) .top h1::before { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 20%, transparent) !important; }
+:is([data-design="k"][data-mode="light"], [data-design="k"][data-mode="light"]) :is(.name-dialog, .invite-sheet, .leave-dialog, .all-settings[open]) { --ink: var(--ink); --paper: var(--panel); --sheet: var(--panel-2); --rule: var(--line-strong); }
+:is([data-design="k"][data-mode="light"], [data-design="k"][data-mode="light"]) .app.is-live > .more.all-settings[open] { --paper: var(--panel); --sheet: var(--panel-2); background: var(--panel) !important; color: var(--ink) !important; }
+:is([data-design="k"][data-mode="light"], [data-design="k"][data-mode="light"]) :is(.name-dialog input, .name-dialog select, .dlg-field select, .timer-ms input) { background: var(--panel-2) !important; color: var(--ink) !important; -webkit-text-fill-color: var(--ink); border: 1px solid var(--line-strong) !important; }
+:is([data-design="k"][data-mode="light"], [data-design="k"][data-mode="light"]) :is(.tb-menu button:hover) { background: color-mix(in srgb, var(--ink) 7%, transparent) !important; }
+:is([data-design="k"][data-mode="light"], [data-design="k"][data-mode="light"]) .tb-menu { box-shadow: 0 18px 44px rgb(16 32 60 / 18%) !important; }
+:is([data-design="k"][data-mode="light"], [data-design="k"][data-mode="light"]) .hx-list li { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+:is([data-design="k"][data-mode="light"], [data-design="k"][data-mode="light"]) .hx-chip { background: color-mix(in srgb, var(--ink) 7%, transparent) !important; }
+:is([data-design="k"][data-mode="light"], [data-design="k"][data-mode="light"]) .hist { background: var(--panel) !important; border: 1px solid var(--line-strong) !important; color: var(--ink); }
+:is([data-design="k"][data-mode="light"], [data-design="k"][data-mode="light"]) .hist-head { border-bottom-color: var(--line); }
+:is([data-design="k"][data-mode="light"], [data-design="k"][data-mode="light"]) :is(.hist-ico, .hist-btn) { background: var(--panel-2); border-color: var(--line); color: var(--ink); }
+:is([data-design="k"][data-mode="light"], [data-design="k"][data-mode="light"]) .hist-row { background: var(--panel-2); border-color: var(--line); }
+:is([data-design="k"][data-mode="light"], [data-design="k"][data-mode="light"]) .hist-row:hover { background: color-mix(in srgb, var(--accent) 8%, var(--panel)); border-color: var(--accent); }
+:is([data-design="k"][data-mode="light"], [data-design="k"][data-mode="light"]) .hist-row b { color: var(--ink); }
+:is([data-design="k"][data-mode="light"], [data-design="k"][data-mode="light"]) .hist-row span { color: var(--accent); }
+:is([data-design="k"][data-mode="light"], [data-design="k"][data-mode="light"]) :is(.hist-row small, .hist-turns small, .hist-meta, .hist-empty) { color: var(--muted); }
+:is([data-design="k"][data-mode="light"], [data-design="k"][data-mode="light"]) .hist-row em { color: var(--muted); }
+:is([data-design="k"][data-mode="light"], [data-design="k"][data-mode="light"]) .hist-turns li { background: var(--panel-2); border-left-color: var(--accent); }
+:is([data-design="k"][data-mode="light"], [data-design="k"][data-mode="light"]) .hist-turns .tr { color: var(--ink); }
+:is([data-design="k"][data-mode="light"], [data-design="k"][data-mode="light"]) .hist-tabs button.on { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+:is([data-design="k"][data-mode="light"], [data-design="k"][data-mode="light"]) .hist-row:focus-visible, :is([data-design="k"][data-mode="light"], [data-design="k"][data-mode="light"]) :is(.hist-btn, .hist-del, .hist-ico):focus-visible { outline-color: var(--accent); }
+:is([data-design="k"][data-mode="light"], [data-design="k"][data-mode="light"]) :is(.top h1, .uilang, .uilang *, .dh-name, .chosen, .chosen *) { color: var(--ink) !important; -webkit-text-fill-color: var(--ink) !important; }
+:is([data-design="k"][data-mode="light"], [data-design="k"][data-mode="light"]) :is(.uilang .uicap, .uilang .uicode, .uilang .uicode i) { color: var(--muted) !important; -webkit-text-fill-color: var(--muted) !important; opacity: 1; }
+:is([data-design="k"][data-mode="light"], [data-design="k"][data-mode="light"]) .uilang { background: var(--panel) !important; border: 1px solid var(--line-strong) !important; }
+:is([data-design="k"][data-mode="light"], [data-design="k"][data-mode="light"]) :is(.app.is-live, .tech-pop, .all-settings[open], .name-dialog, .invite-sheet, .leave-dialog, .hist, .hx, .tb-menu, .popups) {
+  --booth: var(--dk-0); --panel: var(--dk-1); --panel-2: var(--dk-2); --line: rgb(200 218 240 / 11%); --line-strong: rgb(200 218 240 / 22%);
+  --ink: #edf2f8; --muted: var(--dk-muted); --paper: var(--dk-1); --sheet: var(--dk-2); --rule: rgb(255 255 255 / 16%);
+  --accent: var(--dk-accent); --accent-ink: #06121f; --sage: var(--dk-accent);
+  --d-soft: color-mix(in srgb, var(--dk-accent) 14%, transparent); --d-mid: color-mix(in srgb, var(--dk-accent) 45%, transparent);
+  color-scheme: dark; color: var(--ink);
+}
+:is([data-design="k"][data-mode="light"], [data-design="k"][data-mode="light"]):has(.app.is-live) { background: var(--dk-0); color-scheme: dark; }
+:is([data-design="k"][data-mode="light"], [data-design="k"][data-mode="light"]):has(.app.is-live) body { background: radial-gradient(800px 500px at 50% -120px, color-mix(in srgb, var(--dk-accent) 16%, var(--dk-0)) 0%, transparent 65%), linear-gradient(180deg, var(--dk-1) 0%, var(--dk-0) 100%) fixed !important; color-scheme: dark; }
+:is([data-design="k"][data-mode="light"], [data-design="k"][data-mode="light"]) .app.is-live { background: transparent; }
+:is([data-design="k"][data-mode="light"], [data-design="k"][data-mode="light"]) :is(.tech-pop, .all-settings[open]) { background: var(--dk-2) !important; border-color: rgb(200 218 240 / 22%) !important; }
+:is([data-design="k"][data-mode="light"], [data-design="k"][data-mode="light"]) .app.is-live :is(.uilang) { background: var(--dk-2) !important; border-color: rgb(200 218 240 / 22%) !important; }
+:is([data-design="k"][data-mode="light"], [data-design="k"][data-mode="light"]) .app.is-live :is(.top h1, .uilang, .uilang *, .chosen, .chosen *) { color: #edf2f8 !important; -webkit-text-fill-color: #edf2f8 !important; }
+:is([data-design="k"][data-mode="light"], [data-design="k"][data-mode="light"]) .app.is-live :is(.uilang .uicap, .uilang .uicode, .uilang .uicode i) { color: var(--dk-muted) !important; -webkit-text-fill-color: var(--dk-muted) !important; }
+:is([data-design="k"][data-mode="light"], [data-design="k"][data-mode="light"]) .app.is-live :is(.sides .side, .setup-chip, .modes) { background: var(--dk-2) !important; border-color: rgb(200 218 240 / 22%) !important; box-shadow: none !important; }
+:is([data-design="k"][data-mode="light"], [data-design="k"][data-mode="light"]) .app.is-live .callbar { background: var(--dk-1) !important; border-color: rgb(200 218 240 / 16%) !important; }
+:is([data-design="k"][data-mode="light"], [data-design="k"][data-mode="light"]) .join :is(.picker-label, label, .sr, span) { color: var(--ink) !important; -webkit-text-fill-color: var(--ink) !important; }
+:is([data-design="k"][data-mode="light"], [data-design="k"][data-mode="light"]) .join-row button { background: var(--accent) !important; color: var(--accent-ink) !important; -webkit-text-fill-color: var(--accent-ink) !important; border: 0 !important; font-weight: 700; }
+:is([data-design="k"][data-mode="light"], [data-design="k"][data-mode="light"]) .join-row button:disabled { background: var(--panel-2) !important; color: var(--muted) !important; -webkit-text-fill-color: var(--muted) !important; border: 1px solid var(--line-strong) !important; }
+:is([data-design="k"][data-mode="light"], [data-design="k"][data-mode="light"]) :is(.join input, .name-field input) { background: var(--panel) !important; color: var(--ink) !important; -webkit-text-fill-color: var(--ink) !important; border: 1px solid var(--line-strong) !important; }
+html[data-design="k"][data-mode="light"] body { background-image: radial-gradient(700px 480px at 8% 8%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 70%), radial-gradient(640px 480px at 100% 100%, color-mix(in srgb, var(--accent2) 8%, transparent), transparent 70%) !important; background-color: var(--booth) !important; }
+html[data-design="k"][data-mode="light"] .app:not(.is-live) .start { box-shadow: 0 8px 18px -10px color-mix(in srgb, var(--accent) 60%, transparent); }
+html[data-design="k"][data-mode="light"] .app .join .join-row button { color: var(--accent-ink); }
+html[data-design="k"][data-mode="light"] .app .swap-btn { color: var(--accent-ink) !important; }
+html[data-design="k"][data-mode="light"] .app .modes button.on, html[data-design="k"][data-mode="light"] .app .modes button.on * { color: var(--accent-ink) !important; -webkit-text-fill-color: var(--accent-ink) !important; }
+html[data-design="k"][data-mode="light"] .app .modes button.on { background: var(--accent) !important; }
+html[data-design="k"][data-mode="light"] .app .sides .side { background: var(--panel) !important; }
+html[data-design="k"][data-mode="light"] .fx-bar { background: var(--line-strong); }
+.mode-toggle { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 50%; border: 1px solid var(--line-strong); background: var(--panel-2); color: var(--ink); cursor: pointer; transition: background-color .2s, color .2s, border-color .2s, transform .2s; }
+.mode-toggle:hover { border-color: var(--accent); color: var(--accent); }
+.mode-toggle:active { transform: scale(.94); }
+.mode-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+body:has(main.app.is-live) .mode-toggle { display: none; }
+@media (prefers-reduced-motion: reduce) { .mode-toggle { transition: none; } }
+html[data-design="k"] .app .name-field { border-top: 0 !important; box-shadow: inset 0 1px 0 var(--line); width: 100%; box-sizing: border-box; }
+html[data-design="k"] .app .join { width: 100%; box-sizing: border-box; }
+@media (max-width: 700px) {
+  .mode-toggle { width: 36px; height: 36px; }
+  html[data-design="k"] .top { gap: 6px; }
+  html[data-design="k"] .top h1 { font-size: .8rem !important; white-space: nowrap; min-width: 0; flex: 1 1 auto; }
+}
+@keyframes k-live { 0%, 100% { opacity: 1; filter: drop-shadow(0 0 0 transparent); } 50% { opacity: .35; filter: drop-shadow(0 0 5px var(--accent)); } }
+html[data-design="k"] .top h1::before { box-shadow: none !important; background: var(--accent) !important; animation: k-live 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { html[data-design="k"] .top h1::before { animation: none; } }
+/* Wait after I pause: the whole row is the drop-down, so a tap anywhere opens a full-width list */
+html[data-design="k"] .app .wait-chip { position: relative; }
+html[data-design="k"] .app .wait-chip .mo-text { flex: 1 1 auto; }
+html[data-design="k"] .app .wait-chip .timer-select { position: static; display: block; }
+html[data-design="k"] .app .wait-chip .timer-select select { position: absolute; inset: 0; width: 100% !important; height: 100% !important; min-width: 0; margin: 0; background: transparent !important; border: 0 !important; border-radius: inherit !important; box-shadow: none !important; padding: 15px 34px 0 56px !important; font-weight: 600; text-align: right; text-align-last: right; cursor: pointer; outline: none; appearance: none; -webkit-appearance: none; }
+html[data-design="k"] .app .wait-chip::after { content: "\25BE"; position: absolute; right: 16px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: .85rem; pointer-events: none; }
+html[data-design="k"] .app .wait-chip:has(select:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+html[data-design="k"] { --booth: #110c16; --panel: #191221; --panel-2: #24192e; --line: color-mix(in srgb, #ede8f2 13%, transparent); --line-strong: color-mix(in srgb, #ede8f2 30%, transparent); --ink: #ede8f2; --muted: #b2a6bf; --accent: #b98aef; --accent-ink: #160925; --accent2: #ceee96; --sage: #b98aef; --dk-accent: #b98aef; --pill: #b98aef; --pill-ink: #160925; }
+html[data-design="k"][data-mode="light"] { --booth: #f2ecf8; --panel: #fcfbfd; --panel-2: #e6daf1; --line: color-mix(in srgb, #1c0f29 14%, transparent); --line-strong: color-mix(in srgb, #1c0f29 32%, transparent); --ink: #1c0f29; --muted: #5c4d6a; --accent: #581d9a; --accent-ink: #ffffff; --accent2: #4d6b19; --sage: #581d9a; --pill: #581d9a; --pill-ink: #ffffff; --dk-0: #110c16; --dk-1: #191221; --dk-2: #24192e; --dk-muted: #b2a6bf; --dk-accent: #b98aef; }
+/* History drawer: its teal accents become the look's violet and lime (the panel itself stays dark in both modes) */
+html[data-design="k"] .hp-card:hover { border-color: #b98aef; background: rgb(185 138 239 / 8%); }
+html[data-design="k"] .hp-live { color: #ceee96; }
+html[data-design="k"] .hp-live i { background: #ceee96; }
+html[data-design="k"] .hx-tabs button.on { border-bottom-color: #b98aef; }
+html[data-design="k"] .hx-list li.me { border-left-color: #b98aef; }
+html[data-design="k"] .hx-list li.other { border-left-color: #ceee96; }
+html[data-design="k"] .hx-t { color: #ceee96; }
+
+/* Engine cards (open under the Engine row): readable names in both modes */
+html[data-design="k"] .engine-card strong { color: var(--ink) !important; -webkit-text-fill-color: var(--ink) !important; }
+html[data-design="k"] .engine-card small { color: var(--muted) !important; }
+html[data-design="k"] .engine-card.on { background: color-mix(in srgb, var(--accent) 14%, var(--panel)) !important; border-color: var(--accent) !important; }
+/* the old greeting bubbles (Hello / Telugu) are not shown above the controls: the picture beside the headline replaces them */
+html[data-design="k"] .app:not(.is-live) .duo-hero { display: none !important; }
+/* Voice dialog: tight header, own voice right under the language, violet icon */
+html[data-design="k"] .vp .hist-body { gap: 10px; align-content: start; }
+html[data-design="k"] .vp .vp-for, html[data-design="k"] .vp .vp-other { margin: 0; }
+html[data-design="k"] .vp .vp-other > summary { min-height: 32px; color: var(--dk-accent, #b98aef); }
+html[data-design="k"] .vp .vp-sec { margin-top: 6px; }
+html[data-design="k"] .vp-head-ico { color: var(--dk-accent, #b98aef) !important; background: rgb(185 138 239 / 14%) !important; border-color: rgb(185 138 239 / 30%) !important; }
+
+/* Start button: hover is a darker shade of the main colour (the old teal hover is gone) */
+html[data-design="k"] .app .start:hover:not(:disabled), html[data-design="k"] .app .go:hover:not(:disabled), html[data-design="k"] .name-dialog .go:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 82%, #000) !important; filter: none; }
+/* Engine choices open right under the Engine row, with the Wait row after them */
+html[data-design="k"] .app .more-opts.split { display: flex; flex-direction: column; gap: 8px; }
+html[data-design="k"] .app .more-opts.split .setup-chips-row { display: contents; }
+html[data-design="k"] .app .more-opts.split .setup-chips-row > .setup-chip { order: 1; }
+html[data-design="k"] .app .more-opts.split .setup-chips-row > .setup-chip[aria-expanded] { order: 2; }
+html[data-design="k"] .app .more-opts.split .mode-panel { order: 3; margin-top: 0; }
+html[data-design="k"] .app .more-opts.split .setup-chips-row > .wait-chip { order: 4; }
+/* Wait row: one rounded ring, no square outline */
+html[data-design="k"] .app .wait-chip select:focus, html[data-design="k"] .app .wait-chip select:focus-visible { outline: none !important; }
+html[data-design="k"] .app .wait-chip:has(select:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r) !important; }
+/* Voice and History dialogs use the look's own dark plum, not the old navy */
+html[data-design="k"] .hist, html[data-design="k"] .hist.vp { background: var(--dk-1, #191221) !important; border-color: rgb(237 232 242 / 14%) !important; }
+html[data-design="k"] .hist-head { border-bottom-color: rgb(237 232 242 / 10%) !important; }
+html[data-design="k"] .hist-ico, html[data-design="k"] .hist-btn { background: rgb(237 232 242 / 6%) !important; border-color: rgb(237 232 242 / 14%) !important; }
+/* Your own voice: a slim row until it is opened */
+html[data-design="k"] .vp details.cl { margin: 0; padding: 0 14px; border-radius: 14px; }
+html[data-design="k"] .vp details.cl[open] { padding-bottom: 14px; }
+html[data-design="k"] .vp details.cl > summary, html[data-design="k"] .vp .cl-h { min-height: 40px; margin: 0; font-size: .95rem; }
+html[data-design="k"] .vp .vp-nopreview { margin-top: 6px; font-size: .8rem; color: var(--dk-muted, #b2a6bf); }
+
+/* The drop-down list that replaces the browser's own list (see designs.js) */
+.k-menu { position: fixed; z-index: 2147483000; overflow: auto; padding: 6px; border-radius: 16px; background: #191221; color: #ede8f2; border: 1px solid rgb(237 232 242 / 16%); box-shadow: 0 18px 40px -12px rgb(0 0 0 / 55%); font: 500 .95rem/1.3 var(--ui, system-ui, sans-serif); }
+.k-menu[data-mode="light"] { background: #fcfbfd; color: #1c0f29; border-color: rgb(28 15 41 / 16%); box-shadow: 0 18px 40px -14px rgb(28 15 41 / 35%); }
+.k-opt { padding: 11px 14px; border-radius: 10px; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+.k-opt.is-active { background: rgb(185 138 239 / 16%); }
+.k-menu[data-mode="light"] .k-opt.is-active { background: rgb(88 29 154 / 10%); }
+.k-opt.on { font-weight: 700; color: #b98aef; }
+.k-menu[data-mode="light"] .k-opt.on { color: #581d9a; }
+.k-opt.on::after { content: "\2713"; margin-left: auto; }
+/* focus rings on the language tiles and voice rows use the look's colours, not each language's own colour */
+html[data-design="k"] .vp-tab:focus-visible, html[data-design="k"] .vp-play:focus-visible { outline-color: var(--dk-accent, #b98aef) !important; }
+/* Your own voice: same plum card as the voice rows */
+html[data-design="k"] .vp details.cl { background: var(--dk-2, #24192e); border-color: rgb(237 232 242 / 13%); }
+html[data-design="k"] .vp .cl-h > span { color: var(--dk-accent, #b98aef); display: inline-flex; }
+
+/* No coloured borders on the language tiles: a quiet neutral edge when focused, no ring */
+html[data-design="k"] .app .sides .select:focus-within, html[data-design="k"] .app .sides .select:has(select:focus-visible) { outline: none !important; border-color: color-mix(in srgb, var(--dk-ink, var(--ink)) 38%, transparent) !important; }
+html[data-design="k"] .vp-pick:focus-within { outline: none !important; }
+/* "They speak" (waiting) tile: same quiet edge as its neighbour, no lime dashes, no pulse */
+html[data-design="k"] .app .sides.room .side[data-lang=""] { border: 1px solid var(--line-strong) !important; animation: none !important; background: var(--panel) !important; }
+/* Code card and name card: two clean, separate cards, no cut between them */
+html[data-design="k"] .app .join, html[data-design="k"] .app .name-field { border: 1px solid var(--line-strong) !important; border-radius: var(--r) !important; box-shadow: none !important; padding: 14px 16px !important; background: var(--panel) !important; }
+html[data-design="k"] .app .join { margin: 0 !important; }
+html[data-design="k"] .app .name-field { margin: 0 !important; }
+
+/* "Understand any language" when on: no coloured border, just a soft violet tint */
+html[data-design="k"] .app:not(.is-live) .multi-row.any-row.on, html[data-design="k"] .app .any-row.on .any-switch { border-color: var(--line-strong) !important; }
+/* Code and name cards: slimmer */
+html[data-design="k"] .app .join, html[data-design="k"] .app .name-field { padding: 12px 14px !important; border-radius: 18px !important; }
+html[data-design="k"] .app .join { gap: 6px; }
+html[data-design="k"] .app .join .picker-label { font-size: .8rem; margin: 0 0 2px; }
+html[data-design="k"] .app .join input, html[data-design="k"] .app .name-field input { min-height: 40px !important; height: 40px; padding-top: 0 !important; padding-bottom: 0 !important; }
+html[data-design="k"] .app .join-row button { min-height: 40px !important; height: 40px; padding-top: 0 !important; padding-bottom: 0 !important; }
+
+/* Lime is only for live things: the blinking dot and the switch when it is on. Everything else is violet. */
+html[data-design="k"] .top h1::before { background: var(--accent2) !important; }
+@keyframes k-live { 0%, 100% { opacity: 1; filter: drop-shadow(0 0 0 transparent); } 50% { opacity: .35; filter: drop-shadow(0 0 5px var(--accent2)); } }
+html[data-design="k"] .app .any-switch[aria-checked="true"] .any-track, html[data-design="k"] .app .any-row.on .any-track { background: var(--accent2) !important; border-color: var(--accent2) !important; }
+html[data-design="k"] .app .any-row.on .any-track i { background: var(--accent-ink) !important; }
+/* the language list for the Screen language button is a little wider than the button */
+
+/* Language tiles: slimmer (about 90px instead of 117px) */
+html[data-design="k"] .app:not(.is-live) .sides .side { padding: 12px 14px 12px !important; gap: 6px; }
+html[data-design="k"] .app:not(.is-live) .sides .side .picker-label { font-size: .78rem; margin: 0; }
+html[data-design="k"] .app:not(.is-live) .sides .select { min-height: 46px !important; }
+html[data-design="k"] .app:not(.is-live) .sides .select .chosen { font-size: 1.15rem; }
+
+/* Voice dialog: the closed "Your own voice" row is one tidy line, text centred */
+html[data-design="k"] .vp details.cl:not([open]) { gap: 0 !important; }
+html[data-design="k"] .vp .cl-h { display: flex; align-items: center; gap: 10px; }
+
+/* Settings: the text-size buttons were bright white; now plum like everything else in the drawer */
+html[data-design="k"] .qo-seg button { background: var(--dk-2, #24192e) !important; color: #ede8f2 !important; border: 1px solid rgb(237 232 242 / 14%) !important; }
+html[data-design="k"] .qo-seg button.on { background: var(--dk-accent, #b98aef) !important; color: #160925 !important; border-color: transparent !important; }
+
+/* ===== Two devices: one settings list (like a phone's Settings), not a pile of boxes =====
+   Tabs, the two language cards, then ONE rounded list with thin lines between rows:
+   Your name | Have a code | Understand any language | Same room | Voice | Engine | Wait. Label on the left, the answer on the right. */
+html[data-design="k"] .app:has(> .join):not(.is-live) { --row-h: 50px; }
+html[data-design="k"] .app:has(> .join):not(.is-live) > .modes { order: 1 !important; }
+html[data-design="k"] .app:has(> .join):not(.is-live) > .sides { order: 2 !important; margin-bottom: 14px !important; }
+html[data-design="k"] .app:has(> .join):not(.is-live) > .name-field { order: 3 !important; }
+html[data-design="k"] .app:has(> .join):not(.is-live) > .join { order: 4 !important; }
+html[data-design="k"] .app:has(> .join):not(.is-live) > .multi-row { order: 5 !important; }
+html[data-design="k"] .app:has(> .join):not(.is-live) > label.check { order: 6 !important; }
+html[data-design="k"] .app:has(> .join):not(.is-live) > .more-opts { order: 7 !important; }
+
+/* every row of the list: same height, same padding, hairline edges that overlap */
+html[data-design="k"] .app:has(> .join):not(.is-live) > :is(.name-field, .join, .multi-row, label.check),
+html[data-design="k"] .app:has(> .join):not(.is-live) > .more-opts .setup-chip {
+  display: flex !important; align-items: center; justify-content: space-between; gap: 14px;
+  min-height: var(--row-h); padding: 6px 18px !important; margin: 0 0 0 !important; margin-top: -1px !important;
+  background: var(--panel) !important; border: 1px solid var(--line-strong) !important; border-radius: 0 !important; box-shadow: none !important;
+}
+html[data-design="k"] .app:has(> .join):not(.is-live) > .more-opts { margin-top: 0 !important; gap: 0 !important; background: none !important; border: 0 !important; padding: 0 !important; }
+html[data-design="k"] .app:has(> .join):not(.is-live) > .more-opts .setup-chips-row { display: flex !important; flex-direction: column; gap: 0 !important; }
+html[data-design="k"] .app:has(> .join):not(.is-live) > .name-field { border-radius: 18px 18px 0 0 !important; margin-top: 0 !important; }
+html[data-design="k"] .app:has(> .join):not(.is-live) > .more-opts .setup-chips-row > :last-child:not(:has(+ *)) { border-radius: 0 0 18px 18px !important; }
+html[data-design="k"] .app:has(> .join):not(.is-live) > .more-opts .setup-chip:hover { background: color-mix(in srgb, var(--ink) 5%, var(--panel)) !important; }
+
+/* labels on the left, in the same quiet voice everywhere */
+html[data-design="k"] .app:has(> .join):not(.is-live) > .name-field .picker-label,
+html[data-design="k"] .app:has(> .join):not(.is-live) > .join .picker-label {
+  position: static !important; clip: auto !important; width: auto !important; height: auto !important; overflow: visible !important;
+  margin: 0 !important; white-space: nowrap; color: var(--ink) !important; font-size: .95rem !important; font-weight: 600;
+}
+/* answers on the right */
+html[data-design="k"] .app:has(> .join):not(.is-live) > .name-field input { flex: 0 1 280px; min-width: 0; text-align: right; }
+html[data-design="k"] .app:has(> .join):not(.is-live) > .join .join-row { flex: 0 1 340px; min-width: 0; }
+
+/* "Understand any language" and "same room": switches, no box of their own */
+html[data-design="k"] .app:has(> .join):not(.is-live) > .multi-row { padding: 0 !important; }
+html[data-design="k"] .app:has(> .join):not(.is-live) > .multi-row .any-switch,
+html[data-design="k"] .app:has(> .join):not(.is-live) > .multi-row .any-switch:hover { flex: 1; width: 100%; min-height: var(--row-h); padding: 6px 18px !important; background: transparent !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+html[data-design="k"] .app:has(> .join):not(.is-live) > .multi-row.any-row.on { border-color: var(--line-strong) !important; }
+html[data-design="k"] .app:has(> .join):not(.is-live) > label.check { font-weight: 600; font-size: .95rem; }
+html[data-design="k"] .app:has(> .join):not(.is-live) > label.check input { order: 2; appearance: none; -webkit-appearance: none; flex: none; width: 46px !important; height: 26px !important; margin: 0; border-radius: 999px; cursor: pointer;
+  background: color-mix(in srgb, var(--ink) 14%, var(--panel-2)) radial-gradient(circle at 13px 50%, var(--ink) 0 9px, transparent 10px) no-repeat; border: 1px solid var(--line-strong); transition: background-color .15s; }
+html[data-design="k"] .app:has(> .join):not(.is-live) > label.check input:checked { background: var(--accent2) radial-gradient(circle at calc(100% - 13px) 50%, var(--accent-ink) 0 9px, transparent 10px) no-repeat; border-color: var(--accent2); }
+html[data-design="k"] .app:has(> .join):not(.is-live) > label.check input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* list details: round the ends (needs a stronger selector), slimmer inputs, compact rows so the whole page fits */
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > .name-field { border-radius: 18px 18px 0 0 !important; }
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .setup-chips-row > .setup-chip:last-child { border-radius: 0 0 18px 18px !important; }
+html[data-design="k"] .app:has(> .join):not(.is-live) { --row-h: 48px; }
+html[data-design="k"] .app:has(> .join):not(.is-live) > .name-field input,
+html[data-design="k"] .app:has(> .join):not(.is-live) > .join .join-row input,
+html[data-design="k"] .app:has(> .join):not(.is-live) > .join .join-row button { min-height: 36px !important; height: 36px !important; padding-block: 0 !important; }
+html[data-design="k"] .app:has(> .join):not(.is-live) > .more-opts .setup-chip { padding: 4px 18px !important; }
+html[data-design="k"] .app:has(> .join):not(.is-live) > .multi-row .any-switch { padding: 6px 18px !important; gap: 12px !important; }
+html[data-design="k"] .app:has(> .join):not(.is-live) > .multi-row .any-note { font-size: .8rem; }
+/* the rows touch (the page's own gap between blocks was making each row its own box) */
+html[data-design="k"] .app.app:has(> .join):not(.is-live) { gap: 0 !important; }
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > .modes { margin-bottom: 12px !important; }
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > .name-field, html[data-design="k"] .app.app:has(> .join):not(.is-live) > .join { padding-block: 4px !important; }
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > .multi-row .any-ico { margin: 0; }
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > .multi-row .any-switch { padding: 4px 18px !important; }
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > .multi-row { padding: 0 !important; }
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .setup-chip { min-height: 46px !important; padding-block: 2px !important; }
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > .sides .side { padding-block: 10px !important; gap: 4px !important; }
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > .sides .select { min-height: 42px !important; padding-block: 4px !important; }
+
+/* ===== Two devices, take 2: one tidy form. Same label column, same field column, same row height, an icon at the start of every row ===== */
+html[data-design="k"] .app.app:has(> .join):not(.is-live) { --lab: 220px; --row-h: 54px; --fld: color-mix(in srgb, var(--ink) 7%, var(--panel)); }
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > :is(.name-field, .join) { display: grid !important; grid-template-columns: var(--lab) minmax(0, 1fr); column-gap: 16px; align-items: center; padding: 8px 18px !important; min-height: var(--row-h); background-repeat: no-repeat !important; background-position: 18px center !important; background-size: 18px !important; }
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > .name-field { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b2a6bf' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21c1-4 4-6 8-6s7 2 8 6'/%3E%3C/svg%3E") !important; }
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > .join { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b2a6bf' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 4 7 20M17 4l-2 16M4 9h17M3 15h17'/%3E%3C/svg%3E") !important; }
+html[data-design="k"][data-mode="light"] .app.app:has(> .join):not(.is-live) > .name-field { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235c4d6a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21c1-4 4-6 8-6s7 2 8 6'/%3E%3C/svg%3E") !important; }
+html[data-design="k"][data-mode="light"] .app.app:has(> .join):not(.is-live) > .join { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235c4d6a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 4 7 20M17 4l-2 16M4 9h17M3 15h17'/%3E%3C/svg%3E") !important; }
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > :is(.name-field, .join) .picker-label { padding-left: 28px; grid-column: 1; }
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > .name-field input, html[data-design="k"] .app.app:has(> .join):not(.is-live) > .join .join-row input { width: 100%; flex: 1; text-align: left !important; background: var(--fld) !important; border: 1px solid var(--line) !important; border-radius: 12px !important; padding: 0 14px !important; font-size: .95rem; }
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > .join .join-row { display: flex; gap: 8px; width: 100%; flex: none; }
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > .join .join-row button { flex: none; min-width: 84px; border-radius: 12px !important; }
+
+/* switches: label | switch | short note */
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > .multi-row .any-switch { display: grid !important; grid-template-columns: var(--lab) 46px minmax(0, 1fr) !important; grid-template-rows: auto !important; column-gap: 16px; align-items: center; padding: 8px 18px !important; min-height: var(--row-h); }
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > .multi-row .any-ico { grid-column: 1; grid-row: 1; justify-self: start; width: 18px !important; background: none !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; color: var(--muted) !important; }
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > .multi-row .any-ico svg { width: 18px; height: 18px; }
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > .multi-row .any-copy { display: contents; }
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > .multi-row .any-copy b { grid-column: 1; grid-row: 1; padding-left: 28px; font-size: .95rem; font-weight: 600; color: var(--ink); text-align: left; }
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > .multi-row .any-copy small { grid-column: 3; grid-row: 1; font-size: .85rem; color: var(--muted); text-align: left; }
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > .multi-row .any-track { grid-column: 2; grid-row: 1; justify-self: start; }
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > label.check { display: grid !important; grid-template-columns: calc(var(--lab) - 28px) 46px; grid-auto-flow: column; grid-template-rows: auto !important; column-gap: 16px; align-items: center; justify-content: start; padding: 8px 18px 8px 46px !important; min-height: var(--row-h); background-repeat: no-repeat !important; background-position: 18px center !important; background-size: 18px !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b2a6bf' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='3'/%3E%3Ccircle cx='17' cy='9' r='2.5'/%3E%3Cpath d='M3 20c.5-3.5 3-5 6-5s5.5 1.5 6 5M16 15c3 0 4.5 1.5 5 4'/%3E%3C/svg%3E") !important; }
+html[data-design="k"][data-mode="light"] .app.app:has(> .join):not(.is-live) > label.check { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235c4d6a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='3'/%3E%3Ccircle cx='17' cy='9' r='2.5'/%3E%3Cpath d='M3 20c.5-3.5 3-5 6-5s5.5 1.5 6 5M16 15c3 0 4.5 1.5 5 4'/%3E%3C/svg%3E") !important; }
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > label.check input { grid-column: 2; grid-row: 1; order: 0; }
+
+/* Voice / Engine / Wait: a label you can read, and an answer that looks like a field you can press */
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .setup-chip { display: grid !important; grid-template-columns: var(--lab) minmax(0, 1fr); column-gap: 16px; align-items: center; position: relative; padding: 8px 18px !important; min-height: var(--row-h) !important; text-align: left; }
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .setup-chip .mo-ico { grid-column: 1; grid-row: 1; justify-self: start; color: var(--muted); }
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .setup-chip .mo-text { display: contents; }
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .setup-chip .mo-text small { grid-column: 1; grid-row: 1; padding-left: 28px; font-size: .95rem !important; font-weight: 600; color: var(--ink) !important; opacity: 1 !important; }
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .setup-chip .mo-text b, html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .setup-chip .timer-select { grid-column: 2; grid-row: 1; display: flex; align-items: center; min-height: 38px; padding: 0 14px; background: var(--fld); border: 1px solid var(--line); border-radius: 12px; font-size: .95rem; font-weight: 600; color: var(--ink); text-align: left; }
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .setup-chip .timer-select select { width: 100%; text-align: left; background: transparent !important; border: 0 !important; padding: 0 !important; color: var(--ink) !important; }
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .setup-chip .mo-chev { grid-column: 2; grid-row: 1; justify-self: end; margin-right: 14px; }
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .setup-chip:hover .mo-text b { border-color: var(--line-strong); }
+
+@media (max-width: 600px) {
+  html[data-design="k"] .app.app:has(> .join):not(.is-live) { --lab: 112px; }
+  html[data-design="k"] .app.app:has(> .join):not(.is-live) > .multi-row .any-copy small { grid-column: 1 / -1; grid-row: 2; padding-left: 28px; }
+}
+/* Wait: the picker sits inside its field, left-aligned, with an arrow like Engine */
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .wait-chip .timer-select { position: relative !important; }
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .wait-chip .timer-select select { position: absolute !important; inset: 0 !important; padding: 0 36px 0 14px !important; text-align: left !important; text-align-last: left !important; font-size: .95rem !important; font-weight: 600; cursor: pointer; line-height: 34px !important; }
+/* tighter rows so the whole form sits above Start */
+html[data-design="k"] .app.app:has(> .join):not(.is-live) { --row-h: 50px; }
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > :is(.name-field, .join) { padding-block: 6px !important; }
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > .name-field input, html[data-design="k"] .app.app:has(> .join):not(.is-live) > .join .join-row input, html[data-design="k"] .app.app:has(> .join):not(.is-live) > .join .join-row button { min-height: 36px !important; height: 36px !important; }
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .setup-chip { padding-block: 6px !important; min-height: var(--row-h) !important; }
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .setup-chip .mo-text b, html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .setup-chip .timer-select { min-height: 36px; height: 36px; }
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > .multi-row .any-switch { padding-block: 6px !important; }
+
+/* One device: the Voice / Engine / Wait labels were easy to miss; same readable label as Two devices (colour only) */
+html[data-design="k"] .app.app:not(:has(> .join)):not(.is-live) .more-opts .setup-chip .mo-text small { color: var(--ink) !important; opacity: 1 !important; font-weight: 600; }
+html[data-design="k"] .app.app:not(:has(> .join)):not(.is-live) .more-opts .setup-chip .mo-ico { color: var(--ink); }
+
+/* switches live at the right edge of the row (where people look for them), the note sits next to the label */
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > .multi-row .any-switch { grid-template-columns: var(--lab) minmax(0, 1fr) 46px !important; }
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > .multi-row .any-copy small { grid-column: 2; }
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > .multi-row .any-track { grid-column: 3; justify-self: end; }
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > label.check { grid-template-columns: minmax(0, 1fr) 46px; justify-content: stretch; }
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > label.check input { grid-column: 2; justify-self: end; }
+
+/* Less text: the long note under "Understand any language" is still there for screen readers and as a tooltip, but not on the page */
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > .multi-row .any-copy small { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > .multi-row .any-switch { position: relative; }
+
+/* One device: same "less text" rule: the note under "Understand any language" is for screen readers and the hover tooltip, not the page */
+html[data-design="k"] .app.app:not(.is-live) > .multi-row .any-copy small { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+html[data-design="k"] .app.app:not(.is-live) > .multi-row .any-switch { position: relative; }
+
+/* ===== Call screen + messages: four small fixes ===== */
+/* 1. a language with a small name under it (Hindi): name and small label on ONE line, so both boxes are the same height */
+html[data-design="k"] .app.is-live .solo-auto .pick .select .chosen { display: flex !important; align-items: baseline; gap: 8px; flex-wrap: nowrap; white-space: nowrap; }
+html[data-design="k"] .app.is-live .solo-auto .pick .select .chosen small { margin: 0 !important; font-size: .78rem; opacity: .85; }
+/* 2. the control labels under the round buttons are readable (the call screen is dark in both modes) */
+html[data-design="k"] .app.is-live .cb-label { color: #e4dcee !important; font-weight: 600; }
+/* 3. the copy button sits on the steps row, at the right, instead of floating alone */
+html[data-design="k"] .app.is-live .stage:has(> .phases) { position: relative; }
+html[data-design="k"] .app.is-live .stage:has(> .phases) > .copy-chat { position: absolute !important; top: -7px; right: 0; margin: 0 !important; z-index: 2; }
+/* 4. a message before the call starts (e.g. "Microphone is blocked") appears just under the title bar: not over the title, not over Start */
+html[data-design="k"] .app:not(.is-live) > .popups { top: 100px !important; z-index: 120; }
+
+/* ===== Two devices, in the call: same palette as the rest (violet = you, lime = them), a dark "weak connection" note, copy button not on the Them card ===== */
+html[data-design="k"] .app.is-live .duo-card.me .avatar { background: #b98aef !important; color: #160925 !important; }
+html[data-design="k"] .app.is-live .duo-card.peer .avatar { background: #ceee96 !important; color: #1f2a08 !important; }
+html[data-design="k"] .app.is-live .duo-card.me small { color: #cdb4f3 !important; }
+html[data-design="k"] .app.is-live .duo-card.peer small { color: #dcefb4 !important; }
+html[data-design="k"] .app.is-live .duo-mid.free .pill, html[data-design="k"] .app.is-live .duo-mid.you .pill { border-color: rgb(185 138 239 / 65%) !important; background: rgb(185 138 239 / 16%) !important; }
+html[data-design="k"] .app.is-live .duo-mid.free .chip, html[data-design="k"] .app.is-live .duo-mid.you .chip { background: #b98aef !important; color: #160925 !important; }
+html[data-design="k"] .app.is-live .duo-mid.them .pill { border-color: rgb(206 238 150 / 65%) !important; background: rgb(206 238 150 / 14%) !important; }
+html[data-design="k"] .app.is-live .duo-mid.them .chip { background: #ceee96 !important; color: #1f2a08 !important; }
+html[data-design="k"] .app.is-live .duo-mid.busy .pill, html[data-design="k"] .app.is-live .duo-mid.play .pill { border-color: rgb(185 138 239 / 75%) !important; background: rgb(185 138 239 / 20%) !important; }
+html[data-design="k"] .app.is-live .duo-mid.busy .chip, html[data-design="k"] .app.is-live .duo-mid.play .chip { background: #b98aef !important; color: #160925 !important; box-shadow: 0 0 20px rgb(185 138 239 / 55%) !important; }
+html[data-design="k"] .app.is-live .popups > .pop.wait, html[data-design="k"] .app .popups > .pop.wait { background: #2b2433 !important; color: #f3e9d2 !important; border: 1px solid rgb(245 165 36 / 55%) !important; border-left: 6px solid rgb(245 165 36) !important; font-size: 1rem; font-weight: 600; }
+html[data-design="k"] .app .popups > .pop.wait .ico { color: rgb(245 165 36) !important; }
+html[data-design="k"] .app .popups > .peer.joined, html[data-design="k"] .app .popups > .peer.back { border-left-color: #ceee96 !important; }
+html[data-design="k"] .app .popups > .peer.joined .ico, html[data-design="k"] .app .popups > .peer.back .ico { color: #ceee96 !important; }
+html[data-design="k"] .app .popups > .pop.wait > :not(button):not(.ico) { color: #f3e9d2 !important; }
+html[data-design="k"] .app.is-live .duo-card.me .avatar { border-color: #b98aef !important; box-shadow: 0 0 0 3px rgb(185 138 239 / 30%); }
+html[data-design="k"] .app.is-live .duo-card.peer .avatar { border-color: #ceee96 !important; }
+
+/* Two devices, waiting for the other person: a tidy card (title + status on the left, Share on the right, mic note + button on the last line), in the page's colours */
+html[data-design="k"] .app.is-live .invite-card { border-left: 1px solid rgb(237 232 242 / 14%) !important; border: 1px solid rgb(237 232 242 / 14%) !important; align-items: center; }
+html[data-design="k"] .app.is-live .invite-card > .ico { background: rgb(185 138 239 / 18%) !important; color: #b98aef !important; }
+html[data-design="k"] .app.is-live .invite-card > div { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; row-gap: 4px; align-items: center; width: 100%; }
+html[data-design="k"] .app.is-live .invite-card > div > strong { grid-column: 1; grid-row: 1; }
+html[data-design="k"] .app.is-live .invite-card > div > .soft { grid-column: 1; grid-row: 2; margin: 0; color: #cdb4f3 !important; }
+html[data-design="k"] .app.is-live .invite-card .invite-btn { grid-column: 2; grid-row: 1 / span 2; margin: 0 !important; background: #b98aef !important; color: #160925 !important; border: 0 !important; box-shadow: none !important; }
+html[data-design="k"] .app.is-live .invite-card .alone-note { grid-column: 1; grid-row: 3; margin: 8px 0 0 !important; text-align: left !important; color: #b2a6bf !important; }
+html[data-design="k"] .app.is-live .invite-card .alone-btn { grid-column: 2; grid-row: 3; margin: 8px 0 0 !important; justify-self: end; }

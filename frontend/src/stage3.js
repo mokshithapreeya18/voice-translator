@@ -1,0 +1,273 @@
+// Side animation for the look (K Field).
+// It shows what this app really does, in the same order as the call screen: listening, (the pause you chose), processing, speaking.
+// It uses YOUR two languages (read from the I speak / They hear tiles) and YOUR pause (read from "Wait after I pause"), and the direction flips each round like a real two-way talk.
+// The sentence is a sample, not a real translation of anything you said. It is drawn only beside the headline on a wide screen, takes no click, stops when the tab is hidden and shows one still picture when the person asks for less motion.
+const FX = { k: { canvas: true, draw: drawField } };   // the one look: Violet and lime (K Field)
+const SAMPLES = {
+  en: "Hello, how are you?", hi: "नमस्ते, आप कैसे हैं?", te: "నమస్కారం, మీరు ఎలా ఉన్నారు?", es: "Hola, ¿cómo estás?", fr: "Bonjour, comment allez-vous ?",
+  ja: "こんにちは、お元気ですか？", ar: "مرحبًا، كيف حالك؟", ru: "Привет, как дела?", ko: "안녕하세요, 잘 지내세요?", ta: "வணக்கம், நீங்கள் எப்படி இருக்கிறீர்கள்?",
+  it: "Ciao, come stai?", de: "Hallo, wie geht es dir?", pt: "Olá, como você está?", th: "สวัสดี คุณสบายดีไหม", tr: "Merhaba, nasılsın?",
+  sw: "Habari, hujambo?", vi: "Xin chào, bạn khỏe không?", bn: "নমস্কার, আপনি কেমন আছেন?",
+  mr: "नमस्कार, तुम्ही कसे आहात?", gu: "નમસ્તે, તમે કેમ છો?", kn: "ನಮಸ್ಕಾರ, ನೀವು ಹೇಗಿದ್ದೀರಿ?", ml: "നമസ്കാരം, സുഖമാണോ?", pa: "ਸਤ ਸ੍ਰੀ ਅਕਾਲ, ਤੁਸੀਂ ਕਿਵੇਂ ਹੋ?", or: "ନମସ୍କାର, ଆପଣ କେମିତି ଅଛନ୍ତି?", ur: "السلام علیکم، آپ کیسے ہیں؟",
+  nl: "Hallo, hoe gaat het met je?", zh: "你好，你好吗？", id: "Halo, apa kabar?", pl: "Cześć, jak się masz?", bg: "Здравей, как си?", ca: "Hola, com estàs?", hr: "Bok, kako si?", cs: "Ahoj, jak se máš?",
+  da: "Hej, hvordan har du det?", et: "Tere, kuidas läheb?", fi: "Hei, mitä kuuluu?", el: "Γεια σου, τι κάνεις;", hu: "Szia, hogy vagy?", lv: "Sveiki, kā jums iet?", lt: "Labas, kaip sekasi?", ms: "Helo, apa khabar?",
+  no: "Hei, hvordan har du det?", ro: "Bună, ce mai faci?", sk: "Ahoj, ako sa máš?", sl: "Živjo, kako si?", sv: "Hej, hur mår du?", tl: "Magandang araw, kumusta ka?", uk: "Привіт, як справи?",
+};
+const RTL = new Set(["ar", "he", "fa", "ur"]);
+const root = document.documentElement;
+const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const ICO = {
+  mic: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
+  swap: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h14l-3-3M20 16H6l3 3"/></svg>',
+  spk: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h4l5 4V6l-5 4zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>',
+};
+let plug = null, stampNow = "", layer = null, canvas = null, ctx = null, stage = null, raf = 0, kind = "", last = 0, clock = 0, cycle = 0, lastKey = "", info = null;
+const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
+window.addEventListener("pointermove", (e) => { pointer.tx = e.clientX / innerWidth - 0.5; pointer.ty = e.clientY / innerHeight - 0.5; }, { passive: true });
+window.addEventListener("resize", () => resizeCanvas());
+
+const css = (n, f) => getComputedStyle(root).getPropertyValue(n).trim() || f;
+function wanted() {
+  const d = root.getAttribute("data-design");
+  if (!FX[d] || !root.classList.contains("app-wide")) return "";
+  const app = document.querySelector("main.app");
+  if (!app || app.classList.contains("is-live")) return "";
+  return d;
+}
+function area() {
+  const sub = document.querySelector(".showcase .show-sub"), box = document.querySelector(".showcase");
+  const b = box ? box.getBoundingClientRect() : { left: 140, width: 560 };
+  const top = sub ? sub.getBoundingClientRect().bottom + 26 : 330;
+  return { left: b.left, width: Math.min(Math.max(b.width, 420), 580), top: Math.max(top, 230) };
+}
+// Two devices, before the other person has joined: their language is not known yet, so the picture waits for them instead of inventing one.
+function isWaiting() {
+  const sides = [...document.querySelectorAll(".sides .side")];
+  return !!document.querySelector(".name-field") && sides.length > 1 && !sides[1].dataset.lang;
+}
+const waitText = () => {
+  const side = document.querySelector(".sides .side:nth-child(3), .sides .side:last-child"), lab = side?.querySelector(".picker-label")?.textContent || "";
+  return (side?.textContent || "").replace(lab, "").replace(/[▾▼]/g, "").trim() || "…";
+};
+function readPair() {
+  const sides = [...document.querySelectorAll(".sides .side")];
+  const a = sides[0]?.dataset.lang || "en";
+  let b = sides[1]?.dataset.lang || "";
+  if (!b || b === a) b = a === "hi" ? "en" : "hi";
+  return [a, b];
+}
+function readPause() {
+  const sel = document.querySelector(".wait-chip select");
+  if (sel) {
+    const m = /([\d.]+)\s*s\b/.exec(sel.options[sel.selectedIndex]?.text || "");
+    if (m) return Math.min(2, Math.max(0.1, parseFloat(m[1])));
+    const ms = document.querySelector(".timer-ms input");
+    if (ms && +ms.value > 0) return Math.min(2, Math.max(0.1, +ms.value / 1000));
+  }
+  return 0.2;
+}
+const nativeName = (c) => { try { return new Intl.DisplayNames([c], { type: "language" }).of(c) || c; } catch { return c; } };
+function words(text, lang) {
+  try {
+    const out = [];
+    for (const s of new Intl.Segmenter(lang, { granularity: "word" }).segment(text)) {
+      if (s.isWordLike || !out.length) out.push(s.segment); else out[out.length - 1] += s.segment;
+    }
+    return out;
+  } catch { return text.split(/(?<=\s)/); }
+}
+const sampleOf = (c) => SAMPLES[c] || SAMPLES.en;
+
+/* ---------- the story: one sentence travels listening -> pause -> processing -> speaking, then the other person answers ---------- */
+function plan() {
+  const [a, b] = readPair(), pause = readPause();
+  const waiting = isWaiting();
+  const flip = !waiting && cycle % 2 === 1;
+  const from = flip ? b : a, to = flip ? a : b;
+  const wf = words(sampleOf(from), from), wt = waiting ? [] : words(sampleOf(to), to);
+  const dL = 0.5 + wf.length * 0.34, dP = pause, dT = 0.9, dS = 0.6 + wt.length * 0.3, dH = 1.5;
+  return { a, b, from, to, flip, pause, waiting, wf, wt, dL, dP, dT, dS, dH, total: dL + dP + dT + dS + dH, key: [a, b, pause, flip, waiting].join("|") };
+}
+function phaseAt(P, e) {
+  if (still()) return { ph: "speak", p: 1 };
+  if (e < P.dL) return { ph: "listen", p: e / P.dL };
+  e -= P.dL; if (e < P.dP) return { ph: "pause", p: e / P.dP };
+  e -= P.dP; if (e < P.dT) return { ph: "process", p: e / P.dT };
+  e -= P.dT; if (e < P.dS) return { ph: "speak", p: e / P.dS };
+  return { ph: "hold", p: (e - P.dS) / P.dH };
+}
+
+/* ---------- build / remove ---------- */
+function build(P) {
+  if (FX[kind].build) return FX[kind].build(P);
+  buildStory(P);
+}
+function buildStory(P) {
+  const dirTag = (c) => (RTL.has(c) ? ' dir="rtl"' : "");
+  stage.innerHTML = `
+    <div class="fx-meter"><span class="ph l">${ICO.mic}</span><span class="ph p">${ICO.swap}</span><span class="ph s">${ICO.spk}</span><b class="fx-sec">${P.pause.toFixed(1)} s</b><i class="fx-bar"><u></u></i></div>
+    <div class="fx-space"></div>
+    <p class="fx-from" lang="${P.from}"${dirTag(P.from)}>${P.wf.map((w) => `<span>${w}</span>`).join("")}</p>
+    <p class="fx-to" lang="${P.to}"${dirTag(P.to)}>${P.wt.map((w) => `<span>${w}</span>`).join("")}</p>
+    <small class="fx-tag"><span lang="${P.from}">${nativeName(P.from)}</span> <i>→</i> ${P.waiting ? `<span class="fx-wait">${waitText()}</span>` : `<span lang="${P.to}">${nativeName(P.to)}</span>`} <em>sample</em></small>`;
+}
+function ensure(d) {
+  teardown();
+  layer = document.createElement("div");
+  layer.id = "fx-layer"; layer.dataset.fx = d; layer.setAttribute("aria-hidden", "true");
+  document.body.prepend(layer);
+  if (FX[d].canvas) { canvas = document.createElement("canvas"); layer.appendChild(canvas); ctx = canvas.getContext("2d"); }
+  stage = document.createElement("div");
+  stage.className = "fx-stage";
+  layer.appendChild(stage);
+  plug = null; kind = d; lastKey = ""; clock = 0; cycle = 0; info = null; stampNow = "";
+  resizeCanvas();
+}
+function teardown() {
+  if (layer) layer.remove();
+  layer = canvas = ctx = stage = info = null; kind = "";
+}
+function canvasIsStale() {
+  if (!canvas) return false;
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  return canvas.width !== Math.round(innerWidth * dpr) || canvas.height !== Math.round(innerHeight * dpr);
+}
+function resizeCanvas() {
+  if (!canvas) return;
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  canvas.width = Math.round(innerWidth * dpr); canvas.height = Math.round(innerHeight * dpr);
+  canvas.style.width = innerWidth + "px"; canvas.style.height = innerHeight + "px";
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+function tick(now) {
+  raf = 0;
+  const d = wanted();
+  if (!d) { if (layer) teardown(); raf = requestAnimationFrame(tick); return; }
+  if (d !== kind || !layer) ensure(d);
+  if (canvasIsStale()) resizeCanvas();   // the picture must always match the real screen size and pixel ratio (a stale canvas drew the circles on top of the buttons on first open)
+  if (document.hidden) { raf = requestAnimationFrame(tick); return; }
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  pointer.x += (pointer.tx - pointer.x) * 0.06; pointer.y += (pointer.ty - pointer.y) * 0.06;
+  const a = area();
+  stage.style.left = a.left + "px"; stage.style.top = a.top + "px"; stage.style.width = a.width + "px";
+  const stamp = readPair().join() + "|" + readPause() + "|" + isWaiting();
+  let P = info;
+  if (!P || stamp !== stampNow) { stampNow = stamp; clock = 0; P = info = plan(); }
+  else if (!still() && clock >= P.total) { cycle++; clock = 0; P = info = plan(); }
+  if (P.key !== lastKey) { build(P); lastKey = P.key; }
+  if (!still()) clock += dt;
+  const S = phaseAt(P, clock);
+  S.t = now / 1000; S.P = P; S.dir = P.flip ? 1 : 0;
+  paint(S);
+  if (ctx) {
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    const sp = stage.querySelector(".fx-space");
+    if (sp) FX[kind].draw(S, sp.getBoundingClientRect());
+  }
+  if (!still()) raf = requestAnimationFrame(tick);
+}
+function paint(S) {
+  const P = S.P;
+  stage.dataset.ph = S.ph; stage.dataset.dir = S.dir; stage.dataset.waiting = P.waiting ? "1" : "0";
+  const bar = stage.querySelector(".fx-bar u");
+  bar.style.transform = `scaleX(${S.ph === "pause" ? S.p : S.ph === "listen" ? 0 : 1})`;
+  stage.querySelector(".fx-meter").dataset.ph = S.ph;
+  if (FX[kind].paint) return FX[kind].paint(S);
+  const f = stage.querySelector(".fx-from"), t = stage.querySelector(".fx-to");
+  const nf = S.ph === "listen" ? Math.ceil(S.p * P.wf.length) : P.wf.length;
+  const nt = S.ph === "speak" ? Math.ceil(S.p * P.wt.length) : (S.ph === "hold" ? P.wt.length : 0);
+  f.querySelectorAll("span").forEach((s, i) => s.classList.toggle("on", i < nf));
+  t.querySelectorAll("span").forEach((s, i) => s.classList.toggle("on", i < nt));
+  f.classList.toggle("fade", S.ph === "hold" && S.p > 0.7);
+  t.classList.toggle("fade", S.ph === "hold" && S.p > 0.7);
+}
+const col = (n, f) => css(n, f);
+
+/* ---------- K Field: two voices and a bridge. The speaker's circle listens, a light travels over the bridge while it is translated, the other circle speaks. The direction flips every round ---------- */
+const ease = (u) => (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2);
+function drawField(S, r) {
+  const you = col("--accent", "#b98aef"), them = col("--accent2", "#ceee96"), ink = col("--ink", "#f1ecdd"), line = col("--line-strong", "#ffffff44"), panel = col("--panel", "#12291f"), panel2 = col("--panel-2", "#1c3a2c"), muted = col("--muted", "#999");
+  const R = Math.min(60, r.height * 0.3), cy = r.top + r.height * 0.58;
+  const ax = r.left + R + 6, bx = r.left + r.width - R - 6;
+  const sender = S.dir ? 1 : 0;           // 0 = left circle speaks
+  const sc = sender ? them : you;         // colour of the light that carries the sentence
+  const raw = S.P.waiting ? (S.ph === "process" ? S.p * 0.5 : S.ph === "speak" || S.ph === "hold" ? 0.5 : 0) : S.ph === "process" ? S.p * 0.5 : S.ph === "speak" ? 0.5 + S.p * 0.5 : S.ph === "hold" ? 1 : 0;
+  const q = ease(Math.min(1, raw * (S.P.waiting ? 2 : 1))) * (S.P.waiting ? 0.5 : 1);
+  const qq = sender ? 1 - q : q;
+  const lift = r.height * 0.55;
+  const pt = (u) => ({ x: ax + (bx - ax) * u, y: cy - Math.sin(u * Math.PI) * lift });
+  // the bridge: a row of dots; the ones near the light glow in its colour
+  const N = 44, travelling = S.ph === "process" || S.ph === "speak";
+  for (let i = 0; i <= N; i++) {
+    const u = i / N, p = pt(u), d = Math.abs(u - qq);
+    const lit = travelling ? Math.max(0, 1 - d * 6) : 0;
+    ctx.fillStyle = lit > 0.05 ? sc : line;
+    ctx.globalAlpha = lit > 0.05 ? 0.3 + lit * 0.7 : 0.5;
+    ctx.beginPath(); ctx.arc(p.x, p.y, 1.7 + lit * 3, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  // the light itself: a glowing drop with a short tail, only while the sentence is on its way
+  if (travelling && (S.ph === "process" || (S.ph === "speak" && S.p < 1))) {
+    for (let k = 6; k >= 0; k--) {
+      const uu = Math.min(1, Math.max(0, qq + (sender ? 1 : -1) * k * 0.012)), p = pt(uu);
+      ctx.globalAlpha = (1 - k / 7) * 0.5; ctx.fillStyle = sc; ctx.beginPath(); ctx.arc(p.x, p.y, 7 - k * 0.7, 0, 7); ctx.fill();
+    }
+    const p = pt(qq), g = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, 20);
+    g.addColorStop(0, sc); g.addColorStop(1, "transparent");
+    ctx.globalAlpha = 0.55; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, 20, 0, 7); ctx.fill();
+    ctx.globalAlpha = 1; ctx.fillStyle = sc; ctx.beginPath(); ctx.arc(p.x, p.y, 5, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  // the two circles
+  const codes = [S.P.a.toUpperCase(), S.P.waiting ? "" : S.P.b.toUpperCase()];
+  [[ax, 0, you], [bx, 1, them]].forEach(([x, side, c]) => {
+    if (S.P.waiting && side === 1) {            // two devices, nobody there yet: a dashed circle that breathes, waiting for the other person
+      const br = 1 + Math.sin(S.t * 2.2) * 0.035;
+      ctx.fillStyle = panel; ctx.strokeStyle = c; ctx.lineWidth = 1.6; ctx.globalAlpha = 0.85; ctx.setLineDash([5, 7]);
+      ctx.beginPath(); ctx.arc(x, cy, R * br, 0, 7); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = c; ctx.globalAlpha = 0.45 + 0.4 * Math.abs(Math.sin(S.t * 2.2));
+      for (let k = -1; k <= 1; k++) { ctx.beginPath(); ctx.arc(x + k * 14, cy, 3.2, 0, 7); ctx.fill(); }
+      ctx.globalAlpha = 1; return;
+    }
+    const talking = (S.ph === "listen" && sender === side) || (S.ph === "speak" && sender !== side);
+    const holding = S.ph === "pause" && sender === side;
+    const done = S.ph === "hold" && sender !== side;
+    // a soft glow behind the circle that has the voice right now
+    if (talking || holding) {
+      const g = ctx.createRadialGradient(x, cy, R * 0.6, x, cy, R + 30);
+      g.addColorStop(0, c); g.addColorStop(1, "transparent");
+      ctx.globalAlpha = 0.22 + (talking ? 0.1 * Math.sin(S.t * 6) : 0); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, cy, R + 30, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+    }
+    const fill = ctx.createRadialGradient(x - R * 0.3, cy - R * 0.4, R * 0.1, x, cy, R);
+    fill.addColorStop(0, panel2); fill.addColorStop(1, panel);
+    ctx.fillStyle = fill; ctx.strokeStyle = c; ctx.lineWidth = talking || holding ? 2.5 : 1.2;
+    ctx.beginPath(); ctx.arc(x, cy, R, 0, 7); ctx.fill(); ctx.stroke();
+    if (holding) {                                // the real pause: a ring fills round the speaker for exactly the pause you chose
+      ctx.strokeStyle = c; ctx.lineWidth = 4; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.arc(x, cy, R + 7, -Math.PI / 2, -Math.PI / 2 + S.p * Math.PI * 2); ctx.stroke();
+    }
+    if (talking) {
+      for (let k = 0; k < 3; k++) { const u = ((S.t * 0.9 + k / 3) % 1); ctx.strokeStyle = c; ctx.globalAlpha = (1 - u) * 0.55; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, cy, R + 4 + u * 30, 0, 7); ctx.stroke(); }
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = c;                          // a small voice meter inside the circle
+      for (let k = -4; k <= 4; k++) { const h = 6 + Math.abs(Math.sin(S.t * 8 + k * 1.3)) * 24 * (1 - Math.abs(k) / 5); ctx.fillRect(x + k * 8 - 2, cy - h / 2, 4, h); }
+    } else {
+      // resting: the language name inside the circle, so it is clear who is who
+      ctx.globalAlpha = done ? 1 : 0.85; ctx.fillStyle = done ? c : muted;
+      ctx.font = `700 ${Math.round(R * 0.42)}px system-ui, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(codes[side], x, cy + 1);
+      ctx.globalAlpha = 1;
+    }
+  });
+  void ink; void pointer;
+}
+
+/* ---------- loop ---------- */
+function start() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); } }
+document.addEventListener("visibilitychange", () => { if (!document.hidden) last = performance.now(); });
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+// a still picture for people who ask for less motion: draw once more whenever the page changes
+new MutationObserver(() => { if (still() && !raf) { raf = requestAnimationFrame(tick); } }).observe(document.documentElement, { attributes: true, subtree: false });
+setInterval(() => { if (still() && !raf) raf = requestAnimationFrame(tick); }, 700);
+

@@ -2322,7 +2322,7 @@ export default function App() {
     </label>
   );
   const sameRoomOption = inRoom && (
-    <label className="check">
+    <label className="check" title={t("sameRoomTip")}>
       <input type="checkbox" checked={sameRoom} onChange={(e) => toggleSameRoom(e.target.checked)} />
       {t("sameRoom")}
     </label>
@@ -2676,7 +2676,7 @@ export default function App() {
         ))}
       </div>
       {inRoom && !live && !linkCode.current && (
-        <div className="join" role="group" aria-label={t("codeLabel")}>
+        <div className="join" role="group" aria-label={t("codeLabel")} title={t("codeTip")}>
           <span className="picker-label sr">{t("codeLabel")}</span>
           <div className="join-row">
             <input
@@ -2730,9 +2730,9 @@ export default function App() {
           <button type="button" className="setup-chip" aria-expanded={modeOpen} onClick={() => setModeOpen((o) => !o)}>
             <span className="mo-ico" aria-hidden="true">{engine === "direct" ? ICONS.bolt : ICONS.lines}</span><span className="mo-text"><small>{t("engineLabel")}</small><b>{engine === "direct" ? t("engineDirect") : t("engineStandard")}</b></span><span className="mo-chev" aria-hidden="true">▾</span>
           </button>
-          <label className="setup-chip wait-chip">
+          <label className="setup-chip wait-chip" title={t("patienceTip")}>
             <span className="mo-ico" aria-hidden="true">{ICONS.timer}</span>
-            <span className="mo-text"><small>{t("patienceLabel")}</small><TimerSelect value={patience} onChange={choosePatience} t={t} label={t("patienceLabel")} /></span>
+            <span className="mo-text"><small>{t("patienceShort")}</small><TimerSelect value={patience} onChange={choosePatience} t={t} label={t("patienceLabel")} /></span>
           </label>
         </div>
         {modeOpen && (

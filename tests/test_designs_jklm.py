@@ -1,0 +1,337 @@
+"""The look (K, Violet and lime) is the only look: it must never touch Design A (the fallback, ?design=a), never hide a feature,
+keep readable colours in dark and light, and the picture beside the headline must tell the real story of the app (your languages, your pause)."""
+import re
+from pathlib import Path
+
+SRC = Path(__file__).resolve().parent.parent / "frontend" / "src"
+CSS = (SRC / "designs3.css").read_text(encoding="utf-8") + "\n" + (SRC / "designs5.css").read_text(encoding="utf-8")
+STAGE = (SRC / "stage3.js").read_text(encoding="utf-8")
+PICK = (SRC / "designs.js").read_text(encoding="utf-8")
+MAIN = (SRC / "main.jsx").read_text(encoding="utf-8")
+
+
+def top_level_selectors(css: str):
+    """Selectors of every ordinary rule, also inside @media; skips @keyframes bodies and comments."""
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    out, depth, buf, skip_depth = [], 0, "", None
+    for ch in css:
+        if ch == "{":
+            head = buf.strip()
+            if head.startswith("@keyframes") or head.startswith("@-webkit-keyframes"):
+                skip_depth = depth
+            elif not head.startswith("@") and skip_depth is None:
+                out.append(head)
+            depth += 1
+            buf = ""
+        elif ch == "}":
+            depth -= 1
+            if skip_depth is not None and depth == skip_depth:
+                skip_depth = None
+            buf = ""
+        elif ch == ";" and depth == 0:
+            buf = ""
+        else:
+            buf += ch
+    return out
+
+
+def test_every_rule_is_scoped_so_design_a_is_untouched():
+    free = []
+    for sel in top_level_selectors(CSS):
+        for part in re.split(r",(?![^()]*\))", sel):
+            part = part.strip()
+            if not part or "data-design" in part:
+                continue
+            if part.startswith(("#fx-layer", ".fx-", ".k-menu", ".k-opt", ".mode-toggle", "body:has(main.app.is-live) .mode-toggle")):  # the picture layer and the sun/moon button exist only in the look
+                continue
+            free.append(part)
+    assert not free, f"rules that would also change Design A: {free[:5]}"
+
+
+def test_one_look_only_no_picker_and_design_a_is_the_fallback():
+    assert "design-picker" not in PICK and "PALETTES" not in PICK and "data-palette" not in PICK
+    assert '"data-design", "k"' in PICK                                   # the look is always on ...
+    assert 'q === "a" || q === "k"' in PICK                               # ... and ?design=a still brings back Design A
+    for gone in ("designs4.css", "designs2.css", "stage.js"):
+        assert gone not in MAIN
+    assert "designs3.css" in MAIN and "designs5.css" in MAIN and "stage3.js" in MAIN
+    for f in ("designs.css", "designs2.css", "designs4.css", "stage.js"):
+        assert not (SRC / f).exists(), f"{f} belongs to a look that was removed"
+    for other in "jlmnopq":
+        assert f'data-design="{other}"' not in CSS, f"look {other} is still in the css"
+
+
+def test_no_feature_is_hidden_by_the_new_looks():
+    # the only thing hidden is the sample bubbles on the left (the picture replaces them); no control may be display:none
+    for sel in top_level_selectors(CSS):
+        body_start = CSS.find(sel)
+        block = CSS[body_start: CSS.find("}", body_start)]
+        if "display: none" in block and "data-design" in sel:
+            assert any(k in sel for k in (".duo-hero", ".fx-space")), f"hides something: {sel}"
+    for control in (".modes", ".sides", ".swap-btn", ".any-row", ".setup-chip", ".start", ".tech-btn", ".uilang"):
+        for sel in top_level_selectors(CSS):
+            if control in sel and "data-design" in sel:
+                blk = CSS[CSS.find(sel): CSS.find("}", CSS.find(sel))]
+                assert "visibility: hidden" not in blk and "display: none" not in blk, (control, sel)
+
+
+def test_story_uses_the_real_language_pair_and_the_real_pause():
+    assert '.sides .side' in STAGE and "dataset.lang" in STAGE           # the two languages come from the I speak / They hear tiles
+    assert ".wait-chip select" in STAGE and "readPause" in STAGE         # the pause comes from "Wait after I pause"
+    assert "const dP = pause" in STAGE or "dP = pause" in STAGE          # the pause phase lasts exactly that long
+    assert "flip" in STAGE and "cycle % 2" in STAGE                      # two-way: the direction flips every round
+
+
+def test_story_follows_the_same_steps_as_the_call_screen():
+    for phase in ("listen", "pause", "process", "speak"):
+        assert f'"{phase}"' in STAGE
+    assert "prefers-reduced-motion" in STAGE and "document.hidden" in STAGE
+    assert "pointer-events: none" in CSS and "aria-hidden" in STAGE      # decorative, never takes a click
+
+
+def test_picture_only_beside_the_headline_on_wide_screens():
+    assert "app-wide" in STAGE and "is-live" in STAGE
+    assert "wanted()" in STAGE
+
+
+def test_sizes_of_controls_are_not_overridden():
+    # the new looks keep A's heights: no look may set a fixed height on the main tiles
+    for sel in top_level_selectors(CSS):
+        if "data-design" in sel and "::" not in sel and ".swap-btn" not in sel and any(k in sel for k in (".side", ".setup-chip", ".any-switch", ".modes", ".start")):  # "::" = decorations such as an underline
+            blk = CSS[CSS.find(sel): CSS.find("}", CSS.find(sel))]
+            assert not re.search(r"(?<!min-)(?<!max-)height:\s*\d", blk), f"fixed height on {sel}"
+
+
+def test_every_app_language_has_a_sample_sentence():
+    import languages
+    block = STAGE[STAGE.index("const SAMPLES"): STAGE.index("const RTL")]
+    have = set(re.findall(r'\b([a-z]{2}):\s*"', block))
+    missing = [c for c in languages.CODES if c not in have]
+    assert not missing, f"no sample sentence for: {missing}"
+
+
+def test_two_devices_waits_for_the_other_person_instead_of_inventing_a_language():
+    assert "isWaiting" in STAGE and "data-waiting" in STAGE.replace("dataset.waiting", "data-waiting")
+    assert "P.waiting" in STAGE                        # the picture draws a dashed, breathing circle while nobody has joined
+    assert 'data-design="k"] .app .sides.room .side[data-lang=""]' in CSS
+
+
+def test_pause_and_waiting_are_shown_in_the_look():
+    assert "S.ph === \"pause\"" in STAGE or '"pause"' in STAGE            # the pause phase is drawn for exactly the chosen pause
+    assert "P.waiting" in STAGE and 'fx-stage[data-waiting="1"]' in CSS           # two devices: nobody there yet
+
+
+def _lum(h):
+    h = h.lstrip("#"); r, g, b = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    f = lambda c: c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+
+
+def _contrast(a, b):
+    la, lb = _lum(a), _lum(b)
+    return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+
+
+def _tokens(block):
+    return dict(re.findall(r"--([a-z0-9-]+):\s*(#[0-9a-fA-F]{6})", block))
+
+
+def test_colours_are_violet_and_lime_readable_in_dark_and_light_and_there_is_one_set():
+    c5 = (SRC / "designs5.css").read_text(encoding="utf-8")
+    assert "data-palette" not in c5 and "data-palette" not in CSS          # one colour set, no switching
+    dark = _tokens(re.search(r'\nhtml\[data-design="k"\] \{(.*?)\}', c5, re.S).group(1))
+    light = _tokens(re.search(r'\nhtml\[data-design="k"\]\[data-mode="light"\] \{(.*?)\}', c5, re.S).group(1))
+    assert dark["accent"] == "#b98aef" and dark["accent2"] == "#ceee96" and light["accent"] == "#581d9a" and light["accent2"] == "#4d6b19"
+    for name, t in (("dark", dark), ("light", light)):
+        assert _contrast(t["ink"], t["booth"]) >= 7, (name, "main text")
+        assert _contrast(t["muted"], t["panel"]) >= 4.5, (name, "small grey text")
+        assert _contrast(t["accent-ink"], t["accent"]) >= 4.5, (name, "text on the main button")
+        assert _contrast(t["accent2"], t["booth"]) >= 4.5, (name, "the other person's sentence")
+        assert _contrast(t["accent"], t["booth"]) >= 3, (name, "your circle and lines")
+    for t in (dark, light):                                               # no red or orange in the main colours
+        for name, hexv in t.items():
+            r, g, b = [int(hexv[i:i + 2], 16) for i in (1, 3, 5)]
+            assert not (r > g + 60 and r > b + 60), f"{name} {hexv} is red or orange"
+
+
+def test_light_and_dark_button_is_only_in_the_look_and_is_remembered():
+    c5 = (SRC / "designs5.css").read_text(encoding="utf-8")
+    assert 'localStorage.setItem("mode"' in PICK and "data-mode" in PICK
+    assert '=== "k"' in PICK                                              # the button exists only in K, never in A
+    assert "--dk-0" in c5                                                  # call screen, Settings, dialogs stay dark in light mode
+
+
+def test_live_dot_blinks_and_wait_row_is_plain():
+    c5 = (SRC / "designs5.css").read_text(encoding="utf-8")
+    assert "@keyframes k-live" in c5 and "animation: k-live" in c5                       # the dot blinks
+    assert "prefers-reduced-motion" in c5.split("k-live", 2)[2]                          # and stops for people who ask
+    assert ".wait-chip .timer-select select" in c5 and "border: 0 !important" in c5      # one plain value, like Engine
+
+
+def test_history_drawer_uses_the_look_colours_not_teal_or_orange():
+    c5 = (SRC / "designs5.css").read_text(encoding="utf-8")
+    for sel in (".hp-live", ".hx-t", ".hx-list li.me", ".hx-list li.other", ".hx-tabs button.on", ".hp-card:hover"):
+        assert f'html[data-design="k"] {sel} {{' in c5, sel
+    tail = c5.split("History drawer", 1)[1]
+    assert "#5ad8bf" not in tail and "#f5a524" not in tail
+
+
+def test_wait_row_opens_a_full_width_list_and_engine_cards_are_readable_and_old_bubbles_are_gone():
+    c5 = (SRC / "designs5.css").read_text(encoding="utf-8")
+    assert ".wait-chip .timer-select select { position: absolute; inset: 0; width: 100% !important;" in c5   # tap anywhere on the row
+    assert '.engine-card strong { color: var(--ink) !important' in c5                                        # white-on-cream bug
+    assert 'html[data-design="k"] .app:not(.is-live) .duo-hero { display: none !important; }' in c5         # old greeting bubbles
+    assert "0 0 0 4px var(--accent2)" not in c5 and 'h1::before { box-shadow: 0 0 0 3px var(--panel)' not in c5   # logo dot: one colour, no ring
+
+
+def test_voice_dialog_puts_your_own_voice_before_the_recommended_list():
+    jsx = (SRC / "VoicePicker.jsx").read_text(encoding="utf-8")
+    assert jsx.index('className="cl"') < jsx.index('t("voiceRecommended")')
+
+
+def test_picture_canvas_always_matches_the_screen_and_shows_names_pause_ring_and_a_travelling_light():
+    assert "canvasIsStale()" in STAGE and "resizeCanvas();   // the picture must always match" in STAGE   # first-open overlap fix
+    assert "S.p * Math.PI * 2" in STAGE                                   # a ring fills round the speaker for exactly the chosen pause
+    assert "S.P.a.toUpperCase()" in STAGE and "S.P.b.toUpperCase()" in STAGE   # language names inside the circles
+    assert "createRadialGradient" in STAGE and "ease(" in STAGE            # glowing light that travels with easing
+
+
+def test_hover_is_a_darker_shade_not_teal_and_dialogs_use_the_look_colours():
+    c5 = (SRC / "designs5.css").read_text(encoding="utf-8")
+    assert '.start:hover:not(:disabled)' in c5 and "color-mix(in srgb, var(--accent) 82%, #000)" in c5
+    assert 'html[data-design="k"] .hist, html[data-design="k"] .hist.vp { background: var(--dk-1' in c5       # no old navy dialog
+    assert "5ad8bf" not in c5 and "152033" not in c5
+
+
+def test_engine_choices_open_under_the_engine_row_and_voice_dialog_is_slim():
+    c5 = (SRC / "designs5.css").read_text(encoding="utf-8")
+    assert ".setup-chips-row { display: contents; }" in c5 and ".mode-panel { order: 3;" in c5 and "> .wait-chip { order: 4; }" in c5
+    jsx = (SRC / "VoicePicker.jsx").read_text(encoding="utf-8")
+    assert "tabsList.length > 1 || liveCall" in jsx                       # no one-button engine tab strip
+    assert jsx.index("vp-nopreview") > jsx.index('className="vp-sec"')     # the 'listening not available' note is a quiet footnote at the bottom
+    assert "details.cl { margin: 0; padding: 0 14px;" in c5               # your own voice is a slim row
+
+
+def test_setup_lists_open_in_the_pages_own_colours_and_choose_on_click():
+    c5 = (SRC / "designs5.css").read_text(encoding="utf-8")
+    assert ".k-menu {" in c5 and '.k-menu[data-mode="light"]' in c5       # dark and light list
+    assert 'const MENU_FOR = ".app:not(.is-live) :is(.wait-chip select, .sides .select select, .uilang select)"' in PICK   # the three set-up lists only, never the call screen
+    assert '(hover: hover) and (pointer: fine)' in PICK                   # phones keep their own picker
+    assert 'el.addEventListener("click"' in PICK and "new Event(\"change\", { bubbles: true })" in PICK   # same <select>, same change; chosen on click so nothing underneath is hit
+    for key in ("Escape", "ArrowDown", "ArrowUp", "Enter"):
+        assert f'"{key}"' in PICK
+
+
+def test_no_coloured_borders_on_tiles_and_code_name_cards_are_clean():
+    c5 = (SRC / "designs5.css").read_text(encoding="utf-8")
+    assert "ff8a6b" not in c5 and "var(--accent2) !important; outline-offset" not in c5   # no orange/lime/blue rings on focus
+    assert ".sides .select:focus-within" in c5 and "outline: none !important" in c5
+    assert "dashed" not in c5.split("They speak")[-1].split("Code card")[0]          # waiting tile: no lime dashes
+    assert ".app .join, html[data-design=\"k\"] .app .name-field { border: 1px solid" in c5   # two full cards, no cut
+    assert "border-radius: var(--r) !important" in c5
+    assert "up = below < 200 && above > below" in PICK                              # opens down unless no room
+
+
+def test_any_language_has_no_teal_border_cards_are_slim_and_list_makes_room():
+    c5 = (SRC / "designs5.css").read_text(encoding="utf-8")
+    assert ".multi-row.any-row.on" in c5 and "border-color: var(--line-strong) !important" in c5
+    assert "padding: 12px 14px !important" in c5 and "height: 40px" in c5
+    assert "window.scrollBy(0, need" in PICK                                       # scrolls so the list opens downward
+    vp = (SRC / "VoicePicker.jsx").read_text(encoding="utf-8")
+    assert 'reason === "no_key" ? t("clOffKey")' in vp                            # says WHY copying is off
+
+
+def test_language_tiles_are_slim():
+    c5 = (SRC / "designs5.css").read_text(encoding="utf-8")
+    assert ".sides .select { min-height: 46px !important; }" in c5
+    assert ".sides .side { padding: 12px 14px 12px !important" in c5
+
+
+def test_closed_own_voice_row_is_one_tidy_line():
+    c5 = (SRC / "designs5.css").read_text(encoding="utf-8")
+    assert ".vp details.cl:not([open]) { gap: 0 !important; }" in c5
+    assert ".vp .cl-h { display: flex; align-items: center" in c5
+
+
+def test_settings_text_size_buttons_use_the_plum_look():
+    c5 = (SRC / "designs5.css").read_text(encoding="utf-8")
+    assert ".qo-seg button { background: var(--dk-2, #24192e) !important" in c5
+
+
+def test_lime_is_only_for_live_things():
+    c5 = (SRC / "designs5.css").read_text(encoding="utf-8")
+    assert ".top h1::before { background: var(--accent2) !important; }" in c5                  # blinking dot
+    assert ".any-row.on .any-track { background: var(--accent2) !important" in c5               # switch when on
+    assert ".uilang select" in PICK                                                             # Screen language list matches the page
+    for name in (".swap-btn:hover { background: var(--accent2)", ".pk-ico { color: var(--accent2)", ".k-opt.on::after { color: var(--accent2)", ".any-ico { background: var(--accent2)", ".mode-toggle:hover, html[data-design=\"k\"] #mode-toggle:hover { border-color: var(--accent2)"):
+        assert name not in c5, name                                                             # no other lime
+    assert "start:hover:not(:disabled), html[data-design=\"k\"] .app .go:hover:not(:disabled), html[data-design=\"k\"] .name-dialog .go:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 82%" in c5   # Start hover: darker violet
+
+
+def test_two_devices_is_one_settings_list_not_a_pile_of_boxes():
+    c5 = (SRC / "designs5.css").read_text(encoding="utf-8")
+    tail = c5.split("Two devices: one settings list")[-1]
+    # order: name, code, any-language, same room, options (voice, engine, wait); languages stay on top
+    for sel, n in ((".sides", 2), (".name-field", 3), (".join", 4), (".multi-row", 5), ("label.check", 6), (".more-opts", 7)):
+        assert f"> {sel} {{ order: {n} !important;" in tail
+    assert "margin-top: -1px" in tail                      # rows share one hairline, so they read as one list
+    assert "border-radius: 18px 18px 0 0" in tail and "0 0 18px 18px" in tail   # one rounded card, not many
+    assert "gap: 0 !important" in tail                     # no gaps between rows
+    # nothing is hidden: every row still exists in the page
+    app = (SRC / "App.jsx").read_text(encoding="utf-8")
+    for cls in ('className="name-field"', 'className="check"', 'className="more-opts split"'):
+        assert cls in app
+
+
+def test_two_devices_form_has_one_label_column_and_one_field_column():
+    c5 = (SRC / "designs5.css").read_text(encoding="utf-8")
+    tail = c5.split("Two devices, take 2: one tidy form")[-1]
+    assert "--lab: 220px" in tail and "--row-h" in tail                    # one label column, one row height
+    assert tail.count("grid-template-columns: var(--lab)") >= 3           # name+code, switch row, option rows (the switch row adds the switch column), switch row and the option rows share it
+    assert "text-align: left" in tail                                     # answers start at the same left edge (not in a far corner)
+    assert "color: var(--ink)" in tail                                    # Voice / Engine / Wait labels are readable, not muted
+    assert "display: none" not in tail                                    # nothing is hidden, also on phones
+    assert "Fast" not in tail
+
+
+def test_less_text_short_labels_with_the_long_explanation_on_hover():
+    app = (SRC / "App.jsx").read_text(encoding="utf-8")
+    strings = (SRC / "strings.js").read_text(encoding="utf-8")
+    assert 't("patienceShort")' in app and 'title={t("patienceTip")}' in app      # "Wait" on the page, the full sentence on hover
+    assert 'title={t("codeTip")}' in app and 'title={t("sameRoomTip")}' in app
+    for key in ("codeTip", "patienceShort", "patienceTip"):
+        assert strings.count(f"{key}:") == 3                                      # English, Hindi, Telugu
+    # the full label is still the accessible name, so nothing is lost for screen readers
+    assert 'label={t("patienceLabel")}' in app
+
+
+def test_one_device_also_hides_the_long_any_language_note_from_the_page():
+    c5 = (SRC / "designs5.css").read_text(encoding="utf-8")
+    tail = c5.split("One device: same \"less text\" rule")[-1]
+    assert ".app.app:not(.is-live) > .multi-row .any-copy small" in tail and "clip: rect(0 0 0 0)" in tail   # still there for screen readers
+    assert "display: none" not in tail
+
+
+def test_call_screen_four_fixes_one_line_language_readable_labels_copy_on_steps_row_message_not_over_title():
+    c5 = (SRC / "designs5.css").read_text(encoding="utf-8")
+    tail = c5.split("Call screen + messages: four small fixes")[-1]
+    assert ".solo-auto .pick .select .chosen { display: flex" in tail and "small { margin: 0" in tail   # Hindi + "Hindi" on one line
+    assert ".cb-label { color: #e4dcee" in tail                                                          # readable control labels
+    assert ".stage:has(> .phases) > .copy-chat { position: absolute" in tail                                            # copy button on the steps row
+    assert ".app:not(.is-live) > .popups { top: 100px" in tail                                          # message under the title bar, not over the header or Start
+
+
+def test_two_devices_call_uses_violet_for_you_lime_for_them_and_a_dark_weak_connection_note():
+    c5 = (SRC / "designs5.css").read_text(encoding="utf-8")
+    tail = c5.split("Two devices, in the call")[-1]
+    assert ".duo-card.me .avatar { background: #b98aef" in tail and ".duo-card.peer .avatar { background: #ceee96" in tail
+    assert ".pop.wait" in tail and "background: #2b2433" in tail                      # no cream box on the dark call screen
+    # the copy button only moves onto the steps row when there is one (One device), so it never sits on the "Them" card
+    assert ":has(> .phases) > .copy-chat" in c5
+
+
+def test_waiting_card_is_a_tidy_grid_in_the_page_colours():
+    c5 = (SRC / "designs5.css").read_text(encoding="utf-8")
+    tail = c5.split("Two devices, waiting for the other person")[-1]
+    assert ".invite-card > div { display: grid" in tail and ".invite-btn { grid-column: 2" in tail
+    assert "#b98aef" in tail and "teal" not in tail.lower()

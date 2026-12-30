@@ -1,9 +1,13 @@
-﻿import { Component, StrictMode } from "react";
+import { Component, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.jsx";
 import "./styles.css";
 import "./theme.css";
 import "./look.css";
+import "./designs3.css";
+import "./designs5.css";
+import "./designs.js";
+import "./stage3.js";
 
 // If the page itself ever fails to draw, show this instead of an empty white screen. It does not depend on the app's own code.
 const CRASH = {

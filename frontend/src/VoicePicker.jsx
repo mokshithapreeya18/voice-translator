@@ -108,16 +108,17 @@ export default function VoicePicker({ botUrl, prefs, onPick, onClose, t, nameOf,
           {status === "failed" && <p className="hist-empty" role="status"><span aria-hidden="true">{VOICE_ICON}</span>{t("voiceUnavailable")}</p>}
           {status === "ok" && cat && (
             <>
+              {(() => { const tabsList = (lockEngine ? [engineOf(startEngine)] : ["standard", "direct"]).filter((e) => e !== "direct" || modelHasVoices); return (tabsList.length > 1 || liveCall) ? (
               <div className="vp-tabs" role="tablist" aria-label={t("engineLabel")}>
-                {(lockEngine ? [engineOf(startEngine)] : ["standard", "direct"]).filter((e) => e !== "direct" || modelHasVoices).map((e) => (
+                {tabsList.map((e) => (
                   <button key={e} type="button" role="tab" aria-selected={tab === e} className={`vp-tab eng-${e} ${tab === e ? "on" : ""}`} onClick={() => { stopPreview(); setNote(""); setTab(e); }}>
                     <EngineIcon engine={e} />{t(e === "direct" ? "engineDirect" : "engineStandard")}
                     {liveCall && engineOf(startEngine) === e && <small className="vp-now">{t("voiceNow")}</small>}
                   </button>
                 ))}
               </div>
+              ) : null; })()}
               {busy && <p className="vp-busy" role="status">{LOCK}<span>{t("voiceBusy")}</span></p>}
-              {!previewOn && <p className="vp-note" role="status">{cat.preview.reason || t("voiceNoPreview")}</p>}
               {tab === "standard" ? (() => {
                 const lang = rowLangs.includes(pickLang) ? pickLang : rowLangs[0]; // (the first one is the language the translation is spoken in)
                 const all = lang ? (cat.standard[lang] || []) : [];
@@ -153,6 +154,17 @@ export default function VoicePicker({ botUrl, prefs, onPick, onClose, t, nameOf,
                 )}
                 {lang && (
                   <>
+                  {canClone && (
+                    <details className="cl" open={!!clones.any}>
+                      <summary className="cl-h"><span aria-hidden="true">{MIC}</span>{t("voiceMakeOwn")}</summary>
+                      {cat.cloning.enabled ? (<>
+                        {liveCall && <p className="vp-busy" role="status">{MIC}<span>{t("clLockedNote")}</span></p>}
+                        <CloneCard botUrl={botUrl} lang={uiLang} hint={lang} cloning={cat.cloning} clone={clones.any} locked={!!liveCall} t={t}
+                          onSaved={onCloneSaved} onUse={onCloneUse} onDelete={onCloneDelete} />
+                        <p className="vp-note cl-foot">{t("clFallback")}{cat.cloning.priceNote ? ` ${cat.cloning.priceNote}` : ""}</p>
+                      </>) : <p className="vp-note" role="status">{cat.cloning.reason === "no_key" ? t("clOffKey") : t("clOff")}</p>}
+                    </details>
+                  )}
                   {own && <p className="vp-note vp-own-on" role="status">{MIC}<span>{t("voiceOwnOn")}</span></p>}
                   <div className={own ? "vp-dim" : ""}>
                     {recs.length > 0 && (
@@ -175,17 +187,6 @@ export default function VoicePicker({ botUrl, prefs, onPick, onClose, t, nameOf,
                       </>
                     )}
                   </div>
-                  {canClone && (
-                    <details className="cl" open={!!clones.any}>
-                      <summary className="cl-h"><span aria-hidden="true">{MIC}</span>{t("voiceMakeOwn")}</summary>
-                      {cat.cloning.enabled ? (<>
-                        {liveCall && <p className="vp-busy" role="status">{MIC}<span>{t("clLockedNote")}</span></p>}
-                        <CloneCard botUrl={botUrl} lang={uiLang} hint={lang} cloning={cat.cloning} clone={clones.any} locked={!!liveCall} t={t}
-                          onSaved={onCloneSaved} onUse={onCloneUse} onDelete={onCloneDelete} />
-                        <p className="vp-note cl-foot">{t("clFallback")}{cat.cloning.priceNote ? ` ${cat.cloning.priceNote}` : ""}</p>
-                      </>) : <p className="vp-note" role="status">{t("clOff")}</p>}
-                    </details>
-                  )}
                   </>
                 )}
                 </>
@@ -209,6 +210,7 @@ export default function VoicePicker({ botUrl, prefs, onPick, onClose, t, nameOf,
                 </fieldset>
                 </>
               )}
+              {!previewOn && <p className="vp-note vp-nopreview" role="status">{cat.preview.reason || t("voiceNoPreview")}</p>}
               <p className="vp-foot" role="status" aria-live="polite">{note || applyNote || (limited ? t("voiceLimited") : "")}</p>
             </>
           )}
