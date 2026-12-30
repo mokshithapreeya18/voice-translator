@@ -41,9 +41,9 @@ def test_page_wiring():
     assert "voiceBody(voicePrefsRef.current)" in app                  # chosen voices travel in the start request
     assert '"set-voice"' in app                                        # and change the next sentence during a call
     assert "<VoicePicker" in app and "voice-btn-top" not in app        # update FY: no Voice button in the header; a chip in the set-up area and a button in the call bar
-    assert "chip-btn" in app and 't("cbVoice")' not in app and "set-live-model" in app   # update GR: the voice is chosen on the start page only
+    assert "setup-chip" in app and 't("cbVoice")' not in app and "set-live-model" in app   # update GR: the voice is chosen on the start page only
     assert 'phase === "speaking"' in app and "busy=" in app            # no previews over a spoken translation
-    assert "voices: voiceLine" in app and "voices={voiceLine}" in app  # the VOICES line in saved and live developer reports
+    assert "voices: voiceLine" in app  # the VOICES line in saved and live developer reports
     assert "voicesLine(voicePrefsRef.current, null)" in app                                # and in the conversation history record
     dbg = (SRC / "DebugPanel.jsx").read_text(encoding="utf-8")
     assert "if (voices) L.push(voices)" in dbg

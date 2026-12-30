@@ -11,7 +11,7 @@ pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="node is no
 
 
 def run(expr):
-    code = f'import("{JS.as_posix()}").then(m=>{{console.log(JSON.stringify({expr}))}})'
+    code = f'import("{JS.as_uri()}").then(m=>{{console.log(JSON.stringify({expr}))}})'
     return json.loads(subprocess.check_output(["node", "-e", code], text=True))
 
 

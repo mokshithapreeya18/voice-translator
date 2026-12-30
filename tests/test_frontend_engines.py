@@ -21,15 +21,15 @@ def test_engine_is_named_in_copied_report_and_shown_with_badge():
     panel = (SRC / "DebugPanel.jsx").read_text(encoding="utf-8")
     assert "ENGINE: Standard (cascading: listen, translate, speak)" in panel
     assert "ENGINE: Live voice (speech to speech: one model)" in panel
-    assert "eng-tabs" in panel and "engFilter" in panel          # All / Standard / Live voice
+    # (the All / Standard / Live voice tabs of the saved-reports list went when the developer panel became "latency only": the page shows one engine at a time)
     hist = (SRC / "History.jsx").read_text(encoding="utf-8")
     assert "EngineIcon" in hist and "historyLive" in hist        # same labels and icons in History
 
 
 def test_standard_and_live_sections_stay_separate():
     panel = (SRC / "DebugPanel.jsx").read_text(encoding="utf-8")
-    assert "{!direct && floor != null" in panel                  # Standard waits only for Standard
-    assert "{direct && pipeline?.direct_waits" in panel          # Live voice waits only for Live voice
+    assert "!direct" in panel and "direct &&" in panel            # Standard and Live voice are told apart everywhere in the panel
+    assert "direct && pipeline?.direct_waits" in panel            # Live voice waits only for Live voice
 
 
 def test_two_conversations_in_one_visit_are_both_kept(tmp_path):

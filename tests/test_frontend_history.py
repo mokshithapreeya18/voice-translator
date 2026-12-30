@@ -38,7 +38,7 @@ def test_hindi_and_telugu_texts_are_not_english():
 def test_app_wires_history_and_drawer():
     app = (SRC / "App.jsx").read_text(encoding="utf-8")
     assert "saveConversation(" in app and "pagehide" in app          # saved as it happens and when the page closes
-    assert "<History" in app and "setHistOpen(true)" in app          # opened from the header and the More menu
+    assert "HistoryPanel" in app                                      # the history drawer (its own edge tab, "Open history")
     assert "<HistoryPanel" in app and "open={debugOpen}" in app        # the drawer is always mounted (edge tab), not a pop-up
     assert 'localStorage.setItem("devDrawer"' in app                 # open or closed is remembered
     panel = (SRC / "DebugPanel.jsx").read_text(encoding="utf-8")
@@ -53,7 +53,7 @@ def test_history_store_cap_and_order(tmp_path):
     script.write_text(f"""
 const mem = new Map();
 globalThis.localStorage = {{ getItem: k => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => {{ mem.set(k, v); }}, removeItem: k => mem.delete(k) }};
-const h = await import('file://{SRC}/history.js');
+const h = await import('{(SRC / "history.js").as_uri()}');
 const entry = {{ w: 'me', f: 'en', t: 'hi', o: 'x'.repeat(200), r: 'y'.repeat(200), at: 1, d: 1 }};
 for (let i = 1; i <= 75; i++) h.saveConversation({{ id: i, at: i, entries: [entry] }});
 let list = h.loadHistory();

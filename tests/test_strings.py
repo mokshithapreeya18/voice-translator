@@ -17,7 +17,7 @@ def tables():
     with tempfile.TemporaryDirectory() as d:
         mod = Path(d) / "s.mjs"
         mod.write_text(SRC.read_text(encoding="utf-8") + "\nexport const ALL = { en, hi, te };\n", encoding="utf-8")
-        out = subprocess.check_output(["node", "-e", f'import("{mod.as_posix()}").then(m=>console.log(JSON.stringify(m.ALL)))'], text=True)
+        out = subprocess.check_output(["node", "-e", f'import("{mod.as_uri()}").then(m=>console.log(JSON.stringify(m.ALL)))'], text=True)
     return json.loads(out)
 
 

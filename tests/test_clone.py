@@ -87,7 +87,7 @@ def test_a_good_recording_passes():
     (b"not a wav at all", "bad_audio"),
     (b"", "bad_audio"),
     (b"RIFF" + b"\x00" * 100, "bad_audio"),
-])
+], ids=["3s", "40s", "silent_5", "silent_0", "stereo", "8bit", "4khz", "not_a_wav", "empty", "riff_only"])  # (ids: a raw wav as the test name is longer than Windows allows in an environment variable)
 def test_a_bad_recording_is_refused_before_anything_is_sent(data, reason):
     ok, why, _ = clone.check_wav(data)
     assert not ok and why == reason

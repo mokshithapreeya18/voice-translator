@@ -62,7 +62,7 @@ def test_new_strings_exist_in_every_language_and_the_old_tap_strings_are_gone():
     with tempfile.TemporaryDirectory() as d:
         mod = Path(d) / "s.mjs"
         mod.write_text(text + "\nexport const ALL = { en, hi, te };\n", encoding="utf-8")
-        out = subprocess.check_output(["node", "-e", f'import("{mod.as_posix()}").then(m=>console.log(JSON.stringify(m.ALL)))'], text=True)
+        out = subprocess.check_output(["node", "-e", f'import("{mod.as_uri()}").then(m=>console.log(JSON.stringify(m.ALL)))'], text=True)
     tables = json.loads(out)
     for lang, table in tables.items():
         for key in ("hearingNow", "micMutedNow", "notInPair"):

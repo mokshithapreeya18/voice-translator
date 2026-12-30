@@ -65,6 +65,8 @@ from pipecat.turns.user_turn_strategies import UserTurnStrategies
 from pipecat.workers.runner import WorkerRunner
 
 from languages import LANGUAGES as LANGUAGE_TABLE, WHISPER_NAMES, live_pair_ok
+import langid  # noqa: E402  (update JJ: the language of a whole sentence, for close languages)
+from collections import deque  # noqa: E402
 from aec import EchoCancel
 from conversation import SUPPORTED, SoftVoiceBoost, CleanTranslation, Dispatcher, DropAudio, EngineMismatch, Gate, Handoff, HalfDuplex, Hub, Narrator, RoomFull, RoomGone, ECHO_TAIL_SECS, CONTINUE_CONTEXT, Seat, clean_code, clean_name, clear_stuck_flags, next_speaker, pass_due, sentence_in_flight  # noqa: F401  (SUPPORTED is used by the tests)
 import clone as clone_module
@@ -95,7 +97,7 @@ def idle_limit(in_room: bool, has_partner: bool) -> int:
         return 0
     return max(IDLE_END_SECS, WAIT_ALONE_SECS) if in_room and not has_partner else IDLE_END_SECS
 ACTIVITY_TYPES = {"original", "translation", "caption", "interim"}
-BACKEND_VERSION = "29 Dec 2026, update JI (plain names on the first screen; Only my voice removed again because it could not tell a TV from a soft voice; JH: checked again: steadier Only my voice limit, single words kept, contrast; JG: Only my voice really ignores a TV or a far voice; sound tags and murmurs dropped; JF: unsure results ask you to repeat; JE: the name you type is no longer fed to the recogniser, so noise stops turning into it); JD (new colours, fewer buttons on the first screen, calmer look, one Any language card, one History drawer, speech ledger in the log; US build checked against current docs: Deepgram listens first in the US zone for every language it has, Sarvam only for the rest; newer dotenv and edge-tts. One code base now serves India or US: the zone is a server setting (ZONE in the server settings) and the US server listens for US English; With More languages on, a call with Telugu, Tamil, Kannada, Malayalam or Odia is now heard by Sarvam Saaras (Whisper is slow and weak at those); English, Hindi and the rest stay on Whisper; The extra wait for a sentence with no full stop is removed for every language, each kind of writing is judged on its own (Hindi, Telugu, Tamil, Bengali, Urdu, Chinese, Japanese, Russian and the rest), and Chinese, Japanese and Urdu full stops are recognised; The delay table keeps time spent waiting behind the previous translation apart from the sentence own delay: shown as its own Queued chip, left out of Pause wait and of the typical delay; A complete Telugu or Hindi sentence no longer waits an extra 1.2 to 1.4 s because the speech reader wrote no full stop (English full stops were wrongly counted for Telugu); A sentence heard in the wrong language is only swapped for the other language when that reading is itself confident (before, Telugu-looking nonsense could replace unclear English); Headphones are now found automatically (your choice in Settings still wins, with an Auto reset); Headphones and Noise filter are switches inside Settings now, not buttons on the call screen; The page now says so when the translator cannot start instead of staying on Connected; phone header no longer runs off the screen; a server with no allowed-origins setting now only answers local pages; The echo cleaner leaves your microphone exactly as it is when no echo comes back (headphones on, or off but worn); Speaking while a translation plays on one device with speakers: the translation is now subtracted from your microphone so your own words come through cleaner; The Speak your language block on the home screen is moved up in One device and Two devices; Start stays in view on the home screen (it was below the screen in Two devices); When your voice stays too soft or too far to be heard well, you are told to speak up or come closer; In a two-device call a noise on one side now lets the other person speak after 3 s at most (was 5 s); A sentence the listener is unsure of is read once more in the other language of the call, so a wrong language or wrong words are corrected; The first words of a sentence are kept even when the voice detector is up to 1.6 s late; Text invented out of silence or noise is no longer written or translated; Speaking during a translation no longer disturbs it: your words are heard at once and translated right after it ends; What you say while a translation plays on one device is no longer silenced, it always goes through; A translation is never cut off when the other person speaks, and quiet voices are kept while it plays; The start of what you say while a translation plays is no longer lost to an echo check; When the listener is only guessing (soft or unclear speech) nothing is translated and you are asked to say it again; The other person's translated lines are readable again on the call screen; Soft voices are lifted and heard more easily, also while a translation is playing; the first word is kept; More languages is a small box with a sliding switch; this build serves the zone set by ZONE in the server settings)"
+BACKEND_VERSION = "30 Dec 2026, update JJ (words must be backed by a voice really heard at the microphone, so noise, a TV or a far voice is not translated; close languages are told apart from the whole sentence; Hindi and Telugu settings labels translated); earlier: update JI (plain names on the first screen; Only my voice removed again because it could not tell a TV from a soft voice; JH: checked again: steadier Only my voice limit, single words kept, contrast; JG: Only my voice really ignores a TV or a far voice; sound tags and murmurs dropped; JF: unsure results ask you to repeat; JE: the name you type is no longer fed to the recogniser, so noise stops turning into it); JD (new colours, fewer buttons on the first screen, calmer look, one Any language card, one History drawer, speech ledger in the log; US build checked against current docs: Deepgram listens first in the US zone for every language it has, Sarvam only for the rest; newer dotenv and edge-tts. One code base now serves India or US: the zone is a server setting (ZONE in the server settings) and the US server listens for US English; With More languages on, a call with Telugu, Tamil, Kannada, Malayalam or Odia is now heard by Sarvam Saaras (Whisper is slow and weak at those); English, Hindi and the rest stay on Whisper; The extra wait for a sentence with no full stop is removed for every language, each kind of writing is judged on its own (Hindi, Telugu, Tamil, Bengali, Urdu, Chinese, Japanese, Russian and the rest), and Chinese, Japanese and Urdu full stops are recognised; The delay table keeps time spent waiting behind the previous translation apart from the sentence own delay: shown as its own Queued chip, left out of Pause wait and of the typical delay; A complete Telugu or Hindi sentence no longer waits an extra 1.2 to 1.4 s because the speech reader wrote no full stop (English full stops were wrongly counted for Telugu); A sentence heard in the wrong language is only swapped for the other language when that reading is itself confident (before, Telugu-looking nonsense could replace unclear English); Headphones are now found automatically (your choice in Settings still wins, with an Auto reset); Headphones and Noise filter are switches inside Settings now, not buttons on the call screen; The page now says so when the translator cannot start instead of staying on Connected; phone header no longer runs off the screen; a server with no allowed-origins setting now only answers local pages; The echo cleaner leaves your microphone exactly as it is when no echo comes back (headphones on, or off but worn); Speaking while a translation plays on one device with speakers: the translation is now subtracted from your microphone so your own words come through cleaner; The Speak your language block on the home screen is moved up in One device and Two devices; Start stays in view on the home screen (it was below the screen in Two devices); When your voice stays too soft or too far to be heard well, you are told to speak up or come closer; In a two-device call a noise on one side now lets the other person speak after 3 s at most (was 5 s); A sentence the listener is unsure of is read once more in the other language of the call, so a wrong language or wrong words are corrected; The first words of a sentence are kept even when the voice detector is up to 1.6 s late; Text invented out of silence or noise is no longer written or translated; Speaking during a translation no longer disturbs it: your words are heard at once and translated right after it ends; What you say while a translation plays on one device is no longer silenced, it always goes through; A translation is never cut off when the other person speaks, and quiet voices are kept while it plays; The start of what you say while a translation plays is no longer lost to an echo check; When the listener is only guessing (soft or unclear speech) nothing is translated and you are asked to say it again; The other person's translated lines are readable again on the call screen; Soft voices are lifted and heard more easily, also while a translation is playing; the first word is kept; More languages is a small box with a sliding switch; this build serves the zone set by ZONE in the server settings)"
 SWITCH_MAX_SECS = 3.0  # the longest the microphone stays closed while the recogniser switches language
 # Turn timer choices the page offers (ids): 0 = 0.3 s, 1 = 0.5 s (the default), 2 = 0.9 s, 4 = 1.4 s, 5 = 2 s of pause; the number scales every wait. 3 = tap Done.
 PATIENCE = {0: 0.5, 1: 1.0, 2: 2.5, 3: 1.0, 4: 5.0, 5: 10.0}  # 3 = "I will tap Done" (the scale is then only a fallback)  # the page's "wait after I pause" choice: short, normal, long
@@ -132,7 +134,25 @@ def vad_start_secs() -> float:
     return min(max(value, 0.05), 0.4)
 
 
-def make_vad(direct: bool):
+class EvidenceSilero(SileroVADAnalyzer):
+    """Update JJ: the same Silero detector, but each window's voice confidence is also told to the seat's VoiceEvidence (see evidence.py), so words that
+    arrive later can be checked against what was really heard."""
+
+    def __init__(self, *args, evidence=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._evidence = evidence
+
+    def voice_confidence(self, buffer) -> float:
+        confidence = super().voice_confidence(buffer)
+        if self._evidence is not None:
+            try:
+                self._evidence.window_scored(float(confidence), len(buffer) / 2 / max(self.sample_rate or 16000, 1), time.monotonic())
+            except Exception:  # noqa: BLE001  (the check is an extra: the detector must never fail because of it)
+                pass
+        return confidence
+
+
+def make_vad(direct: bool, evidence=None):
     # update IC: Pipecat's own limits (confidence 0.7, volume 0.6) are made for a normal voice and a close microphone; a soft voice scored below
     # them and was not "speech". Lower limits (VAD_CONFIDENCE, VAD_MIN_VOLUME to change) let a soft speaker through.
     def _num(name, default, lo, hi):
@@ -140,7 +160,7 @@ def make_vad(direct: bool):
             return min(max(float(os.getenv(name, "").strip() or default), lo), hi)
         except ValueError:
             return default
-    return SileroVADAnalyzer(params=VADParams(confidence=_num("VAD_CONFIDENCE", 0.6, 0.3, 0.9), min_volume=_num("VAD_MIN_VOLUME", 0.5, 0.1, 0.8),
+    return EvidenceSilero(evidence=evidence, params=VADParams(confidence=_num("VAD_CONFIDENCE", 0.6, 0.3, 0.9), min_volume=_num("VAD_MIN_VOLUME", 0.5, 0.1, 0.8),
                                               start_secs=vad_start_secs(), stop_secs=vad_stop_secs(direct)))
 
 
@@ -626,6 +646,7 @@ class AutoLanguageGroqSTT(GroqSTTService):
         except ValueError:
             kwargs.setdefault("ttfs_p99_latency", 0.15)
         super().__init__(*args, **kwargs)
+        self.recent = deque(maxlen=4)  # update JJ: the languages of this person's last sentences: they break a tie between close languages
         from pipecat.audio.speech_segment_buffer import SpeechSegmentBuffer
         self._speech_buffer = SpeechSegmentBuffer(pre_speech_secs=max(0.3, self.PREROLL_SECS))
 
@@ -821,6 +842,83 @@ class AutoLanguageGroqSTT(GroqSTTService):
             logger.warning(f"MULTI-LANGUAGE: second opinion failed: {type(e).__name__}")
         return response, heard
 
+    SIMILAR_REREAD = int(os.getenv("SIMILAR_REREAD", "2"))  # how many close languages are listened to again when a sentence does not settle it (0 = never; the words still decide)
+    SIMILAR_MARGIN = float(os.getenv("SIMILAR_MARGIN", "0.10"))  # a reading must beat the next one by this much confidence (log scale)
+
+    async def _settle_similar(self, audio: bytes, response, heard):
+        """Update JJ: close languages (Spanish/Portuguese/Italian, Indonesian/Malay, Czech/Slovak, Hindi/Marathi, English/Hindi in Latin letters ...) share words, and a
+        recogniser that hears a few of them names the neighbour. Here the WHOLE sentence is looked at (langid.py): its own words and letters, the recogniser's answer, the
+        two languages of the call and the languages this person used a moment ago. A sentence that settles it is relabelled (and read again in that language, so the words
+        and the letters are right); one that does not is listened to again once per candidate and the best reading wins; one too short to tell uses the call's context."""
+        text = (getattr(response, "text", "") or "").strip()
+        pair = [c for c in (self.pair or ()) if c]
+        if not text or not heard:
+            return response, heard
+        close = len(langid.siblings(heard)) > 1 or (heard == "en" and any(c in langid.ROMAN for c in pair))
+        if not close:
+            self._remember(heard, text)
+            return response, heard
+        try:
+            verdict = langid.decide(heard, text, pair, list(self._recent()))
+            if verdict.sure and verdict.code == heard:
+                self._remember(heard, text)
+                return response, heard
+            first = self.score(response)
+            if verdict.sure:
+                target = verdict.code
+                if target in LANGUAGES:
+                    again = await self._call(audio, target)
+                    if (getattr(again, "text", "") or "").strip() and self.score(again) >= first - 0.30:
+                        logger.info(f"SIMILAR LANGUAGE: heard as {heard}, but the sentence is {target} ({verdict.why}): read again as {target}")
+                        self._remember(target, again.text)
+                        return again, target
+                self._remember(heard, text)
+                return response, heard
+            # not settled by the words
+            words = langid.words_of(text)
+            usable = [c for c, _w in verdict.ranked if c in LANGUAGES][: max(2, self.SIMILAR_REREAD)]
+            if len(words) <= 2 or self.SIMILAR_REREAD <= 0 or len(usable) < 2:
+                # too short to tell by listening again: what was said just before decides, then the recogniser's own answer
+                last = (self._recent()[-1] if self._recent() else None)
+                pick = last if last in usable else heard
+                if pick != heard:
+                    logger.info(f"SIMILAR LANGUAGE: '{text[:40]}' is too short to tell ({', '.join(usable)}): taking {pick}, the language used just before")
+                    again = await self._call(audio, pick)
+                    if (getattr(again, "text", "") or "").strip():
+                        return again, pick
+                return response, heard
+            others = [c for c in usable if c != heard][: max(1, self.SIMILAR_REREAD - 1)]
+            tries = await asyncio.gather(*[self._call(audio, c) for c in others], return_exceptions=True)
+            readings = [(first + 0.05, heard, response)]  # the recogniser's own answer gets a small head start
+            weight = dict(verdict.ranked)
+            for code, r in zip(others, tries):
+                if isinstance(r, Exception) or not (getattr(r, "text", "") or "").strip():
+                    continue
+                rh = langid.hits(r.text, code)
+                readings.append((self.score(r) + 0.04 * min(rh, 5) + 0.02 * (weight.get(code, 0) - weight.get(heard, 0)), code, r))
+            readings.sort(key=lambda t: -t[0])
+            logger.info("SIMILAR LANGUAGE: " + ", ".join(f"{c} {v:.2f}" for v, c, _ in readings))
+            if len(readings) > 1 and readings[0][0] - readings[1][0] >= self.SIMILAR_MARGIN:
+                self._remember(readings[0][1], readings[0][2].text)
+                return readings[0][2], readings[0][1]
+            last = (self._recent()[-1] if self._recent() else None)  # a tie: the language this person has just been using
+            for v, c, r in readings:
+                if c == last:
+                    self._remember(c, r.text)
+                    return r, c
+        except Exception as e:  # noqa: BLE001  (an extra: the first answer stands)
+            logger.warning(f"SIMILAR LANGUAGE failed: {type(e).__name__}")
+        return response, heard
+
+    def _recent(self):
+        if getattr(self, "recent", None) is None:
+            self.recent = deque(maxlen=4)  # (made on first use: tests build this object without __init__)
+        return self.recent
+
+    def _remember(self, code, text):
+        if code and len((text or "").split()) >= 3:
+            self._recent().append(code)
+
     async def _transcribe(self, audio: bytes):
         peak = self.wav_peak(audio)
         if peak is not None and peak < self.MIN_PEAK:
@@ -839,6 +937,7 @@ class AutoLanguageGroqSTT(GroqSTTService):
             if self.multi:
                 response, heard = await self._second_opinion(audio, response, heard)
             response, heard = await self._recheck_pair(audio, response, heard)
+            response, heard = await self._settle_similar(audio, response, heard)
             if heard is None and self.multi:
                 # Update HK: Whisper named a language the app does not have (Thai, Dutch, Swahili...). Keep its name so the sentence is refused with the alert,
                 # instead of being handled as if it were the main language.
@@ -2204,7 +2303,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                 # model "the user said something that was not recognized, ask them to repeat" and runs the model. An
                 # interpreter must never do that (it translated that note into Hindi). Off: an empty turn is just ignored.
                 empty_user_turn=None,
-                vad_analyzer=make_vad(direct),
+                vad_analyzer=make_vad(direct, seat.evidence),
                 user_turn_strategies=UserTurnStrategies(
                     # Never interrupt: a translation always plays to the end, with one device and with two. The microphone is
                     # closed while the voice plays and what is said meanwhile is kept and translated afterwards.
@@ -2277,14 +2376,14 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     echo_cancel = EchoCancel(transport, active=lambda: seat.room is None and not seat.headphones)  # update IQ
     pacer = interpreter if direct else dispatcher  # whatever decides how long a pause is (the page's "Wait after I pause")
     pipeline = Pipeline(
-        [transport.input(), echo_cancel, SoftVoiceBoost(on_soft=tell_quiet, busy=translation_playing_here), half, VADProcessor(vad_analyzer=make_vad(direct)), interpreter,
+        [transport.input(), echo_cancel, SoftVoiceBoost(on_soft=tell_quiet, busy=translation_playing_here, evidence=seat.evidence), half, VADProcessor(vad_analyzer=make_vad(direct, seat.evidence)), interpreter,
          Narrator(seat, HUB, "original", show_text=LOG_TRANSCRIPTS), Narrator(seat, HUB, "translation", show_text=LOG_TRANSCRIPTS),
          Handoff(seat, HUB), seat.injector, transport.output()]
         if direct
         else [
             transport.input(),
             echo_cancel,  # update IQ: one device with speakers: the translation that was just played is taken out of the microphone
-            SoftVoiceBoost(on_soft=tell_quiet, busy=translation_playing_here),  # update IG: before the half-duplex step, so what it measures (who is speaking, what to keep) also sees a soft voice lifted
+            SoftVoiceBoost(on_soft=tell_quiet, busy=translation_playing_here, evidence=seat.evidence),  # update IG: before the half-duplex step, so what it measures (who is speaking, what to keep) also sees a soft voice lifted
             half,
             stt,
             *([DetectedLanguage(stt)] if isinstance(stt, AutoLanguageGroqSTT) else []),

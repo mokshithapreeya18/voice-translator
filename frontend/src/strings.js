@@ -748,6 +748,8 @@ const hi = {
   showDelays: "हर वाक्य पर देरी दिखाइए",
   pendingFailed: "अनुवाद नहीं हुआ। फिर बोलिए।",
   screenShort: "स्क्रीन",
+  callHint: "नीचे माइक दबाइए और बोलना शुरू कीजिए। आप जो कहेंगे और उसका अनुवाद यहीं दिखेगा।",
+  micPick: "माइक्रोफ़ोन", speakerPick: "स्पीकर", devDefault: "सिस्टम का डिफ़ॉल्ट", volLabel: "आवाज़ की तेज़ी", textSizeLabel: "अक्षरों का आकार", keepHistLabel: "बातचीत सहेजें", keepHistHelp: "आपकी पुरानी बातचीत सिर्फ़ इसी डिवाइस पर इतिहास में रखी जाती है।", resetSettings: "सेटिंग्स रीसेट करें",
 };
 const te = {
   engineLabel: "ఇంజిన్",
@@ -1121,6 +1123,8 @@ const te = {
   showDelays: "ప్రతి వాక్యంపై ఆలస్యం చూపండి",
   pendingFailed: "అనువాదం కాలేదు. మళ్లీ చెప్పండి.",
   screenShort: "స్క్రీన్",
+  callHint: "కింద ఉన్న మైక్ నొక్కి మాట్లాడటం మొదలుపెట్టండి. మీరు చెప్పేది, దాని అనువాదం ఇక్కడే కనిపిస్తాయి.",
+  micPick: "మైక్రోఫోన్", speakerPick: "స్పీకర్", devDefault: "సిస్టమ్ డిఫాల్ట్", volLabel: "స్వరం వాల్యూమ్", textSizeLabel: "అక్షరాల పరిమాణం", keepHistLabel: "సంభాషణలను భద్రపరచండి", keepHistHelp: "మీ పాత సంభాషణలు ఈ పరికరంలో మాత్రమే చరిత్రలో ఉంటాయి.", resetSettings: "సెట్టింగ్‌లను రీసెట్ చేయండి",
 };
 const TABLE = { en, hi, te };
 export function tr(lang, key, vars = {}) {

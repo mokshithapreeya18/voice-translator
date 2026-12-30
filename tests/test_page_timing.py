@@ -12,7 +12,7 @@ JS = Path(__file__).resolve().parent.parent / "frontend" / "src" / "timing.js"
 
 
 def schedule():
-    code = f'import("{JS.as_posix()}").then(m=>{{const a=[];for(let i=1;i<=m.MAX_RETRIES;i++)a.push(m.retryDelayMs(i)/1000);console.log(JSON.stringify(a))}})'
+    code = f'import("{JS.as_uri()}").then(m=>{{const a=[];for(let i=1;i<=m.MAX_RETRIES;i++)a.push(m.retryDelayMs(i)/1000);console.log(JSON.stringify(a))}})'
     return json.loads(subprocess.check_output(["node", "-e", code], text=True))
 
 

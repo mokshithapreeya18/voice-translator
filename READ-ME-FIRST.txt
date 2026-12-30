@@ -1,0 +1,20 @@
+UPLOAD THESE FILES TO GITHUB (update JJ: noise fix + similar-language fix)
+
+Copy everything in this folder into your project, keeping the folder names. Files with the same name replace the old ones.
+
+CHANGED (replace the old file):
+  bot.py
+  conversation.py
+  frontend/src/strings.js
+  tests/test_bot.py, test_clone.py, test_frontend_automic.py, test_frontend_engines.py,
+  tests/test_frontend_history.py, test_frontend_voice.py, test_page_timing.py,
+  tests/test_recovery.py, test_strings.py
+
+NEW (add):
+  evidence.py                      - checks a real voice was heard before words are translated
+  langid.py                        - decides the language from the whole sentence
+  docs/NOISE_AND_LANGUAGE.md       - what changed, limits, test list
+  tests/test_evidence.py, tests/test_similar_language.py
+  qa/audio/make_speech.py, corpus.py, and the small .mp3 speech clips
+
+NOT included on purpose: frontend/dist (rebuilt by your host), design-lab, designs, changed-files-for-github (old), logs, .env, .venv.

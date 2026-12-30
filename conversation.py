@@ -49,6 +49,8 @@ from pipecat.transcriptions.language import Language
 
 CODE_LENGTH = (4, 8)
 from languages import CODES as SUPPORTED, candidates, script_of  # noqa: E402  (languages the app can speak)
+import langid  # noqa: E402  (update JJ: the language of a whole sentence)
+from evidence import VoiceEvidence  # noqa: E402  (update JJ: proof from the sound that a person really spoke)
 HOLD_MAX_SECS = 25.0  # one device: the microphone stays closed for a translation at most this long past its last sound
 PASS_DELAY_SECS = 0.5  # one device: pass the turn this long after the translated voice has ended
 LISTENER_CUTS_VOICE = os.getenv("LISTENER_CUTS_VOICE", "0") == "1"
@@ -150,6 +152,17 @@ def pair_language(said: str | None, text: str, pair: tuple, previous: str | None
         if len(here) > 1:  # both languages share this script: the recogniser's label chooses
             return said if said in here else here[0]
         return None  # a script that neither language uses (Tamil letters, or Hindi when the pair is English and Telugu)
+    if script == "latin" and len(pair) == 2:
+        # Update JJ: Latin letters can be English or Hindi/Telugu/Tamil written in Latin letters, and a recogniser says "English" for "mera naam Priya hai" after a word or two
+        # it knows. The whole sentence decides: its own words (langid.py) outweigh the label; a sentence with none of either leaves the label in charge.
+        roman = [c for c in pair if c in langid.ROMAN]
+        if roman and "en" in pair:
+            r = max(roman, key=lambda c: langid.hits(text, c, roman=True))
+            r_hits, e_hits = langid.hits(text, r, roman=True), langid.hits(text, "en")
+            if r_hits >= 2 and r_hits > e_hits or (r_hits >= 1 and e_hits == 0 and len(langid.words_of(text)) <= 3 and said != "en"):
+                return r  # more of its words are Hindi (or Telugu...) than English
+            if e_hits >= 3 and r_hits == 0 and said in roman:
+                return "en"  # the label says Hindi but every word that tells is English
     if said in pair:
         return said  # Latin letters, and the recogniser says it was one of the two: Hindi or Telugu written in Latin letters stays that language
     return here[0] if len(here) == 1 else None  # Latin letters and English is one of the pair: English; otherwise English was spoken and it is not in the pair
@@ -228,8 +241,11 @@ class SoftVoiceBoost(FrameProcessor):
     background noise is followed too, and a moment that is not clearly above it (less than twice) is NOT lifted, so a quiet room
     does not turn into hiss. Silence stays silence."""
 
-    def __init__(self, on_soft=None, busy=None, clock=time.monotonic, **kwargs):
+    evidence = None  # (a class default: tests build this object without __init__)
+
+    def __init__(self, on_soft=None, busy=None, clock=time.monotonic, evidence=None, **kwargs):
         super().__init__(**kwargs)
+        self.evidence = evidence  # update JJ: told the microphone's own level, before any lift
         self._noise = 0.0  # the background: follows quiet moments down quickly, up very slowly
         self._level = 0.0  # the speech peak
         self._gain = 1.0
@@ -260,6 +276,8 @@ class SoftVoiceBoost(FrameProcessor):
 
     def _lift(self, audio: bytes) -> bytes:
         peak = frame_peak(audio)
+        if self.evidence is not None:
+            self.evidence.raw(peak, getattr(self, "_clock", time.monotonic)())
         self._noise = peak if self._noise == 0 else (min(self._noise * 1.002 + 1, peak) if peak < self._noise else self._noise * 1.002 + 1)
         speechy = peak > max(2.2 * self._noise, 250)
         self._run = self._run + 1 if speechy else 0  # update IJ: a click or a bump of noise is not lifted: only sound that lasts (4 chunks, 80 ms) is
@@ -510,6 +528,7 @@ class Seat:
     force_lang: str | None = None  # a manual correction (force-language): the next sentence is taken as this language
     outside_at: float = -1e9  # when the "that language is not in your pair" notice was last sent
     provider: str = ""  # which speech recogniser this call uses
+    evidence: object = field(default_factory=VoiceEvidence)  # update JJ: proof from the microphone sound that a person really spoke (see evidence.py)
     voices: dict = field(default_factory=dict)  # update FJ: the voice this person chose for each language they hear in the Standard engine ({"hi": "aarti_hi_customer"}); empty = defaults
     live_voice: str | None = None  # update FJ: the Live voice this person chose (a Gemini preset name or "copy"); None = the server default
     engine: str = "standard"  # "standard" (recogniser, translator, voice) or "direct" (one speech-to-speech model)
@@ -939,6 +958,20 @@ class Narrator(FrameProcessor):
             if isinstance(frame, TranscriptionFrame) and frame.text.strip() and invented_text(frame.text):
                 logger.info("Ignored text that recognisers invent out of silence or noise")
                 return
+            if isinstance(frame, (TranscriptionFrame, InterimTranscriptionFrame)) and frame.text.strip():
+                # Update JJ: words are only taken as the person's when the microphone sound backs them up (see evidence.py): a hum, a TV or a voice from
+                # across the room can make a recogniser write a believable sentence that nobody said to this microphone.
+                final = isinstance(frame, TranscriptionFrame)
+                verdict = self.seat.evidence.judge(frame.text, stt_confidence(frame) if final else None, time.monotonic())
+                if verdict == "far_voice" and (not final or self.seat.engine == "direct"):
+                    verdict = None  # a half-heard piece is judged when it is final; the speech-to-speech model has no confidence to go by and its own rules for soft voices (only "no voice at all" is refused there)
+                if verdict:
+                    logger.info(f"NOT HEARD ({verdict}): no clear voice at the microphone for {frame.text.strip()[:60]!r}: not shown, not translated")
+                    now = time.monotonic()
+                    if final and verdict == "far_voice" and self.seat.notify and now - self.seat.evidence.last_note > 8:
+                        self.seat.evidence.last_note = now
+                        await self.seat.notify({"type": "unclear"})  # the person is asked to speak closer / again
+                    return
             if isinstance(frame, TranscriptionFrame) and frame.text.strip() and STT_MIN_CONFIDENCE > 0:
                 conf = stt_confidence(frame)
                 short = len(frame.text.split()) <= 1  # a single word ("Yes", "Okay") often scores lower and is cheap to get wrong: a lower limit

@@ -61,13 +61,13 @@ def _run_latest(frames_texts):
 def test_words_never_heard_are_translated_with_the_next_ones():
     run, out = _run_latest(["first part,", "second part"])
     _run(run)
-    assert out == [bot.directive("hi") + "\n<speech>first part,</speech>", bot.directive("hi") + "\n<speech>first part, second part</speech>"]
+    assert out == [bot.directive("hi") + "\n<speech>first part,</speech>", bot.directive("hi") + "\n<context>first part,</context>\n<speech>first part, second part</speech>"]  # the translator is shown what was said just before, to understand it (never to translate it)
 
 
 def test_after_a_translation_is_heard_the_next_request_is_fresh():
     run, out = _run_latest(["first part,", "DELIVERED", "second part"])
     _run(run)
-    assert out == [bot.directive("hi") + "\n<speech>first part,</speech>", bot.directive("hi") + "\n<speech>second part</speech>"]
+    assert out == [bot.directive("hi") + "\n<speech>first part,</speech>", bot.directive("hi") + "\n<context>first part,</context>\n<speech>second part</speech>"]  # a fresh request: the delivered words are context only
 
 
 def _run(factory):
@@ -488,7 +488,7 @@ def test_one_device_translations_are_never_cut_off_and_each_sentence_is_translat
             await latest.process_frame(LLMContextFrame(ctx), None)
 
     asyncio.run(run())
-    assert out == [bot.directive("hi") + "\n<speech>first sentence.</speech>", bot.directive("hi") + "\n<speech>second sentence.</speech>"]
+    assert out == [bot.directive("hi") + "\n<speech>first sentence.</speech>", bot.directive("hi") + "\n<context>first sentence.</context>\n<speech>second sentence.</speech>"]
 
 
 def test_speaking_does_not_interrupt_on_one_device_but_does_with_two():
@@ -1282,7 +1282,7 @@ def test_a_live_call_asks_before_the_page_is_closed_and_nudges_when_hidden():
     src = open("frontend/src/App.jsx", encoding="utf-8").read()
     assert 'addEventListener("beforeunload"' in src and "if (!live) return undefined;" in src  # only during a call
     assert "navigator.vibrate" in src and "document.hidden" in src
-    assert "location.reload" not in src  # the page never reloads itself, so the guard cannot get in the way
+    assert src.count("location.reload") == 1 and "const resetSettings" in src.split("location.reload")[0].split("\n")[-1]  # the page never reloads itself, except when the person taps "Reset settings" (and during a call the browser asks first)
 
 
 def test_the_developer_report_does_not_blame_the_connection_for_the_time_you_talked():
