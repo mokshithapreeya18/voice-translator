@@ -1,0 +1,7 @@
+2026-12-30 13:33:37.576 | INFO     | __main__:<module>:26 - SERVER ZONE: india (every call here uses it; Deepgram host api.in.deepgram.com)
+2026-12-30 13:33:37.662 | WARNING  | turn:setup_ice:132 - HF_TOKEN not set: running without a TURN relay (fine on one computer only)
+2026-12-30 13:33:37.816 | INFO     | pipecat:<module>:54 - ᓚᘏᗢ Pipecat 1.19.0 (Python 3.13.7 (tags/v3.13.7:bcee1c3, Aug 14 2025, 14:15:11) [MSC v.1944 64 bit (AMD64)]) ᓚᘏᗢ
+INFO:     Started server process [15744]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://localhost:7860 (Press CTRL+C to quit)
