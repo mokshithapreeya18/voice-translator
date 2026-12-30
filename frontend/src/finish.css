@@ -1,0 +1,17 @@
+/* Hallmark · shape: Ledge · genre: editorial · theme: Manifesto (deal 1/3, seed prompt-da39·ba88bc88·2026-12-30·r0) · job: try · draw: manual (existing app, same elements)
+ * hero: the language pair as poster capitals · nav: wordmark and controls over a heavy bar · footer: fixed red Start bar · imagery: the product's own exchange · signature: one red rule at the top that is the call state
+ * axes: dark/display-condensed/warm · posture: committed · contrast: pass · fold: pass · v2.0.0 */
+/* Last layer: the older panel rules (History, Voice, Developer, Clone) take the same square, flat, one-red look. */
+.hx, .hx *, .vp, .vp *, .dbg, .dbg *, .cl, .cl *, .hist, .hist *, #dev-drawer, #dev-drawer * { border-radius: 0 !important; box-shadow: none !important; }
+.hx { background: var(--paper-2) !important; border-left: 4px solid var(--ink) !important; color: var(--ink-2); }
+.hx-head h2, .hist-head h2, .vp h2 { font: 400 1.75rem/1 var(--font-display) !important; text-transform: uppercase; color: var(--ink); letter-spacing: .004em; }
+.hx-head { border-bottom: 1px solid var(--rule) !important; }
+.hx-tabs button.on, .hp-sent button.on, .vp-tab.on, .vp-gchip.on, .vp-lchip.on { background: transparent !important; color: var(--ink) !important; border-color: var(--red) !important; box-shadow: inset 0 -3px 0 var(--red) !important; }
+.hp-sent button, .hx-btn, .hp-card, .vp-row, .vp-gchip, .vp-lchip { border: 1px solid var(--rule-strong) !important; background: transparent !important; color: var(--ink) !important; }
+.hp-card:hover, .hx-btn:hover, .vp-row:hover { background: var(--paper-3) !important; }
+.vp-row.on { border-left: 6px solid var(--red) !important; }
+.hp-live { color: var(--red-text) !important; }
+.dev-handle { background: var(--paper-3) !important; border: 1px solid var(--rule-strong) !important; border-right: 0 !important; color: var(--red-text) !important; }
+.dev-handle.on { background: var(--red) !important; color: var(--on-red) !important; }
+.hist, .vp { background: var(--paper) !important; color: var(--ink-2) !important; }
+.hist button.hist-ico, .hist-ico, .hx-ico { border: 1px solid var(--rule-strong) !important; }

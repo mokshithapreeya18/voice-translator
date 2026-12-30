@@ -1,9 +1,9 @@
 import { Component, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.jsx";
-import "./styles.css";
-import "./theme.css";
-import "./look.css";
+import "./studio.css";
+import "./panels.css";
+import "./finish.css";
 
 // If the page itself ever fails to draw, show this instead of an empty white screen. It does not depend on the app's own code.
 const CRASH = {
@@ -29,16 +29,16 @@ class Crash extends Component {
     try { const saved = localStorage.getItem("uiLanguage"); code = saved in CRASH ? saved : (navigator.language || "en").slice(0, 2); } catch { /* private mode */ }
     const [title, hint, button] = CRASH[code] || CRASH.en;
     return (
-      <main role="alert" style={{ fontFamily: "system-ui, sans-serif", lineHeight: 1.5, color: "#f3f4ff", background: "#0d1330", minHeight: "100vh", boxSizing: "border-box", position: "fixed", inset: 0, maxWidth: "none", margin: 0, padding: "18vh 20px 0" }}>
+      <main role="alert" style={{ fontFamily: "system-ui, sans-serif", lineHeight: 1.5, color: "#f4efe6", background: "#0e0d0b", minHeight: "100vh", boxSizing: "border-box", position: "fixed", inset: 0, maxWidth: "none", margin: 0, padding: "18vh 20px 0" }}>
         <div style={{ maxWidth: 420, margin: "0 auto" }}>
         <h1 style={{ fontSize: "1.3rem" }}>{title}</h1>
         <p>{hint}</p>
-        <button type="button" onClick={() => window.location.reload()} style={{ minHeight: 48, padding: "0 28px", borderRadius: 14, border: 0, background: "#4a4fe8", color: "#fff", fontSize: "1rem", fontWeight: 700 }}>{button}</button>
+        <button type="button" onClick={() => window.location.reload()} style={{ minHeight: 48, padding: "0 28px", borderRadius: 0, border: 0, background: "#d8321f", color: "#fff", fontSize: "1rem", fontWeight: 700 }}>{button}</button>
         {this.state.detail ? (
           <details style={{ marginTop: 24, fontSize: "0.8rem", opacity: 0.85 }}>
             <summary>Details</summary>
             <pre style={{ whiteSpace: "pre-wrap", wordBreak: "break-word", maxHeight: 220, overflow: "auto" }}>{this.state.detail}</pre>
-            <button type="button" onClick={() => { try { navigator.clipboard.writeText(this.state.detail); } catch { /* ignore */ } }} style={{ minHeight: 40, padding: "0 16px", borderRadius: 10, border: "1px solid #8a8fe8", background: "transparent", color: "#f3f4ff" }}>Copy</button>
+            <button type="button" onClick={() => { try { navigator.clipboard.writeText(this.state.detail); } catch { /* ignore */ } }} style={{ minHeight: 40, padding: "0 16px", borderRadius: 0, border: "1px solid #8a8478", background: "transparent", color: "#f4efe6" }}>Copy</button>
           </details>
         ) : null}
         </div>
