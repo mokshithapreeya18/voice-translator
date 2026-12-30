@@ -116,8 +116,7 @@ function WelcomePicker({ onPick, suggested }) {
   );
 }
 
-function LangSelect({ label, value, onPick, allow, glyph, accent, onAccent, hello }) {
-  const hi = hello ? GREETINGS.find(([c]) => c === value) : null;
+function LangSelect({ label, value, onPick, allow, glyph, accent, onAccent }) {
   const list = LANGUAGES.filter((l) => !allow || allow(l) || l.code === value);
   // update HM: English comes in several accents (shown as text: US, UK, AU, PH). The list shows one line per accent; the picture beside the chosen English says which.
   const acc = value === "en" && onAccent ? accentInfo(accent) : null;
@@ -140,7 +139,6 @@ function LangSelect({ label, value, onPick, allow, glyph, accent, onAccent, hell
             : [<option key={l.code} value={l.code}>{l.native === l.name ? l.name : `${l.native} (${l.name})`}</option>]))}
         </select>
       </span>
-      {hi && <span key={value} className="hello" lang={value} aria-hidden="true">{hi[1]}</span>}
     </label>
   );
 }
@@ -2658,6 +2656,15 @@ export default function App() {
       )}
       </div>
 
+      {!live && <Greeting mine={source} where="phone" />}
+      {!live && (
+        <aside className="showcase" aria-hidden="true">
+          <h2>{t("showTitle")}</h2>
+          <p className="show-sub">{t("showSub", { n: LANGUAGES.length })}</p>
+          <Greeting mine={source} where="wide" />
+        </aside>
+      )}
+
       {!live && (
       <>
       <div className="modes" role="group" aria-label={t("regionMode")}>
@@ -2668,53 +2675,6 @@ export default function App() {
           </button>
         ))}
       </div>
-      <div className="home">
-      <div className="home-main">
-      <aside className="showcase" aria-hidden="true">
-        <h2>{t("showTitle")}</h2>
-        <p className="show-sub">{t("showSub", { n: LANGUAGES.length })}</p>
-        <Greeting mine={source} where="wide" />
-      </aside>
-      <section className={`sides ${inRoom ? "room" : "solo"} `} aria-label={t("regionLanguages")}>
-        <div className="side" data-lang={source} style={colorOf(source)}>
-          <LangSelect
-            label={inRoom && myName.trim() ? myWho : t("labelISpeak")}
-            glyph={ICONS.mic}
-            value={source}
-            onPick={pickSource}
-            allow={onlyStandardLanguages}
-            accent={enAccent}
-            onAccent={pickAccent}
-            hello
-          />
-        </div>
-        {inRoom ? (
-          <div className="side" data-lang={peerLang || ""} style={colorOf(peerLang)}>
-            <div className="pick fixed" aria-live="polite">
-              <span className="picker-label">{peerName ? t("nameSpeaks", { name: peerName }) : t("theySpeak")}</span>
-              <span className="select">
-                <span className="pk-ico" aria-hidden="true">{ICONS.speaker}</span>
-                <span className="chosen" lang={peerLang || undefined}>
-                  {peerLang ? nativeOf(peerLang) : t("waiting")}
-                  {peerLang && nativeOf(peerLang) !== nameOf(peerLang) && <small lang="en">{nameOf(peerLang)}</small>}
-                </span>
-              </span>
-            </div>
-          </div>
-        ) : (
-          <>
-          <button type="button" className="swap-btn" onClick={() => commit(target, source)} disabled={busy} aria-label={t("swapLabel")} title={t("swapLabel")}>{ICONS.swap}</button>
-          <div className="side" data-lang={target} style={colorOf(target)}>
-            <LangSelect label={t("labelTheyHear")} glyph={ICONS.speaker} value={target} onPick={pickTarget} allow={onlyStandardLanguages} accent={enAccent} onAccent={pickAccent} hello />
-          </div>
-          </>
-        )}
-      </section>
-      {sameSolo && <p className="warn same-note" role="alert">{t("sameSolo", { lang: nameOf(source) })}</p>}
-      </div>
-      <div className="home-rail">
-      <MultiRow on={multi} main={nameOf(source)} to={inRoom ? (peerLang ? nameOf(peerLang) : t("otherPerson").toLowerCase()) : nameOf(target)} t={t} disabled={busy}
-        onToggle={() => { const v = !multi; setMulti(v); try { localStorage.setItem("multiLang", v ? "1" : "0"); } catch { /* ignore */ } }} />
       {inRoom && !live && !linkCode.current && (
         <div className="join" role="group" aria-label={t("codeLabel")}>
           <span className="picker-label sr">{t("codeLabel")}</span>
@@ -2809,8 +2769,6 @@ export default function App() {
           </div>
         )}
       </div>
-      </div>
-      </div>
       </>
       )}
       {live && !hintSeen && inRoom && micOn && (
@@ -2859,6 +2817,43 @@ export default function App() {
           </div>
         </section>
       )}
+      <section className={`sides ${inRoom ? "room" : "solo"} `} aria-label={t("regionLanguages")} hidden={live}>
+        <div className="side" data-lang={source} style={colorOf(source)}>
+          <LangSelect
+            label={inRoom && myName.trim() ? myWho : t("labelISpeak")}
+            glyph={ICONS.mic}
+            value={source}
+            onPick={pickSource}
+            allow={onlyStandardLanguages}
+            accent={enAccent}
+            onAccent={pickAccent}
+          />
+        </div>
+        {inRoom ? (
+          <div className="side" data-lang={peerLang || ""} style={colorOf(peerLang)}>
+            <div className="pick fixed" aria-live="polite">
+              <span className="picker-label">{peerName ? t("nameSpeaks", { name: peerName }) : t("theySpeak")}</span>
+              <span className="select">
+                <span className="pk-ico" aria-hidden="true">{ICONS.speaker}</span>
+                <span className="chosen" lang={peerLang || undefined}>
+                  {peerLang ? nativeOf(peerLang) : t("waiting")}
+                  {peerLang && nativeOf(peerLang) !== nameOf(peerLang) && <small lang="en">{nameOf(peerLang)}</small>}
+                </span>
+              </span>
+            </div>
+          </div>
+        ) : (
+          <>
+          {!live && <button type="button" className="swap-btn" onClick={() => commit(target, source)} disabled={busy} aria-label={t("swapLabel")} title={t("swapLabel")}>{ICONS.swap}</button>}
+          <div className="side" data-lang={target} style={colorOf(target)}>
+            <LangSelect label={t("labelTheyHear")} glyph={ICONS.speaker} value={target} onPick={pickTarget} allow={onlyStandardLanguages} accent={enAccent} onAccent={pickAccent} />
+          </div>
+          </>
+        )}
+      </section>
+      {!live && <MultiRow on={multi} main={nameOf(source)} to={inRoom ? (peerLang ? nameOf(peerLang) : t("otherPerson").toLowerCase()) : nameOf(target)} t={t} disabled={busy}
+        onToggle={() => { const v = !multi; setMulti(v); try { localStorage.setItem("multiLang", v ? "1" : "0"); } catch { /* ignore */ } }} />}
+      {sameSolo && !live && <p className="warn same-note" role="alert">{t("sameSolo", { lang: nameOf(source) })}</p>}
 
       {settingsBlock}
 
@@ -2910,7 +2905,7 @@ export default function App() {
                   <span>{t("callHint")}</span>
                 </div>
               )}
-              <details className="how" open={!live || undefined}>
+              <details className="how">
               <summary><span className="how-ico" aria-hidden="true">{ICONS.info}</span>{t("howItWorks")}</summary>
               <ol>
                 {inRoom ? (
