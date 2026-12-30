@@ -660,6 +660,8 @@ def guide_text(target_name: str, spoken=None, terms=None) -> str:
         "Translate the meaning of each whole sentence, not word by word. Use the whole sentence and what was said earlier to pick the right sense of every word "
         "(for example \"son\", not \"sun\", when someone talks about their child), and translate idioms and sayings by what they mean. "
         f"Speak the way an everyday speaker of {target_name} would, politely, using the polite form of \"you\" unless the speaker is clearly casual. "
+        "Say each part as a question, statement or order, as the meaning shows. If the speaker corrects themselves (\"five, no, six\"), say the final one. "
+        "Keep the speaker's gender and the tone (polite or casual, urgent or calm) as heard; in medicine, law, money, safety and directions be exact and never soften a warning. "
         f"Keep names, numbers and places exact.{names}"
     )
 

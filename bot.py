@@ -33,6 +33,9 @@ from pipecat.audio.vad.vad_analyzer import VADParams
 from pipecat.frames.frames import (
     ErrorFrame,
     LLMContextFrame,
+    LLMFullResponseEndFrame,
+    LLMFullResponseStartFrame,
+    LLMTextFrame,
     TranscriptionFrame,
     LLMUpdateSettingsFrame,
     ManuallySwitchServiceFrame,
@@ -65,6 +68,7 @@ from pipecat.turns.user_turn_strategies import UserTurnStrategies
 from pipecat.workers.runner import WorkerRunner
 
 from languages import LANGUAGES as LANGUAGE_TABLE, WHISPER_NAMES, live_pair_ok
+from speculate import Speculator  # noqa: E402  (update JL)
 import langid  # noqa: E402  (update JJ: the language of a whole sentence, for close languages)
 from collections import deque  # noqa: E402
 from aec import EchoCancel
@@ -167,9 +171,18 @@ def make_vad(direct: bool, evidence=None):
 CUSTOM_TIMER_MS = (100, 3000)  # the person may type their own turn timer between these milliseconds
 
 
+def vad_stop_for(scale: float) -> float:
+    """Update JK: the silence the voice detector waits for before it says "stopped" for the page's pause setting. Normally VAD_STOP_SECS (0.2 s); a setting shorter than that
+    ("Very fast 0.1 s") lowers it to the setting, so the pause really is what the label says (a breath between words can then end a sentence early: that is what "very fast" means)."""
+    return round(max(0.05, min(vad_stop_secs(False), PAUSE_SECS * scale)), 3)
+
+
 def turn_timer_secs(scale: float) -> float:
     """Pipecat's turn timer (silence that ends a turn) for the page's setting: 0.1 s to 2 s in the list, or any value from 0.1 s to 3 s the person types; default 0.2 s."""
-    return round(PAUSE_SECS * scale, 3)
+    # Update JK: the voice detector already needs `vad_stop_secs` of silence before it says "stopped", and Pipecat starts this timer only AFTER that. Added together, a
+    # setting of "Fast 0.2 s" meant 0.4 s of waiting. The detector's silence is the first part of the person's pause, so the timer is only what is left of it: the
+    # pause after the voice really stops is the setting, no more (the detector's own 0.2 s is the shortest pause there can be; "Very fast 0.1 s" is 0.2 s).
+    return round(max(0.0, PAUSE_SECS * scale - vad_stop_for(scale)), 3)
 # Direct voice (optional second engine): the speech goes to Google's live translation model and the translated voice
 # comes back, with no separate recogniser, translator and voice. Needs GEMINI_API_KEY; without it the page falls back to
 # the standard engine. See direct.py.
@@ -253,6 +266,17 @@ Rules:
 - Keep names, numbers and places correct. Names are written in the target script by sound, not translated. Write numbers as digits. A word that clearly sounds like a name from the list on the first line is that name.
 - If the speaker's gender is not clear, choose wording that does not depend on it where the language allows.
 
+How to speak for the person (update JK: judgement a human interpreter uses; every rule below keeps every fact):
+- The text has little or no punctuation. Decide from the meaning whether each part is a question, a statement, a request or an order, and write it that way in the target language (question words and question form where the language needs them), whatever punctuation the recogniser left out or got wrong.
+- People correct themselves: "five, no, I mean six", "Tuesday, sorry, Wednesday". Translate what the speaker finally meant (six, Wednesday) and leave out the abandoned try. Only when the speaker clearly corrects it themselves; never "correct" a fact on your own.
+- If the speaker's own words show their gender (Hindi and Telugu verb endings, Spanish or French adjectives: "main ja rahi hoon", "estoy cansada") or the gender of the person they speak to, keep it in the target language. If nothing shows it, stay neutral.
+- Keep the way it was said: polite or casual, urgent or calm, joking or serious, gentle or angry, and what was stressed. Do not make it more polite, softer or stronger than it was. In medicine, law, money, safety, directions and emergencies, be exact: doses, times, amounts, "do not" and "stop" must be exactly as said, and never soften a warning.
+- Mixed speech (Hindi with English words, Telugu with English words, Spanish with English) is one language to you: translate all of it into the target language, keeping names and the brand or technical words people really say in English.
+- Family words and forms of address have no one-to-one words: use the exact relation the language has when the speech makes it clear (maternal or paternal uncle, elder or younger brother), otherwise the general word. Keep titles and honorifics (sir, madam, doctor, ji, garu).
+- Numbers, dates, times, money, phone numbers and spelled-out names or letters ("A as in apple", "double five") are written the way the target language writes them, exactly: do not convert currencies or units, and keep lakh and crore as said. Letters or digits spelled one by one stay one by one.
+- Your translation will be SPOKEN aloud by a voice, to a person who cannot see it: write only what should be said, as a person would say it. No emojis, no bullet points, no brackets, no symbols that are not read out, no stage directions.
+- A <context> line that begins "other person:" is what the person they are talking to just said (it may be in another language). A short answer is the reply to it: use it to understand the answer ("tomorrow", "the red one", "yes, that one"), and never translate it again.
+
 How to understand the speech (this is what makes the translation right):
 - You are an interpreter who THINKS, not a machine that converts words. The text was written by a speech recogniser from live speech, so it has little or no punctuation and it can contain mistakes: a sound-alike word (sun/son, to/two/too, write/right, here/hear, their/there, by/buy, week/weak), a word that is only close in sound, words split or joined in the wrong place, a half-heard or missing small word, broken grammar, a name spelled strangely, or two languages mixed. The speaker did not make these mistakes: they said something that makes sense.
 - First read the WHOLE speech and work out what the speaker means: who is doing what, to whom, where, and why. Use common sense and everything you can see: the <context> block (what was said before), the topic, who is likely talking to whom, and the names on the first line. Ask yourself "what would a sensible person be saying here?" Then say THAT in the target language, as a fluent speaker would. Never go word by word and never translate a word on its own: choose the meaning of each word that fits the whole sentence. Example: "my sun is sick" means "my SON is sick", so Telugu is "నా కొడుకుకి ఒంట్లో బాగాలేదు", never the word for the star (సూర్యుడు).
@@ -270,6 +294,7 @@ Examples of how to read the speech (heard -> what the speaker meant -> what you 
 - heard "it is raining cats and dogs" -> it is raining very hard -> say that naturally, not the animals.
 - heard "the sun is very hot today" -> nothing is wrong: this really is the sun -> translate it as heard.
 - heard "I did not buy it" -> nothing is wrong -> translate it as heard and keep the "not".
+- An <unsure> line after the speech lists words the speech recogniser itself was unsure of. Those words are the likeliest mistakes: read them against the whole sentence and the context, and if one does not fit, translate what the speaker most likely said instead. Words not on that line are probably right. Never mention the line, never translate it as a sentence.
 - A <context> block may come before the speech: it holds what was said just before. Use it only to understand the speech (who "he", "it" or "that" is, which meaning of an ambiguous word fits, how to spell a name). Never translate, repeat or mention it.
 """
 
@@ -417,13 +442,58 @@ async def repair_text(text: str, earlier=None, terms=None) -> str:
     return (reply.choices[0].message.content or "").strip()
 
 
-def make_prompt(target: str, terms, text: str, earlier=None) -> str:
-    """One translation request: the instruction line, optionally the person's earlier sentences as context, then the speech."""
+SPECULATE = os.getenv("SPECULATE", "0") == "1"  # update JL: 1 = translate the partial text in the background while the person is still finishing (see speculate.py)
+SPECULATE_WAIT = float(os.getenv("SPECULATE_WAIT", "0.35"))  # seconds the partial text must stay the same before it is translated
+SPECULATE_MIN_WORDS = int(os.getenv("SPECULATE_MIN_WORDS", "4"))
+
+
+async def speculative_translate(latest, seat, text: str, target: str) -> str:
+    """The same request the real translation would send (same prompt, same model), made early and without streaming. Returns "" when it should not be used."""
+    from openai import AsyncOpenAI
+
+    if latest.on_backup or seat.engine == "direct":
+        return ""
+    if TRANSLATE_PROVIDER == "sarvam" and SARVAM_KEY:
+        key = ("sarvam", SARVAM_KEY)
+        if key not in _REPAIR_CLIENT:
+            _REPAIR_CLIENT[key] = AsyncOpenAI(api_key=SARVAM_KEY, base_url="https://api.sarvam.ai/v1", default_headers={"api-subscription-key": SARVAM_KEY})
+        model, extra = SARVAM_LLM_MODEL, {"reasoning_effort": "none"}
+    elif os.getenv("GROQ_API_KEY"):
+        key = ("groq", os.environ["GROQ_API_KEY"])
+        if key not in _REPAIR_CLIENT:
+            _REPAIR_CLIENT[key] = AsyncOpenAI(api_key=key[1], base_url="https://api.groq.com/openai/v1")
+        model, extra = GROQ_MODEL, ({"reasoning_effort": "low"} if "gpt-oss" in GROQ_MODEL else {})
+    else:
+        return ""
+    prompt = make_prompt(target, seat.terms, text, latest.earlier, latest._other_said())
+    reply = await _REPAIR_CLIENT[key].chat.completions.create(
+        model=model, temperature=0.2, max_tokens=MAX_TRANSLATION_TOKENS, **extra,
+        messages=[{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": prompt}],
+    )
+    out = (reply.choices[0].message.content or "").strip()
+    kind, out = head_verdict(out, True)
+    out = strip_tags(out).strip()
+    if kind != "go" or not out or "<" in out or out.lower().startswith("translate into"):
+        return ""
+    return out
+
+
+def make_prompt(target: str, terms, text: str, earlier=None, other=None, unsure=None) -> str:
+    """One translation request: the instruction line, optionally the sentences said just before as context (update JK: and what the OTHER person said to this one, which is
+    what a short answer replies to), then the speech."""
     context = ""
+    pieces = []
+    if other and TRANSLATE_CONTEXT > 0:
+        pieces.append(f"other person: {' '.join(str(other).split())[-300:]}")
     if earlier and TRANSLATE_CONTEXT > 0:
-        recent = " | ".join(list(earlier)[-TRANSLATE_CONTEXT:])[-600:]
-        context = f"\n<context>{recent}</context>"
-    return f"{directive(target, terms)}{context}\n<speech>{text}</speech>"
+        pieces.extend(list(earlier)[-TRANSLATE_CONTEXT:])
+    if pieces:
+        context = f"\n<context>{' | '.join(pieces)[-700:]}</context>"
+    hint = ""
+    marked = [w for w in (unsure or []) if w and w.lower() in text.lower()][:6]
+    if marked:
+        hint = f"\n<unsure>{', '.join(marked)}</unsure>"
+    return f"{directive(target, terms)}{context}\n<speech>{text}</speech>{hint}"
 
 
 def validate_language(code) -> str:
@@ -1119,6 +1189,27 @@ class LatestOnly(FrameProcessor):
     def delivered(self) -> None:
         self.pending.clear()
 
+    OTHER_SAID_SECS = float(os.getenv("OTHER_SAID_SECS", "120"))  # the other person's last sentence is context for this one only if it is this recent
+
+    def _take_unsure(self):
+        """The words the recogniser was unsure of in the sentence being sent: handed to the translator once, then forgotten."""
+        words, self.seat.unsure = list(getattr(self.seat, "unsure", None) or []), []
+        return words
+
+    def _other_said(self):
+        """Two devices: what the other person said last (in their own language), if it was recent. The model reads it to understand a short answer."""
+        try:
+            if self.seat.room is None:
+                return None
+            other = HUB.partner(self.seat)
+            if other is None or not getattr(other, "last_source", ""):
+                return None
+            if HUB.clock() - getattr(other, "last_sent_at", -1e9) > self.OTHER_SAID_SECS:
+                return None
+            return other.last_source
+        except Exception:  # noqa: BLE001  (context is an extra)
+            return None
+
     async def process_frame(self, frame, direction):
         await super().process_frame(frame, direction)
         if isinstance(frame, ErrorFrame) and direction == FrameDirection.UPSTREAM:
@@ -1140,6 +1231,7 @@ class LatestOnly(FrameProcessor):
             text = " ".join(self.pending)
             if not self.merge:
                 self.pending.clear()
+            early = None
             if text:
                 target = self.seat.turn_target or self.seat.hears or self.seat.lang
                 parts = split_for_translation(text)
@@ -1161,7 +1253,8 @@ class LatestOnly(FrameProcessor):
                             text = fixed
                     except Exception as e:  # noqa: BLE001  (an extra step: any failure or a slow answer means the sentence goes on as heard)
                         logger.debug(f"repair skipped: {type(e).__name__}")
-                request = [{"role": "user", "content": make_prompt(target, self.seat.terms, text, self.earlier)}]
+                unsure = self._take_unsure()
+                request = [{"role": "user", "content": make_prompt(target, self.seat.terms, text, self.earlier, self._other_said(), unsure)}]
                 self.earlier.append(text)
                 if history and history[0] and history[1] and not self.merge and heard == newest and len(parts) == 1:
                     request = [
@@ -1172,11 +1265,21 @@ class LatestOnly(FrameProcessor):
                 frame.context.set_messages(request)
                 if LOG_TRANSCRIPTS:
                     logger.info(f"REQUEST TO MODEL: {text}")
+                spec = getattr(self.seat, "spec", None)
+                if spec is not None and len(request) == 1 and len(parts) == 1 and not unsure and text == heard:
+                    early = await spec.take(text, target)  # update JL: the translation was already made while the person was finishing
+                    if early:
+                        logger.info("SPECULATIVE: the translation was ready before the sentence ended (model call skipped)")
             self._last = frame
             self._last_target = target if text else None
             if text:
                 self.seat.targets.append(target)
             del self.seat.targets[:-8]  # never grows if an answer ever ends without its end frame
+            if text and early:
+                await self.push_frame(LLMFullResponseStartFrame(), direction)
+                await self.push_frame(LLMTextFrame(early), direction)
+                await self.push_frame(LLMFullResponseEndFrame(), direction)
+                return
         await self.push_frame(frame, direction)
 
 
@@ -2018,6 +2121,13 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     body = body if isinstance(body, dict) else {}
     body_mode = body.get("mode")
     voice_catalog.set_zone(body.get("zone"))  # update GQ: the region the person chose on the page (India or US); else this server's own zone
+    vads = []  # the voice detectors of this call (the page's pause setting changes how much silence they wait for)
+
+    def new_vad():
+        analyzer = make_vad(direct, seat.evidence)
+        vads.append(analyzer)
+        return analyzer
+
     turn_timer = {"strategy": None}  # Pipecat's turn-end timer, kept so the page's speed setting can change it during the call
     live_provider = live_provider_for(body.get("live_provider"))  # update FN: which speech-to-speech model Live voice uses
     direct = body.get("engine") == "direct" and live_provider is not None
@@ -2294,6 +2404,11 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             await seat.notify({"type": "service_problem", "stage": stage, "backup": bool(backup)})
 
         latest.on_problem = tell_problem
+        if SPECULATE and seat.engine != "direct":
+            async def _spec_call(text, target):
+                return await speculative_translate(latest, seat, text, target)
+
+            seat.spec = Speculator(_spec_call, wait=SPECULATE_WAIT, min_words=SPECULATE_MIN_WORDS)  # update JL: off unless SPECULATE=1
 
         turn_timer["strategy"] = SpeechTimeoutUserTurnStopStrategy(user_speech_timeout=turn_timer_secs(1.0))
         user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
@@ -2303,7 +2418,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                 # model "the user said something that was not recognized, ask them to repeat" and runs the model. An
                 # interpreter must never do that (it translated that note into Hindi). Off: an empty turn is just ignored.
                 empty_user_turn=None,
-                vad_analyzer=make_vad(direct, seat.evidence),
+                vad_analyzer=new_vad(),
                 user_turn_strategies=UserTurnStrategies(
                     # Never interrupt: a translation always plays to the end, with one device and with two. The microphone is
                     # closed while the voice plays and what is said meanwhile is kept and translated afterwards.
@@ -2376,7 +2491,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     echo_cancel = EchoCancel(transport, active=lambda: seat.room is None and not seat.headphones)  # update IQ
     pacer = interpreter if direct else dispatcher  # whatever decides how long a pause is (the page's "Wait after I pause")
     pipeline = Pipeline(
-        [transport.input(), echo_cancel, SoftVoiceBoost(on_soft=tell_quiet, busy=translation_playing_here, evidence=seat.evidence), half, VADProcessor(vad_analyzer=make_vad(direct, seat.evidence)), interpreter,
+        [transport.input(), echo_cancel, SoftVoiceBoost(on_soft=tell_quiet, busy=translation_playing_here, evidence=seat.evidence), half, VADProcessor(vad_analyzer=new_vad()), interpreter,
          Narrator(seat, HUB, "original", show_text=LOG_TRANSCRIPTS), Narrator(seat, HUB, "translation", show_text=LOG_TRANSCRIPTS),
          Handoff(seat, HUB), seat.injector, transport.output()]
         if direct
@@ -2780,6 +2895,17 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                 _ts = turn_timer.get("strategy")
                 if _ts is not None and hasattr(_ts, "_user_speech_timeout"):
                     _ts._user_speech_timeout = turn_timer_secs(pacer.scale)  # Pipecat's turn timer follows the speed setting too, live
+                _stop = vad_stop_for(pacer.scale)
+                for _a in vads:
+                    try:
+                        if abs(_a.params.stop_secs - _stop) > 0.001:
+                            _new = _a.params.model_copy(update={"stop_secs": _stop})  # "Very fast 0.1 s": the detector waits only 0.1 s of silence
+                            if getattr(_a, "sample_rate", 0):
+                                _a.set_params(_new)
+                            else:
+                                _a._params = _new  # the audio has not started yet: the detector reads its settings when it does
+                    except Exception as e:  # noqa: BLE001  (the setting is an extra: the call carries on with the old value)
+                        logger.warning(f"VAD stop_secs not changed: {type(e).__name__}")
                 seat.manual = _p == 3  # one device: 3 = the person ends each turn by tapping the card again; 0 to 2 = by itself after a pause (the mic stays on)
             seat.headphones = bool(data.get("headphones", False))
             seat.same_room = bool(data.get("same_room", False))

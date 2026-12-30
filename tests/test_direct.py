@@ -2382,7 +2382,7 @@ def test_the_voice_of_the_right_connection_is_played_even_when_the_wrong_one_spo
 def test_the_translation_guidance_is_short_and_only_about_translating():
     text = d.guide_text("Telugu", ["English"], ["Radhika"])
     assert "into Telugu" in text and "English" in text and "meaning" in text and "Radhika" in text
-    assert "word by word" in text and len(text) < 900  # Google: only translation guidance, and keep it focused
+    assert "word by word" in text and len(text) < 1100  # Google: only translation guidance, and keep it focused
     assert "Radhika" not in d.guide_text("Hindi", [], None) and "The speakers talk in" not in d.guide_text("Hindi", [], None)
 
 

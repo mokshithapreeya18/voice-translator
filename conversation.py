@@ -484,6 +484,27 @@ def stt_confidence(frame):
         return None
 
 
+UNSURE_BELOW = float(os.getenv("UNSURE_BELOW", "0.6"))  # a word the recogniser scored under this is passed to the translator as "unsure" (0 = off)
+
+
+def unsure_words(frame, limit: int = 6) -> list[str]:
+    """Update JK: the recogniser (Deepgram) scores every word it writes. Telling the translator WHICH words it was unsure of lets it repair exactly those from the
+    meaning and the context (the way speech-recognition error correction with word confidences works), instead of guessing which word of the sentence is wrong."""
+    if UNSURE_BELOW <= 0:
+        return []
+    try:
+        alts = ((getattr(frame, "result", None) or {}).get("channel") or {}).get("alternatives") or []
+        words = alts[0].get("words") if alts else None
+        out = []
+        for w in words or []:
+            conf, text = w.get("confidence"), (w.get("word") or w.get("punctuated_word") or "").strip(" .,;:!?\"")
+            if isinstance(conf, (int, float)) and not isinstance(conf, bool) and conf < UNSURE_BELOW and len(text) >= 2 and text.lower() not in out:
+                out.append(text.lower())
+        return out[:limit]
+    except (AttributeError, TypeError, ValueError):
+        return []
+
+
 def terms_only(text: str, terms) -> bool:
     """Update JE: a recogniser that is given names to listen for (keyterms) writes one of them out of noise, a cough or a clap. A sentence made ONLY of the given
     names (each word is, or is nearly, one of them) is not treated as speech. A name inside a real sentence is untouched."""
@@ -528,6 +549,8 @@ class Seat:
     force_lang: str | None = None  # a manual correction (force-language): the next sentence is taken as this language
     outside_at: float = -1e9  # when the "that language is not in your pair" notice was last sent
     provider: str = ""  # which speech recogniser this call uses
+    spec: object = None  # update JL: the Speculator that translates partial text early (speculate.py), only when SPECULATE=1
+    unsure: list = field(default_factory=list)  # update JK: words the recogniser was unsure of in the sentence being collected (see unsure_words)
     evidence: object = field(default_factory=VoiceEvidence)  # update JJ: proof from the microphone sound that a person really spoke (see evidence.py)
     voices: dict = field(default_factory=dict)  # update FJ: the voice this person chose for each language they hear in the Standard engine ({"hi": "aarti_hi_customer"}); empty = defaults
     live_voice: str | None = None  # update FJ: the Live voice this person chose (a Gemini preset name or "copy"); None = the server default
@@ -972,6 +995,12 @@ class Narrator(FrameProcessor):
                         self.seat.evidence.last_note = now
                         await self.seat.notify({"type": "unclear"})  # the person is asked to speak closer / again
                     return
+                spec = getattr(self.seat, "spec", None)
+                if spec is not None:  # update JL: a partial text is translated early (speculate.py); a final one cancels a guess that has not started
+                    if final:
+                        spec.final()
+                    else:
+                        spec.hear(frame.text, self.seat.turn_target or self.seat.hears or self.seat.lang)
             if isinstance(frame, TranscriptionFrame) and frame.text.strip() and STT_MIN_CONFIDENCE > 0:
                 conf = stt_confidence(frame)
                 short = len(frame.text.split()) <= 1  # a single word ("Yes", "Okay") often scores lower and is cheap to get wrong: a lower limit
@@ -981,6 +1010,8 @@ class Narrator(FrameProcessor):
                     if self.seat.notify:
                         await self.seat.notify({"type": "unclear"})
                     return
+            if isinstance(frame, TranscriptionFrame) and frame.text.strip():
+                self.seat.unsure.extend(w for w in unsure_words(frame) if w not in self.seat.unsure)  # update JK: kept until the sentence is sent to the translator
             if isinstance(frame, TranscriptionFrame) and frame.text.strip() and terms_only(frame.text, getattr(self.seat, "terms", None)):
                 logger.info(f"Ignored a result that is only a given name ({frame.text.strip()!r}): recognisers write a listed name out of noise")
                 return
@@ -1107,7 +1138,7 @@ class Narrator(FrameProcessor):
 DISPATCH_FROM_VAD = os.getenv("DISPATCH_FROM", "vad").strip().lower() != "turn"
 
 ECHOED = "translate into"  # the first line of every request: some models repeat it before the translation
-WRAPPER_TAGS = ("speech", "translation", "translated", "output", "answer")  # tags a model sometimes writes into its answer
+WRAPPER_TAGS = ("speech", "translation", "translated", "output", "answer", "unsure", "context")  # tags a model sometimes writes into its answer
 _TAG_RE = re.compile(r"</?\s*(?:" + "|".join(WRAPPER_TAGS) + r")\s*>", re.IGNORECASE)
 _LABEL_RE = re.compile(r"^\s*(?:translation|translated text|output)\s*:\s*", re.IGNORECASE)
 MAX_ECHO_BLOCK = 1200  # the longest piece of speech one request carries: a block longer than this is not waited for
@@ -1410,7 +1441,7 @@ class Dispatcher(FrameProcessor):
                 + self.learned * 0.5
                 + (self.extra * self.scale if self.seat.speaking != "en" else 0.0)  # the speed setting shortens or lengthens this too
             )
-        if self.scale >= self.SLOW_FROM_SCALE:
+        if self.scale >= self.SLOW_FROM_SCALE and not self.one_pause:  # update JK: with the one pause setting the wait IS the setting: "Slow 1 s" waited 1.7 s before
             # Found by simulation (update DA): English in "Slow" waited only 1.28 s while Hindi and Telugu waited 2.09 s, so a slow English
             # speaker who paused 1.7 s in the middle of a sentence was cut in two. "Slow" now means the same patience in every language.
             wait = max(wait, self.SLOW_MIN_FINISHED)
@@ -1516,7 +1547,7 @@ class Dispatcher(FrameProcessor):
             if self.seat.manual:
                 # the person decides when they are done (a tap); this is only the safety net
                 self.seat.marks["why"] = f"one device: no Stop tap came for {delay:.0f} s after the voice stopped, so the safety wait sent what was said"
-            elif not self._finished() or self._ends_on_connector():
+            elif not self.one_pause and (not self._finished() or self._ends_on_connector()):  # update JK: with the one pause setting nothing is added to the pause the person chose (a sentence that stops mid-way is no longer held longer)
                 wait = self.mid_sentence_wait()
                 why = "ends on a word a sentence cannot end on" if self._ends_on_connector() else "no full stop at the end"
                 self.seat.marks["why"] = f"waited {wait:.1f} s more: {why}"

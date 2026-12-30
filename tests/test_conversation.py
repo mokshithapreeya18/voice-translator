@@ -2029,7 +2029,7 @@ def test_one_pause_a_finished_looking_sentence_adds_no_wait_of_its_own_in_any_la
             d.scale = scale
             assert d.finished_wait() == 0.0
     d.scale = 5.0
-    assert d.finished_wait() >= d.SLOW_MIN_FINISHED  # the very slow settings keep their minimum
+    assert d.finished_wait() == 0.0  # update JK: the slow settings add nothing either: the pause the person chose is the whole wait
     d.scale = 1.0
     assert d.mid_sentence_wait() > 0  # an unfinished sentence still waits
 

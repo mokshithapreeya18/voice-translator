@@ -1357,8 +1357,17 @@ def test_vad_stop_secs_defaults_per_engine_and_can_be_set(monkeypatch):
 
 def test_turn_timer_follows_the_speed_setting():
     import bot
-    assert bot.turn_timer_secs(0.7) < bot.turn_timer_secs(1.0) < bot.turn_timer_secs(1.8)
-    assert bot.turn_timer_secs(1.0) == bot.PAUSE_SECS
+    assert bot.turn_timer_secs(0.7) <= bot.turn_timer_secs(1.0) < bot.turn_timer_secs(1.8)
+    assert bot.turn_timer_secs(3.0) < bot.turn_timer_secs(5.0)
+
+
+def test_the_pause_after_the_voice_stops_is_the_setting_not_the_setting_plus_the_detector():
+    """Update JK: the voice detector's own silence (VAD_STOP_SECS) counts as the first part of the pause; the turn timer is only what is left."""
+    import bot
+    for k in (0, 1, 2, 4, 5):
+        setting = bot.PAUSE_SECS * bot.PATIENCE[k]
+        assert abs(bot.vad_stop_for(bot.PATIENCE[k]) + bot.turn_timer_secs(bot.PATIENCE[k]) - setting) < 0.002, k
+    assert bot.vad_stop_for(bot.PATIENCE[0]) == 0.1 and bot.vad_stop_for(bot.PATIENCE[1]) == 0.2 and bot.vad_stop_for(bot.PATIENCE[5]) == 0.2  # "Very fast 0.1 s" really waits 0.1 s of silence
 
 
 def test_sarvam_buffer_settings_are_only_changed_when_asked(monkeypatch):
@@ -1423,8 +1432,8 @@ def test_standard_engine_offers_every_language_and_both_lists_agree():
 
 
 def test_turn_timer_default_is_0_2_s_and_a_typed_value_between_100_and_3000_ms_is_accepted():
-    assert bot.turn_timer_secs(bot.PATIENCE[1]) == 0.2
-    assert [bot.turn_timer_secs(bot.PATIENCE[k]) for k in (0, 1, 2, 4, 5)] == [0.1, 0.2, 0.5, 1.0, 2.0]
+    assert bot.PAUSE_SECS == 0.2 and bot.turn_timer_secs(bot.PATIENCE[1]) == 0.0  # 0.2 s in total, all of it the detector's own silence
+    assert [bot.turn_timer_secs(bot.PATIENCE[k]) for k in (0, 1, 2, 4, 5)] == [0.0, 0.0, 0.3, 0.8, 1.8]
     assert bot.CUSTOM_TIMER_MS == (100, 3000)
     assert abs(250 / 1000 / bot.PAUSE_SECS * bot.PAUSE_SECS - 0.25) < 1e-9  # a typed 250 ms becomes a 0.25 s turn timer
     from pathlib import Path
@@ -1632,3 +1641,32 @@ def test_a_nearly_silent_clip_is_never_sent_to_whisper():
         w.writeframes(b"\x05\x00" * 8000)
     out = asyncio.run(Fake()._transcribe(buf.getvalue()))
     assert out.text == "" and not called
+
+
+def test_the_other_persons_last_sentence_goes_to_the_model_as_context_for_a_short_answer():
+    """Update JK: in a conversation a short answer ("tomorrow") replies to what the OTHER person said; the model is shown it, labelled."""
+    import bot
+    prompt = bot.make_prompt("hi", None, "tomorrow", ["I am fine"], other="When are you coming to the clinic?")
+    assert "<context>other person: When are you coming to the clinic? | I am fine</context>" in prompt and prompt.endswith("<speech>tomorrow</speech>")
+    assert "other person" not in bot.make_prompt("hi", None, "tomorrow", ["I am fine"])
+    assert 'begins "other person:"' in bot.SYSTEM_PROMPT
+
+
+def test_only_a_recent_sentence_of_the_partner_in_a_room_is_used_as_context():
+    import bot
+    import conversation as c
+
+    hub = bot.HUB
+    a, b = c.Seat(lang="en"), c.Seat(lang="hi")
+    a.room = b.room = "ZZTOP1"
+    hub.rooms["ZZTOP1"] = [a, b]
+    try:
+        lo = bot.LatestOnly(a)
+        b.last_source, b.last_sent_at = "आप कब आएँगे?", hub.clock() - 5
+        assert lo._other_said() == "आप कब आएँगे?"
+        b.last_sent_at = hub.clock() - 600
+        assert lo._other_said() is None  # too old: a different topic by now
+        a.room = None
+        assert bot.LatestOnly(a)._other_said() is None  # one device: nobody else
+    finally:
+        hub.rooms.pop("ZZTOP1", None)
