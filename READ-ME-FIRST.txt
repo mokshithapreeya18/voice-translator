@@ -1,51 +1,40 @@
-UPLOAD THESE FILES TO GITHUB (made 31 Dec 2026, 03:46)
+UPLOAD TO GITHUB (made 31 Dec 2026, 04:55)
 
-Copy everything in this folder into your project, keeping the folder names. Same-name files replace the old ones; new files are just added.
+Copy each file into your GitHub project at the same path, replacing the old one.
+Delete frontend/src/designs.css on GitHub yourself (not used any more).
+Do not upload frontend/dist.
 
-FILES (40):
-  bot.py
-  conversation.py
-  direct.py
-  docs/NOISE_AND_LANGUAGE.md   (NEW)
-  evidence.py   (NEW)
-  frontend/index.html
-  frontend/src/App.jsx
-  frontend/src/VoicePicker.jsx
-  frontend/src/designs.js
-  frontend/src/designs3.css   (NEW)
-  frontend/src/designs5.css   (NEW)
-  frontend/src/main.jsx
-  frontend/src/stage3.js   (NEW)
-  frontend/src/strings.js
-  langid.py   (NEW)
-  qa/audio/corpus.py   (NEW)
-  qa/audio/en.mp3   (NEW)
-  qa/audio/en2.mp3   (NEW)
-  qa/audio/es.mp3   (NEW)
-  qa/audio/hi.mp3   (NEW)
-  qa/audio/make_speech.py   (NEW)
-  qa/audio/short.mp3   (NEW)
-  qa/audio/te.mp3   (NEW)
-  speculate.py   (NEW)
-  tests/test_bot.py
-  tests/test_clone.py
-  tests/test_conversation.py
-  tests/test_designs_jklm.py   (NEW)
-  tests/test_direct.py
-  tests/test_evidence.py   (NEW)
-  tests/test_frontend_automic.py
-  tests/test_frontend_engines.py
-  tests/test_frontend_history.py
-  tests/test_frontend_voice.py
-  tests/test_interpreter_intelligence.py   (NEW)
-  tests/test_page_timing.py
-  tests/test_recovery.py
-  tests/test_similar_language.py   (NEW)
-  tests/test_speculate.py   (NEW)
-  tests/test_strings.py
-
-DELETE from GitHub yourself (no longer used):
-  frontend/src/designs.css
-
-NOT included on purpose: frontend/dist (your host rebuilds it with npm run build inside frontend), .env, .venv, logs.
-The old navy and teal look is still available with ?design=a on the page address.
+Files:
+bot.py
+conversation.py
+direct.py
+frontend/index.html
+frontend/src/App.jsx
+frontend/src/VoicePicker.jsx
+frontend/src/designs.js
+frontend/src/main.jsx
+frontend/src/strings.js
+tests/test_bot.py
+tests/test_clone.py
+tests/test_conversation.py
+tests/test_direct.py
+tests/test_frontend_automic.py
+tests/test_frontend_clone.py
+tests/test_frontend_engines.py
+tests/test_frontend_history.py
+tests/test_frontend_voice.py
+tests/test_page_timing.py
+tests/test_recovery.py
+tests/test_strings.py
+docs/NOISE_AND_LANGUAGE.md
+evidence.py
+frontend/src/designs3.css
+frontend/src/designs5.css
+frontend/src/stage3.js
+langid.py
+speculate.py
+tests/test_designs_jklm.py
+tests/test_evidence.py
+tests/test_interpreter_intelligence.py
+tests/test_similar_language.py
+tests/test_speculate.py

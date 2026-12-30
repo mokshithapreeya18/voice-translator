@@ -180,132 +180,132 @@ html[data-design="k"] .qo-seg button.on { background: var(--dk-accent, #b98aef) 
 /* ===== Two devices: one settings list (like a phone's Settings), not a pile of boxes =====
    Tabs, the two language cards, then ONE rounded list with thin lines between rows:
    Your name | Have a code | Understand any language | Same room | Voice | Engine | Wait. Label on the left, the answer on the right. */
-html[data-design="k"] .app:has(> .join):not(.is-live) { --row-h: 50px; }
-html[data-design="k"] .app:has(> .join):not(.is-live) > .modes { order: 1 !important; }
-html[data-design="k"] .app:has(> .join):not(.is-live) > .sides { order: 2 !important; margin-bottom: 14px !important; }
-html[data-design="k"] .app:has(> .join):not(.is-live) > .name-field { order: 3 !important; }
-html[data-design="k"] .app:has(> .join):not(.is-live) > .join { order: 4 !important; }
-html[data-design="k"] .app:has(> .join):not(.is-live) > .multi-row { order: 5 !important; }
-html[data-design="k"] .app:has(> .join):not(.is-live) > label.check { order: 6 !important; }
-html[data-design="k"] .app:has(> .join):not(.is-live) > .more-opts { order: 7 !important; }
+html[data-design="k"] .app:has(> :is(.join, .name-field)):not(.is-live) { --row-h: 50px; }
+html[data-design="k"] .app:has(> :is(.join, .name-field)):not(.is-live) > .modes { order: 1 !important; }
+html[data-design="k"] .app:has(> :is(.join, .name-field)):not(.is-live) > .sides { order: 2 !important; margin-bottom: 14px !important; }
+html[data-design="k"] .app:has(> :is(.join, .name-field)):not(.is-live) > .name-field { order: 3 !important; }
+html[data-design="k"] .app:has(> :is(.join, .name-field)):not(.is-live) > .join { order: 4 !important; }
+html[data-design="k"] .app:has(> :is(.join, .name-field)):not(.is-live) > .multi-row { order: 5 !important; }
+html[data-design="k"] .app:has(> :is(.join, .name-field)):not(.is-live) > label.check { order: 6 !important; }
+html[data-design="k"] .app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts { order: 7 !important; }
 
 /* every row of the list: same height, same padding, hairline edges that overlap */
-html[data-design="k"] .app:has(> .join):not(.is-live) > :is(.name-field, .join, .multi-row, label.check),
-html[data-design="k"] .app:has(> .join):not(.is-live) > .more-opts .setup-chip {
+html[data-design="k"] .app:has(> :is(.join, .name-field)):not(.is-live) > :is(.name-field, .join, .multi-row, label.check),
+html[data-design="k"] .app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip {
   display: flex !important; align-items: center; justify-content: space-between; gap: 14px;
   min-height: var(--row-h); padding: 6px 18px !important; margin: 0 0 0 !important; margin-top: -1px !important;
   background: var(--panel) !important; border: 1px solid var(--line-strong) !important; border-radius: 0 !important; box-shadow: none !important;
 }
-html[data-design="k"] .app:has(> .join):not(.is-live) > .more-opts { margin-top: 0 !important; gap: 0 !important; background: none !important; border: 0 !important; padding: 0 !important; }
-html[data-design="k"] .app:has(> .join):not(.is-live) > .more-opts .setup-chips-row { display: flex !important; flex-direction: column; gap: 0 !important; }
-html[data-design="k"] .app:has(> .join):not(.is-live) > .name-field { border-radius: 18px 18px 0 0 !important; margin-top: 0 !important; }
-html[data-design="k"] .app:has(> .join):not(.is-live) > .more-opts .setup-chips-row > :last-child:not(:has(+ *)) { border-radius: 0 0 18px 18px !important; }
-html[data-design="k"] .app:has(> .join):not(.is-live) > .more-opts .setup-chip:hover { background: color-mix(in srgb, var(--ink) 5%, var(--panel)) !important; }
+html[data-design="k"] .app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts { margin-top: 0 !important; gap: 0 !important; background: none !important; border: 0 !important; padding: 0 !important; }
+html[data-design="k"] .app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chips-row { display: flex !important; flex-direction: column; gap: 0 !important; }
+html[data-design="k"] .app:has(> :is(.join, .name-field)):not(.is-live) > .name-field { border-radius: 18px 18px 0 0 !important; margin-top: 0 !important; }
+html[data-design="k"] .app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chips-row > :last-child:not(:has(+ *)) { border-radius: 0 0 18px 18px !important; }
+html[data-design="k"] .app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip:hover { background: color-mix(in srgb, var(--ink) 5%, var(--panel)) !important; }
 
 /* labels on the left, in the same quiet voice everywhere */
-html[data-design="k"] .app:has(> .join):not(.is-live) > .name-field .picker-label,
-html[data-design="k"] .app:has(> .join):not(.is-live) > .join .picker-label {
+html[data-design="k"] .app:has(> :is(.join, .name-field)):not(.is-live) > .name-field .picker-label,
+html[data-design="k"] .app:has(> :is(.join, .name-field)):not(.is-live) > .join .picker-label {
   position: static !important; clip: auto !important; width: auto !important; height: auto !important; overflow: visible !important;
   margin: 0 !important; white-space: nowrap; color: var(--ink) !important; font-size: .95rem !important; font-weight: 600;
 }
 /* answers on the right */
-html[data-design="k"] .app:has(> .join):not(.is-live) > .name-field input { flex: 0 1 280px; min-width: 0; text-align: right; }
-html[data-design="k"] .app:has(> .join):not(.is-live) > .join .join-row { flex: 0 1 340px; min-width: 0; }
+html[data-design="k"] .app:has(> :is(.join, .name-field)):not(.is-live) > .name-field input { flex: 0 1 280px; min-width: 0; text-align: right; }
+html[data-design="k"] .app:has(> :is(.join, .name-field)):not(.is-live) > .join .join-row { flex: 0 1 340px; min-width: 0; }
 
 /* "Understand any language" and "same room": switches, no box of their own */
-html[data-design="k"] .app:has(> .join):not(.is-live) > .multi-row { padding: 0 !important; }
-html[data-design="k"] .app:has(> .join):not(.is-live) > .multi-row .any-switch,
-html[data-design="k"] .app:has(> .join):not(.is-live) > .multi-row .any-switch:hover { flex: 1; width: 100%; min-height: var(--row-h); padding: 6px 18px !important; background: transparent !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
-html[data-design="k"] .app:has(> .join):not(.is-live) > .multi-row.any-row.on { border-color: var(--line-strong) !important; }
-html[data-design="k"] .app:has(> .join):not(.is-live) > label.check { font-weight: 600; font-size: .95rem; }
-html[data-design="k"] .app:has(> .join):not(.is-live) > label.check input { order: 2; appearance: none; -webkit-appearance: none; flex: none; width: 46px !important; height: 26px !important; margin: 0; border-radius: 999px; cursor: pointer;
+html[data-design="k"] .app:has(> :is(.join, .name-field)):not(.is-live) > .multi-row { padding: 0 !important; }
+html[data-design="k"] .app:has(> :is(.join, .name-field)):not(.is-live) > .multi-row .any-switch,
+html[data-design="k"] .app:has(> :is(.join, .name-field)):not(.is-live) > .multi-row .any-switch:hover { flex: 1; width: 100%; min-height: var(--row-h); padding: 6px 18px !important; background: transparent !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+html[data-design="k"] .app:has(> :is(.join, .name-field)):not(.is-live) > .multi-row.any-row.on { border-color: var(--line-strong) !important; }
+html[data-design="k"] .app:has(> :is(.join, .name-field)):not(.is-live) > label.check { font-weight: 600; font-size: .95rem; }
+html[data-design="k"] .app:has(> :is(.join, .name-field)):not(.is-live) > label.check input { order: 2; appearance: none; -webkit-appearance: none; flex: none; width: 46px !important; height: 26px !important; margin: 0; border-radius: 999px; cursor: pointer;
   background: color-mix(in srgb, var(--ink) 14%, var(--panel-2)) radial-gradient(circle at 13px 50%, var(--ink) 0 9px, transparent 10px) no-repeat; border: 1px solid var(--line-strong); transition: background-color .15s; }
-html[data-design="k"] .app:has(> .join):not(.is-live) > label.check input:checked { background: var(--accent2) radial-gradient(circle at calc(100% - 13px) 50%, var(--accent-ink) 0 9px, transparent 10px) no-repeat; border-color: var(--accent2); }
-html[data-design="k"] .app:has(> .join):not(.is-live) > label.check input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+html[data-design="k"] .app:has(> :is(.join, .name-field)):not(.is-live) > label.check input:checked { background: var(--accent2) radial-gradient(circle at calc(100% - 13px) 50%, var(--accent-ink) 0 9px, transparent 10px) no-repeat; border-color: var(--accent2); }
+html[data-design="k"] .app:has(> :is(.join, .name-field)):not(.is-live) > label.check input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* list details: round the ends (needs a stronger selector), slimmer inputs, compact rows so the whole page fits */
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > .name-field { border-radius: 18px 18px 0 0 !important; }
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .setup-chips-row > .setup-chip:last-child { border-radius: 0 0 18px 18px !important; }
-html[data-design="k"] .app:has(> .join):not(.is-live) { --row-h: 48px; }
-html[data-design="k"] .app:has(> .join):not(.is-live) > .name-field input,
-html[data-design="k"] .app:has(> .join):not(.is-live) > .join .join-row input,
-html[data-design="k"] .app:has(> .join):not(.is-live) > .join .join-row button { min-height: 36px !important; height: 36px !important; padding-block: 0 !important; }
-html[data-design="k"] .app:has(> .join):not(.is-live) > .more-opts .setup-chip { padding: 4px 18px !important; }
-html[data-design="k"] .app:has(> .join):not(.is-live) > .multi-row .any-switch { padding: 6px 18px !important; gap: 12px !important; }
-html[data-design="k"] .app:has(> .join):not(.is-live) > .multi-row .any-note { font-size: .8rem; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .name-field { border-radius: 18px 18px 0 0 !important; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chips-row > .setup-chip:last-child { border-radius: 0 0 18px 18px !important; }
+html[data-design="k"] .app:has(> :is(.join, .name-field)):not(.is-live) { --row-h: 48px; }
+html[data-design="k"] .app:has(> :is(.join, .name-field)):not(.is-live) > .name-field input,
+html[data-design="k"] .app:has(> :is(.join, .name-field)):not(.is-live) > .join .join-row input,
+html[data-design="k"] .app:has(> :is(.join, .name-field)):not(.is-live) > .join .join-row button { min-height: 36px !important; height: 36px !important; padding-block: 0 !important; }
+html[data-design="k"] .app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip { padding: 4px 18px !important; }
+html[data-design="k"] .app:has(> :is(.join, .name-field)):not(.is-live) > .multi-row .any-switch { padding: 6px 18px !important; gap: 12px !important; }
+html[data-design="k"] .app:has(> :is(.join, .name-field)):not(.is-live) > .multi-row .any-note { font-size: .8rem; }
 /* the rows touch (the page's own gap between blocks was making each row its own box) */
-html[data-design="k"] .app.app:has(> .join):not(.is-live) { gap: 0 !important; }
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > .modes { margin-bottom: 12px !important; }
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > .name-field, html[data-design="k"] .app.app:has(> .join):not(.is-live) > .join { padding-block: 4px !important; }
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > .multi-row .any-ico { margin: 0; }
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > .multi-row .any-switch { padding: 4px 18px !important; }
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > .multi-row { padding: 0 !important; }
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .setup-chip { min-height: 46px !important; padding-block: 2px !important; }
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > .sides .side { padding-block: 10px !important; gap: 4px !important; }
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > .sides .select { min-height: 42px !important; padding-block: 4px !important; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) { gap: 0 !important; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .modes { margin-bottom: 12px !important; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .name-field, html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .join { padding-block: 4px !important; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .multi-row .any-ico { margin: 0; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .multi-row .any-switch { padding: 4px 18px !important; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .multi-row { padding: 0 !important; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip { min-height: 46px !important; padding-block: 2px !important; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .sides .side { padding-block: 10px !important; gap: 4px !important; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .sides .select { min-height: 42px !important; padding-block: 4px !important; }
 
 /* ===== Two devices, take 2: one tidy form. Same label column, same field column, same row height, an icon at the start of every row ===== */
-html[data-design="k"] .app.app:has(> .join):not(.is-live) { --lab: 220px; --row-h: 54px; --fld: color-mix(in srgb, var(--ink) 7%, var(--panel)); }
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > :is(.name-field, .join) { display: grid !important; grid-template-columns: var(--lab) minmax(0, 1fr); column-gap: 16px; align-items: center; padding: 8px 18px !important; min-height: var(--row-h); background-repeat: no-repeat !important; background-position: 18px center !important; background-size: 18px !important; }
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > .name-field { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b2a6bf' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21c1-4 4-6 8-6s7 2 8 6'/%3E%3C/svg%3E") !important; }
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > .join { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b2a6bf' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 4 7 20M17 4l-2 16M4 9h17M3 15h17'/%3E%3C/svg%3E") !important; }
-html[data-design="k"][data-mode="light"] .app.app:has(> .join):not(.is-live) > .name-field { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235c4d6a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21c1-4 4-6 8-6s7 2 8 6'/%3E%3C/svg%3E") !important; }
-html[data-design="k"][data-mode="light"] .app.app:has(> .join):not(.is-live) > .join { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235c4d6a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 4 7 20M17 4l-2 16M4 9h17M3 15h17'/%3E%3C/svg%3E") !important; }
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > :is(.name-field, .join) .picker-label { padding-left: 28px; grid-column: 1; }
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > .name-field input, html[data-design="k"] .app.app:has(> .join):not(.is-live) > .join .join-row input { width: 100%; flex: 1; text-align: left !important; background: var(--fld) !important; border: 1px solid var(--line) !important; border-radius: 12px !important; padding: 0 14px !important; font-size: .95rem; }
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > .join .join-row { display: flex; gap: 8px; width: 100%; flex: none; }
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > .join .join-row button { flex: none; min-width: 84px; border-radius: 12px !important; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) { --lab: 220px; --row-h: 54px; --fld: color-mix(in srgb, var(--ink) 7%, var(--panel)); }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > :is(.name-field, .join) { display: grid !important; grid-template-columns: var(--lab) minmax(0, 1fr); column-gap: 16px; align-items: center; padding: 8px 18px !important; min-height: var(--row-h); background-repeat: no-repeat !important; background-position: 18px center !important; background-size: 18px !important; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .name-field { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b2a6bf' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21c1-4 4-6 8-6s7 2 8 6'/%3E%3C/svg%3E") !important; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .join { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b2a6bf' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 4 7 20M17 4l-2 16M4 9h17M3 15h17'/%3E%3C/svg%3E") !important; }
+html[data-design="k"][data-mode="light"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .name-field { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235c4d6a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21c1-4 4-6 8-6s7 2 8 6'/%3E%3C/svg%3E") !important; }
+html[data-design="k"][data-mode="light"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .join { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235c4d6a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 4 7 20M17 4l-2 16M4 9h17M3 15h17'/%3E%3C/svg%3E") !important; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > :is(.name-field, .join) .picker-label { padding-left: 28px; grid-column: 1; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .name-field input, html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .join .join-row input { width: 100%; flex: 1; text-align: left !important; background: var(--fld) !important; border: 1px solid var(--line) !important; border-radius: 12px !important; padding: 0 14px !important; font-size: .95rem; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .join .join-row { display: flex; gap: 8px; width: 100%; flex: none; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .join .join-row button { flex: none; min-width: 84px; border-radius: 12px !important; }
 
 /* switches: label | switch | short note */
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > .multi-row .any-switch { display: grid !important; grid-template-columns: var(--lab) 46px minmax(0, 1fr) !important; grid-template-rows: auto !important; column-gap: 16px; align-items: center; padding: 8px 18px !important; min-height: var(--row-h); }
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > .multi-row .any-ico { grid-column: 1; grid-row: 1; justify-self: start; width: 18px !important; background: none !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; color: var(--muted) !important; }
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > .multi-row .any-ico svg { width: 18px; height: 18px; }
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > .multi-row .any-copy { display: contents; }
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > .multi-row .any-copy b { grid-column: 1; grid-row: 1; padding-left: 28px; font-size: .95rem; font-weight: 600; color: var(--ink); text-align: left; }
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > .multi-row .any-copy small { grid-column: 3; grid-row: 1; font-size: .85rem; color: var(--muted); text-align: left; }
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > .multi-row .any-track { grid-column: 2; grid-row: 1; justify-self: start; }
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > label.check { display: grid !important; grid-template-columns: calc(var(--lab) - 28px) 46px; grid-auto-flow: column; grid-template-rows: auto !important; column-gap: 16px; align-items: center; justify-content: start; padding: 8px 18px 8px 46px !important; min-height: var(--row-h); background-repeat: no-repeat !important; background-position: 18px center !important; background-size: 18px !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b2a6bf' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='3'/%3E%3Ccircle cx='17' cy='9' r='2.5'/%3E%3Cpath d='M3 20c.5-3.5 3-5 6-5s5.5 1.5 6 5M16 15c3 0 4.5 1.5 5 4'/%3E%3C/svg%3E") !important; }
-html[data-design="k"][data-mode="light"] .app.app:has(> .join):not(.is-live) > label.check { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235c4d6a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='3'/%3E%3Ccircle cx='17' cy='9' r='2.5'/%3E%3Cpath d='M3 20c.5-3.5 3-5 6-5s5.5 1.5 6 5M16 15c3 0 4.5 1.5 5 4'/%3E%3C/svg%3E") !important; }
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > label.check input { grid-column: 2; grid-row: 1; order: 0; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .multi-row .any-switch { display: grid !important; grid-template-columns: var(--lab) 46px minmax(0, 1fr) !important; grid-template-rows: auto !important; column-gap: 16px; align-items: center; padding: 8px 18px !important; min-height: var(--row-h); }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .multi-row .any-ico { grid-column: 1; grid-row: 1; justify-self: start; width: 18px !important; background: none !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; color: var(--muted) !important; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .multi-row .any-ico svg { width: 18px; height: 18px; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .multi-row .any-copy { display: contents; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .multi-row .any-copy b { grid-column: 1; grid-row: 1; padding-left: 28px; font-size: .95rem; font-weight: 600; color: var(--ink); text-align: left; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .multi-row .any-copy small { grid-column: 3; grid-row: 1; font-size: .85rem; color: var(--muted); text-align: left; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .multi-row .any-track { grid-column: 2; grid-row: 1; justify-self: start; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > label.check { display: grid !important; grid-template-columns: calc(var(--lab) - 28px) 46px; grid-auto-flow: column; grid-template-rows: auto !important; column-gap: 16px; align-items: center; justify-content: start; padding: 8px 18px 8px 46px !important; min-height: var(--row-h); background-repeat: no-repeat !important; background-position: 18px center !important; background-size: 18px !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b2a6bf' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='3'/%3E%3Ccircle cx='17' cy='9' r='2.5'/%3E%3Cpath d='M3 20c.5-3.5 3-5 6-5s5.5 1.5 6 5M16 15c3 0 4.5 1.5 5 4'/%3E%3C/svg%3E") !important; }
+html[data-design="k"][data-mode="light"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > label.check { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235c4d6a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='3'/%3E%3Ccircle cx='17' cy='9' r='2.5'/%3E%3Cpath d='M3 20c.5-3.5 3-5 6-5s5.5 1.5 6 5M16 15c3 0 4.5 1.5 5 4'/%3E%3C/svg%3E") !important; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > label.check input { grid-column: 2; grid-row: 1; order: 0; }
 
 /* Voice / Engine / Wait: a label you can read, and an answer that looks like a field you can press */
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .setup-chip { display: grid !important; grid-template-columns: var(--lab) minmax(0, 1fr); column-gap: 16px; align-items: center; position: relative; padding: 8px 18px !important; min-height: var(--row-h) !important; text-align: left; }
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .setup-chip .mo-ico { grid-column: 1; grid-row: 1; justify-self: start; color: var(--muted); }
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .setup-chip .mo-text { display: contents; }
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .setup-chip .mo-text small { grid-column: 1; grid-row: 1; padding-left: 28px; font-size: .95rem !important; font-weight: 600; color: var(--ink) !important; opacity: 1 !important; }
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .setup-chip .mo-text b, html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .setup-chip .timer-select { grid-column: 2; grid-row: 1; display: flex; align-items: center; min-height: 38px; padding: 0 14px; background: var(--fld); border: 1px solid var(--line); border-radius: 12px; font-size: .95rem; font-weight: 600; color: var(--ink); text-align: left; }
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .setup-chip .timer-select select { width: 100%; text-align: left; background: transparent !important; border: 0 !important; padding: 0 !important; color: var(--ink) !important; }
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .setup-chip .mo-chev { grid-column: 2; grid-row: 1; justify-self: end; margin-right: 14px; }
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .setup-chip:hover .mo-text b { border-color: var(--line-strong); }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip { display: grid !important; grid-template-columns: var(--lab) minmax(0, 1fr); column-gap: 16px; align-items: center; position: relative; padding: 8px 18px !important; min-height: var(--row-h) !important; text-align: left; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip .mo-ico { grid-column: 1; grid-row: 1; justify-self: start; color: var(--muted); }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip .mo-text { display: contents; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip .mo-text small { grid-column: 1; grid-row: 1; padding-left: 28px; font-size: .95rem !important; font-weight: 600; color: var(--ink) !important; opacity: 1 !important; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip .mo-text b, html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip .timer-select { grid-column: 2; grid-row: 1; display: flex; align-items: center; min-height: 38px; padding: 0 14px; background: var(--fld); border: 1px solid var(--line); border-radius: 12px; font-size: .95rem; font-weight: 600; color: var(--ink); text-align: left; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip .timer-select select { width: 100%; text-align: left; background: transparent !important; border: 0 !important; padding: 0 !important; color: var(--ink) !important; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip .mo-chev { grid-column: 2; grid-row: 1; justify-self: end; margin-right: 14px; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip:hover .mo-text b { border-color: var(--line-strong); }
 
 @media (max-width: 600px) {
-  html[data-design="k"] .app.app:has(> .join):not(.is-live) { --lab: 112px; }
-  html[data-design="k"] .app.app:has(> .join):not(.is-live) > .multi-row .any-copy small { grid-column: 1 / -1; grid-row: 2; padding-left: 28px; }
+  html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) { --lab: 112px; }
+  html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .multi-row .any-copy small { grid-column: 1 / -1; grid-row: 2; padding-left: 28px; }
 }
 /* Wait: the picker sits inside its field, left-aligned, with an arrow like Engine */
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .wait-chip .timer-select { position: relative !important; }
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .wait-chip .timer-select select { position: absolute !important; inset: 0 !important; padding: 0 36px 0 14px !important; text-align: left !important; text-align-last: left !important; font-size: .95rem !important; font-weight: 600; cursor: pointer; line-height: 34px !important; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .wait-chip .timer-select { position: relative !important; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .wait-chip .timer-select select { position: absolute !important; inset: 0 !important; padding: 0 36px 0 14px !important; text-align: left !important; text-align-last: left !important; font-size: .95rem !important; font-weight: 600; cursor: pointer; line-height: 34px !important; }
 /* tighter rows so the whole form sits above Start */
-html[data-design="k"] .app.app:has(> .join):not(.is-live) { --row-h: 50px; }
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > :is(.name-field, .join) { padding-block: 6px !important; }
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > .name-field input, html[data-design="k"] .app.app:has(> .join):not(.is-live) > .join .join-row input, html[data-design="k"] .app.app:has(> .join):not(.is-live) > .join .join-row button { min-height: 36px !important; height: 36px !important; }
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .setup-chip { padding-block: 6px !important; min-height: var(--row-h) !important; }
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .setup-chip .mo-text b, html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .setup-chip .timer-select { min-height: 36px; height: 36px; }
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > .multi-row .any-switch { padding-block: 6px !important; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) { --row-h: 50px; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > :is(.name-field, .join) { padding-block: 6px !important; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .name-field input, html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .join .join-row input, html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .join .join-row button { min-height: 36px !important; height: 36px !important; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip { padding-block: 6px !important; min-height: var(--row-h) !important; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip .mo-text b, html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip .timer-select { min-height: 36px; height: 36px; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .multi-row .any-switch { padding-block: 6px !important; }
 
 /* One device: the Voice / Engine / Wait labels were easy to miss; same readable label as Two devices (colour only) */
-html[data-design="k"] .app.app:not(:has(> .join)):not(.is-live) .more-opts .setup-chip .mo-text small { color: var(--ink) !important; opacity: 1 !important; font-weight: 600; }
-html[data-design="k"] .app.app:not(:has(> .join)):not(.is-live) .more-opts .setup-chip .mo-ico { color: var(--ink); }
+html[data-design="k"] .app.app:not(:has(> :is(.join, .name-field))):not(.is-live) .more-opts .setup-chip .mo-text small { color: var(--ink) !important; opacity: 1 !important; font-weight: 600; }
+html[data-design="k"] .app.app:not(:has(> :is(.join, .name-field))):not(.is-live) .more-opts .setup-chip .mo-ico { color: var(--ink); }
 
 /* switches live at the right edge of the row (where people look for them), the note sits next to the label */
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > .multi-row .any-switch { grid-template-columns: var(--lab) minmax(0, 1fr) 46px !important; }
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > .multi-row .any-copy small { grid-column: 2; }
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > .multi-row .any-track { grid-column: 3; justify-self: end; }
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > label.check { grid-template-columns: minmax(0, 1fr) 46px; justify-content: stretch; }
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > label.check input { grid-column: 2; justify-self: end; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .multi-row .any-switch { grid-template-columns: var(--lab) minmax(0, 1fr) 46px !important; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .multi-row .any-copy small { grid-column: 2; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .multi-row .any-track { grid-column: 3; justify-self: end; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > label.check { grid-template-columns: minmax(0, 1fr) 46px; justify-content: stretch; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > label.check input { grid-column: 2; justify-self: end; }
 
 /* Less text: the long note under "Understand any language" is still there for screen readers and as a tooltip, but not on the page */
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > .multi-row .any-copy small { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > .multi-row .any-switch { position: relative; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .multi-row .any-copy small { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .multi-row .any-switch { position: relative; }
 
 /* One device: same "less text" rule: the note under "Understand any language" is for screen readers and the hover tooltip, not the page */
 html[data-design="k"] .app.app:not(.is-live) > .multi-row .any-copy small { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -369,28 +369,306 @@ html[data-design="k"] .app:not(.is-live) > .actions { margin-top: 8px !important
 /* Home, tighter: from the title down to Wait sits higher and the rows are a little slimmer, so Start is visible without scrolling on a normal laptop screen */
 html[data-design="k"] main.app.app:not(.is-live) { padding-top: 28px !important; padding-bottom: 24px !important; }
 html[data-design="k"] .app:not(.is-live) > .top { margin-bottom: 10px; }
-html[data-design="k"] .app.app.app:has(> .join):not(.is-live) { --row-h: 46px; }
-html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .setup-chip { min-height: 46px !important; }
+html[data-design="k"] .app.app.app:has(> :is(.join, .name-field)):not(.is-live) { --row-h: 46px; }
+html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip { min-height: 46px !important; }
 html[data-design="k"] .app:not(.is-live) > footer.controls { padding-top: 8px !important; }
 
 /* Shorter windows (laptops): the same home, a little tighter, so Start stays in view without scrolling */
 @media (min-width: 601px) and (max-height: 720px) {
   html[data-design="k"] main.app.app:not(.is-live) { padding-top: 14px !important; padding-bottom: 8px !important; }
   html[data-design="k"] .app:not(.is-live) > .top { margin-bottom: 6px; }
-  html[data-design="k"] .app.app.app:has(> .join):not(.is-live) { --row-h: 40px; }
-  html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .setup-chip { min-height: 40px !important; }
-  html[data-design="k"] .app.app:has(> .join):not(.is-live) > :is(.name-field, .join) { padding-block: 3px !important; }
-  html[data-design="k"] .app.app:has(> .join):not(.is-live) > .name-field input, html[data-design="k"] .app.app:has(> .join):not(.is-live) > .join .join-row input, html[data-design="k"] .app.app:has(> .join):not(.is-live) > .join .join-row button, html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .setup-chip .mo-text b, html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .setup-chip .timer-select { min-height: 32px !important; max-height: 32px !important; }
-  html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .setup-chip, html[data-design="k"] .app.app:has(> .join):not(.is-live) > .multi-row .any-switch, html[data-design="k"] .app.app:has(> .join):not(.is-live) > label.check { padding-block: 3px !important; }
+  html[data-design="k"] .app.app.app:has(> :is(.join, .name-field)):not(.is-live) { --row-h: 40px; }
+  html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip { min-height: 40px !important; }
+  html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > :is(.name-field, .join) { padding-block: 3px !important; }
+  html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .name-field input, html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .join .join-row input, html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .join .join-row button, html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip .mo-text b, html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip .timer-select { min-height: 32px !important; max-height: 32px !important; }
+  html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip, html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .multi-row .any-switch, html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > label.check { padding-block: 3px !important; }
   html[data-design="k"] .app:not(.is-live) .sides .select { min-height: 38px !important; }
   html[data-design="k"] .app:not(.is-live) .modes button { min-height: 38px !important; padding-block: 4px !important; }
   html[data-design="k"] .app:not(.is-live) > footer.controls { padding-top: 6px !important; }
   html[data-design="k"] .app:not(.is-live) .start { min-height: 46px !important; }
 }
 @media (min-width: 601px) and (max-height: 620px) {
-  html[data-design="k"] .app.app.app:has(> .join):not(.is-live) { --row-h: 36px; }
-  html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .setup-chip { min-height: 36px !important; }
+  html[data-design="k"] .app.app.app:has(> :is(.join, .name-field)):not(.is-live) { --row-h: 36px; }
+  html[data-design="k"] .app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip { min-height: 36px !important; }
   html[data-design="k"] .app:not(.is-live) .sides .select { min-height: 34px !important; }
   html[data-design="k"] .app:not(.is-live) .modes button { min-height: 32px !important; }
   html[data-design="k"] .app:not(.is-live) .start { min-height: 42px !important; }
 }
+
+/* The Engine list opens as a floating card right under the Engine row (over Wait), so nothing below it, Start included, moves */
+html[data-design="k"] .app:not(.is-live) .more-opts .setup-chips-row { position: relative; }
+html[data-design="k"] .app:not(.is-live) .more-opts .mode-panel { position: absolute !important; left: 0; right: 0; z-index: 40; margin: 0 !important; background: var(--panel-2) !important; border: 1px solid var(--line-strong) !important; box-shadow: 0 18px 40px -14px rgb(0 0 0 / 55%); }
+
+/* ===== Light mode: the Voice, History and Settings windows (and the Engine card) are light too, not dark plum. Only the live call screen stays dark. ===== */
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) { --dk-0: #f2ecf8; --dk-1: #fcfbfd; --dk-2: #e6daf1; --dk-muted: #5c4d6a; --dk-accent: #581d9a; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) :is(.tech-pop, .all-settings[open], .name-dialog, .invite-sheet, .leave-dialog, .hist, .hx, .tb-menu, .popups) {
+  --booth: #f2ecf8; --panel: #fcfbfd; --panel-2: #e6daf1; --paper: #fcfbfd; --sheet: #e6daf1;
+  --line: rgb(28 15 41 / 14%); --line-strong: rgb(28 15 41 / 32%); --rule: rgb(28 15 41 / 16%);
+  --ink: #1c0f29; --muted: #5c4d6a; --accent: #581d9a; --accent-ink: #ffffff; --sage: #581d9a;
+  --d-soft: rgb(88 29 154 / 10%); --d-mid: rgb(88 29 154 / 40%);
+  color: #1c0f29;
+}
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) :is(.hist, .hist.vp) { background: #fcfbfd !important; border-color: rgb(28 15 41 / 16%) !important; box-shadow: 0 30px 70px -24px rgb(28 15 41 / 40%); }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .hist-head { border-bottom-color: rgb(28 15 41 / 10%) !important; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) :is(.hist-ico, .hist-btn) { background: rgb(28 15 41 / 6%) !important; border-color: rgb(28 15 41 / 16%) !important; color: #1c0f29 !important; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .vp-head-ico { color: #581d9a !important; background: rgb(88 29 154 / 10%) !important; border-color: rgb(88 29 154 / 25%) !important; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .qo-seg button { background: #e6daf1 !important; color: #1c0f29 !important; border-color: rgb(28 15 41 / 16%) !important; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .qo-seg button.on { background: #581d9a !important; color: #fff !important; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .hist-back { background: rgb(28 15 41 / 38%) !important; }
+html[data-design="k"][data-mode="light"] .mode-panel { box-shadow: 0 18px 40px -14px rgb(28 15 41 / 30%) !important; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) :is(.hist-head h2, .cl-h) { color: #1c0f29 !important; -webkit-text-fill-color: #1c0f29 !important; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) :is(.vp-name small, .vp-gender, .vp-note) { color: #5c4d6a !important; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .hx { --text: #1c0f29; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .hx :is(h2, .hx-head h2) { color: #1c0f29 !important; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .hx-tabs button.on { border-bottom-color: #581d9a; }
+html[data-design="k"] .app:not(.is-live) .more-opts.split { position: relative; }
+
+/* The animation: the button row and the circles each sit in their own bordered frame, so they can never read as overlapping */
+/* the button row and the circles keep their own space (no visible frames) */
+html[data-design="k"] #fx-layer .fx-meter { padding: 0; border: 0; background: none; }
+html[data-design="k"] #fx-layer .fx-meter .ph { flex: none; width: 32px; min-width: 32px; aspect-ratio: 1; }
+html[data-design="k"] #fx-layer .fx-space { border: 0; box-sizing: border-box; }
+
+/* ===== Two devices: Voice, Engine and Wait look exactly like One device (separate rounded cards). Only "Your name" and "Have a code" stay in the boxed list. ===== */
+html[data-design="k"] .app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .name-field { border-radius: 18px 18px 0 0 !important; }
+html[data-design="k"] .app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .join { border-radius: 0 0 18px 18px !important; margin-bottom: 8px !important; }
+html[data-design="k"] .app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .multi-row,
+html[data-design="k"] .app.app.app:has(> :is(.join, .name-field)):not(.is-live) > label.check { margin-top: 0 !important; margin-bottom: 8px !important; border-radius: 18px !important; overflow: hidden; border: 1px solid var(--line-strong) !important; background-color: var(--panel) !important; }
+html[data-design="k"] .app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .multi-row .any-switch { border: 0 !important; border-radius: 0 !important; background: none !important; }
+html[data-design="k"] .app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chips-row { gap: 8px !important; }
+html[data-design="k"] .app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip {
+  display: flex !important; justify-content: space-between; align-items: center; gap: 12px;
+  margin: 0 !important; border-radius: 18px !important; border: 1px solid var(--line-strong) !important; background: var(--panel) !important;
+  min-height: 46px !important; padding: 2px 18px !important;
+}
+html[data-design="k"] .app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip .mo-ico { grid-column: auto; justify-self: auto; }
+html[data-design="k"] .app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip .mo-text { display: flex !important; flex: 1; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
+html[data-design="k"] .app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip .mo-text small { grid-column: auto; padding-left: 0; font-size: .85rem !important; font-weight: 500; color: var(--muted) !important; }
+html[data-design="k"] .app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip .mo-text b,
+html[data-design="k"] .app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip .timer-select { grid-column: auto; display: block; min-height: 0; padding: 0; background: none !important; border: 0 !important; border-radius: 0; text-align: right; font-weight: 700; }
+html[data-design="k"] .app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip .mo-chev { grid-column: auto; margin-right: 0; justify-self: auto; }
+html[data-design="k"] .app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .wait-chip .timer-select { position: static !important; }
+html[data-design="k"] .app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .wait-chip .timer-select select { position: static !important; inset: auto !important; width: auto !important; min-width: 6.5em; padding: 0 !important; text-align: right !important; text-align-last: right !important; }
+html[data-design="k"] .app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip .mo-text :is(small, b) { margin: 0 !important; align-self: center !important; line-height: normal; grid-row: auto !important; }
+html[data-design="k"] .app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip .mo-ico { align-self: center; }
+html[data-design="k"] #fx-layer .fx-meter { white-space: nowrap; }
+html[data-design="k"] #fx-layer .fx-meter * { white-space: nowrap; }
+html[data-design="k"] .app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip .mo-text b { height: auto !important; min-height: 0 !important; max-height: none !important; }
+html[data-design="k"][data-mode="light"] .mode-panel :is(small, span) { color: #4a3b58 !important; }
+html[data-design="k"][data-mode="light"] .app:not(.is-live) .setup-chip .mo-text small { color: #4a3b58 !important; }
+
+/* ===== Two devices: every row is the same card (same height, corners, border and gap) ===== */
+html[data-design="k"] .app.app.app.app:has(> :is(.join, .name-field)):not(.is-live) > :is(.name-field, .join, .multi-row, label.check, .more-opts .setup-chip),
+html[data-design="k"] .app.app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip {
+  border-radius: 18px !important; border: 1px solid var(--line-strong) !important; background-color: var(--panel) !important;
+  min-height: 52px !important; margin: 0 0 8px 0 !important; box-sizing: border-box; box-shadow: none !important; overflow: hidden;
+}
+html[data-design="k"] .app.app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chips-row { gap: 0 !important; }
+html[data-design="k"] .app.app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip { padding: 2px 18px !important; }
+html[data-design="k"] .app.app.app.app:has(> :is(.join, .name-field)):not(.is-live) > :is(.name-field, .join) { padding-block: 5px !important; max-height: 52px; }
+html[data-design="k"] .app.app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .multi-row .any-switch { min-height: 50px !important; padding-block: 2px !important; }
+html[data-design="k"] .app.app.app.app:has(> :is(.join, .name-field)):not(.is-live) > label.check { padding-block: 2px !important; }
+
+/* Two devices on shorter windows: the same cards, a little slimmer, so Start is never cut off */
+@media (min-width: 601px) and (max-height: 860px) {
+  html[data-design="k"] .app.app.app.app:has(> :is(.join, .name-field)):not(.is-live) > :is(.name-field, .join, .multi-row, label.check, .more-opts .setup-chip) { min-height: 44px !important; margin-bottom: 6px !important; }
+  html[data-design="k"] .app.app.app.app:has(> :is(.join, .name-field)):not(.is-live) > :is(.name-field, .join) { max-height: 44px; padding-block: 3px !important; }
+  html[data-design="k"] .app.app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .multi-row .any-switch { min-height: 42px !important; }
+  html[data-design="k"] .app.app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip { padding-block: 0 !important; }
+}
+@media (min-width: 601px) and (max-height: 740px) {
+  html[data-design="k"] .app.app.app.app:has(> :is(.join, .name-field)):not(.is-live) > :is(.name-field, .join, .multi-row, label.check, .more-opts .setup-chip) { min-height: 38px !important; margin-bottom: 4px !important; }
+  html[data-design="k"] .app.app.app.app:has(> :is(.join, .name-field)):not(.is-live) > :is(.name-field, .join) { max-height: 38px; padding-block: 1px !important; }
+  html[data-design="k"] .app.app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .multi-row .any-switch { min-height: 36px !important; padding-block: 0 !important; }
+}
+@media (min-width: 601px) and (max-height: 860px) {
+  html[data-design="k"] .app.app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip { min-height: 44px !important; max-height: 44px !important; margin-bottom: 6px !important; }
+}
+@media (min-width: 601px) and (max-height: 740px) {
+  html[data-design="k"] .app.app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip { min-height: 38px !important; max-height: 38px !important; margin-bottom: 4px !important; }
+}
+
+/* ===== Review pass (strict reviewer's list) ===== */
+/* 1. Two devices: every row's label reads the same (bold, same size, same colour), not only Name and Code */
+html[data-design="k"] .app.app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip .mo-text small { font-size: .95rem !important; font-weight: 600 !important; color: var(--ink) !important; }
+html[data-design="k"][data-mode="light"] .app.app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip .mo-text small { color: var(--ink) !important; }
+html[data-design="k"] .app.app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip .mo-ico { color: var(--muted); }
+/* 2. Phones: "Understand any language" no longer breaks into three cramped lines; its note sits under it */
+@media (max-width: 600px) {
+  html[data-design="k"] .app.app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .multi-row .any-switch { grid-template-columns: minmax(0, 1fr) 46px !important; row-gap: 0; }
+  html[data-design="k"] .app.app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .multi-row .any-copy b { grid-column: 1; grid-row: 1; white-space: nowrap; }
+  html[data-design="k"] .app.app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .multi-row .any-track { grid-column: 2; grid-row: 1; justify-self: end; }
+  html[data-design="k"] .app.app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .multi-row .any-copy small { grid-column: 1 / -1; grid-row: 2; padding-left: 28px; padding-bottom: 6px; }
+  html[data-design="k"] .app.app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .name-field .picker-label, html[data-design="k"] .app.app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .join .picker-label { white-space: nowrap; }
+}
+/* 3. Tall windows: the page sits in the middle of the screen, not stuck to the top with a big empty bottom */
+@media (min-width: 901px) and (min-height: 900px) {
+  html[data-design="k"] main.app.app:not(.is-live) { padding-top: 76px !important; }
+}
+@media (min-width: 901px) and (min-height: 1040px) {
+  html[data-design="k"] main.app.app:not(.is-live) { padding-top: 120px !important; }
+}
+/* Wait = Custom: the list and the milliseconds box sit side by side (before, the box was drawn on top of the word "Custom") */
+html[data-design="k"] .app.app.app.app .wait-chip .timer-select:has(.timer-ms) { position: static !important; display: flex !important; align-items: center; justify-content: flex-end; gap: 10px; background: none !important; border: 0 !important; padding: 0 !important; min-height: 0 !important; }
+html[data-design="k"] .app.app.app.app .wait-chip .timer-select:has(.timer-ms) > select { position: static !important; inset: auto !important; width: auto !important; min-width: 0 !important; padding: 0 !important; text-align: right !important; text-align-last: right !important; }
+html[data-design="k"] .app.app.app.app .wait-chip .timer-select .timer-ms input { min-height: 34px !important; width: 76px !important; }
+
+/* ===== Full walk-through fixes ===== */
+/* thin, quiet scrollbars in lists, dialogs and the page (the grey system bar looked out of place) */
+html[data-design="k"], html[data-design="k"] .k-menu, html[data-design="k"] .hist, html[data-design="k"] .hist-body, html[data-design="k"] .hx { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 30%, transparent) transparent; }
+/* the "Custom" milliseconds box was navy; now it uses the look's own field colour in both modes */
+html[data-design="k"] .timer-ms input { background: var(--panel-2) !important; color: var(--ink) !important; -webkit-text-fill-color: var(--ink) !important; border: 1px solid var(--line-strong) !important; }
+/* Settings: "Reset settings" is a quiet button, not a bright white slab */
+html[data-design="k"] .qo-reset { background: transparent !important; color: var(--ink) !important; border: 1px solid var(--line-strong) !important; box-shadow: none !important; }
+html[data-design="k"] .qo-reset:hover { background: color-mix(in srgb, var(--ink) 8%, transparent) !important; }
+/* History with nothing in it: the message sits in the middle, easy to read */
+html[data-design="k"] .hx .hx-empty { text-align: center; font-size: 1rem; margin: 28vh auto 0; max-width: 26ch; color: var(--muted); }
+/* warnings during a call: same dark card as the other notes, with a red edge (they were pale pink) */
+html[data-design="k"] .app .weak-warn, html[data-design="k"] .app .muted-speech { background: #2b2433 !important; color: #f3e9d2 !important; border: 1px solid rgb(240 110 100 / 55%) !important; border-left: 6px solid rgb(240 110 100) !important; }
+html[data-design="k"] .app .weak-warn *, html[data-design="k"] .app .muted-speech strong { color: #f3e9d2 !important; }
+html[data-design="k"] .app .weak-warn .ico, html[data-design="k"] .app .muted-speech .ico { color: rgb(240 110 100) !important; }
+html[data-design="k"] .app .weak-warn .x { background: rgb(214 70 60) !important; color: #fff !important; }
+html[data-design="k"] .app .auto-hint { background: #2b2433 !important; color: #f3e9d2 !important; border: 1px solid rgb(237 232 242 / 18%) !important; }
+/* call screen: the messages start below the Listening / Processing / Speaking row and the copy button, never under them */
+html[data-design="k"] .app.is-live :is(.convo, [aria-label]):has(> .phases) .transcript, html[data-design="k"] .app.is-live .convo:has(.phases) > .transcript { padding-top: 52px; }
+/* after a call, "Copy the conversation" is a small quiet link under Start, not a wide bar on top of the tabs */
+html[data-design="k"] .app:not(.is-live) > .savechat { order: 40 !important; align-self: center; width: auto !important; min-height: 34px; padding: 4px 14px !important; background: none !important; border: 0 !important; box-shadow: none !important; color: var(--muted) !important; text-decoration: underline; text-underline-offset: 3px; font-size: .9rem; }
+html[data-design="k"] .app:not(.is-live) > .savechat:hover { color: var(--ink) !important; }
+/* phones: the invite card is one column (title, note, then full-width buttons), not a thin strip of one-word lines */
+@media (max-width: 600px) {
+  html[data-design="k"] .app.is-live .invite-card > div { grid-template-columns: minmax(0, 1fr); }
+  html[data-design="k"] .app.is-live .invite-card > div > :is(strong, .soft, .invite-btn, .alone-note, .alone-btn) { grid-column: 1 !important; grid-row: auto !important; justify-self: stretch; }
+  html[data-design="k"] .app.is-live .invite-card .invite-btn { margin-top: 8px !important; }
+}
+
+/* ===== Phones: the call bar and the top row of the call screen ===== */
+@media (max-width: 600px) {
+  html[data-design="k"] .app.is-live .callbar { gap: 2px; padding-inline: 8px !important; }
+  html[data-design="k"] .app.is-live .callbar > :is(.auto-mic, .cb-wrap, .cb) { flex: 1 1 0; min-width: 0; }
+  html[data-design="k"] .app.is-live .callbar > .cb-end { flex: 0 0 auto; min-width: 64px; }
+  html[data-design="k"] .app.is-live .callbar :is(.cb-label, .cb > span:last-child, .auto-mic > span:last-child, .cb-wrap > span:last-child) { white-space: normal !important; text-align: center; line-height: 1.1; font-size: .64rem !important; overflow-wrap: anywhere; }
+  html[data-design="k"] .app.is-live .phases { left: 0 !important; right: 52px !important; justify-content: flex-start !important; gap: 12px !important; font-size: .78rem !important; }
+  html[data-design="k"] .app.is-live .phases li { white-space: nowrap; }
+}
+
+/* keyboard users: one clear 2px ring in the look's accent colour on every control */
+html[data-design="k"] :is(button, a, select, input, summary, [role="button"], [role="switch"], [tabindex]):focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 3px; }
+html[data-design="k"] .app.is-live :is(button, a, select, input, [role="button"]):focus-visible { outline-color: var(--dk-accent, #b98aef) !important; }
+
+/* Settings window now has a visible title */
+html[data-design="k"] .tech-pop .tech-title { margin: 2px 40px 10px 4px; font-size: 1.1rem; font-weight: 700; color: var(--ink); letter-spacing: 0; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .tech-pop .tech-title { color: #1c0f29; }
+html[data-design="k"] .tech-pop .tech-x { width: 36px; height: 36px; top: 10px; right: 10px; display: grid; place-items: center; font-size: 1.3rem; }
+
+/* notes such as "Connecting…" on the home page show at the bottom, so they never cover the One device / Two devices tabs or the title */
+html[data-design="k"] body:has(main.app:not(.is-live)) .popups { top: auto !important; bottom: 28px; }
+html[data-design="k"] .tech-pop { max-height: calc(100vh - 104px); overflow-y: auto; }
+html[data-design="k"] .tech-pop .tech-x { font-size: 1.7rem; line-height: 1; color: var(--ink); opacity: .85; }
+
+/* the Leave / Name / Invite dialogs use the look's plum, with a quiet "Stay" and a clear red "Leave" (they were navy with a white slab) */
+html[data-design="k"] :is(.leave-dialog, .name-dialog, .invite-sheet) { background-color: #191221 !important; border: 1px solid rgb(237 232 242 / 16%); color: #ede8f2; box-shadow: 0 28px 70px -20px rgb(0 0 0 / 70%); }
+html[data-design="k"] :is(.leave-dialog, .name-dialog, .invite-sheet) :is(strong, p, label, h2, h3) { color: #ede8f2; }
+html[data-design="k"] :is(.leave-dialog, .name-dialog, .invite-sheet) p { color: #b2a6bf; }
+html[data-design="k"] :is(.leave-dialog, .name-dialog, .invite-sheet) .stay { background: transparent !important; color: #ede8f2 !important; border: 1px solid rgb(237 232 242 / 30%) !important; }
+html[data-design="k"] :is(.leave-dialog, .name-dialog, .invite-sheet) .stay:hover { background: rgb(237 232 242 / 8%) !important; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) :is(.leave-dialog, .name-dialog, .invite-sheet) { background-color: #fcfbfd !important; border-color: rgb(28 15 41 / 16%); color: #1c0f29; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) :is(.leave-dialog, .name-dialog, .invite-sheet) :is(strong, label, h2, h3) { color: #1c0f29; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) :is(.leave-dialog, .name-dialog, .invite-sheet) p { color: #5c4d6a; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) :is(.leave-dialog, .name-dialog, .invite-sheet) .stay { color: #1c0f29 !important; border-color: rgb(28 15 41 / 30%) !important; }
+
+/* Invite sheet: plum boxes, one violet main button across the full width (red is only for "Leave") */
+html[data-design="k"] .invite-sheet :is(.invite-code-big, .invite-link) { background-color: #24192e !important; border-color: rgb(185 138 239 / 45%) !important; color: #ede8f2 !important; }
+html[data-design="k"] .invite-sheet .invite-code-big b { color: #ede8f2; }
+html[data-design="k"] .invite-sheet .go { background: #b98aef !important; color: #160925 !important; width: 100%; grid-column: 1 / -1; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .invite-sheet :is(.invite-code-big, .invite-link) { background-color: #e6daf1 !important; border-color: rgb(88 29 154 / 40%) !important; color: #1c0f29 !important; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .invite-sheet .invite-code-big b { color: #1c0f29; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .invite-sheet .go { background: #581d9a !important; color: #fff !important; }
+
+/* "Conversation ended" screen: the look's plum, one button shape for all three buttons, a calm icon */
+html[data-design="k"] .ended-card { background: radial-gradient(800px 480px at 50% -120px, #2a1a3a, rgb(42 26 58 / 0%) 65%), #110c16 !important; color: #ede8f2; }
+html[data-design="k"] .ended-card strong { color: #ede8f2; font-weight: 700; }
+html[data-design="k"] .ended-card p { color: #b2a6bf; }
+html[data-design="k"] .ended-card .ended-ico { background: rgb(185 138 239 / 14%) !important; border: 1px solid rgb(185 138 239 / 45%); color: #b98aef !important; }
+html[data-design="k"] .ended-card .ended-ico svg { width: 30px; height: 30px; }
+html[data-design="k"] .ended-card .ended-actions { gap: 10px; }
+html[data-design="k"] .ended-card .ended-actions button { width: 100%; min-height: 54px; padding: 0 22px; border-radius: 999px !important; font: inherit; font-weight: 700; font-size: 1.02rem; letter-spacing: 0; box-sizing: border-box; border-width: 1px !important; border-style: solid !important; }
+html[data-design="k"] .ended-card .ended-actions .go { background: #b98aef !important; color: #160925 !important; border-color: #b98aef !important; }
+html[data-design="k"] .ended-card .ended-actions .stay { background: transparent !important; color: #ede8f2 !important; border-color: rgb(237 232 242 / 34%) !important; }
+html[data-design="k"] .ended-card .ended-actions .stay:hover { background: rgb(237 232 242 / 8%) !important; }
+html[data-design="k"][data-mode="light"] .ended-card { background: radial-gradient(800px 480px at 50% -120px, #e6daf1, rgb(230 218 241 / 0%) 65%), #fcfbfd !important; color: #1c0f29; }
+html[data-design="k"][data-mode="light"] .ended-card strong { color: #1c0f29; }
+html[data-design="k"][data-mode="light"] .ended-card p { color: #5c4d6a; }
+html[data-design="k"][data-mode="light"] .ended-card .ended-ico { background: rgb(88 29 154 / 10%) !important; border-color: rgb(88 29 154 / 40%); color: #581d9a !important; }
+html[data-design="k"][data-mode="light"] .ended-card .ended-actions .go { background: #581d9a !important; color: #fff !important; border-color: #581d9a !important; }
+html[data-design="k"][data-mode="light"] .ended-card .ended-actions .stay { color: #1c0f29 !important; border-color: rgb(28 15 41 / 34%) !important; }
+html[data-design="k"][data-mode="light"] .ended-card .ended-actions .stay:hover { background: rgb(28 15 41 / 6%) !important; }
+
+/* first-visit "Which language do you speak?" window: violet, not the old amber */
+html[data-design="k"] .welcome-search svg { color: #b98aef; }
+html[data-design="k"] .welcome-row { box-shadow: inset 3px 0 0 0 #b98aef !important; }
+html[data-design="k"] .welcome-row:not([aria-selected="true"]) { box-shadow: none !important; }
+html[data-design="k"][data-mode="light"] .welcome-search svg { color: #581d9a; }
+html[data-design="k"][data-mode="light"] .welcome-row { box-shadow: inset 3px 0 0 0 #581d9a !important; }
+html[data-design="k"][data-mode="light"] .welcome-row:not([aria-selected="true"]) { box-shadow: none !important; }
+
+/* call-screen notes: dark plum cards (no cream slab), and a quiet "Close" instead of a big red one */
+html[data-design="k"] .app.is-live .dropped { background: #2b2433 !important; color: #ede8f2 !important; border-left: 4px solid rgb(245 165 36) !important; border-radius: 12px; padding: 10px 14px; }
+html[data-design="k"] .app.is-live .dropped button { color: #ede8f2 !important; min-width: 44px; }
+html[data-design="k"] .popups .pop .x { background: transparent !important; color: #ede8f2 !important; border: 1px solid rgb(237 232 242 / 38%) !important; border-radius: 999px !important; font-weight: 600; padding: 0 14px; }
+html[data-design="k"] .popups .pop .x:hover { background: rgb(237 232 242 / 10%) !important; }
+html[data-design="k"] .popups .pop .act { color: #ede8f2 !important; border: 1px solid rgb(237 232 242 / 45%) !important; background: transparent !important; font-weight: 600; }
+html[data-design="k"] .popups .pop .act:hover { background: rgb(237 232 242 / 10%) !important; }
+html[data-design="k"] .popups .pop .act { opacity: 1 !important; }
+html[data-design="k"] :is(.warn-note, .popups) .warn-note .x, html[data-design="k"] .warn-note > .x { background: transparent !important; color: #ede8f2 !important; border: 1px solid rgb(237 232 242 / 38%) !important; border-radius: 999px !important; font-weight: 600; }
+html[data-design="k"] .warn-note > .x:hover { background: rgb(237 232 242 / 10%) !important; }
+html[data-design="k"] .app.is-live :is(.weak-warn, .muted-speech) .x { background: transparent !important; color: #ede8f2 !important; border: 1px solid rgb(237 232 242 / 38%) !important; border-radius: 999px !important; font-weight: 600; }
+html[data-design="k"] .app.is-live :is(.weak-warn, .muted-speech) .x:hover { background: rgb(237 232 242 / 10%) !important; }
+
+/* "They left" window: violet icon circle (it was a peach circle) */
+html[data-design="k"] .gone-dialog .gone-ico { background: rgb(185 138 239 / 14%) !important; border: 1px solid rgb(185 138 239 / 45%); color: #b98aef !important; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .gone-dialog .gone-ico { background: rgb(88 29 154 / 10%) !important; border-color: rgb(88 29 154 / 40%); color: #581d9a !important; }
+
+/* "What is your name?" window: plum fields, one violet Continue button, a quiet close button */
+html[data-design="k"] .name-dialog :is(input, select) { background-color: #24192e !important; color: #ede8f2 !important; border: 1px solid rgb(237 232 242 / 24%) !important; border-radius: 12px; min-height: 48px; }
+html[data-design="k"] .name-dialog input::placeholder { color: #a99bb8 !important; -webkit-text-fill-color: #a99bb8 !important; }
+html[data-design="k"] .name-dialog :is(input, select):focus { border-color: #b98aef !important; outline: 2px solid rgb(185 138 239 / 40%); }
+html[data-design="k"] .name-dialog .picker-label { color: #b2a6bf; }
+html[data-design="k"] .name-dialog .go { background: #b98aef !important; color: #160925 !important; border: 0 !important; width: 100%; }
+html[data-design="k"] .name-dialog .go:disabled { opacity: .45; }
+html[data-design="k"] .name-dialog .dlg-x { background: transparent !important; color: #ede8f2 !important; border: 1px solid rgb(237 232 242 / 38%) !important; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .name-dialog :is(input, select) { background-color: #e6daf1 !important; color: #1c0f29 !important; border-color: rgb(28 15 41 / 28%) !important; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .name-dialog input::placeholder { color: #5c4d6a !important; -webkit-text-fill-color: #5c4d6a !important; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .name-dialog .picker-label { color: #5c4d6a; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .name-dialog .go { background: #581d9a !important; color: #fff !important; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .name-dialog .dlg-x { color: #1c0f29 !important; border-color: rgb(28 15 41 / 38%) !important; }
+html[data-design="k"] .name-dialog :is(input, select) { -webkit-text-fill-color: #ede8f2 !important; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .name-dialog :is(input, select) { -webkit-text-fill-color: #1c0f29 !important; }
+
+/* in-call pop-ups (Any language, My speed...): violet "Done" button (it was green), readable small notes */
+html[data-design="k"] .app.is-live .tb-menu :is(.multi-done, .tb-done) { background: #b98aef !important; color: #160925 !important; border: 0 !important; border-radius: 999px; font-weight: 700; }
+html[data-design="k"] .app.is-live .tb-menu .multi-note { color: #b2a6bf !important; }
+html[data-design="k"] .app.is-live .tb-menu .multi-switch.on .multi-ico + b + i, html[data-design="k"] .app.is-live .tb-menu .multi-switch.on i { background: #ceee96 !important; }
+
+/* in-call menus ("I speak" has 45 languages): never taller than the screen, and they scroll */
+html[data-design="k"] .app.is-live .tb-menu { max-height: min(60vh, 420px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+
+/* "Your own voice" (voice copy) steps: violet and lime like the rest, readable in light and dark */
+html[data-design="k"] .cl-card { --cl-ink: #ede8f2; --cl-muted: #b2a6bf; --cl-acc: #b98aef; --cl-acc-ink: #160925; --cl-line: rgb(237 232 242 / 30%); --cl-soft: rgb(237 232 242 / 8%); --cl-ok: #ceee96; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .cl-card { --cl-ink: #1c0f29; --cl-muted: #5c4d6a; --cl-acc: #581d9a; --cl-acc-ink: #fff; --cl-line: rgb(28 15 41 / 32%); --cl-soft: rgb(88 29 154 / 8%); --cl-ok: #3d5714; }
+html[data-design="k"] .cl-card :is(.cl-h, .cl-big, .cl-consent, .cl-use, .cl-passage, legend, label) { color: var(--cl-ink) !important; }
+html[data-design="k"] .cl-card .cl-line, html[data-design="k"] .cl-card .cl-priv, html[data-design="k"] .cl-card small { color: var(--cl-muted) !important; }
+html[data-design="k"] .cl-card .cl-ok { color: var(--cl-ok) !important; }
+html[data-design="k"] .cl-card .cl-btn { color: var(--cl-ink); border-color: var(--cl-line); border-radius: 999px; }
+html[data-design="k"] .cl-card .cl-btn.main { background: var(--cl-acc) !important; color: var(--cl-acc-ink) !important; border-color: transparent !important; }
+html[data-design="k"] .cl-card .cl-btn.rec { background: transparent !important; color: var(--cl-ink) !important; border: 2px solid #e05a6b !important; }
+html[data-design="k"] .cl-card .cl-btn.danger { color: var(--cl-ink); border-color: var(--cl-line); }
+html[data-design="k"] .cl-card .cl-dots li { background: var(--cl-soft); color: var(--cl-ink); border-color: var(--cl-line); }
+html[data-design="k"] .cl-card .cl-dots li.now { background: var(--cl-acc); color: var(--cl-acc-ink); border-color: var(--cl-acc); }
+html[data-design="k"] .cl-card .cl-dots li.done { background: var(--cl-soft); color: var(--cl-ok); border-color: var(--cl-ok); }
+html[data-design="k"] .cl-card .cl-passage { background: var(--cl-soft); border-left-color: var(--cl-acc); }
+html[data-design="k"] .cl-card .cl-prog i { background: var(--cl-acc); }
+html[data-design="k"] .cl-card .cl-meter i { background: var(--cl-ok); }
+html[data-design="k"] .cl-card :is(.cl-consent input, .cl-use input) { accent-color: var(--cl-acc); }
+html[data-design="k"] .cl-card .cl-btn:focus-visible, html[data-design="k"] .cl-card .cl-audio:focus-visible { outline: 2px solid var(--cl-acc); }
+html[data-design="k"] .cl-card .cl-err { background: #3b1d2a; color: #ffd9d9; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .cl-card .cl-err { background: #fde3e3; color: #6b1620; }

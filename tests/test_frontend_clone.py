@@ -10,7 +10,7 @@ import pytest
 SRC = pathlib.Path(__file__).resolve().parent.parent / "frontend" / "src"
 KEYS = ["clTitle", "clIntro", "clWho", "clSetUp", "clLocked", "clLockedNote", "clStepOf", "clQuiet", "clQuietHint", "clOkTitle", "clConsentDefault",
         "clPrivacy", "clRead", "clNext", "clCancel", "clRecord", "clStop", "clRecording", "clKeepGoing", "clEnough", "clListen", "clAgain", "clSave",
-        "clSaving", "clReady", "clUse", "clHear", "clDelete", "clFallback", "clLiveNote", "clOff", "clNoMic", "clSilent", "clShort", "clLong", "clBad",
+        "clSaving", "clReady", "clUse", "clHear", "clDelete", "clFallback", "clLiveNote", "clOff", "clOffKey", "clNoMic", "clSilent", "clShort", "clLong", "clBad",
         "clNoConsentErr", "clSlow", "clDaily", "clOffErr", "clFailed", "clOffline", "clSayAny", "clSayAnyHint"]
 
 

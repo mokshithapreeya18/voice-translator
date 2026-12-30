@@ -526,6 +526,14 @@ export default function App() {
   // Voice choice: what the person picked (only explicit choices) and the server's catalog once the picker has loaded it.
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [modeOpen, setModeOpen] = useState(false);
+  const [modeTop, setModeTop] = useState(0);  // where the engine list opens: right under the Engine row, over what is below, so Start never moves
+  useEffect(() => {
+    if (!modeOpen) return undefined;
+    const away = (e) => { if (!e.target.closest?.(".mode-panel, .engine-chip")) setModeOpen(false); };
+    const esc = (e) => { if (e.key === "Escape") setModeOpen(false); };
+    document.addEventListener("pointerdown", away, true); window.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", away, true); window.removeEventListener("keydown", esc); };
+  }, [modeOpen]);
   const [voicePrefs, setVoicePrefs] = useState(() => loadVoicePrefs());
   const [voiceCat, setVoiceCat] = useState(null);
   // update GQ: the region (India or US) decides which servers listen and speak (Deepgram's India or US endpoint) and which voice service is preferred
@@ -2503,6 +2511,7 @@ export default function App() {
                 <div className="tb-scrim" onClick={() => setTechOpen(false)} />
                 <div className="tech-pop" role="dialog" aria-label={t("techDetails")}>
                   <button type="button" className="tech-x" onClick={() => setTechOpen(false)} aria-label={t("closeSheet")}>×</button>
+                  <h2 className="tech-title">{t("techDetails")}</h2>
                   {techGroup(true)}
                 </div>
               </>
@@ -2532,7 +2541,7 @@ export default function App() {
 
       {ended && !live && !busy && createPortal(
         <section className="ended-card" role="status" aria-live="polite">
-          <span className="ended-ico" aria-hidden="true">{ICONS.hangup}</span>
+          <span className="ended-ico" aria-hidden="true">{ICONS.check}</span>
           <strong>{t(ended.mode === "room" ? "endedTitle" : "soloStoppedTitle")}</strong>
           {ended.why && <p className="ended-why">{t(ended.why)}</p>}
           {ended.mode === "room" && <p>{ended.who ? t("endedWith", { name: ended.who }) + " · " : ""}{t("endedFor", { time: `${Math.floor(ended.secs / 60)}:${String(ended.secs % 60).padStart(2, "0")}` })}</p>}
@@ -2727,11 +2736,11 @@ export default function App() {
               <span className="mo-ico" aria-hidden="true">{VOICE_ICON}</span><span className="mo-text"><small>{t("voiceBtn")}</small><b>{voiceNow || t("voiceUsual")}</b></span><span className="mo-chev" aria-hidden="true">▾</span>
             </button>
           )}
-          <button type="button" className="setup-chip" aria-expanded={modeOpen} onClick={() => setModeOpen((o) => !o)}>
+          <button type="button" className="setup-chip engine-chip" aria-expanded={modeOpen} onClick={(e) => { setModeTop(e.currentTarget.offsetTop + e.currentTarget.offsetHeight + 4); setModeOpen((o) => !o); }}>
             <span className="mo-ico" aria-hidden="true">{engine === "direct" ? ICONS.bolt : ICONS.lines}</span><span className="mo-text"><small>{t("engineLabel")}</small><b>{engine === "direct" ? t("engineDirect") : t("engineStandard")}</b></span><span className="mo-chev" aria-hidden="true">▾</span>
           </button>
           {modeOpen && (
-            <div className="mode-panel">
+            <div className="mode-panel" style={{ top: modeTop }}>
       <div className="engine-pick" role="radiogroup" aria-label={t("engineLabel")}>
           {(forcedLive ? ["direct"] : ["standard", "direct"]).map((value) => (
             <button

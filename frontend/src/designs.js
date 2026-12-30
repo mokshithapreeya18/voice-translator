@@ -57,16 +57,19 @@ new MutationObserver(() => { if (!queued) queued = requestAnimationFrame(() => {
 // (I speak, They hear, Wait after I pause) open a list in the page's own colours. It sets the same <select> and fires the same change, so nothing else in the app changes.
 // Touch screens keep the phone's own picker. Keyboard: arrows, Enter, Escape and typing a letter all work.
 const MENU_FOR = ".app:not(.is-live) :is(.wait-chip select, .sides .select select, .uilang select)";
+let spacer = null;
 let menu = null, menuFor = null, active = 0, typed = "", typedAt = 0;
 const mouseLike = () => window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 function closeMenu(focusBack) {
+  if (spacer) { spacer.remove(); spacer = null; }   // the extra room that let the list open downward goes away with it
   if (!menu) return;
   menu.remove(); const s = menuFor; menu = menuFor = null;
   document.removeEventListener("pointerdown", outside, true); window.removeEventListener("resize", closeMenu); window.removeEventListener("scroll", scrollClose, true);
   if (focusBack && s) s.focus({ preventScroll: true });
 }
 const outside = (e) => { if (menu && !menu.contains(e.target)) closeMenu(false); };
-const scrollClose = (e) => { if (menu && !menu.contains(e.target)) closeMenu(false); };
+let openedAt = 0;
+const scrollClose = (e) => { if (menu && !menu.contains(e.target) && Date.now() - openedAt > 400) closeMenu(false); };   // (the page scrolling itself to make room must not close the list)
 function choose(i) {
   const s = menuFor; if (!s) return;
   const o = s.options[i]; if (!o || o.disabled) return;
@@ -101,12 +104,18 @@ function openMenu(sel) {
   // make room below first: scroll the page a little so the list can open downward
   const need = Math.min(menu.scrollHeight, 300) + 24;   // list height + the Start bar
   let r2 = r;
-  if (innerHeight - r.bottom < need) { const before = scrollY; window.scrollBy(0, need - (innerHeight - r.bottom)); if (scrollY !== before) r2 = anchor.getBoundingClientRect(); }
-  const w = wait ? Math.max(Math.min(320, r2.width), sel.closest(".uilang") ? 260 : 0) : r2.width, below = innerHeight - r2.bottom - 12, above = r2.top - 12;
-  const h = Math.min(menu.scrollHeight, 360), up = below < 200 && above > below;   // open downward unless there is really no room
-  menu.style.width = w + "px"; menu.style.left = Math.max(8, wait ? r2.right - w : r2.left) + "px";
+  if (innerHeight - r.bottom < need) {   // the page is too short to scroll? give it temporary room at the end, so the list always opens downward
+    const lack = need - (innerHeight - r.bottom);
+    spacer = document.createElement("div"); spacer.setAttribute("aria-hidden", "true"); spacer.style.cssText = `height:${lack + 8}px;flex:none;pointer-events:none`;
+    document.body.appendChild(spacer);
+    const before = scrollY; window.scrollBy(0, lack); if (scrollY !== before) r2 = anchor.getBoundingClientRect();
+  }
+  const w = wait ? Math.max(Math.min(320, r2.width), sel.closest(".uilang") ? 260 : 0) : Math.max(r2.width, 252), below = innerHeight - r2.bottom - 12, above = r2.top - 12;
+  const h = Math.min(menu.scrollHeight, 360), up = below < 120 && above > below;   // always downward when it can; up only if there is truly no room even after making some
+  menu.style.width = w + "px"; menu.style.left = Math.max(8, Math.min(innerWidth - w - 8, wait ? r2.right - w : r2.left)) + "px";
   menu.style.maxHeight = Math.max(140, Math.min(360, up ? above : below)) + "px";
   menu.style[up ? "bottom" : "top"] = (up ? innerHeight - r2.top + 6 : r2.bottom + 6) + "px";
+  openedAt = Date.now();
   document.addEventListener("pointerdown", outside, true); window.addEventListener("resize", closeMenu); window.addEventListener("scroll", scrollClose, true);
   setActive(sel.selectedIndex);
 }

@@ -229,14 +229,14 @@ def test_no_coloured_borders_on_tiles_and_code_name_cards_are_clean():
     assert "dashed" not in c5.split("They speak")[-1].split("Code card")[0]          # waiting tile: no lime dashes
     assert ".app .join, html[data-design=\"k\"] .app .name-field { border: 1px solid" in c5   # two full cards, no cut
     assert "border-radius: var(--r) !important" in c5
-    assert "up = below < 200 && above > below" in PICK                              # opens down unless no room
+    assert "up = below < 120 && above > below" in PICK                              # opens down unless no room
 
 
 def test_any_language_has_no_teal_border_cards_are_slim_and_list_makes_room():
     c5 = (SRC / "designs5.css").read_text(encoding="utf-8")
     assert ".multi-row.any-row.on" in c5 and "border-color: var(--line-strong) !important" in c5
     assert "padding: 12px 14px !important" in c5 and "height: 40px" in c5
-    assert "window.scrollBy(0, need" in PICK                                       # scrolls so the list opens downward
+    assert "window.scrollBy(0, lack)" in PICK                                       # scrolls so the list opens downward
     vp = (SRC / "VoicePicker.jsx").read_text(encoding="utf-8")
     assert 'reason === "no_key" ? t("clOffKey")' in vp                            # says WHY copying is off
 
@@ -346,7 +346,7 @@ def test_two_devices_picture_plays_the_full_story_with_a_changing_guess_for_thei
 def test_engine_choices_open_right_under_the_engine_field():
     app = (SRC / "App.jsx").read_text(encoding="utf-8")
     eng = app.index('t("engineLabel")}</small>')
-    panel = app.index('<div className="mode-panel">')
+    panel = app.index('<div className="mode-panel"')
     wait = app.index('className="setup-chip wait-chip"')
     assert eng < panel < wait                      # the list is in the chips list, between Engine and Wait
 
@@ -383,3 +383,113 @@ def test_short_laptop_windows_get_a_tighter_home_so_start_stays_in_view():
     tail = c5.split("Shorter windows (laptops)")[-1]
     assert "@media (min-width: 601px) and (max-height: 720px)" in tail and "@media (min-width: 601px) and (max-height: 620px)" in tail
     assert "--row-h: 40px" in tail and "--row-h: 36px" in tail
+
+
+def test_engine_list_floats_and_wait_list_opens_downward():
+    app = (SRC / "App.jsx").read_text(encoding="utf-8")
+    assert 'className="mode-panel" style={{ top: modeTop }}' in app and "engine-chip" in app
+    c5 = (SRC / "designs5.css").read_text(encoding="utf-8")
+    tail = c5.split("The Engine list opens as a floating card")[-1]
+    assert ".mode-panel { position: absolute !important" in tail and ".setup-chips-row { position: relative; }" in tail
+    js = (SRC / "designs.js").read_text(encoding="utf-8")
+    assert "spacer" in js and "up = below < 120" in js          # temporary room, so the list opens downward
+
+
+def test_light_mode_makes_the_voice_history_and_settings_windows_light_but_the_call_stays_dark():
+    c5 = (SRC / "designs5.css").read_text(encoding="utf-8")
+    tail = c5.split("Light mode: the Voice, History and Settings windows")[-1]
+    scope = 'html[data-design="k"][data-mode="light"]:not(:has(.app.is-live))'
+    assert scope in tail and "--dk-1: #fcfbfd" in tail and ".hist, .hist.vp) { background: #fcfbfd" in tail
+    assert ".hx { --text: #1c0f29; }" in tail and ".more-opts.split { position: relative; }" in tail
+    assert ":not(:has(.app.is-live))" in tail                       # nothing here touches the live call screen
+
+
+def test_two_devices_voice_engine_wait_match_one_device_and_the_animation_waits_for_the_page():
+    c5 = (SRC / "designs5.css").read_text(encoding="utf-8")
+    tail = c5.split("Two devices: Voice, Engine and Wait look exactly like One device")[-1]
+    assert "same card (same height, corners, border and gap)" in c5 and "min-height: 52px !important; margin: 0 0 8px 0" in c5
+    assert "0 0 18px 18px" not in c5.split("same card (same height")[-1]      # no half-attached name/code box any more
+    assert "> .more-opts .setup-chip {" in tail and "border-radius: 18px !important" in tail
+    assert "#fx-layer .fx-space { border: 0" in c5 and "#fx-layer .fx-meter { padding: 0; border: 0; background: none" in c5   # no visible frames
+    js = (SRC / "stage3.js").read_text(encoding="utf-8")
+    assert "document.fonts.ready" in js and "if (!settled)" in js
+    assert "sr.top >= mt.getBoundingClientRect().bottom - 1" in js     # never draw circles on the button row
+
+
+def test_two_devices_cards_shrink_together_on_short_windows_and_mic_circles_keep_their_shape():
+    c5 = (SRC / "designs5.css").read_text(encoding="utf-8")
+    assert "max-height: 860px" in c5 and "max-height: 740px" in c5 and "Start is never cut off" in c5
+    assert "#fx-layer .fx-meter .ph { flex: none; width: 32px; min-width: 32px; aspect-ratio: 1; }" in c5
+
+
+def test_review_pass_same_labels_on_every_two_devices_row_phone_layout_and_tall_windows():
+    c5 = (SRC / "designs5.css").read_text(encoding="utf-8")
+    tail = c5.split("Review pass (strict reviewer's list)")[-1]
+    assert ".mo-text small { font-size: .95rem !important; font-weight: 600 !important; color: var(--ink)" in tail
+    assert "grid-template-columns: minmax(0, 1fr) 46px !important" in tail and "white-space: nowrap" in tail
+    assert "min-height: 900px" in tail and "min-height: 1040px" in tail
+
+
+def test_full_walkthrough_fixes_custom_wait_phone_invite_warnings_history_and_wide_language_lists():
+    c5 = (SRC / "designs5.css").read_text(encoding="utf-8")
+    tail = c5.split("Full walk-through fixes")[-1]
+    assert ".timer-select:has(.timer-ms)" in c5                      # the Custom box no longer sits on the word "Custom"
+    assert "scrollbar-width: thin" in tail and ".qo-reset" in tail and ".hx-empty" in tail
+    assert ".weak-warn" in tail and "#2b2433" in tail and ".savechat" in tail
+    assert "max-width: 600px" in tail and ".invite-card > div { grid-template-columns: minmax(0, 1fr); }" in tail
+    js = (SRC / "designs.js").read_text(encoding="utf-8")
+    assert "Math.max(r2.width, 252)" in js and "innerWidth - w - 8" in js    # language lists are wide enough for "English (United States)"
+
+
+def test_phone_call_bar_top_row_and_keyboard_focus_ring():
+    c5 = (SRC / "designs5.css").read_text(encoding="utf-8")
+    tail = c5.split("Phones: the call bar and the top row of the call screen")[-1]
+    assert ".callbar > .cb-end { flex: 0 0 auto; min-width: 64px; }" in tail and ".phases { left: 0 !important; right: 52px" in tail
+    assert ":focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 3px; }" in tail
+
+
+def test_settings_title_notes_at_bottom_leave_and_invite_dialogs_use_the_look_colours():
+    c5 = (SRC / "designs5.css").read_text(encoding="utf-8")
+    app = (SRC / "App.jsx").read_text(encoding="utf-8")
+    assert '<h2 className="tech-title">{t("techDetails")}</h2>' in app
+    assert "body:has(main.app:not(.is-live)) .popups { top: auto !important; bottom: 28px; }" in c5
+    assert ".tech-pop { max-height: calc(100vh - 104px); overflow-y: auto; }" in c5
+    tail = c5.split("the Leave / Name / Invite dialogs use the look's plum")[-1]
+    assert "#191221" in tail and ".stay { background: transparent !important" in tail and ".invite-sheet .go { background: #b98aef" in tail
+
+
+def test_ended_screen_buttons_share_one_shape_and_use_the_look_colours():
+    c5 = (SRC / "designs5.css").read_text(encoding="utf-8")
+    tail = c5.split('"Conversation ended" screen: the look\'s plum')[-1]
+    assert ".ended-actions button { width: 100%; min-height: 54px" in tail and "border-radius: 999px !important" in tail
+    assert ".ended-actions .go { background: #b98aef" in tail and ".ended-actions .stay { background: transparent" in tail
+    assert 'data-mode="light"] .ended-card' in tail
+
+
+def test_ended_screen_icon_is_a_check_mark_not_the_flat_hangup_arc():
+    app = (SRC / "App.jsx").read_text(encoding="utf-8")
+    assert '<span className="ended-ico" aria-hidden="true">{ICONS.check}</span>' in app
+
+
+def test_every_window_and_popup_found_in_the_final_sweep_uses_the_look():
+    c5 = (SRC / "designs5.css").read_text(encoding="utf-8")
+    # invite-link guest page (no code box, only the name field) gets the Two-devices rows too
+    assert ":has(> :is(.join, .name-field))" in c5 and ":has(> .join)" not in c5
+    for needle in (
+        "welcome-search svg { color: #b98aef; }",        # first-visit language window: violet, not amber
+        ".dropped { background: #2b2433 !important",       # "no translation came back" note: dark, not cream
+        ".popups .pop .x { background: transparent !important",  # quiet Close, not a big red one
+        ".gone-dialog .gone-ico { background: rgb(185 138 239 / 14%)",
+        ".name-dialog .go { background: #b98aef !important",     # Continue is violet, not red
+        ".tb-menu :is(.multi-done, .tb-done) { background: #b98aef",  # Done is violet, not green
+        ".app.is-live .tb-menu { max-height: min(60vh, 420px); overflow-y: auto;",  # 45-language list scrolls
+    ):
+        assert needle in c5, needle
+
+
+def test_voice_copy_steps_follow_light_and_dark_and_use_the_look_colours():
+    c5 = (SRC / "designs5.css").read_text(encoding="utf-8")
+    tail = c5.split('"Your own voice" (voice copy) steps')[-1]
+    assert "--cl-ink: #1c0f29" in tail and "--cl-ink: #ede8f2" in tail          # dark text in light mode, light text in dark mode
+    assert ".cl-btn.main { background: var(--cl-acc) !important" in tail
+    assert "#ff8a6b" not in tail and "#2fc4a8" not in tail                       # the old coral and green are gone

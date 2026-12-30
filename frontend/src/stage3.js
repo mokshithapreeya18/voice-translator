@@ -25,6 +25,11 @@ let plug = null, stampNow = "", layer = null, canvas = null, ctx = null, stage =
 const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
 window.addEventListener("pointermove", (e) => { pointer.tx = e.clientX / innerWidth - 0.5; pointer.ty = e.clientY / innerHeight - 0.5; }, { passive: true });
 window.addEventListener("resize", () => resizeCanvas());
+// The picture waits until the page fonts are in and the page has settled, so the first thing anyone sees is already in its place (before, the circles could sit under the buttons until a reload).
+let settled = false;
+const settle = () => { if (settled) return; settled = true; if (!raf) raf = requestAnimationFrame(tick); };
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => setTimeout(settle, 120)); else setTimeout(settle, 400);
+setTimeout(settle, 1500);
 
 const css = (n, f) => getComputedStyle(root).getPropertyValue(n).trim() || f;
 function wanted() {
@@ -146,6 +151,7 @@ function resizeCanvas() {
 function tick(now) {
   raf = 0;
   const d = wanted();
+  if (!settled) { raf = requestAnimationFrame(tick); return; }
   if (!d) { if (layer) teardown(); raf = requestAnimationFrame(tick); return; }
   if (d !== kind || !layer) ensure(d);
   if (canvasIsStale()) resizeCanvas();   // the picture must always match the real screen size and pixel ratio (a stale canvas drew the circles on top of the buttons on first open)
@@ -165,8 +171,9 @@ function tick(now) {
   paint(S);
   if (ctx) {
     ctx.clearRect(0, 0, innerWidth, innerHeight);
-    const sp = stage.querySelector(".fx-space");
-    if (sp) FX[kind].draw(S, sp.getBoundingClientRect());
+    const sp = stage.querySelector(".fx-space"), mt = stage.querySelector(".fx-meter");
+    const sr = sp && sp.getBoundingClientRect();
+    if (sr && sr.height > 60 && (!mt || sr.top >= mt.getBoundingClientRect().bottom - 1)) FX[kind].draw(S, sr);   // never draw the circles while they would sit on the button row
   }
   if (!still()) raf = requestAnimationFrame(tick);
 }
