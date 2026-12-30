@@ -81,6 +81,7 @@ REFRESH_WAIT_SECS = 15.0  # a language change waits at most this long for the se
 HOLD_SECS = float(os.getenv("DIRECT_HOLD_SECS", os.getenv("PAUSE_SECS", "0.2")))  # update GE: the translated voice waits until the speaker has been quiet this long after the voice detector says "stopped". Times "My speed" it is exactly the pause the person chose (0.1, 0.2, 0.5, 1 or 2 s); it used to be 1.0 s times the setting, five times longer than the setting said. See `_voice`
 LEAD_SECS = 0.6  # a translation starts playing only when this much of it is already here (or the model has finished): fewer gaps in the voice
 VERDICT_MAX_SECS = 0.5  # update GE: one device, a first voice waits at most this long for the words of the sentence (they say which connection translates, which only repeats)
+LEAD_BOOST_MAX = float(os.getenv("DIRECT_LEAD_BOOST_MAX", "1.0"))  # the start of a translation waits up to this much longer after one that broke up, and goes back to normal when the next ones are smooth (0 = off)
 LEAD_MAX_SECS = 0.8  # ...but never waits longer than this for that
 MIC_GONE_SECS = 1.5  # no microphone sound for this long while "talking" means the microphone went away
 HOLD_MAX_ROOM_SECS = 8.0  # two devices only: a very long speech is not held longer than this (nothing can be heard back there)
@@ -648,19 +649,35 @@ class GeminiLink:
         return self._clock() - self.last_used
 
 
+def guide_text(target_name: str, spoken=None, terms=None) -> str:
+    """The `system_instruction` for Gemini Live Translate. Google: only instructions that guide TRANSLATION and match the target language are used
+    (terminology, register, speaker context, the languages spoken); anything else is ignored or can make the translation worse, so this stays short
+    and is only about how to translate. It can only be set when the connection opens."""
+    heard = f"The speakers talk in {' and '.join(spoken)}. " if spoken else ""
+    names = f" Keep these names and terms as the speaker says them, written naturally in {target_name}: {', '.join(terms)}." if terms else ""
+    return (
+        f"You are a live interpreter translating speech into {target_name}. {heard}"
+        "Translate the meaning of each whole sentence, not word by word. Use the whole sentence and what was said earlier to pick the right sense of every word "
+        "(for example \"son\", not \"sun\", when someone talks about their child), and translate idioms and sayings by what they mean. "
+        f"Speak the way an everyday speaker of {target_name} would, politely, using the polite form of \"you\" unless the speaker is clearly casual. "
+        f"Keep names, numbers and places exact.{names}"
+    )
+
+
 class HintedConnect:
     """Opens a connection with the optional settings (the transcription language hint, and a preset voice); if the server refuses one
     of them as an unknown or invalid setting, opens it again without that one (and does not try it again for the rest of the server's
     life), so an optional setting can never break the engine."""
 
     BAD_CONFIG = ("language_codes", "languagecodes", "invalid argument", "invalid_argument", "unknown name", "unrecognized", "400")
+    GUIDE_WORDS = ("system_instruction", "systeminstruction", "system instruction")
     VOICE_WORDS = ("voice", "speech_config", "speechconfig", "prebuilt")
 
     def __init__(self, make, hinted: bool, state: dict, voiced: bool = False):
         self._make, self._hinted, self._voiced, self._state, self._cm = make, hinted, voiced, state, None
 
     async def __aenter__(self):
-        for _ in range(3):
+        for _ in range(4):
             hinted = self._hinted and self._state.get("hints", True)
             voiced = self._voiced and self._state.get("voice", True)
             cm = self._make(hinted, voiced) if self._voiced else self._make(hinted)
@@ -668,6 +685,10 @@ class HintedConnect:
                 session = await cm.__aenter__()
             except Exception as e:
                 text = f"{type(e).__name__} {e}".lower()
+                if self._state.get("guided") and any(w in text for w in self.BAD_CONFIG + self.GUIDE_WORDS) and (any(w in text for w in self.GUIDE_WORDS) or not (hinted or voiced)):
+                    self._state["guide"], self._state["guided"] = False, False  # the translation guidance was refused: connect without it from now on
+                    logger.warning(f"DIRECT: the translation guidance was refused ({type(e).__name__}: {e}); connecting without it from now on")
+                    continue
                 if (hinted or voiced) and any(w in text for w in self.BAD_CONFIG):
                     if voiced and (not hinted or any(w in text for w in self.VOICE_WORDS)):
                         refused = self._state.get("last_voice")
@@ -693,7 +714,7 @@ class HintedConnect:
         return await self._cm.__aexit__(*exc) if self._cm is not None else False
 
 
-def google_sessions(api_key: str, model: str, voice=None, hint: bool = False):
+def google_sessions(api_key: str, model: str, voice=None, hint: bool = False, guide=None):
     """The real `open_session`: a Google Live connection that translates everything it hears into `target`.
     `voice` is a preset voice name, None / "copy" (the model copies each speaker's voice), or a function returning one of those: it is called
     every time a connection opens, so a voice chosen during the call is used from the next connection on (Google: a voice cannot change
@@ -721,6 +742,13 @@ def google_sessions(api_key: str, model: str, voice=None, hint: bool = False):
         state["last_voice"] = voice if (voice and voiced) else None
         if voice and voiced:  # without one, the model copies each speaker's own voice (the default of this model, "instant voice replication")
             speech = types.SpeechConfig(voice_config=types.VoiceConfig(prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=voice)))
+        instruction = None
+        if guide is not None and state.get("guide", True):
+            try:
+                instruction = guide(target, heard) or None
+            except Exception as e:  # noqa: BLE001  (guidance is an extra: never stop a connection for it)
+                logger.warning(f"DIRECT: could not build the translation guidance ({type(e).__name__}: {e})")
+        state["guided"] = bool(instruction)
         logger.info(f"DIRECT [{target}]: opening ({model}, voice {voice if speech is not None else 'copied from the speaker'}, language hint {','.join(heard) if heard else 'off'})")
         config = types.LiveConnectConfig(
             response_modalities=["AUDIO"],
@@ -729,6 +757,7 @@ def google_sessions(api_key: str, model: str, voice=None, hint: bool = False):
             output_audio_transcription=types.AudioTranscriptionConfig(),
             translation_config=types.TranslationConfig(target_language_code=gemini_code(target), echo_target_language=False),
             speech_config=speech,
+            system_instruction=instruction,
         )
         return client.aio.live.connect(model=model, config=config)
 
@@ -755,6 +784,7 @@ class DirectInterpreter(FrameProcessor):
         self._tts_open = False
         self.hold_secs = HOLD_SECS
         self.lead_secs = LEAD_SECS
+        self._lead_boost = 0.0  # extra seconds of voice collected before a translation starts, raised after a sentence whose voice broke up (see `_emit`)
         self._dump: dict[str, bytearray] = {"raw": bytearray(), "played": bytearray()}  # only used when DEBUG_SAVE_VOICE=1
         self._v: dict = {}  # how this sentence's voice arrived and played (for the Developer report)
         self._last_audio_at = 0.0  # when the last microphone frame arrived (a muted page sends none)
@@ -1015,6 +1045,13 @@ class DirectInterpreter(FrameProcessor):
             old = self.segmenter.take()
             if old is not None:
                 await self._emit(old, now)
+        if not self._manual() and self.segmenter.busy and self._tts_open:
+            # The person spoke again while the translation of the earlier sentence was playing (or had only just played): that is a NEW sentence. Without this the
+            # new words were added to the old line and its translation, and the two were shown (and kept in the history) as one. The old line closes now; the rest of
+            # its voice, if any is still coming, is simply played.
+            old = self.segmenter.take()
+            if old is not None:
+                await self._emit(old, now)
         self.segmenter.closing = False  # a new speech has started: "close soon" belonged to the sentence before it
         self._sync_pair()
         self._awaiting = True
@@ -1175,7 +1212,7 @@ class DirectInterpreter(FrameProcessor):
         if self._held and not self._tts_open and not self.segmenter.turn_done:
             # Not started yet: wait until a little of the voice is here, so it does not play in short pieces with gaps between them.
             have = sum(len(c) for t, c in self._held if t == seg.owner or seg.owner is None) / 2 / OUTPUT_RATE
-            if have < self.lead_secs and now - self._held_since < LEAD_MAX_SECS:
+            if have < self.lead_secs + self._lead_boost and now - self._held_since < LEAD_MAX_SECS + self._lead_boost:
                 return True
         return False
 
@@ -1485,6 +1522,13 @@ class DirectInterpreter(FrameProcessor):
         self._awaiting = False
         self._drop_padding()
         summary = self._voice_summary()
+        if voiced and LEAD_BOOST_MAX > 0:
+            # The voice broke up (the speaker ran dry between two pieces): the model delivers slower than the voice plays, so the next translation collects more
+            # before it starts. A smooth sentence lowers it again, so a good connection keeps the short wait.
+            if self._v.get("gaps"):
+                self._lead_boost = min(LEAD_BOOST_MAX, self._lead_boost + 0.3)
+            else:
+                self._lead_boost = max(0.0, self._lead_boost - 0.1)
         if summary is not None and self._padding_secs > 0.05:
             summary["padding_dropped"] = round(self._padding_secs, 1)
             logger.info(f"DIRECT: threw away {self._padding_secs:.1f} s of silent padding after/between the voice")

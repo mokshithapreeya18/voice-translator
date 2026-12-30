@@ -34,6 +34,15 @@ SAMPLES = [
     ("te", "en", "నిన్నటి నుంచి నాకు జ్వరంగా ఉంది, తల చాలా నొప్పిగా ఉంది, ఈ రోజు డాక్టర్‌ని కలవచ్చా?"),
     ("hi", "te", "मुझे कल सुबह दवा की दुकान जाना है, क्या आप मेरे साथ आएँगे?"),
     ("te", "hi", "నాకు రేపు ఉదయం ఎనిమిది గంటలకు రైలు ఉంది, దయచేసి టికెట్ బుక్ చేయండి."),
+    # Speech-recognition slips and idioms: the first four should come out as the MEANT word (son, not sun; two, not to), not a literal one.
+    ("en", "te", "My sun is sick and I need to see a doctor today."),
+    ("en", "hi", "My sun has a fever since last night, can you help me?"),
+    ("en", "te", "I want to buy to tickets for the night train."),
+    ("en", "te", "I will meet you hear at five o'clock."),
+    ("en", "te", "It is raining cats and dogs outside, so please take an umbrella."),
+    ("en", "hi", "Break a leg at your interview tomorrow."),
+    ("en", "te", "I went to the bank of the river to wash my clothes."),
+    ("en", "te", "I did not buy it."),  # a plain, correct sentence: must stay exactly as said (the "not" is never dropped)
 ]
 NEEDS = {"sarvam-105b": "SARVAM_API_KEY", "gemini-3.8-flash": "GEMINI_API_KEY", "gemini-3.6-flash": "GEMINI_API_KEY"}
 

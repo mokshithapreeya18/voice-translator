@@ -1132,11 +1132,17 @@ def test_deepgram_listens_for_indian_english_and_everything_else_as_before(monke
     assert str(bot.deepgram_language("en")) == "en"  # a wrong setting falls back, it never breaks a call
 
 
-def test_the_instructions_forbid_swapping_words():
-    assert "Never swap a word" in bot.SYSTEM_PROMPT and "Fix an obvious" not in bot.SYSTEM_PROMPT
+def test_the_instructions_make_the_model_read_the_whole_sentence_and_fix_only_clear_mishearings():
+    p = bot.SYSTEM_PROMPT
+    assert "speech recogniser" in p and "WHOLE speech" in p and "sound-alike" in p  # it is told the text is heard speech, and to take the meaning of the whole
+    assert "Never go word by word" in p and "Idioms" in p
+    assert "Correct only when you are confident" in p and "never add, remove or change a fact" in p  # a fix may only swap a sound-alike word
+    assert "Never swap a word" not in p
 
 
 def test_prompt_has_context_only_when_switched_on(monkeypatch):
+    assert bot.TRANSLATE_CONTEXT == 2  # on by default: the model can tell which meaning of a word fits
+    monkeypatch.setattr(bot, "TRANSLATE_CONTEXT", 0)
     plain = bot.make_prompt("hi", None, "Hello there", ["Earlier one"])
     assert "<context>" not in plain and plain.endswith("<speech>Hello there</speech>")
     monkeypatch.setattr(bot, "TRANSLATE_CONTEXT", 2)
@@ -1550,3 +1556,79 @@ def test_multi_language_labels_short_words_by_their_script():  # update HE
     assert "te" in candidates(script_of("లూత్."))  # a five-letter Telugu word is Telugu, not the English card
     assert "hi" in candidates(script_of("लूट।"))
     assert "en" not in candidates(script_of("లూత్."))
+
+
+def test_a_repair_is_accepted_only_when_it_is_a_small_safe_change():
+    ok = bot.accept_repair
+    assert ok("my sun is sick and I need a doctor", "my son is sick and I need a doctor")  # one word swapped
+    assert ok("I want to buy to tickets", "I want to buy two tickets")
+    assert not ok("my sun is sick", "")  # nothing back
+    assert not ok("I did not buy it", "I did buy it")  # a "not" is never dropped
+    assert not ok("I need 5 tickets", "I need 6 tickets")  # numbers never change
+    assert not ok("meet me at the station at noon", "Please meet me at the railway station today at noon sharp")  # a rewrite
+    assert not ok("my sun is sick", "my son is sick\nbecause he has a fever")  # one line only
+    assert not ok("my sun is sick", "<heard>my son is sick</heard>")  # no tags
+    assert ok("hello there", "hello there")  # unchanged is fine
+
+
+def test_the_repair_step_is_off_by_default_and_never_breaks_a_sentence():
+    assert bot.ASR_REPAIR is False  # one more model call: opt in with ASR_REPAIR=1
+    assert "Never change a number" in bot.REPAIR_PROMPT and "unchanged" in bot.REPAIR_PROMPT
+
+
+def test_the_instructions_carry_worked_examples_including_ones_that_must_not_change():
+    p = bot.SYSTEM_PROMPT
+    assert "my sun is sick" in p and "two tickets" in p and "raining cats and dogs" in p
+    assert "the sun is very hot today" in p and "keep the \"not\"" in p  # correct sentences stay as heard
+
+
+def test_made_up_text_is_dropped_whatever_the_language_setting_but_real_speech_is_kept():
+    import io
+    import wave
+    from types import SimpleNamespace as NS
+
+    import numpy as np
+
+    Stt = bot.AutoLanguageGroqSTT
+    seg = lambda text, q=0.05, lp=-0.3, cr=1.2: NS(text=text, no_speech_prob=q, avg_logprob=lp, compression_ratio=cr)  # noqa: E731
+    assert Stt.judge(NS(text="my son is sick", segments=[seg("my son is sick")])) == "my son is sick"
+    assert Stt.judge(NS(text="Thanks for watching!", segments=[seg("Thanks for watching!")])) == ""  # a caption phrase, even with good scores
+    assert Stt.judge(NS(text="please subscribe to my channel", segments=[seg("please subscribe to my channel")])) == ""
+    assert Stt.judge(NS(text="we should subscribe to the newsletter", segments=[seg("we should subscribe to the newsletter")])) != ""  # real speech that only shares a word
+    assert Stt.judge(NS(text="blah blah", segments=[seg("blah blah", q=0.7, lp=-1.0)])) == ""  # thinks it is silence and is unsure
+    assert Stt.judge(NS(text="whatever", segments=[seg("whatever", lp=-1.8)])) == ""  # a guess
+    assert Stt.judge(NS(text="la la la la la la", segments=[seg("la la la la la la", cr=3.5)])) == ""  # loops
+    mixed = NS(text="hello there thanks", segments=[seg("hello there", lp=-0.3), seg("thanks", q=0.8, lp=-1.2)])
+    assert Stt.judge(mixed) == "hello there"  # only the guessed piece goes
+
+    def wav(level):
+        buf = io.BytesIO()
+        with wave.open(buf, "wb") as w:
+            w.setnchannels(1), w.setsampwidth(2), w.setframerate(16000)
+            w.writeframes((np.random.randint(-level, level + 1, 8000) if level else np.zeros(8000)).astype(np.int16).tobytes())
+        return buf.getvalue()
+
+    assert Stt.wav_peak(wav(0)) == 0 and Stt.wav_peak(wav(5000)) > 1000 and Stt.wav_peak(b"not a wav") is None
+
+
+def test_a_nearly_silent_clip_is_never_sent_to_whisper():
+    import asyncio
+    import io
+    import wave
+
+    called = []
+
+    class Fake(bot.AutoLanguageGroqSTT):
+        def __init__(self):  # no network, no settings
+            self.force = self.fixed = None
+
+        async def _call(self, audio, language):
+            called.append(language)
+            raise AssertionError("must not be called")
+
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1), w.setsampwidth(2), w.setframerate(16000)
+        w.writeframes(b"\x05\x00" * 8000)
+    out = asyncio.run(Fake()._transcribe(buf.getvalue()))
+    assert out.text == "" and not called

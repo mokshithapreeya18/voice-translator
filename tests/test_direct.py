@@ -2377,3 +2377,104 @@ def test_the_voice_of_the_right_connection_is_played_even_when_the_wrong_one_spo
     played, texts = asyncio.run(run())
     assert sum(len(f.audio) for f in played) == 2400 * 2  # only the English translation; the Telugu repeat is not played, the English voice was not lost
     assert texts and texts[0].startswith("Hello")
+
+
+def test_the_translation_guidance_is_short_and_only_about_translating():
+    text = d.guide_text("Telugu", ["English"], ["Radhika"])
+    assert "into Telugu" in text and "English" in text and "meaning" in text and "Radhika" in text
+    assert "word by word" in text and len(text) < 900  # Google: only translation guidance, and keep it focused
+    assert "Radhika" not in d.guide_text("Hindi", [], None) and "The speakers talk in" not in d.guide_text("Hindi", [], None)
+
+
+def test_the_guidance_is_sent_when_asked_and_dropped_if_the_service_refuses_it(monkeypatch):
+    import asyncio
+    from google import genai
+
+    seen = []
+
+    class Live:
+        def connect(self, model, config):
+            seen.append(config)
+
+            class cm:
+                async def __aenter__(s):
+                    if len(seen) == 1 and config.system_instruction:
+                        raise RuntimeError("400 INVALID_ARGUMENT: system_instruction is not supported")
+                    return "session"
+
+                async def __aexit__(s, *a):
+                    return False
+
+            return cm()
+
+    class NS:
+        def __init__(self, **kw):
+            self.__dict__.update(kw)
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            self.aio = NS(live=Live())
+
+    monkeypatch.setattr(genai, "Client", FakeClient)
+    open_session = d.google_sessions("key", "some-model", None, False, lambda target, heard: f"guide for {target}")
+
+    async def run():
+        async with open_session("hi", "en") as session:
+            return session
+
+    assert asyncio.run(run()) == "session"
+    assert seen[0].system_instruction == "guide for hi"  # first try carries the guidance
+    assert len(seen) == 2 and not seen[1].system_instruction  # refused: opened again without it
+    seen.clear()
+    assert asyncio.run(run()) == "session" and len(seen) == 1 and not seen[0].system_instruction  # and not tried again
+
+
+def test_speaking_while_the_earlier_translation_plays_starts_a_new_line_instead_of_joining_the_old_one():
+    world = World()
+
+    async def run():
+        interp, seat, hub, pushed, *_ = build(world)
+        interp.hold_secs = 0.1
+        interp._ticker = asyncio.create_task(interp._tick())
+        await interp.refresh()
+        await settle(0.1)
+        hi = world.current("hi")
+        await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)
+        await interp.process_frame(pcm(100), None)
+        hi.say(input_transcription=heard("Where is the pharmacy", "en"), model_turn=voice(), output_transcription=heard("फार्मेसी कहाँ है"))
+        await interp.process_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2), None)
+        for _ in range(60):  # until the translation starts playing (the line is still open then)
+            await settle(0.05)
+            if interp._tts_open:
+                break
+        assert interp._tts_open
+        await interp.process_frame(VADUserStartedSpeakingFrame(start_secs=0.2), None)
+        await interp.process_frame(pcm(100), None)
+        hi.say(input_transcription=heard("How much is it", "en"), model_turn=voice(), output_transcription=heard("यह कितने का है"))
+        await interp.process_frame(VADUserStoppedSpeakingFrame(stop_secs=0.2), None)
+        await settle(3.5)
+        await interp.stop()
+        return pushed
+
+    pushed = asyncio.run(run())
+    assert [f.text for f in pushed if isinstance(f, LLMTextFrame)] == ["फार्मेसी कहाँ है", "यह कितने का है"]
+    assert [f.text for f in pushed if isinstance(f, TranscriptionFrame)] == ["Where is the pharmacy", "How much is it"]
+
+
+def test_a_translation_whose_voice_broke_up_waits_longer_to_start_next_time_and_a_smooth_one_lowers_it_again():
+    world = World()
+
+    async def run():
+        interp, *_ = build(world)
+        interp._lead_boost = 0.0
+        interp._tts_open = True
+        interp._v = {"gaps": 2, "chunks": 5, "secs": 1.0, "gap_secs": 0.3, "first_at": 0.0, "last_at": 1.0}
+        await interp._emit(d.Bubble(silent_input=False, text="a", translation="b", heard="en", target="hi"), 1.0)
+        first = interp._lead_boost
+        interp._tts_open = True
+        interp._v = {"chunks": 5, "secs": 1.0, "first_at": 0.0, "last_at": 1.0}
+        await interp._emit(d.Bubble(silent_input=False, text="a", translation="b", heard="en", target="hi"), 2.0)
+        return first, interp._lead_boost
+
+    first, second = asyncio.run(run())
+    assert first == 0.3 and 0.19 < second < 0.21
