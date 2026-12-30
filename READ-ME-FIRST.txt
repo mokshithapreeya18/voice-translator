@@ -1,6 +1,6 @@
-UPLOAD THESE FILES TO GITHUB
+UPLOAD THESE FILES TO GITHUB (made 31 Dec 2026, 03:46)
 
-Copy everything in this folder into your project. The folder names match the project, so each file replaces the old file with the same name (new files are just added).
+Copy everything in this folder into your project, keeping the folder names. Same-name files replace the old ones; new files are just added.
 
 FILES (40):
   bot.py
@@ -44,9 +44,8 @@ FILES (40):
   tests/test_speculate.py   (NEW)
   tests/test_strings.py
 
-DELETE from GitHub (no longer used):
+DELETE from GitHub yourself (no longer used):
   frontend/src/designs.css
 
-NOT included on purpose: frontend/dist (your host rebuilds it with npm run build inside frontend), .env, .venv, logs, design-lab, designs, old backups.
-
-The old navy and teal look is still available by adding ?design=a to the page address.
+NOT included on purpose: frontend/dist (your host rebuilds it with npm run build inside frontend), .env, .venv, logs.
+The old navy and teal look is still available with ?design=a on the page address.

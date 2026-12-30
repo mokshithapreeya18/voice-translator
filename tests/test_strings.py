@@ -50,3 +50,17 @@ def test_hindi_and_telugu_are_written_in_their_own_script(tables):
         for key, value in tables[lang].items():
             if isinstance(value, str) and len(value) > 40:
                 assert re.search(block, value), f"{lang}.{key} has no {lang} text: {value[:60]}"
+
+
+def test_strings_file_is_valid_javascript(tmp_path):
+    """A missing comma once broke the whole build and the page silently stayed old."""
+    import shutil, subprocess
+    node = shutil.which("node")
+    if not node:
+        return
+    from pathlib import Path
+    src = Path(__file__).resolve().parent.parent / "frontend" / "src" / "strings.js"
+    copy = tmp_path / "strings.mjs"
+    copy.write_text(src.read_text(encoding="utf-8"), encoding="utf-8")
+    r = subprocess.run([node, "--check", str(copy)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr

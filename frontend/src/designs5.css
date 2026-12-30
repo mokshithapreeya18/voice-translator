@@ -351,3 +351,46 @@ html[data-design="k"] .app.is-live .invite-card > div > .soft { grid-column: 1; 
 html[data-design="k"] .app.is-live .invite-card .invite-btn { grid-column: 2; grid-row: 1 / span 2; margin: 0 !important; background: #b98aef !important; color: #160925 !important; border: 0 !important; box-shadow: none !important; }
 html[data-design="k"] .app.is-live .invite-card .alone-note { grid-column: 1; grid-row: 3; margin: 8px 0 0 !important; text-align: left !important; color: #b2a6bf !important; }
 html[data-design="k"] .app.is-live .invite-card .alone-btn { grid-column: 2; grid-row: 3; margin: 8px 0 0 !important; justify-self: end; }
+
+/* Header: the light/dark switch lives with Screen and Settings on the right (it looked lost next to the title), and the header has room above the One/Two devices tabs */
+html[data-design="k"] .app:not(.is-live) > .top { margin-bottom: 16px; row-gap: 10px; }
+html[data-design="k"] .app:not(.is-live) > .top .mode-toggle { order: 1; margin-left: auto; }
+html[data-design="k"] .app:not(.is-live) > .top .uilang { order: 2; margin-left: 0; }
+
+/* Home: everything sits a little higher, and Start has a bit more air above it so it never crowds the last row */
+html[data-design="k"] main.app.app:not(.is-live) { padding-top: 56px !important; }
+html[data-design="k"] .app:not(.is-live) > .actions { margin-top: 8px !important; }
+
+/* Short windows: Start used to stay pinned to the bottom edge and slid over the Wait row. On wider screens it now simply follows the list (scroll to reach it); on phones it stays pinned. */
+@media (min-width: 601px) {
+  html[data-design="k"] .app:not(.is-live) > footer.controls { position: static !important; background: none !important; padding-top: 12px; }
+}
+
+/* Home, tighter: from the title down to Wait sits higher and the rows are a little slimmer, so Start is visible without scrolling on a normal laptop screen */
+html[data-design="k"] main.app.app:not(.is-live) { padding-top: 28px !important; padding-bottom: 24px !important; }
+html[data-design="k"] .app:not(.is-live) > .top { margin-bottom: 10px; }
+html[data-design="k"] .app.app.app:has(> .join):not(.is-live) { --row-h: 46px; }
+html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .setup-chip { min-height: 46px !important; }
+html[data-design="k"] .app:not(.is-live) > footer.controls { padding-top: 8px !important; }
+
+/* Shorter windows (laptops): the same home, a little tighter, so Start stays in view without scrolling */
+@media (min-width: 601px) and (max-height: 720px) {
+  html[data-design="k"] main.app.app:not(.is-live) { padding-top: 14px !important; padding-bottom: 8px !important; }
+  html[data-design="k"] .app:not(.is-live) > .top { margin-bottom: 6px; }
+  html[data-design="k"] .app.app.app:has(> .join):not(.is-live) { --row-h: 40px; }
+  html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .setup-chip { min-height: 40px !important; }
+  html[data-design="k"] .app.app:has(> .join):not(.is-live) > :is(.name-field, .join) { padding-block: 3px !important; }
+  html[data-design="k"] .app.app:has(> .join):not(.is-live) > .name-field input, html[data-design="k"] .app.app:has(> .join):not(.is-live) > .join .join-row input, html[data-design="k"] .app.app:has(> .join):not(.is-live) > .join .join-row button, html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .setup-chip .mo-text b, html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .setup-chip .timer-select { min-height: 32px !important; max-height: 32px !important; }
+  html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .setup-chip, html[data-design="k"] .app.app:has(> .join):not(.is-live) > .multi-row .any-switch, html[data-design="k"] .app.app:has(> .join):not(.is-live) > label.check { padding-block: 3px !important; }
+  html[data-design="k"] .app:not(.is-live) .sides .select { min-height: 38px !important; }
+  html[data-design="k"] .app:not(.is-live) .modes button { min-height: 38px !important; padding-block: 4px !important; }
+  html[data-design="k"] .app:not(.is-live) > footer.controls { padding-top: 6px !important; }
+  html[data-design="k"] .app:not(.is-live) .start { min-height: 46px !important; }
+}
+@media (min-width: 601px) and (max-height: 620px) {
+  html[data-design="k"] .app.app.app:has(> .join):not(.is-live) { --row-h: 36px; }
+  html[data-design="k"] .app.app:has(> .join):not(.is-live) > .more-opts .setup-chip { min-height: 36px !important; }
+  html[data-design="k"] .app:not(.is-live) .sides .select { min-height: 34px !important; }
+  html[data-design="k"] .app:not(.is-live) .modes button { min-height: 32px !important; }
+  html[data-design="k"] .app:not(.is-live) .start { min-height: 42px !important; }
+}

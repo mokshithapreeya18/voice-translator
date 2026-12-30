@@ -2724,50 +2724,50 @@ export default function App() {
         <div className="setup-chips-row">
           {!live && !(engine === "direct" && noLiveVoices) && (
             <button type="button" className="setup-chip" onClick={() => setVoiceOpen(true)} title={t("voiceTitle")} aria-label={t("voiceTitle")}>
-              <span className="mo-ico" aria-hidden="true">{VOICE_ICON}</span><span className="mo-text"><small>{t("voiceBtn")}</small><b>{voiceNow}</b></span>
+              <span className="mo-ico" aria-hidden="true">{VOICE_ICON}</span><span className="mo-text"><small>{t("voiceBtn")}</small><b>{voiceNow || t("voiceUsual")}</b></span><span className="mo-chev" aria-hidden="true">▾</span>
             </button>
           )}
           <button type="button" className="setup-chip" aria-expanded={modeOpen} onClick={() => setModeOpen((o) => !o)}>
             <span className="mo-ico" aria-hidden="true">{engine === "direct" ? ICONS.bolt : ICONS.lines}</span><span className="mo-text"><small>{t("engineLabel")}</small><b>{engine === "direct" ? t("engineDirect") : t("engineStandard")}</b></span><span className="mo-chev" aria-hidden="true">▾</span>
           </button>
+          {modeOpen && (
+            <div className="mode-panel">
+      <div className="engine-pick" role="radiogroup" aria-label={t("engineLabel")}>
+          {(forcedLive ? ["direct"] : ["standard", "direct"]).map((value) => (
+            <button
+              key={value}
+              type="button"
+              role="radio"
+              aria-checked={engine === value}
+              className={`engine-card ${engine === value ? "on" : ""}`}
+              data-engine={value}
+              title={t(value === "direct" ? "engineLineDirect" : "engineLineStandard")}
+              onClick={() => chooseEngine(value)}
+              disabled={live || busy || engineLocked || (value === "direct" && !anyModelTakes)}
+            >
+              <span className="eng-ico" aria-hidden="true">{value === "direct" ? ICONS.bolt : ICONS.lines}</span>
+              <span className="eng-text">
+                <strong>{t(value === "direct" ? "engineDirect" : "engineStandard")}</strong>
+                <small>{t(value === "direct" ? "engineLineDirect" : "engineLineStandard").split(/[:：]/)[0]}</small>
+              </span>
+            </button>
+          ))}
+      </div>
+      {engine === "direct" && (voiceCat?.providers?.length ?? 0) > 1 && (
+          <div className="opts live-model">
+            <span className="opt-cap">{t("liveModel")}</span>
+            <select value={voiceCat.providers.includes(liveProvider) ? liveProvider : voiceCat.providers[0]} onChange={(e) => chooseLiveProvider(e.target.value)} disabled={live || busy} aria-label={t("liveModel")} title={t("liveModel")}>
+              {voiceCat.providers.map((p) => <option key={p} value={p}>{modelLabel(p)}{!modelTakes(p) ? ` · ${t("liveCannot", { lang: lacking(p) })}` : ""}</option>)}
+            </select>
+          </div>
+      )}
+            </div>
+          )}
           <label className="setup-chip wait-chip" title={t("patienceTip")}>
             <span className="mo-ico" aria-hidden="true">{ICONS.timer}</span>
             <span className="mo-text"><small>{t("patienceShort")}</small><TimerSelect value={patience} onChange={choosePatience} t={t} label={t("patienceLabel")} /></span>
           </label>
         </div>
-        {modeOpen && (
-          <div className="mode-panel">
-      <div className="engine-pick" role="radiogroup" aria-label={t("engineLabel")}>
-        {(forcedLive ? ["direct"] : ["standard", "direct"]).map((value) => (
-          <button
-            key={value}
-            type="button"
-            role="radio"
-            aria-checked={engine === value}
-            className={`engine-card ${engine === value ? "on" : ""}`}
-            data-engine={value}
-            title={t(value === "direct" ? "engineLineDirect" : "engineLineStandard")}
-            onClick={() => chooseEngine(value)}
-            disabled={live || busy || engineLocked || (value === "direct" && !anyModelTakes)}
-          >
-            <span className="eng-ico" aria-hidden="true">{value === "direct" ? ICONS.bolt : ICONS.lines}</span>
-            <span className="eng-text">
-              <strong>{t(value === "direct" ? "engineDirect" : "engineStandard")}</strong>
-              <small>{t(value === "direct" ? "engineLineDirect" : "engineLineStandard").split(/[:：]/)[0]}</small>
-            </span>
-          </button>
-        ))}
-      </div>
-      {engine === "direct" && (voiceCat?.providers?.length ?? 0) > 1 && (
-        <div className="opts live-model">
-          <span className="opt-cap">{t("liveModel")}</span>
-          <select value={voiceCat.providers.includes(liveProvider) ? liveProvider : voiceCat.providers[0]} onChange={(e) => chooseLiveProvider(e.target.value)} disabled={live || busy} aria-label={t("liveModel")} title={t("liveModel")}>
-            {voiceCat.providers.map((p) => <option key={p} value={p}>{modelLabel(p)}{!modelTakes(p) ? ` · ${t("liveCannot", { lang: lacking(p) })}` : ""}</option>)}
-          </select>
-        </div>
-      )}
-          </div>
-        )}
       </div>
       </>
       )}

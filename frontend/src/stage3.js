@@ -76,13 +76,16 @@ function words(text, lang) {
     return out;
   } catch { return text.split(/(?<=\s)/); }
 }
+const GUESS = ["hi", "es", "ja", "fr", "te", "ar", "ko", "ru", "ta"];   // shown one after another while the other person has not joined: we do not know their language yet
 const sampleOf = (c) => SAMPLES[c] || SAMPLES.en;
 
 /* ---------- the story: one sentence travels listening -> pause -> processing -> speaking, then the other person answers ---------- */
 function plan() {
-  const [a, b] = readPair(), pause = readPause();
-  const waiting = isWaiting();
-  const flip = !waiting && cycle % 2 === 1;
+  let [a, b] = readPair();
+  const pause = readPause();
+  const waiting = false;                        // the picture always plays the full story; in two devices before anyone joins, their language is a changing guess
+  if (isWaiting()) { const pool = GUESS.filter((c) => c !== a); b = pool[Math.floor(cycle / 2) % pool.length]; }
+  const flip = cycle % 2 === 1;
   const from = flip ? b : a, to = flip ? a : b;
   const wf = words(sampleOf(from), from), wt = waiting ? [] : words(sampleOf(to), to);
   const dL = 0.5 + wf.length * 0.34, dP = pause, dT = 0.9, dS = 0.6 + wt.length * 0.3, dH = 1.5;
@@ -109,7 +112,7 @@ function buildStory(P) {
     <div class="fx-space"></div>
     <p class="fx-from" lang="${P.from}"${dirTag(P.from)}>${P.wf.map((w) => `<span>${w}</span>`).join("")}</p>
     <p class="fx-to" lang="${P.to}"${dirTag(P.to)}>${P.wt.map((w) => `<span>${w}</span>`).join("")}</p>
-    <small class="fx-tag"><span lang="${P.from}">${nativeName(P.from)}</span> <i>→</i> ${P.waiting ? `<span class="fx-wait">${waitText()}</span>` : `<span lang="${P.to}">${nativeName(P.to)}</span>`} <em>sample</em></small>`;
+    <small class="fx-tag"><span lang="${P.from}">${nativeName(P.from)}</span> <i>→</i> ${P.waiting ? `<span class="fx-wait">${waitText()}</span>` : `<span lang="${P.to}">${nativeName(P.to)}</span>`}</small>`;
 }
 function ensure(d) {
   teardown();
@@ -222,12 +225,13 @@ function drawField(S, r) {
   // the two circles
   const codes = [S.P.a.toUpperCase(), S.P.waiting ? "" : S.P.b.toUpperCase()];
   [[ax, 0, you], [bx, 1, them]].forEach(([x, side, c]) => {
-    if (S.P.waiting && side === 1) {            // two devices, nobody there yet: a dashed circle that breathes, waiting for the other person
-      const br = 1 + Math.sin(S.t * 2.2) * 0.035;
-      ctx.fillStyle = panel; ctx.strokeStyle = c; ctx.lineWidth = 1.6; ctx.globalAlpha = 0.85; ctx.setLineDash([5, 7]);
+    if (S.P.waiting && side === 1) {            // two devices, nobody there yet: a quiet dashed circle with a person in it that breathes, waiting for the other person
+      const br = 1 + Math.sin(S.t * 2.2) * 0.03;
+      ctx.fillStyle = panel; ctx.strokeStyle = muted; ctx.lineWidth = 1.4; ctx.globalAlpha = 0.7; ctx.setLineDash([4, 8]);
       ctx.beginPath(); ctx.arc(x, cy, R * br, 0, 7); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
-      ctx.fillStyle = c; ctx.globalAlpha = 0.45 + 0.4 * Math.abs(Math.sin(S.t * 2.2));
-      for (let k = -1; k <= 1; k++) { ctx.beginPath(); ctx.arc(x + k * 14, cy, 3.2, 0, 7); ctx.fill(); }
+      ctx.globalAlpha = 0.5 + 0.3 * Math.abs(Math.sin(S.t * 2.2)); ctx.fillStyle = muted; ctx.strokeStyle = muted; ctx.lineWidth = 3; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.arc(x, cy - R * 0.2, R * 0.21, 0, 7); ctx.fill();                       // head
+      ctx.beginPath(); ctx.arc(x, cy + R * 0.66, R * 0.46, Math.PI, 0); ctx.closePath(); ctx.fill();   // shoulders: a solid half-disc, so it reads as a person and not a face
       ctx.globalAlpha = 1; return;
     }
     const talking = (S.ph === "listen" && sender === side) || (S.ph === "speak" && sender !== side);

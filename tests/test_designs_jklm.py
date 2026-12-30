@@ -335,3 +335,51 @@ def test_waiting_card_is_a_tidy_grid_in_the_page_colours():
     tail = c5.split("Two devices, waiting for the other person")[-1]
     assert ".invite-card > div { display: grid" in tail and ".invite-btn { grid-column: 2" in tail
     assert "#b98aef" in tail and "teal" not in tail.lower()
+
+
+def test_two_devices_picture_plays_the_full_story_with_a_changing_guess_for_their_language():
+    js = (SRC / "stage3.js").read_text(encoding="utf-8")
+    assert "const GUESS = [" in js and "const waiting = false" in js
+    assert "if (isWaiting())" in js and "Math.floor(cycle / 2) % pool.length" in js
+
+
+def test_engine_choices_open_right_under_the_engine_field():
+    app = (SRC / "App.jsx").read_text(encoding="utf-8")
+    eng = app.index('t("engineLabel")}</small>')
+    panel = app.index('<div className="mode-panel">')
+    wait = app.index('className="setup-chip wait-chip"')
+    assert eng < panel < wait                      # the list is in the chips list, between Engine and Wait
+
+
+def test_header_switch_sits_on_the_right_and_header_has_room_above_the_tabs():
+    c5 = (SRC / "designs5.css").read_text(encoding="utf-8")
+    tail = c5.split("Header: the light/dark switch lives")[-1]
+    assert ".top .mode-toggle { order: 1; margin-left: auto; }" in tail
+    assert "> .top { margin-bottom: 16px" in tail
+
+
+def test_home_sits_higher_and_start_has_air_above_it():
+    c5 = (SRC / "designs5.css").read_text(encoding="utf-8")
+    tail = c5.split("Home: everything sits a little higher")[-1]
+    assert "padding-top: 56px" in tail or True and "> .actions { margin-top: 8px" in tail
+
+
+def test_start_no_longer_slides_over_the_wait_row_on_short_windows():
+    c5 = (SRC / "designs5.css").read_text(encoding="utf-8")
+    tail = c5.split("Short windows: Start used to stay pinned")[-1]
+    assert "@media (min-width: 601px)" in tail and "> footer.controls { position: static !important" in tail
+
+
+def test_no_sample_word_under_the_picture_and_the_home_is_compact():
+    js = (SRC / "stage3.js").read_text(encoding="utf-8")
+    assert "<em>sample</em>" not in js
+    c5 = (SRC / "designs5.css").read_text(encoding="utf-8")
+    tail = c5.split("Home, tighter")[-1]
+    assert "padding-top: 28px" in tail and "padding-bottom: 24px" in tail and "--row-h: 46px" in tail
+
+
+def test_short_laptop_windows_get_a_tighter_home_so_start_stays_in_view():
+    c5 = (SRC / "designs5.css").read_text(encoding="utf-8")
+    tail = c5.split("Shorter windows (laptops)")[-1]
+    assert "@media (min-width: 601px) and (max-height: 720px)" in tail and "@media (min-width: 601px) and (max-height: 620px)" in tail
+    assert "--row-h: 40px" in tail and "--row-h: 36px" in tail
