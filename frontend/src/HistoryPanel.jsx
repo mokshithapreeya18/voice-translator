@@ -29,7 +29,7 @@ function summary(c) {
 }
 
 // The latency of one conversation, component by component, as plain rows (used by the screen and by Copy).
-function latencyRows(c) {
+function latencyRows(c, idx = null) {
   const { st, direct, median } = summary(c);
   const names = st.vendors || {};
   const mean = (xs) => { const v = xs.filter((x) => num(x) != null); return v.length ? v.reduce((p, q) => p + q, 0) / v.length : null; };
@@ -43,9 +43,11 @@ function latencyRows(c) {
   }
   if (st.chains.length) {
     // Each sentence: when every component ended, counted from the moment you stopped talking (0).
-    const E = st.chains.map((x) => { const vad = x.vad, turn = vad + x.timer, stt = turn + x.stt, disp = stt + x.dispatch, tr = disp + x.translate; return { vad, turn, words: x.wordsAt, stt, disp, tr, snd: tr + x.voice }; });
+    const every = st.chains.map((x) => { const vad = x.vad, turn = vad + x.timer, stt = turn + x.stt, disp = stt + x.dispatch, tr = disp + x.translate; return { vad, turn, words: x.wordsAt, stt, disp, tr, snd: tr + x.voice }; });
+    const pick = idx != null && st.chains[idx] ? st.chains[idx] : null; // one sentence on its own, or null = all of them together
+    const E = pick ? [every[idx]] : every;
     const m = (k) => mean(E.map((e) => e[k]));
-    const A = (k) => st.chain[k];
+    const A = (k) => (pick ? { avg: pick[k], max: pick[k], last: pick[k], n: 1 } : st.chain[k]);
     const mk = (label, vendor, key, s, e, extra = {}) => ({ label, vendor, start: s, end: e, avg: A(key)?.avg, max: A(key)?.max, last: A(key)?.last, n: A(key)?.n || 0, ...extra });
     const rows = [
       mk("Voice detector (VAD)", "Silero", "vad", 0, m("vad")),
@@ -56,13 +58,23 @@ function latencyRows(c) {
       mk("Translation", names.translate || "", "translate", m("disp"), m("tr")),
       mk("Voice (TTS)", names.voice || "", "voice", m("tr"), m("snd")),
     ];
-    return { direct, rows, median, st, names, kind: "chain" };
+    return { direct, rows, median: pick ? pick.total : median, st, names, kind: "chain", pick };
   }
   // Older conversations: only the four big steps, one after the other.
   let at = 0;
   const rows = [["recognise", "Speech recognition", names.recognise], ["wait", "Built-in wait (our code)", ""], ["translate", "Translation", names.translate], ["voice", "Voice (TTS)", names.voice]]
     .map(([k, label, vendor]) => { const s = st.stage[k]; const r = { label, vendor, start: at, end: at + (s.avg || 0), ...s }; at = r.end; return r; }).filter((r) => r.n);
   return { direct, rows, median, st, names, kind: "coarse" };
+}
+
+// Why ONE sentence took as long as it did, in plain words (only from its own numbers).
+function whySentence(ch) {
+  const parts = [["Voice detector", ch.vad], ["Turn timer", ch.timer], ["Waiting for the speech recogniser's words", ch.stt], ["Dispatcher", ch.dispatch], ["Translation", ch.translate], ["Voice (TTS)", ch.voice]];
+  const top = [...parts].sort((a, b) => b[1] - a[1])[0];
+  const out = [`Longest part: ${top[0]} (${fmtT(top[1])}).`];
+  if (ch.timer > 1.2) out.push(`The turn timer ran ${fmtT(ch.timer)}. It starts again every time the microphone hears sound after you stop (a breath, room noise, the next part of your sentence), so it can run longer than your pause setting.`);
+  if (ch.wordsAt > 2) out.push(`The speech recogniser handed back the words ${fmtT(ch.wordsAt)} after you stopped. A long sentence, or a second check of an unsure one, takes longer; the turn cannot end before the words are there.`);
+  return out;
 }
 
 // Everything else on the path that the server's clock does not cover, so nothing involved is left out.
@@ -97,6 +109,8 @@ export default function HistoryPanel({ open, onToggle, label, t, nameOf, items =
   const [openId, setOpenId] = useState(null);
   const [view, setView] = useState("chat");
   const [sure, setSure] = useState(false);
+  const [sent, setSent] = useState(0); // which sentence the Latency tab shows (null = all of them together)
+  useEffect(() => { setSent(0); }, [openId]);
   useEffect(() => {
     if (!open) return undefined;
     const k = (e) => { if (e.key === "Escape") onToggle(); };
@@ -160,7 +174,9 @@ export default function HistoryPanel({ open, onToggle, label, t, nameOf, items =
   );
 
   const latency = (x) => {
-    const { rows, kind, direct, st, median } = latencyRows(x);
+    const base = latencyRows(x);
+    const si = base.kind === "chain" && sent != null && base.st.chains.length ? Math.min(sent, base.st.chains.length - 1) : null;
+    const { rows, kind, direct, st, median, pick } = si != null ? latencyRows(x, si) : base;
     const perRows = direct ? st.direct : kind === "chain" ? st.withParts : st.std;
     return (
       <>
@@ -171,7 +187,15 @@ export default function HistoryPanel({ open, onToggle, label, t, nameOf, items =
         </div>
         {rows.length === 0 ? <p className="hx-empty">No timings were recorded for this conversation.</p> : (
           <>
-            <p className="hx-note hp-zero"><b>0 = the moment you stopped talking.</b> Every time below is counted from there.</p>
+            {kind === "chain" && st.chains.length > 1 && (
+              <div className="hp-sent" role="tablist" aria-label="Choose a sentence">
+                {st.withParts.map((r, i) => (
+                  <button key={r.n} type="button" role="tab" aria-selected={si === i} className={si === i ? "on" : ""} onClick={() => setSent(i)}>Sentence {i + 1}<small>+{fmtT(st.chains[i].total)}</small></button>
+                ))}
+                <button type="button" role="tab" aria-selected={si == null} className={si == null ? "on" : ""} onClick={() => setSent(null)}>Average<small>of all</small></button>
+              </div>
+            )}
+            <p className="hx-note hp-zero"><b>0 = the moment you stopped talking.</b> Every time below is counted from there{pick ? ", for this one sentence." : ", averaged over all the sentences."}</p>
             <div className="hp-scroll">
             <table className="dbg-t hp-t">
               <thead><tr><th>Component</th><th className="hp-barh">Timeline</th><th>Starts</th><th>Takes</th><th>Ends</th></tr></thead>
@@ -186,11 +210,12 @@ export default function HistoryPanel({ open, onToggle, label, t, nameOf, items =
                     </tr>
                   );
                 })}
-                <tr className="hp-total"><td colSpan={2}><b>First sound reaches the server</b><small>after you stopped, median of the sentences</small></td><td></td><td><small>slowest {fmtT(summary(x).slowest)}</small></td><td><b>+{fmtT(median)}</b></td></tr>
+                <tr className="hp-total"><td colSpan={2}><b>First sound reaches the server</b><small>{pick ? "after you stopped, this sentence" : "after you stopped, median of the sentences"}</small></td><td></td><td>{!pick && <small>slowest {fmtT(summary(x).slowest)}</small>}</td><td><b>+{fmtT(median)}</b></td></tr>
                 {!direct && num(x.env?.link?.rtt_ms) != null && <tr className="hp-total"><td colSpan={2}><b>About when you actually hear it</b><small>the above plus the voice path round trip ({fmtT(x.env.link.rtt_ms / 1000)})</small></td><td></td><td></td><td><b>+{fmtT(median + x.env.link.rtt_ms / 1000)}</b></td></tr>}
               </tbody>
             </table>
             </div>
+            {pick && <ul className="hp-why">{whySentence(pick).map((w, i) => <li key={i}>{w}</li>)}</ul>}
             <h3 className="hp-h">Also involved (around the server)</h3>
             <table className="dbg-t hp-t hp-around">
               <tbody>
