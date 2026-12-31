@@ -563,3 +563,14 @@ def test_depth_pass_two_is_gentle_and_respects_reduced_motion():
     assert "prefers-reduced-motion: no-preference" in tail and "k-shine" in tail and "k-rise" in tail
     assert "pointer-events: none" in tail                                   # the grain never blocks a click
     assert "prefers-reduced-motion: reduce" in js and 'classList.remove("k-enter")' in js
+
+
+def test_every_home_control_has_the_same_hover_lift():
+    css = (Path(__file__).resolve().parent.parent / "frontend" / "src" / "designs5.css").read_text(encoding="utf8")
+    tail = css[css.index("Depth pass 3"):]
+    for sel in (".side", ".setup-chip", ".any-switch", ".join", ".name-field", ".check",          # boxes and rows
+                ".uilang", ".mode-toggle", ".tech-btn", ".swap-btn", ".modes button", ".join button", ".start", ".dev-handle"):   # buttons
+        assert sel in tail, sel
+    assert "translate: 0 -3px" in tail and "translate: 0 -2px" in tail and "translate: -3px 0" in tail
+    assert "transform:" not in tail.split("@media")[1]                    # `translate` is used so no existing transform is overwritten
+    assert tail.count(":active") >= 3                                    # everything presses back down on click
