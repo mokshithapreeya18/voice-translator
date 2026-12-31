@@ -18,6 +18,8 @@ const MOON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke
 function readMode() {
   let m = "dark";
   try {
+    // Dark is the default look: once, a light choice saved before this change is reset to dark (the sun/moon button and ?mode=light still work after that).
+    if (localStorage.getItem("mode-default") !== "dark") { localStorage.setItem("mode", "dark"); localStorage.setItem("mode-default", "dark"); }
     const q = new URLSearchParams(window.location.search).get("mode");
     if (q === "light" || q === "dark") localStorage.setItem("mode", q);
     m = localStorage.getItem("mode") === "light" ? "light" : "dark";

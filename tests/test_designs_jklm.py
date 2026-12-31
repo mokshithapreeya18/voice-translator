@@ -658,3 +658,26 @@ def test_every_alert_has_a_red_close_every_leave_is_red_and_alerts_are_flat():
         assert sel in tail.split("\n")[1]
     assert ".leave-actions .go" in tail and ".cb-leave .disc" in tail
     assert "background-image: none !important; box-shadow: none !important" in tail   # no 3D on alerts
+
+
+def test_dark_is_the_default_and_the_picture_does_not_scroll_with_the_page():
+    assert 'localStorage.getItem("mode-default") !== "dark"' in PICK and 'setItem("mode", "dark")' in PICK
+    assert "bottom + (window.scrollY || 0) + 26" in STAGE
+
+
+def test_light_mode_is_the_dark_mode_reversed_white_page_black_buttons_lime_on_them():
+    css = read5(raw=True)
+    blk = css[css.index('html[data-design="k"][data-palette="lime"] {'):].split("}")[0]
+    assert "--p-la: #0d0f0a;" in blk and "--p-laink: #a3e636;" in blk      # black buttons, the dark mode's lime on them
+    assert "--p-l0: #f6f6ef;" in blk and "--p-l1: #ffffff;" in blk         # the page itself is not lime
+    assert "--panel-2: #f7cfe2" not in css                                 # both language boxes have the same colour
+    tail = css[css.index('"Understand any language": off has no colour'):]
+    assert "background-color: transparent !important" in tail and "var(--accent) !important" in tail and "var(--accent2)" not in tail
+
+
+def test_light_mode_finishing_touches_lime_marker_glow_and_logo_dot():
+    css = read5(raw=True)
+    tail = css[css.index("Light mode, finishing:"):]
+    assert "text-decoration-thickness: .32em" in tail and "--accent-glow: #a3e636;" in tail
+    assert "display: inline" not in tail            # the headline keeps its two lines
+    assert "--accent-glow" in STAGE
