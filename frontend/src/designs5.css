@@ -763,3 +763,6 @@ html[data-design="k"][data-mode="light"] .app.app.app.app:not(.is-live) :is(.joi
   html[data-design="k"] .app.app.app.app :is(.uilang, .mode-toggle, .tech-btn, .swap-btn, .modes button, .join button, .start):active:not(:disabled),
   html[data-design="k"] .dev-handle:active { translate: 0 0; }
 }
+
+/* Two devices, "Your name": the box sat 4px too low (a leftover top margin) and touched the bottom edge of its row. It is now centred like the code row: the same 4px of space above and below. */
+html[data-design="k"] .app.app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .name-field input { margin: 0 !important; align-self: center; }

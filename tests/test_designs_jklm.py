@@ -581,3 +581,8 @@ def test_raised_look_never_replaces_the_icons_drawn_as_background_images():
     for line in css.split("\n"):
         if ":is(.join, .name-field, .check)" in line and "Depth" not in line:
             assert "background-image" not in line, line[:90]   # the code / name / same-room rows draw their icon with background-image
+
+
+def test_name_box_is_centred_in_its_row_with_no_leftover_margin():
+    css = (Path(__file__).resolve().parent.parent / "frontend" / "src" / "designs5.css").read_text(encoding="utf8")
+    assert "> .name-field input { margin: 0 !important; align-self: center; }" in css
