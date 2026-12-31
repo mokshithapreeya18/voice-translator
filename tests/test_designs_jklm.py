@@ -574,3 +574,10 @@ def test_every_home_control_has_the_same_hover_lift():
     assert "translate: 0 -3px" in tail and "translate: 0 -2px" in tail and "translate: -3px 0" in tail
     assert "transform:" not in tail.split("@media")[1]                    # `translate` is used so no existing transform is overwritten
     assert tail.count(":active") >= 3                                    # everything presses back down on click
+
+
+def test_raised_look_never_replaces_the_icons_drawn_as_background_images():
+    css = (Path(__file__).resolve().parent.parent / "frontend" / "src" / "designs5.css").read_text(encoding="utf8")
+    for line in css.split("\n"):
+        if ":is(.join, .name-field, .check)" in line and "Depth" not in line:
+            assert "background-image" not in line, line[:90]   # the code / name / same-room rows draw their icon with background-image
