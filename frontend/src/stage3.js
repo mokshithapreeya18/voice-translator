@@ -24,7 +24,12 @@ const ICO = {
 let plug = null, stampNow = "", layer = null, canvas = null, ctx = null, stage = null, raf = 0, kind = "", last = 0, clock = 0, cycle = 0, lastKey = "", info = null;
 const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
 window.addEventListener("pointermove", (e) => { pointer.tx = e.clientX / innerWidth - 0.5; pointer.ty = e.clientY / innerHeight - 0.5; }, { passive: true });
-window.addEventListener("resize", () => resizeCanvas());
+window.addEventListener("resize", () => { resizeCanvas(); kick(); });
+window.addEventListener("scroll", () => kick(), { passive: true });
+window.addEventListener("orientationchange", () => kick());
+function kick() { if (!raf) raf = requestAnimationFrame(tick); }   // redraw at once when the page moves (also for people who asked for less motion, where the picture is otherwise redrawn only now and then)
+if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener("loadingdone", () => kick());
+if (typeof ResizeObserver === "function") new ResizeObserver(() => kick()).observe(document.documentElement);
 // The picture waits until the page fonts are in and the page has settled, so the first thing anyone sees is already in its place (before, the circles could sit under the buttons until a reload).
 let settled = false;
 const settle = () => { if (settled) return; settled = true; if (!raf) raf = requestAnimationFrame(tick); };
@@ -113,7 +118,7 @@ function build(P) {
 function buildStory(P) {
   const dirTag = (c) => (RTL.has(c) ? ' dir="rtl"' : "");
   stage.innerHTML = `
-    <div class="fx-meter"><span class="ph l">${ICO.mic}</span><span class="ph p">${ICO.swap}</span><span class="ph s">${ICO.spk}</span><b class="fx-sec">${P.pause.toFixed(1)} s</b><i class="fx-bar"><u></u></i></div>
+    <div class="fx-meter"><span class="ph l">${ICO.mic}</span><span class="ph p">${ICO.swap}</span><span class="ph s">${ICO.spk}</span></div>
     <div class="fx-space"></div>
     <p class="fx-from" lang="${P.from}"${dirTag(P.from)}>${P.wf.map((w) => `<span>${w}</span>`).join("")}</p>
     <p class="fx-to" lang="${P.to}"${dirTag(P.to)}>${P.wt.map((w) => `<span>${w}</span>`).join("")}</p>
@@ -159,6 +164,10 @@ function tick(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   pointer.x += (pointer.tx - pointer.x) * 0.06; pointer.y += (pointer.ty - pointer.y) * 0.06;
   const a = area();
+  // never wider than the room beside the form: the picture must not run under the set-up column at any window size or zoom
+  const formEl = document.querySelector(".sides, .modes");
+  const room = formEl ? formEl.getBoundingClientRect().left - 24 - a.left : a.width;
+  if (room > 0 && room < a.width) a.width = Math.max(300, room);
   stage.style.left = a.left + "px"; stage.style.top = a.top + "px"; stage.style.width = a.width + "px";
   const stamp = readPair().join() + "|" + readPause() + "|" + isWaiting();
   let P = info;
@@ -173,6 +182,8 @@ function tick(now) {
     ctx.clearRect(0, 0, innerWidth, innerHeight);
     const sp = stage.querySelector(".fx-space"), mt = stage.querySelector(".fx-meter");
     const sr = sp && sp.getBoundingClientRect();
+    // the mic sits over the first circle, the speaker over the second one, the swap in the middle: tell the row where the circle centres are
+    if (sr && sr.height > 60) stage.style.setProperty("--fxo", (Math.min(60, sr.height * 0.3) + 6) + "px");
     if (sr && sr.height > 60 && (!mt || sr.top >= mt.getBoundingClientRect().bottom - 1)) FX[kind].draw(S, sr);   // never draw the circles while they would sit on the button row
   }
   if (!still()) raf = requestAnimationFrame(tick);
@@ -180,8 +191,6 @@ function tick(now) {
 function paint(S) {
   const P = S.P;
   stage.dataset.ph = S.ph; stage.dataset.dir = S.dir; stage.dataset.waiting = P.waiting ? "1" : "0";
-  const bar = stage.querySelector(".fx-bar u");
-  bar.style.transform = `scaleX(${S.ph === "pause" ? S.p : S.ph === "listen" ? 0 : 1})`;
   stage.querySelector(".fx-meter").dataset.ph = S.ph;
   if (FX[kind].paint) return FX[kind].paint(S);
   const f = stage.querySelector(".fx-from"), t = stage.querySelector(".fx-to");

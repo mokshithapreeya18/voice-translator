@@ -1,4 +1,4 @@
-UPLOAD TO GITHUB (made 31 Dec 2026, 04:55)
+UPLOAD TO GITHUB (made 31 Dec 2026, 12:27)
 
 Copy each file into your GitHub project at the same path, replacing the old one.
 Delete frontend/src/designs.css on GitHub yourself (not used any more).
@@ -38,3 +38,4 @@ tests/test_evidence.py
 tests/test_interpreter_intelligence.py
 tests/test_similar_language.py
 tests/test_speculate.py
+landing/index.html  (NEW: the hero page, same look as the app)

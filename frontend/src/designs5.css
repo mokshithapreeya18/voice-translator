@@ -672,3 +672,34 @@ html[data-design="k"] .cl-card :is(.cl-consent input, .cl-use input) { accent-co
 html[data-design="k"] .cl-card .cl-btn:focus-visible, html[data-design="k"] .cl-card .cl-audio:focus-visible { outline: 2px solid var(--cl-acc); }
 html[data-design="k"] .cl-card .cl-err { background: #3b1d2a; color: #ffd9d9; }
 html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .cl-card .cl-err { background: #fde3e3; color: #6b1620; }
+
+/* Home animation: no time bar; bigger mic / swap / speaker circles. Mic is purple, speaker is lime, the swap is purple to lime. */
+html[data-design="k"] #fx-layer .fx-meter { gap: 14px; min-height: 48px; }
+html[data-design="k"] #fx-layer .fx-meter .ph { width: 48px; min-width: 48px; height: 48px; min-height: 48px; border-width: 2px; transition: background-color .25s, color .25s, border-color .25s, box-shadow .25s; }
+html[data-design="k"] #fx-layer .fx-meter .ph svg { width: 24px; height: 24px; }
+html[data-design="k"] #fx-layer .fx-meter .ph.l { color: #b98aef; border-color: #b98aef; background-color: rgb(185 138 239 / 12%); }
+html[data-design="k"] #fx-layer .fx-meter .ph.s { color: #ceee96; border-color: #ceee96; background-color: rgb(206 238 150 / 12%); }
+html[data-design="k"] #fx-layer .fx-meter .ph.p { color: #ede8f2; border: 2px solid transparent; background: linear-gradient(#191221, #191221) padding-box, linear-gradient(90deg, #b98aef, #ceee96) border-box; }
+html[data-design="k"] #fx-layer .fx-meter[data-ph="listen"] .ph.l, html[data-design="k"] #fx-layer .fx-meter[data-ph="pause"] .ph.l { background-color: #b98aef; color: #160925; box-shadow: 0 0 0 5px rgb(185 138 239 / 22%); }
+html[data-design="k"] #fx-layer .fx-meter[data-ph="speak"] .ph.s, html[data-design="k"] #fx-layer .fx-meter[data-ph="hold"] .ph.s { background-color: #ceee96; color: #1d2b08; box-shadow: 0 0 0 5px rgb(206 238 150 / 22%); }
+html[data-design="k"] #fx-layer .fx-meter[data-ph="process"] .ph.p { background: linear-gradient(90deg, #b98aef, #ceee96) padding-box, linear-gradient(90deg, #b98aef, #ceee96) border-box; color: #160925; box-shadow: 0 0 0 5px rgb(185 138 239 / 20%); }
+html[data-design="k"][data-mode="light"] #fx-layer .fx-meter .ph.l { color: #581d9a; border-color: #581d9a; background-color: rgb(88 29 154 / 8%); }
+html[data-design="k"][data-mode="light"] #fx-layer .fx-meter .ph.s { color: #3d5714; border-color: #4d6b19; background-color: rgb(77 107 25 / 10%); }
+html[data-design="k"][data-mode="light"] #fx-layer .fx-meter .ph.p { color: #1c0f29; background: linear-gradient(#fcfbfd, #fcfbfd) padding-box, linear-gradient(90deg, #581d9a, #4d6b19) border-box; }
+html[data-design="k"][data-mode="light"] #fx-layer .fx-meter[data-ph="listen"] .ph.l, html[data-design="k"][data-mode="light"] #fx-layer .fx-meter[data-ph="pause"] .ph.l { background-color: #581d9a; color: #fff; box-shadow: 0 0 0 5px rgb(88 29 154 / 18%); }
+html[data-design="k"][data-mode="light"] #fx-layer .fx-meter[data-ph="speak"] .ph.s, html[data-design="k"][data-mode="light"] #fx-layer .fx-meter[data-ph="hold"] .ph.s { background-color: #4d6b19; color: #fff; box-shadow: 0 0 0 5px rgb(77 107 25 / 18%); }
+html[data-design="k"][data-mode="light"] #fx-layer .fx-meter[data-ph="process"] .ph.p { background: linear-gradient(90deg, #581d9a, #4d6b19) padding-box, linear-gradient(90deg, #581d9a, #4d6b19) border-box; color: #fff; }
+html[data-design="k"] #fx-layer .fx-meter .ph.p { background: linear-gradient(135deg, rgb(185 138 239 / 32%), rgb(206 238 150 / 32%)) padding-box, linear-gradient(90deg, #b98aef, #ceee96) border-box; }
+html[data-design="k"][data-mode="light"] #fx-layer .fx-meter .ph.p { background: linear-gradient(135deg, rgb(88 29 154 / 16%), rgb(77 107 25 / 18%)) padding-box, linear-gradient(90deg, #581d9a, #4d6b19) border-box; }
+html[data-design="k"] #fx-layer .fx-meter[data-ph="process"] .ph.p { background: linear-gradient(90deg, #b98aef, #ceee96) padding-box, linear-gradient(90deg, #b98aef, #ceee96) border-box; }
+html[data-design="k"][data-mode="light"] #fx-layer .fx-meter[data-ph="process"] .ph.p { background: linear-gradient(90deg, #581d9a, #4d6b19) padding-box, linear-gradient(90deg, #581d9a, #4d6b19) border-box; }
+
+/* Home animation: spread the row. Mic above the left circle, speaker above the right circle, the swap in the middle between them. */
+html[data-design="k"] #fx-layer .fx-meter { justify-content: space-between; padding-inline: calc(var(--fx-r, 60px) + 6px - 24px) !important; box-sizing: border-box; width: 100%; }
+
+/* the mic sits right over the first circle, the speaker right over the second one, and the swap in the middle between them */
+html[data-design="k"] #fx-layer .fx-meter { position: relative; display: block; width: 100%; height: 48px; min-height: 48px; }
+html[data-design="k"] #fx-layer .fx-meter .ph { position: absolute; top: 0; }
+html[data-design="k"] #fx-layer .fx-meter .ph.l { left: calc(var(--fxo, 57px) - 24px); }
+html[data-design="k"] #fx-layer .fx-meter .ph.s { right: calc(var(--fxo, 57px) - 24px); }
+html[data-design="k"] #fx-layer .fx-meter .ph.p { left: 50%; margin-left: -24px; }

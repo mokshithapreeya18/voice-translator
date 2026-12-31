@@ -493,3 +493,23 @@ def test_voice_copy_steps_follow_light_and_dark_and_use_the_look_colours():
     assert "--cl-ink: #1c0f29" in tail and "--cl-ink: #ede8f2" in tail          # dark text in light mode, light text in dark mode
     assert ".cl-btn.main { background: var(--cl-acc) !important" in tail
     assert "#ff8a6b" not in tail and "#2fc4a8" not in tail                       # the old coral and green are gone
+
+
+def test_home_animation_has_no_time_bar_and_bigger_coloured_circles():
+    js = (SRC / "stage3.js").read_text(encoding="utf-8")
+    c5 = (SRC / "designs5.css").read_text(encoding="utf-8")
+    assert "fx-bar" not in js and "fx-sec" not in js
+    tail = c5.split("Home animation: no time bar")[-1]
+    assert ".fx-meter .ph { width: 48px; min-width: 48px; height: 48px" in tail
+    assert ".ph.l { color: #b98aef" in tail and ".ph.s { color: #ceee96" in tail and "linear-gradient(90deg, #b98aef, #ceee96)" in tail
+
+
+def test_mic_over_first_circle_speaker_over_second_and_picture_never_runs_under_the_form():
+    js = (SRC / "stage3.js").read_text(encoding="utf-8")
+    c5 = (SRC / "designs5.css").read_text(encoding="utf-8")
+    assert 'stage.style.setProperty("--fxo"' in js                      # the row is told where the circle centres are
+    tail = c5.split("the mic sits right over the first circle")[-1]
+    assert ".ph.l { left: calc(var(--fxo, 57px) - 24px); }" in tail and ".ph.s { right: calc(var(--fxo, 57px) - 24px); }" in tail
+    assert ".ph.p { left: 50%; margin-left: -24px; }" in tail           # the swap sits in the middle
+    assert 'document.querySelector(".sides, .modes")' in js and "a.width = Math.max(300, room)" in js   # never wider than the room beside the form
+    assert 'window.addEventListener("resize", () => { resizeCanvas(); kick(); });' in js and "ResizeObserver" in js   # follows every page change at once
