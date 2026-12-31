@@ -210,25 +210,10 @@ function drawField(S, r) {
   const R = Math.min(60, r.height * 0.3), cy = r.top + r.height * 0.6;
   const ax = r.left + R + 6, bx = r.left + r.width - R - 6;
   const sender = S.dir ? 1 : 0;           // 0 = left circle speaks
-  const sc = sender ? them : you;         // colour of the light that carries the sentence
-  const raw = S.P.waiting ? (S.ph === "process" ? S.p * 0.5 : S.ph === "speak" || S.ph === "hold" ? 0.5 : 0) : S.ph === "process" ? S.p * 0.5 : S.ph === "speak" ? 0.5 + S.p * 0.5 : S.ph === "hold" ? 1 : 0;
-  const q = ease(Math.min(1, raw * (S.P.waiting ? 2 : 1))) * (S.P.waiting ? 0.5 : 1);
-  const qq = sender ? 1 - q : q;
-  // no dotted bridge any more: the light travels in a straight line from one circle's edge to the other's
-  const x0 = ax + R, x1 = bx - R;
-  const pt = (u) => ({ x: x0 + (x1 - x0) * u, y: cy });
-  const travelling = S.ph === "process" || S.ph === "speak";
-  // the light itself: a glowing drop with a short tail, only while the sentence is on its way
-  if (travelling && (S.ph === "process" || (S.ph === "speak" && S.p < 1))) {
-    for (let k = 6; k >= 0; k--) {
-      const uu = Math.min(1, Math.max(0, qq + (sender ? 1 : -1) * k * 0.012)), p = pt(uu);
-      ctx.globalAlpha = (1 - k / 7) * 0.5; ctx.fillStyle = sc; ctx.beginPath(); ctx.arc(p.x, p.y, 7 - k * 0.7, 0, 7); ctx.fill();
-    }
-    const p = pt(qq), g = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, 20);
-    g.addColorStop(0, sc); g.addColorStop(1, "transparent");
-    ctx.globalAlpha = 0.55; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, 20, 0, 7); ctx.fill();
-    ctx.globalAlpha = 1; ctx.fillStyle = sc; ctx.beginPath(); ctx.arc(p.x, p.y, 5, 0, 7); ctx.fill();
-  }
+  // a plain, still dotted line between the circles: no travelling light, so nothing can run out of time with the real translation
+  ctx.fillStyle = col("--muted", "#999"); ctx.globalAlpha = 0.7;
+  const x0 = ax + R + 14, x1 = bx - R - 14, gap = 14;
+  for (let x = x0; x <= x1 + 0.5; x += gap) { ctx.beginPath(); ctx.arc(x, cy, 2.2, 0, 7); ctx.fill(); }
   ctx.globalAlpha = 1;
   // the two circles
   const codes = [S.P.a.toUpperCase(), S.P.waiting ? "" : S.P.b.toUpperCase()];

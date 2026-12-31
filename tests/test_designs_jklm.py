@@ -193,7 +193,7 @@ def test_picture_canvas_always_matches_the_screen_and_shows_names_pause_ring_and
     assert "canvasIsStale()" in STAGE and "resizeCanvas();   // the picture must always match" in STAGE   # first-open overlap fix
     assert "S.p * Math.PI * 2" in STAGE                                   # a ring fills round the speaker for exactly the chosen pause
     assert "S.P.a.toUpperCase()" in STAGE and "S.P.b.toUpperCase()" in STAGE   # language names inside the circles
-    assert "createRadialGradient" in STAGE and "ease(" in STAGE            # glowing light that travels with easing
+    assert "createRadialGradient" in STAGE                                 # soft glow behind the circle that has the voice (the travelling light was removed on request)
 
 
 def test_hover_is_a_darker_shade_not_teal_and_dialogs_use_the_look_colours():
@@ -540,3 +540,9 @@ def test_mic_and_speaker_lights_follow_the_active_circle():
     for ph, side in (("listen", "s"), ("pause", "s"), ("speak", "l"), ("hold", "l")):   # flipped round: the right icon listens, the left one speaks
         assert f'.fx-meter[data-dir="1"][data-ph="{ph}"] .ph.{side}' in css
     assert 'data-dir="0"][data-ph="listen"] .ph.l' in css
+
+
+def test_middle_is_a_still_dotted_line_with_no_travelling_light():
+    js = (Path(__file__).resolve().parent.parent / "frontend" / "src" / "stage3.js").read_text(encoding="utf8")
+    body = js[js.index("function drawField"):]
+    assert "gap = 14" in body and "createRadialGradient(p.x" not in body and "qq" not in body
