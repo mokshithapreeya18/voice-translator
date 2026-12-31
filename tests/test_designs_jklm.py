@@ -513,3 +513,20 @@ def test_mic_over_first_circle_speaker_over_second_and_picture_never_runs_under_
     assert ".ph.p { left: 50%; margin-left: -24px; }" in tail           # the swap sits in the middle
     assert 'document.querySelector(".sides, .modes")' in js and "a.width = Math.max(300, room)" in js   # never wider than the room beside the form
     assert 'window.addEventListener("resize", () => { resizeCanvas(); kick(); });' in js and "ResizeObserver" in js   # follows every page change at once
+
+
+def test_animation_has_no_dotted_line_and_circles_sit_lower():
+    src = Path(__file__).resolve().parent.parent / "frontend" / "src"
+    js = (src / "stage3.js").read_text(encoding="utf8")
+    css = (src / "designs5.css").read_text(encoding="utf8")
+    assert "N = 44" not in js and "Math.sin(u * Math.PI)" not in js   # no dotted arc
+    assert "r.height * 0.6" in js
+    assert "#fx-layer .fx-space { height: 200px; margin-top: 10px; }" in css
+
+
+def test_home_page_has_depth_in_both_modes():
+    css = (Path(__file__).resolve().parent.parent / "frontend" / "src" / "designs5.css").read_text(encoding="utf8")
+    tail = css[css.index("Depth pass (home page)"):]
+    assert "radial-gradient" in tail and "inset 0 1px 0" in tail            # background light and a bright top edge
+    assert '[data-mode="light"] body' in tail and '[data-mode="light"] .app' in tail   # light mode has its own
+    assert ".is-live" not in tail.replace(":not(.is-live)", "")           # the call screen is not touched

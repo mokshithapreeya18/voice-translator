@@ -207,25 +207,17 @@ const col = (n, f) => css(n, f);
 const ease = (u) => (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2);
 function drawField(S, r) {
   const you = col("--accent", "#b98aef"), them = col("--accent2", "#ceee96"), ink = col("--ink", "#f1ecdd"), line = col("--line-strong", "#ffffff44"), panel = col("--panel", "#12291f"), panel2 = col("--panel-2", "#1c3a2c"), muted = col("--muted", "#999");
-  const R = Math.min(60, r.height * 0.3), cy = r.top + r.height * 0.58;
+  const R = Math.min(60, r.height * 0.3), cy = r.top + r.height * 0.6;
   const ax = r.left + R + 6, bx = r.left + r.width - R - 6;
   const sender = S.dir ? 1 : 0;           // 0 = left circle speaks
   const sc = sender ? them : you;         // colour of the light that carries the sentence
   const raw = S.P.waiting ? (S.ph === "process" ? S.p * 0.5 : S.ph === "speak" || S.ph === "hold" ? 0.5 : 0) : S.ph === "process" ? S.p * 0.5 : S.ph === "speak" ? 0.5 + S.p * 0.5 : S.ph === "hold" ? 1 : 0;
   const q = ease(Math.min(1, raw * (S.P.waiting ? 2 : 1))) * (S.P.waiting ? 0.5 : 1);
   const qq = sender ? 1 - q : q;
-  const lift = r.height * 0.55;
-  const pt = (u) => ({ x: ax + (bx - ax) * u, y: cy - Math.sin(u * Math.PI) * lift });
-  // the bridge: a row of dots; the ones near the light glow in its colour
-  const N = 44, travelling = S.ph === "process" || S.ph === "speak";
-  for (let i = 0; i <= N; i++) {
-    const u = i / N, p = pt(u), d = Math.abs(u - qq);
-    const lit = travelling ? Math.max(0, 1 - d * 6) : 0;
-    ctx.fillStyle = lit > 0.05 ? sc : line;
-    ctx.globalAlpha = lit > 0.05 ? 0.3 + lit * 0.7 : 0.5;
-    ctx.beginPath(); ctx.arc(p.x, p.y, 1.7 + lit * 3, 0, 7); ctx.fill();
-  }
-  ctx.globalAlpha = 1;
+  // no dotted bridge any more: the light travels in a straight line from one circle's edge to the other's
+  const x0 = ax + R, x1 = bx - R;
+  const pt = (u) => ({ x: x0 + (x1 - x0) * u, y: cy });
+  const travelling = S.ph === "process" || S.ph === "speak";
   // the light itself: a glowing drop with a short tail, only while the sentence is on its way
   if (travelling && (S.ph === "process" || (S.ph === "speak" && S.p < 1))) {
     for (let k = 6; k >= 0; k--) {
