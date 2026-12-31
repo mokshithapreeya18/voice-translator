@@ -1308,14 +1308,6 @@ class Dispatcher(FrameProcessor):
         "from by about as than these those um uh umm er hmm well actually basically "
         "\u0928\u0947 \u0924\u0915 \u0932\u093f\u090f \u0938\u093e\u0925 \u0905\u0917\u0930 \u092f\u093e\u0928\u0940 \u092e\u0924\u0932\u092c".split()
     )
-    # Question openers that are never a whole sentence ("Can you tell me ... what time it is?"). The recogniser often puts a "?" after them at a small
-    # pause, so the question arrives in two pieces. The first is sent at once (no extra wait), and the second is translated as its continuation.
-    LEAD_INS = (
-        "can you tell me", "could you tell me", "would you tell me", "can you please tell me", "i want to know", "i would like to know",
-        "\u092c\u0924\u093e \u0938\u0915\u0924\u0947 \u0939\u0948\u0902", "\u092c\u0924\u093e \u0938\u0915\u0924\u0940 \u0939\u0948\u0902",  # बता सकते हैं / बता सकती हैं
-        "\u092c\u0924\u093e \u0938\u0915\u0924\u0947 \u0939\u094b", "\u092c\u0924\u093e \u0938\u0915\u0924\u0940 \u0939\u094b",  # बता सकते हो / बता सकती हो
-        "\u091c\u093e\u0928\u0928\u093e \u091a\u093e\u0939\u0924\u093e \u0939\u0942\u0901", "\u091c\u093e\u0928\u0928\u093e \u091a\u093e\u0939\u0924\u0940 \u0939\u0942\u0901",  # जानना चाहता हूँ / चाहती हूँ
-    )
     MAX_INCOMPLETE_WAIT = 6.0  # never wait longer than this for a sentence to go on
     MAX_LEARNED = 3.0
     # Even a sentence that ends in a full stop may be only the first part of a longer thought: the recogniser puts a
@@ -1358,7 +1350,6 @@ class Dispatcher(FrameProcessor):
         self._flushed_open = False  # a sentence was just sent and the speaker has not started again yet
         self.cuts = {"likely": 0, "maybe": 0}  # for the dashboard: sentences that probably were cut in two (see _note_cut)
         self._speaking = False  # the voice detector says the person is talking right now
-        self._sent_lead_in = False  # the last thing sent ended on a question opener: the next piece is its continuation, even with CONTINUE_CONTEXT off
         self._sent_unfinished = False  # the last thing sent looked unfinished (the next piece is probably its continuation)
         self._last_words = 0.0
         self._pieces = 0  # recognised pieces seen in this call, and how many of them ended with sentence punctuation
@@ -1495,10 +1486,6 @@ class Dispatcher(FrameProcessor):
         # No punctuation from this recogniser, so judge by the words: a few words that do not end on a word a
         # sentence cannot end on count as finished (the person stopped, and the silence was already waited for).
         return (not self._recogniser_punctuates(text)) and self._units(text) >= 3 and not self._ends_on_connector_text(text)
-
-    def _ends_on_lead_in(self, text: str) -> bool:
-        plain = " ".join(text.strip().lower().rstrip(".,;:!?\u0964\u2026\"') ").split())
-        return plain.endswith(self.LEAD_INS)
 
     def _ends_on_connector_text(self, text: str) -> bool:
         text = text.strip().lower()
@@ -1717,7 +1704,6 @@ class Dispatcher(FrameProcessor):
             return False
         if seat.room is not None:
             seat.sealed, seat.sealed_at = True, self._now()  # as for any sentence in a room: nothing more is taken until it has played
-        self._sent_lead_in = False
         self._sent_unfinished = False  # the words given are a whole thought: no earlier piece is added in front of them
         set_stage(seat, "translating", self._now())
         seat.marks["sent"] = time.monotonic()
@@ -1741,7 +1727,7 @@ class Dispatcher(FrameProcessor):
         context = LLMContext()
         seat = self.seat
         now = time.monotonic()
-        _continues = bool(((CONTINUE_CONTEXT and self._sent_unfinished) or self._sent_lead_in) and seat.last_source and seat.last_translation and now - seat.last_sent_at < CONTINUE_SECS)
+        _continues = bool(CONTINUE_CONTEXT and self._sent_unfinished and seat.last_source and seat.last_translation and now - seat.last_sent_at < CONTINUE_SECS)
         seat.last_thought = f"{seat.last_thought} {text}".strip() if _continues and seat.last_thought else (f"{seat.last_source} {text}".strip() if _continues else text)
         if _continues:
             # The speaker paused in the middle of a thought and went on: the model is shown the piece before and its
@@ -1750,7 +1736,6 @@ class Dispatcher(FrameProcessor):
             context.add_message({"role": "assistant", "content": seat.last_translation})
         context.add_message({"role": "user", "content": text})
         self._sent_unfinished = not self._finished_text(text) or self._ends_on_connector_text(text)
-        self._sent_lead_in = self._ends_on_lead_in(text)
         seat.last_source, seat.last_translation, seat.last_sent_at = text, "", now
         out = LLMContextFrame(context)
         # The direction is decided NOW, as the person meant it. On one device the other card may be tapped a moment later (the
