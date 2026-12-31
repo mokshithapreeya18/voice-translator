@@ -2922,6 +2922,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                         seat.retranslate_task.cancel()
                     seat.retranslate_task = asyncio.create_task(retranslate_after(_old_text, _new_target))
             if _mid_speech and language_really_changed(source, _old_lang, data, _old_hears, seat.room is None):
+                logger.info(f"SAY AGAIN shown: a language setting changed while this person was speaking (speaks {_old_lang}->{source}, hears {_old_hears}->{data.get('hears')}, in a room: {seat.room is not None})")
                 await notify({"type": "say_again"})  # they were in the middle of a sentence: what was heard so far went as it was said; the rest is asked for again
             if (_was_in_room and source != _old_lang or seat.rejoined) and not direct and seat.room is not None:
                 _other = HUB.partner(seat)

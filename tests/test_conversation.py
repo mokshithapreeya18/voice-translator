@@ -2226,3 +2226,51 @@ def test_a_single_word_with_middling_confidence_is_still_translated():
 
     assert asyncio.run(run("Yes", 0.45))  # one word, 0.45: kept
     assert not asyncio.run(run("yes I want to go to the station", 0.45))  # a sentence at 0.45: asked again
+
+
+def test_a_piece_after_a_question_opener_is_translated_as_its_continuation_even_with_continue_context_off(monkeypatch):
+    # Seen in a real test: Hindi "क्या आप बता सकते हैं? | कि कल बैठक कितने बजे शुरू होगी?" lost "Can you tell me" because the 2nd piece was translated alone.
+    monkeypatch.setattr(c, "CONTINUE_CONTEXT", False)
+
+    async def run():
+        seat = c.Seat(lang="hi", hears="en", auto=True)
+        d = c.Dispatcher(seat, settle=0.0)
+        sent = []
+
+        async def cap(f, direction=None):
+            sent.append(f)
+
+        d.push_frame = cap
+        await d.flush_with("क्या आप बता सकते हैं?")
+        seat.last_translation = "Can you tell me?"
+        await d.flush_with("कि कल बैठक कितने बजे शुरू होगी?")   # the continuation: it is shown the opener and its translation
+        seat.last_translation = "what time the meeting starts tomorrow?"
+        await d.flush_with("मुझे चाय चाहिए।")                      # a new sentence: no history
+        return sent
+
+    first, second, third = asyncio.run(run())
+    assert [m["role"] for m in first.context.messages] == ["user"]
+    assert [m["role"] for m in second.context.messages] == ["user", "assistant", "user"]
+    assert second.context.messages[1]["content"] == "Can you tell me?"
+    assert [m["role"] for m in third.context.messages] == ["user"]
+
+
+def test_an_ordinary_unfinished_piece_is_still_a_new_sentence_while_continue_context_is_off(monkeypatch):
+    monkeypatch.setattr(c, "CONTINUE_CONTEXT", False)
+
+    async def run():
+        seat = c.Seat(lang="en", hears="hi", auto=True)
+        d = c.Dispatcher(seat, settle=0.0)
+        sent = []
+
+        async def cap(f, direction=None):
+            sent.append(f)
+
+        d.push_frame = cap
+        await d.flush_with("Hi. My name is")
+        seat.last_translation = "x"
+        await d.flush_with("Mokshita.")
+        return sent
+
+    assert [m["role"] for m in asyncio.run(run())[1].context.messages] == ["user"]
+
