@@ -57,6 +57,7 @@ PROBE_SECS = 7
 LIVE_PROBE_SECS = 2  # per-call test; a working address answers in ~0.3 s
 RETRY_DEADLINE_SECS = 12
 TURN_REPORT: list[str] = []  # filled at startup, printed with every session by bot.py
+UDP_BLOCKED = False  # set at startup when every UDP relay test failed: the refresh must not bring the STUN addresses back
 
 
 async def _probe(uri: str, username, credential) -> tuple[bool, float]:
@@ -90,6 +91,23 @@ async def _probe(uri: str, username, credential) -> tuple[bool, float]:
     return ok, time.time() - t0
 
 
+def drop_stun_if_udp_blocked(servers: list[dict], ok_by_url: dict) -> tuple[list[dict], int]:
+    """A stun: address is asked over UDP, and the library waits up to 5 s for an answer on EVERY call. When this server's own tests show
+    UDP is blocked (all UDP relay tests failed, at least one TCP one worked), no STUN answer can ever come: take those addresses out.
+    If UDP works, or nothing was tested, the list is returned as it was."""
+    udp = [ok for u, ok in ok_by_url.items() if "transport=udp" in u.lower()]
+    tcp = [ok for u, ok in ok_by_url.items() if "transport=udp" not in u.lower()]
+    if not udp or any(udp) or not any(tcp):
+        return servers, 0
+    out, dropped = [], 0
+    for s in servers:
+        keep = [u for u in s["urls"] if not u.lower().startswith("stun:")]
+        dropped += len(s["urls"]) - len(keep)
+        if keep:
+            out.append({**s, "urls": keep})
+    return out, dropped
+
+
 async def prefer_working(servers: list[dict]) -> list[dict]:
     """Test every turn:/turns: address from this machine and put the ones that work first.
     The server (aiortc) only uses the first TURN address it supports, so the order matters."""
@@ -108,6 +126,11 @@ async def prefer_working(servers: list[dict]) -> list[dict]:
     for si, s in enumerate(servers):
         urls = sorted(s["urls"], key=lambda u: (0 if status.get((si, u)) else 1, _url_rank(u)))
         out.append({**s, "urls": urls})
+    out, dropped = drop_stun_if_udp_blocked(out, {u: ok for (_, u), ok in status.items()})
+    if dropped:
+        global UDP_BLOCKED
+        UDP_BLOCKED = True
+        logger.info(f"UDP does not work from this server (every UDP relay test failed, a TCP one worked): dropped {dropped} STUN address(es), so a call does not wait 5 s for them")
     if jobs and not any(status.values()):
         logger.error("TURN test: NO relay address works from this server. Cross-network calls will fail.")
     return out
@@ -248,6 +271,9 @@ def _apply_fresh(servers: list[dict]) -> None:
         urls = _ice_dict_lists[0][0].get("urls") or []
         first = urls[0] if urls else None
     servers = _keep_first(servers, first)
+    if UDP_BLOCKED:
+        servers = [{**s, "urls": [u for u in s["urls"] if not u.lower().startswith("stun:")]} for s in servers]
+        servers = [s for s in servers if s["urls"]]
     for lst in _ice_dict_lists:
         lst[:] = servers
     for h in _handlers:
