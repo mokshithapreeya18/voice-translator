@@ -210,16 +210,24 @@ function drawField(S, r) {
   const R = Math.min(60, r.height * 0.3), cy = r.top + r.height * 0.6;
   const ax = r.left + R + 6, bx = r.left + r.width - R - 6;
   const sender = S.dir ? 1 : 0;           // 0 = left circle speaks
-  // a straight dotted line. The glow runs along it only while the sentence is really being translated (the "process" phase), and is gone the moment the other side starts to speak
-  const x0 = ax + R + 14, x1 = bx - R - 14, gap = 14, sc = sender ? them : you;
+  // two dotted half-circles between the circles: one above, one below. The sender's side carries the glow while the sentence is really being translated:
+  // the top arc runs left to right, the bottom arc right to left (the reply). The glow stops the moment the other side starts to speak.
+  const dx = R * Math.cos(0.6), dy = R * Math.sin(0.6), lift = 34, N = 30;
   const run = S.ph === "process" && !S.P.waiting;
-  for (let x = x0; x <= x1 + 0.5; x += gap) {
-    const t = (x - x0) / (x1 - x0), lit = run ? Math.max(0, 1 - Math.abs((sender ? 1 - t : t) - S.p) * 5) : 0;
-    ctx.fillStyle = lit > 0.05 ? sc : col("--muted", "#999"); ctx.globalAlpha = lit > 0.05 ? 0.4 + lit * 0.6 : 0.7;
-    ctx.beginPath(); ctx.arc(x, cy, 2.2 + lit * 2.6, 0, 7); ctx.fill();
-  }
+  ctx.save(); ctx.translate(pointer.x * 3, pointer.y * 2);   // the arcs sit a little deeper than the circles, so they drift less with the pointer
+  [[-1, 0], [1, 1]].forEach(([sgn, active]) => {
+    const on = run && sender === active, sx = ax + dx, ex = bx - dx;
+    for (let i = 0; i <= N; i++) {
+      const u = i / N, x = sx + (ex - sx) * u, y = cy + sgn * dy + sgn * Math.sin(u * Math.PI) * lift;
+      const f = sender ? 1 - u : u, lit = on ? Math.max(0, 1 - Math.abs(f - S.p) * 5) : 0;
+      ctx.fillStyle = lit > 0.05 ? (sender ? them : you) : muted; ctx.globalAlpha = lit > 0.05 ? 0.4 + lit * 0.6 : 0.55;
+      ctx.beginPath(); ctx.arc(x, y, 2 + lit * 2.8, 0, 7); ctx.fill();
+    }
+  });
+  ctx.restore();
   ctx.globalAlpha = 1;
   // the two circles
+  ctx.save(); ctx.translate(pointer.x * 8, pointer.y * 5);   // the circles float closest to you: they follow the pointer a little
   const codes = [S.P.a.toUpperCase(), S.P.waiting ? "" : S.P.b.toUpperCase()];
   [[ax, 0, you], [bx, 1, them]].forEach(([x, side, c]) => {
     if (S.P.waiting && side === 1) {            // two devices, nobody there yet: a quiet dashed circle with a person in it that breathes, waiting for the other person
@@ -231,6 +239,9 @@ function drawField(S, r) {
       ctx.beginPath(); ctx.arc(x, cy + R * 0.66, R * 0.46, Math.PI, 0); ctx.closePath(); ctx.fill();   // shoulders: a solid half-disc, so it reads as a person and not a face
       ctx.globalAlpha = 1; return;
     }
+    ctx.fillStyle = "#000";                       // a soft shadow under the circle (three stacked ovals), so it floats above the page
+    for (let k = 0; k < 3; k++) { ctx.globalAlpha = 0.1; ctx.beginPath(); ctx.ellipse(x, cy + R + 12, R * (0.9 - k * 0.2), 7 - k * 2, 0, 0, 7); ctx.fill(); }
+    ctx.globalAlpha = 1;
     const talking = (S.ph === "listen" && sender === side) || (S.ph === "speak" && sender !== side);
     const holding = S.ph === "pause" && sender === side;
     const done = S.ph === "hold" && sender !== side;
@@ -240,7 +251,7 @@ function drawField(S, r) {
       g.addColorStop(0, c); g.addColorStop(1, "transparent");
       ctx.globalAlpha = 0.22 + (talking ? 0.1 * Math.sin(S.t * 6) : 0); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, cy, R + 30, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
     }
-    const fill = ctx.createRadialGradient(x - R * 0.3, cy - R * 0.4, R * 0.1, x, cy, R);
+    const fill = ctx.createRadialGradient(x - R * 0.3 - pointer.x * R * 0.3, cy - R * 0.4 - pointer.y * R * 0.3, R * 0.1, x, cy, R);
     fill.addColorStop(0, panel2); fill.addColorStop(1, panel);
     ctx.fillStyle = fill; ctx.strokeStyle = c; ctx.lineWidth = talking || holding ? 2.5 : 1.2;
     ctx.beginPath(); ctx.arc(x, cy, R, 0, 7); ctx.fill(); ctx.stroke();
@@ -261,7 +272,8 @@ function drawField(S, r) {
       ctx.globalAlpha = 1;
     }
   });
-  void ink; void pointer;
+  ctx.restore();
+  void ink;
 }
 
 /* ---------- loop ---------- */

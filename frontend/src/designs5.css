@@ -743,3 +743,9 @@ html[data-design="k"][data-mode="light"]::after { opacity: .05; mix-blend-mode: 
   html.k-enter[data-design="k"] .app:not(.is-live) .start { animation-delay: .32s; }
   @keyframes k-rise { from { opacity: 0; transform: translateY(14px); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
 }
+
+/* Depth pass 3: the cards rise to meet the pointer (a real lift with a growing shadow, not just colour). */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-design="k"] .app.app.app.app:not(.is-live) :is(.side, .setup-chip, .any-switch) { transition: transform .2s cubic-bezier(.2, .7, .2, 1), box-shadow .2s !important; }
+  html[data-design="k"] .app.app.app.app:not(.is-live) :is(.side, .setup-chip, .any-switch):hover { transform: translateY(-3px); box-shadow: inset 0 1px 0 rgb(255 255 255 / 14%), 0 2px 4px rgb(0 0 0 / 30%), 0 18px 32px -12px rgb(0 0 0 / 65%) !important; }
+}

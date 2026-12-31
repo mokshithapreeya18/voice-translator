@@ -519,7 +519,7 @@ def test_animation_has_no_dotted_line_and_circles_sit_lower():
     src = Path(__file__).resolve().parent.parent / "frontend" / "src"
     js = (src / "stage3.js").read_text(encoding="utf8")
     css = (src / "designs5.css").read_text(encoding="utf8")
-    assert "N = 44" not in js and "Math.sin(u * Math.PI)" not in js   # no dotted arc
+    assert "N = 44" not in js                                           # the old single arc is gone (two half-circles replace it)
     assert "r.height * 0.6" in js
     assert "#fx-layer .fx-space { height: 200px; margin-top: 10px; }" in css
 
@@ -542,11 +542,14 @@ def test_mic_and_speaker_lights_follow_the_active_circle():
     assert 'data-dir="0"][data-ph="listen"] .ph.l' in css
 
 
-def test_dotted_line_glows_only_while_translating():
+def test_two_dotted_half_circles_and_the_glow_only_while_translating():
     js = (Path(__file__).resolve().parent.parent / "frontend" / "src" / "stage3.js").read_text(encoding="utf8")
     body = js[js.index("function drawField"):]
-    assert 'const run = S.ph === "process"' in body and "gap = 14" in body
-    assert "createRadialGradient(p.x" not in body and "qq" not in body   # no lingering light after the translation arrives
+    assert "[[-1, 0], [1, 1]]" in body                                   # one arc above (left to right), one below (the reply, right to left)
+    assert 'const run = S.ph === "process"' in body and "sender === active" in body
+    assert "pointer.x * 8" in body and "ctx.ellipse" in body              # circles float with the pointer and cast a shadow
+    assert "createRadialGradient(p.x" not in body and "qq" not in body    # no lingering light after the translation arrives
+
 
 
 def test_depth_pass_two_is_gentle_and_respects_reduced_motion():
