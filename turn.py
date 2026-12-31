@@ -145,6 +145,19 @@ def fetch_turn_servers(token: str) -> list[dict]:
         return normalize(json.load(resp))
 
 
+def fetch_with_retries(token: str, tries: int = 3, pause: float = 3.0) -> list[dict]:
+    """The free key service sometimes answers HTTP 500 for a moment: try a few times before giving up."""
+    for i in range(tries):
+        try:
+            return fetch_turn_servers(token)
+        except Exception as e:
+            if i == tries - 1:
+                raise
+            logger.warning(f"TURN credentials: try {i + 1} of {tries} failed ({e}); trying again")
+            time.sleep(pause)
+    raise RuntimeError("unreachable")
+
+
 def setup_ice() -> None:
     """Put TURN servers into PIPECAT_ICE_SERVERS, which the Pipecat runner reads."""
     if os.getenv("PIPECAT_ICE_SERVERS"):
@@ -155,7 +168,7 @@ def setup_ice() -> None:
         logger.warning("HF_TOKEN not set: running without a TURN relay (fine on one computer only)")
         return
     try:
-        servers = fetch_turn_servers(token)
+        servers = fetch_with_retries(token)
         global CRED_FETCHED_AT
         CRED_FETCHED_AT = time.time()
         try:
@@ -216,8 +229,8 @@ def install_relay_retry() -> None:
     When that happens: test every relay address right now (one line in the log says which ones answer),
     put a working one first, and gather once more. The whole thing stays under ~12 s, because the
     browser gives up on the answer after about 14 s (seen in the logs) and starts a new session."""
-    if "turn" not in os.getenv("PIPECAT_ICE_SERVERS", ""):
-        return
+    if "turn" not in os.getenv("PIPECAT_ICE_SERVERS", "") and not os.getenv("HF_TOKEN", "").strip():
+        return  # (with a key but no relay yet, the relay may still arrive from the background retry)
     from pipecat.transports.smallwebrtc.connection import SmallWebRTCConnection
 
     original = SmallWebRTCConnection._create_answer
@@ -225,8 +238,8 @@ def install_relay_retry() -> None:
     async def create_answer_with_relay(self, sdp, type):
         t0 = time.time()
         await original(self, sdp, type)
-        if _has_relay(self._answer):
-            return
+        if _has_relay(self._answer) or not _uris(self.ice_servers):
+            return  # got a relay, or none is configured (yet): nothing to retry
         working, report = await _relay_test_now(self.ice_servers)
         logger.warning(f"No relay address in the server offer. Relay test just now: {report}")
         if not working:
@@ -282,14 +295,24 @@ def _apply_fresh(servers: list[dict]) -> None:
     CRED_FETCHED_AT = time.time()
 
 
+NO_RELAY_RETRY_SECS = 30  # while the server has no relay at all (the key service was down at startup), try again this often
+
+
 def _refresh_loop(token: str) -> None:
     while True:
-        time.sleep(REFRESH_SECS)
+        time.sleep(REFRESH_SECS if CRED_FETCHED_AT else NO_RELAY_RETRY_SECS)
         try:
-            _apply_fresh(fetch_turn_servers(token))
-            logger.info("TURN passwords refreshed")
+            first_time = not CRED_FETCHED_AT
+            servers = fetch_turn_servers(token)
+            if first_time:  # the startup fetch failed: do the startup tests now, so the best address goes first
+                try:
+                    servers = asyncio.run(prefer_working(servers))
+                except Exception as e:
+                    logger.warning(f"TURN self-test skipped: {e}")
+            _apply_fresh(servers)
+            logger.info("TURN relay ready (it was missing at startup)" if first_time else "TURN passwords refreshed")
         except Exception as e:  # keep the old ones, try again next round
-            logger.warning(f"TURN refresh failed ({e}); keeping the old passwords")
+            logger.warning(f"TURN refresh failed ({e}); keeping the old passwords" if CRED_FETCHED_AT else f"TURN still not available ({e}); no relay yet, trying again in {NO_RELAY_RETRY_SECS} s")
 
 
 def install_credential_refresh() -> None:
@@ -297,7 +320,7 @@ def install_credential_refresh() -> None:
     every call started later gets no relay (on the server AND in the browser). So fetch fresh ones every few
     minutes and hand those to new calls."""
     token = os.getenv("HF_TOKEN", "").strip()
-    if not token or "turn" not in os.getenv("PIPECAT_ICE_SERVERS", ""):
+    if not token:
         return
     import pipecat.runner.run as run
     from pipecat.transports.smallwebrtc.request_handler import SmallWebRTCRequestHandler
