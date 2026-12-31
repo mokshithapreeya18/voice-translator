@@ -542,7 +542,8 @@ def test_mic_and_speaker_lights_follow_the_active_circle():
     assert 'data-dir="0"][data-ph="listen"] .ph.l' in css
 
 
-def test_middle_is_a_still_dotted_line_with_no_travelling_light():
+def test_dotted_line_glows_only_while_translating():
     js = (Path(__file__).resolve().parent.parent / "frontend" / "src" / "stage3.js").read_text(encoding="utf8")
     body = js[js.index("function drawField"):]
-    assert "gap = 14" in body and "createRadialGradient(p.x" not in body and "qq" not in body
+    assert 'const run = S.ph === "process"' in body and "gap = 14" in body
+    assert "createRadialGradient(p.x" not in body and "qq" not in body   # no lingering light after the translation arrives
