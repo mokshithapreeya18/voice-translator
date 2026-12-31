@@ -675,9 +675,10 @@ def test_light_mode_is_the_dark_mode_reversed_white_page_black_buttons_lime_on_t
     assert "background-color: transparent !important" in tail and "var(--accent) !important" in tail and "var(--accent2)" not in tail
 
 
-def test_light_mode_finishing_touches_lime_marker_glow_and_logo_dot():
+def test_light_mode_finishing_touches_glow_and_a_blinking_lime_dot_but_no_marker_under_the_headline():
     css = read5(raw=True)
     tail = css[css.index("Light mode, finishing:"):]
-    assert "text-decoration-thickness: .32em" in tail and "--accent-glow: #a3e636;" in tail
-    assert "display: inline" not in tail            # the headline keeps its two lines
+    assert "--accent-glow: #a3e636;" in tail and "animation: k-live 1.6s" in tail
+    assert "text-decoration-thickness" not in css                  # no lime line under the headline
+    assert "html[data-design=\"k\"] .showcase h2 { white-space: pre-line; }" in css
     assert "--accent-glow" in STAGE

@@ -813,7 +813,7 @@ html[data-design="k"] #fx-layer .fx-from span:not(.on), html[data-design="k"] #f
 
 /* Chartreuse and carbon, light mode: paper, ink, the same electric lime as the dark mode, as a highlighter with dark text and one pink voice. The logo dot is lime with an ink ring, and the page glow is a faint lime, so the page never turns pastel */
 html[data-design="k"][data-palette="lime"][data-mode="light"] .top h1::before { background-color: #0d0f0a !important; box-shadow: 0 0 0 2px #a3e636, 0 0 0 3px #0d0f0a !important; }
-html[data-design="k"][data-palette="lime"][data-mode="light"] body { background-image: radial-gradient(60% 55% at calc(18% + var(--mx, 0) * 5%) calc(24% + var(--my, 0) * 5%), rgb(163 230 54 / 10%), transparent 70%), radial-gradient(70% 60% at calc(70% - var(--mx, 0) * 3%) 100%, rgb(163 230 54 / 6%), transparent 70%) !important; }
+html[data-design="k"][data-palette="lime"][data-mode="light"] body { background-image: radial-gradient(60% 55% at calc(18% + var(--mx, 0) * 5%) calc(24% + var(--my, 0) * 5%), rgb(163 230 54 / 7%), transparent 70%), radial-gradient(70% 60% at calc(70% - var(--mx, 0) * 3%) 100%, rgb(163 230 54 / 4%), transparent 70%) !important; }
 
 /* Alerts: every alert has the same RED Close button, every Leave button is red, and all of it is flat (no gradients, rings or raised shadows) */
 html[data-design][data-design][data-design][data-design="k"] :is(.error, .warn, .warn-note, .pop, .weak-warn, .muted-speech) :is(.x, .x:hover, .x:focus-visible) { background-color: #dc2f3c !important; background-image: none !important; color: #fff !important; -webkit-text-fill-color: #fff !important; border: 0 !important; border-radius: 999px !important; box-shadow: none !important; font-weight: 700; padding: 0 16px; opacity: 1 !important; }
@@ -835,8 +835,9 @@ html[data-design="k"][data-palette="lime"][data-mode="light"] #fx-layer .fx-mete
 html[data-design="k"][data-palette="lime"][data-mode="light"] .dev-handle { color: #14170f !important; }
 html[data-design="k"][data-palette="lime"][data-mode="light"] .dev-handle svg { color: #14170f !important; stroke: currentColor; }
 
-/* Light mode, finishing: lime is more than tiny text. A lime marker under the headline, a lime glow under the black Start button, a lime glow round the speaking circle, a lime logo dot. Black stays the main colour, the page stays white. */
+/* Light mode, finishing: colour only where it helps. A lime glow round the speaking circle and a lime logo dot that blinks like the one in dark mode (no marker under the headline, no glow under Start). Black stays the main colour, the page stays white. */
 html[data-design="k"][data-palette="lime"][data-mode="light"] { --accent-glow: #a3e636; }
-html[data-design="k"][data-palette="lime"][data-mode="light"] .top h1::before { background-color: #a3e636 !important; box-shadow: 0 0 0 1.5px #0d0f0a !important; animation: none !important; }
-html.app-wide[data-design="k"][data-palette="lime"][data-mode="light"] .showcase h2 { text-decoration: underline solid rgb(163 230 54 / 90%); text-decoration-thickness: .32em; text-underline-offset: -.14em; text-decoration-skip-ink: none; }
-html[data-design="k"][data-palette="lime"][data-mode="light"] .app:not(.is-live) .start:not(:disabled) { box-shadow: 0 18px 36px -14px rgb(163 230 54 / 75%), 0 6px 14px -8px rgb(13 15 10 / 45%) !important; }
+html[data-design="k"][data-palette="lime"][data-mode="light"] .top h1::before { background-color: #a3e636 !important; box-shadow: 0 0 0 1.5px #0d0f0a !important; animation: k-live 1.6s ease-in-out infinite !important; }
+
+/* The two headline sentences are on their own lines (the text has a line break between them) */
+html[data-design="k"] .showcase h2 { white-space: pre-line; }
