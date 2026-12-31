@@ -100,7 +100,7 @@ backend would give a single URL, at the cost of a longer, riskier build, so it w
 
 ## Known limitations
 
-- Delay is the wait after you stop (about 0.8 / 1.0 / 1.9 s for Fast / Normally / Slowly, see `docs/PAUSE_RESEARCH.md`) plus translation and voice time (about 0.45 s in your reports); Hindi and Telugu wait 0.2 s longer. About 1 s in total is only reachable on Fast.
+- Delay is the wait you chose after you stop (0.1 to 2 s; Fast, 0.2 s, is the default; the page shows exactly this wait) plus translation and voice time. The Developer panel's median over a call was 0.7 s in the Cascading runs I checked (see `docs/PERFORMANCE.md`).
 - Echo is handled by closing the microphone while the voice plays, so people take turns instead of talking over the translation.
 - Free tiers: Sarvam credit (watch it; translation, Telugu listening and the voice all draw on it), Deepgram free credit, the Gemini free allowance (Live voice), a free-trial server.
 - A conversation has exactly two people. A third person is refused.
@@ -135,7 +135,7 @@ A request is sent after the voice detector reports the end of speech plus a wait
 and what the call has learned about this speaker (`learned`) lengthens both. The exact numbers, the published research behind them, the cut-in risk for every
 kind of speaker and setting, and the simulations are in `docs/PAUSE_RESEARCH.md` (older detail in `docs/WAIT_TIMES.md`). Two numbers matter and are not the same:
 the *wait after you stop* (what you feel: 0.8 / 1.0 / 1.9 s in English) and the *longest pause that is still joined* (0.6 / 0.8 / 1.7 s, 0.2 s less because the voice
-detector needs 0.2 s of voice to say "talking again"). A longer pause is translated as two parts, the call then learns to wait longer, and the page offers a longer setting after the second cut.
+detector needs 0.2 s of voice to say "talking again"). A longer pause is translated as two parts, (in the live app the pause you chose is the whole wait and the call does not lengthen it by itself; the learning described in `docs/PAUSE_RESEARCH.md` is off).
 
 ### Room codes
 A code is 6 random characters (browser secure random, 32 symbols, about a billion combinations). Only the person who

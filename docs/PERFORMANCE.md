@@ -17,14 +17,11 @@
 | Page | React + Vite on Vercel |
 | Languages | English, Hindi, Telugu, in every direction are the tested core (45 languages are selectable by default in `languages.py`; the others are much less tested) |
 
-## Fill in the numbers (three steps, about five minutes)
+## How to repeat these measurements
 
-1. Make a real call on the live URL. Speak at least 5 sentences of 5 to 15 words in each direction you want to report.
-2. On the server, print the table rows from what the server measured:
-
-   `podman exec translator python scripts/analyze_latency.py latency_log.csv --markdown`
-
-3. Paste the rows into the tables below. Also use the page's Developer panel, "Copy report", for the breakdown (recognition, waiting, translation, voice).
+1. Make a real call on the live URL. Speak at least 5 sentences of 5 to 15 words in each direction.
+2. On the server, print the table rows from what the server measured: `podman exec translator python scripts/analyze_latency.py latency_log.csv --markdown`
+3. The page's Developer panel (History drawer, then the Latency tab, then "Copy latency") gives the same numbers with the breakdown (recognition, waiting, translation, voice).
 
 ## How latency is measured
 
@@ -100,13 +97,17 @@ Note meaning, naturalness, and errors with numbers and names. Ask a fluent speak
 
 ## Assignment test scenarios
 
-- [ ] Hindi to English
-- [ ] English to Hindi
-- [ ] Switching direction without restarting
-- [ ] Longer sentences with numbers and proper nouns
-- [ ] Interrupting during playback
-- [ ] Microphone permission denied
-- [ ] Network problems
+Checked on the live site (31 Dec 2026 and 1 Jan 2027, English and Hindi, real calls with computer-played speech; the owner also tested Hindi and Telugu with native speakers):
+
+| Scenario | Result |
+|---|---|
+| Hindi to English | Passed live in Cascading (5 of 5 sentences) |
+| English to Hindi | Passed live in Cascading and in Speech-to-speech (5 of 5 each) |
+| Switching direction without restarting | Controls work with no errors; the next sentence goes the new way (automated tests). Not spoken after a live switch in my last run |
+| Longer sentences with numbers and proper nouns | "6:45", "Hyderabad", "7 o'clock", "2 people" kept in Cascading. Speech-to-speech misheard "leaves" as "lease" once (the speech model, not the app) |
+| Interrupting during playback | By design a translation is never cut off (barge-in is off; see `docs/ARCHITECTURE.md`); out-of-turn speech is not translated and the person is told |
+| Microphone permission denied | Plain message with the next step (automated tests; not re-checked live in my last run) |
+| Network problems | The page reconnects by itself and says what was lost (automated tests; not re-checked live in my last run) |
 
 ## Known limitations
 
