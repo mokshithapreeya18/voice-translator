@@ -289,5 +289,9 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) last
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 // a still picture for people who ask for less motion: draw once more whenever the page changes
 new MutationObserver(() => { if (still() && !raf) { raf = requestAnimationFrame(tick); } }).observe(document.documentElement, { attributes: true, subtree: false });
-setInterval(() => { if (still() && !raf) raf = requestAnimationFrame(tick); }, 700);
+setInterval(() => { if (still() && !raf) raf = requestAnimationFrame(tick); }, 250);   // safety: with less motion the picture re-checks where the page really is 4 times a second (was 1.4 times)
+// ...and at once when anything on the page is added, removed or resized (a notice bar, a font, a language change), so the circles can never stay where the layout used to be
+const relayout = () => { if (still() && !raf) raf = requestAnimationFrame(tick); };
+const watchBody = () => { if (!document.body) return; new MutationObserver(relayout).observe(document.body, { childList: true, subtree: true, attributes: true }); if (typeof ResizeObserver === "function") new ResizeObserver(relayout).observe(document.body); };
+if (document.body) watchBody(); else document.addEventListener("DOMContentLoaded", watchBody);
 

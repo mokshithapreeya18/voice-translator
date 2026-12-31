@@ -608,3 +608,17 @@ def test_any_language_globe_is_a_plain_icon_on_and_off():
     css = (Path(__file__).resolve().parent.parent / "frontend" / "src" / "designs5.css").read_text(encoding="utf8")
     tail = css[css.index('the globe is just an icon'):]
     assert ".any-row.on .any-ico" in tail and "background: none !important" in tail and "color: var(--muted) !important" in tail
+
+
+def test_each_sentence_sits_under_its_own_circle_in_both_modes():
+    css = (Path(__file__).resolve().parent.parent / "frontend" / "src" / "designs5.css").read_text(encoding="utf-8")
+    tail = css[css.index("each sentence sits under ITS circle"):]
+    assert '[data-dir="0"] .fx-from, html[data-design="k"] #fx-layer .fx-stage[data-dir="1"] .fx-to { justify-self: start; text-align: left;' in tail   # left circle: left edge
+    assert '[data-dir="0"] .fx-to, html[data-design="k"] #fx-layer .fx-stage[data-dir="1"] .fx-from { justify-self: end; text-align: right;' in tail      # right circle: right edge, whichever way the round goes
+
+
+def test_still_picture_rechecks_the_layout_often_and_when_the_page_changes():
+    js = (Path(__file__).resolve().parent.parent / "frontend" / "src" / "stage3.js").read_text(encoding="utf-8")
+    assert "}, 250);" in js and "}, 700);" not in js                                            # re-checks 4 times a second with less motion
+    assert "observe(document.body, { childList: true, subtree: true, attributes: true })" in js     # and at once when the page changes
+    assert "new ResizeObserver(relayout).observe(document.body)" in js
