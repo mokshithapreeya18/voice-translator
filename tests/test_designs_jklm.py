@@ -586,3 +586,25 @@ def test_raised_look_never_replaces_the_icons_drawn_as_background_images():
 def test_name_box_is_centred_in_its_row_with_no_leftover_margin():
     css = (Path(__file__).resolve().parent.parent / "frontend" / "src" / "designs5.css").read_text(encoding="utf8")
     assert "> .name-field input { margin: 0 !important; align-self: center; }" in css
+
+
+def test_one_device_and_two_devices_share_one_look():
+    css = (Path(__file__).resolve().parent.parent / "frontend" / "src" / "designs5.css").read_text(encoding="utf8")
+    tail = css[css.index("One device and Two devices share ONE look"):]
+    assert "html[data-design=\"k\"] { scrollbar-gutter: stable; }" in tail                   # the form no longer jumps sideways when you switch
+    assert "border-radius: 22px !important" in tail                       # same corners as the One device cards
+    assert tail.count("not(:hover) { box-shadow: inset 0 1px 0") >= 2     # same raised shadow, dark and light
+    assert "@media (min-height: 800px)" in tail and "min-height: 52px" in tail and "margin-bottom: 20px" in tail
+
+
+def test_any_language_row_is_one_card_not_a_card_inside_a_card():
+    css = (Path(__file__).resolve().parent.parent / "frontend" / "src" / "designs5.css").read_text(encoding="utf8")
+    tail = css[css.index('"Understand any language" looked different'):]
+    assert "> .multi-row.any-row { border: 0 !important; background: transparent !important; box-shadow: none !important; padding: 0 !important; }" in tail
+    assert ".any-switch { width: 100% !important; margin: 0 !important; border-color: var(--line) !important; }" in tail
+
+
+def test_any_language_globe_is_a_plain_icon_on_and_off():
+    css = (Path(__file__).resolve().parent.parent / "frontend" / "src" / "designs5.css").read_text(encoding="utf8")
+    tail = css[css.index('the globe is just an icon'):]
+    assert ".any-row.on .any-ico" in tail and "background: none !important" in tail and "color: var(--muted) !important" in tail
