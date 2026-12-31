@@ -155,3 +155,11 @@ if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
   root.classList.add("k-enter");
   setTimeout(() => root.classList.remove("k-enter"), 1600);
 }
+
+// Colour set: Chartreuse and carbon (lime) is the default. ?palette=navy (Navy and butter) or ?palette=violet (Violet and lime) switches and is remembered; ?palette=lime goes back.
+try {
+  const q = (new URLSearchParams(window.location.search).get("palette") || "").toLowerCase();
+  if (q === "navy" || q === "lime" || q === "violet") localStorage.setItem("palette", q);
+  const pal = localStorage.getItem("palette");
+  document.documentElement.setAttribute("data-palette", pal === "navy" || pal === "violet" ? pal : "lime");
+} catch { /* private mode: default colours */ }

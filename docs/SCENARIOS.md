@@ -620,7 +620,7 @@ A full visual redo, same features:
 
 ## Update AZ (23 Dec 2026): desktop start page with a live example
 - Problem: on wide screens the start page was a form on the right and empty space on the left.
-- Fix: from 1000 px wide, the left side shows the headline "Speak your language. Be heard in theirs." plus a sample conversation (English and Hindi). It is decoration only (`aria-hidden`), shows no real data, and is hidden on phones and tablets.
+- Fix: from 1000 px wide, the left side shows the headline "Two languages. One conversation." plus a sample conversation (English and Hindi). It is decoration only (`aria-hidden`), shows no real data, and is hidden on phones and tablets.
 - Checked: no scroll on the desktop start page at 1912x900, 1280x720, 1280x680 and 1100x760; phone layout unchanged.
 
 ## Update BA (23 Dec 2026): speaking during a translation, one device

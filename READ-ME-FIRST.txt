@@ -38,3 +38,4 @@ tests/test_speculate.py
 tests/test_strings.py
 
 Skills tool files: .agents/skills/ (design-taste-frontend, taste-copywriting) and skills-lock.json.
+docs/SCENARIOS.md (headline text updated)

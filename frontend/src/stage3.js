@@ -208,15 +208,17 @@ const col = (n, f) => css(n, f);
 const ease = (u) => (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2);
 function drawField(S, r) {
   const you = col("--accent", "#b98aef"), them = col("--accent2", "#ceee96"), ink = col("--ink", "#f1ecdd"), line = col("--line-strong", "#ffffff44"), panel = col("--panel", "#12291f"), panel2 = col("--panel-2", "#1c3a2c"), muted = col("--muted", "#999");
-  const R = Math.min(60, r.height * 0.3), cy = r.top + r.height * 0.6;
+  // Fit the circle AND its glow and ripples inside the picture, so on a short window they can never reach up onto the mic and speaker buttons (glow reaches R+34, the pointer moves it 5, the shadow sits 19 below).
+  const R = Math.max(22, Math.min(60, r.height * 0.3, r.height * 0.6 - 44, r.height * 0.4 - 19)), cy = r.top + r.height * 0.6;
   const ax = r.left + R + 6, bx = r.left + r.width - R - 6;
   const sender = S.dir ? 1 : 0;           // 0 = left circle speaks
   // One dotted half-circle above the circles. The glow runs along it only while the sentence is really being translated, from the speaker to the listener
   // (always left to right on one device; back and forth on two devices), and is gone the moment the other side starts to speak.
   // The dots are little particles: where the glow passes they rise into a wave crest, and the cursor gently pushes them aside.
-  const dx = R * Math.cos(0.6), dy = R * Math.sin(0.6), lift = 52, N = 34;
+  const dx = R * Math.cos(0.6), dy = R * Math.sin(0.6), N = 34, lift = Math.max(8, Math.min(52, cy - dy - r.top - 8));
   const run = S.ph === "process" && !S.P.waiting, dark = root.getAttribute("data-mode") !== "light";
   const mx = pointer.cx - pointer.x * 3, my = pointer.cy - pointer.y * 2;   // the cursor, in the arc's own drifting frame
+  ctx.save(); ctx.beginPath(); ctx.rect(0, r.top, innerWidth, innerHeight); ctx.clip();   // last safety: nothing in the picture is ever drawn above its top edge, where the buttons are
   ctx.save(); ctx.translate(pointer.x * 3, pointer.y * 2);   // the arc sits a little deeper than the circles, so it drifts less with the pointer
   const sx = ax + dx, ex = bx - dx, glow = sender ? them : you;
   for (let i = 0; i <= N; i++) {
@@ -280,6 +282,7 @@ function drawField(S, r) {
     }
   });
   ctx.restore();
+  ctx.restore();   // ends the clip
   void ink;
 }
 

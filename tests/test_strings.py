@@ -64,3 +64,9 @@ def test_strings_file_is_valid_javascript(tmp_path):
     copy.write_text(src.read_text(encoding="utf-8"), encoding="utf-8")
     r = subprocess.run([node, "--check", str(copy)], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
+
+
+def test_home_headline_says_both_ways():
+    src = (__import__("pathlib").Path(__file__).resolve().parent.parent / "frontend" / "src" / "strings.js").read_text(encoding="utf-8")
+    assert "Two languages. One conversation." in src and "Speak your language" not in src
+    assert "Everyone speaks their own, live, in {n} languages." in src

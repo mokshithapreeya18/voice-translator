@@ -76,16 +76,16 @@ html[data-design="k"] .app .wait-chip .timer-select { position: static; display:
 html[data-design="k"] .app .wait-chip .timer-select select { position: absolute; inset: 0; width: 100% !important; height: 100% !important; min-width: 0; margin: 0; background: transparent !important; border: 0 !important; border-radius: inherit !important; box-shadow: none !important; padding: 15px 34px 0 56px !important; font-weight: 600; text-align: right; text-align-last: right; cursor: pointer; outline: none; appearance: none; -webkit-appearance: none; }
 html[data-design="k"] .app .wait-chip::after { content: "\25BE"; position: absolute; right: 16px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: .85rem; pointer-events: none; }
 html[data-design="k"] .app .wait-chip:has(select:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-html[data-design="k"] { --booth: #110c16; --panel: #191221; --panel-2: #24192e; --line: color-mix(in srgb, #ede8f2 13%, transparent); --line-strong: color-mix(in srgb, #ede8f2 30%, transparent); --ink: #ede8f2; --muted: #b2a6bf; --accent: #b98aef; --accent-ink: #160925; --accent2: #ceee96; --sage: #b98aef; --dk-accent: #b98aef; --pill: #b98aef; --pill-ink: #160925; }
-html[data-design="k"][data-mode="light"] { --booth: #f2ecf8; --panel: #fcfbfd; --panel-2: #e6daf1; --line: color-mix(in srgb, #1c0f29 14%, transparent); --line-strong: color-mix(in srgb, #1c0f29 32%, transparent); --ink: #1c0f29; --muted: #5c4d6a; --accent: #581d9a; --accent-ink: #ffffff; --accent2: #4d6b19; --sage: #581d9a; --pill: #581d9a; --pill-ink: #ffffff; --dk-0: #110c16; --dk-1: #191221; --dk-2: #24192e; --dk-muted: #b2a6bf; --dk-accent: #b98aef; }
+html[data-design="k"] { --booth: var(--p-d0,#110c16); --panel: var(--p-d1,#191221); --panel-2: var(--p-d2,#24192e); --line: color-mix(in srgb, var(--p-dink,#ede8f2) 13%, transparent); --line-strong: color-mix(in srgb, var(--p-dink,#ede8f2) 30%, transparent); --ink: var(--p-dink,#ede8f2); --muted: var(--p-dmuted,#b2a6bf); --accent: var(--p-a,#b98aef); --accent-ink: var(--p-aink,#160925); --accent2: var(--p-b,#ceee96); --sage: var(--p-a,#b98aef); --dk-accent: var(--p-a,#b98aef); --pill: var(--p-a,#b98aef); --pill-ink: var(--p-aink,#160925); }
+html[data-design="k"][data-mode="light"] { --booth: var(--p-l0,#f2ecf8); --panel: var(--p-l1,#fcfbfd); --panel-2: var(--p-l2,#e6daf1); --line: color-mix(in srgb, var(--p-link,#1c0f29) 14%, transparent); --line-strong: color-mix(in srgb, var(--p-link,#1c0f29) 32%, transparent); --ink: var(--p-link,#1c0f29); --muted: var(--p-lmuted,#5c4d6a); --accent: var(--p-la,#581d9a); --accent-ink: var(--p-laink,#ffffff); --accent2: var(--p-lb,#4d6b19); --sage: var(--p-la,#581d9a); --pill: var(--p-la,#581d9a); --pill-ink: #ffffff; --dk-0: var(--p-d0,#110c16); --dk-1: var(--p-d1,#191221); --dk-2: var(--p-d2,#24192e); --dk-muted: var(--p-dmuted,#b2a6bf); --dk-accent: var(--p-a,#b98aef); }
 /* History drawer: its teal accents become the look's violet and lime (the panel itself stays dark in both modes) */
-html[data-design="k"] .hp-card:hover { border-color: #b98aef; background: rgb(185 138 239 / 8%); }
-html[data-design="k"] .hp-live { color: #ceee96; }
-html[data-design="k"] .hp-live i { background: #ceee96; }
-html[data-design="k"] .hx-tabs button.on { border-bottom-color: #b98aef; }
-html[data-design="k"] .hx-list li.me { border-left-color: #b98aef; }
-html[data-design="k"] .hx-list li.other { border-left-color: #ceee96; }
-html[data-design="k"] .hx-t { color: #ceee96; }
+html[data-design="k"] .hp-card:hover { border-color: var(--p-a,#b98aef); background: rgb(var(--p-a-rgb,185 138 239) / 8%); }
+html[data-design="k"] .hp-live { color: var(--p-b,#ceee96); }
+html[data-design="k"] .hp-live i { background: var(--p-b,#ceee96); }
+html[data-design="k"] .hx-tabs button.on { border-bottom-color: var(--p-a,#b98aef); }
+html[data-design="k"] .hx-list li.me { border-left-color: var(--p-a,#b98aef); }
+html[data-design="k"] .hx-list li.other { border-left-color: var(--p-b,#ceee96); }
+html[data-design="k"] .hx-t { color: var(--p-b,#ceee96); }
 
 /* Engine cards (open under the Engine row): readable names in both modes */
 html[data-design="k"] .engine-card strong { color: var(--ink) !important; -webkit-text-fill-color: var(--ink) !important; }
@@ -96,9 +96,9 @@ html[data-design="k"] .app:not(.is-live) .duo-hero { display: none !important; }
 /* Voice dialog: tight header, own voice right under the language, violet icon */
 html[data-design="k"] .vp .hist-body { gap: 10px; align-content: start; }
 html[data-design="k"] .vp .vp-for, html[data-design="k"] .vp .vp-other { margin: 0; }
-html[data-design="k"] .vp .vp-other > summary { min-height: 32px; color: var(--dk-accent, #b98aef); }
+html[data-design="k"] .vp .vp-other > summary { min-height: 32px; color: var(--dk-accent, var(--p-a,#b98aef)); }
 html[data-design="k"] .vp .vp-sec { margin-top: 6px; }
-html[data-design="k"] .vp-head-ico { color: var(--dk-accent, #b98aef) !important; background: rgb(185 138 239 / 14%) !important; border-color: rgb(185 138 239 / 30%) !important; }
+html[data-design="k"] .vp-head-ico { color: var(--dk-accent, var(--p-a,#b98aef)) !important; background: rgb(var(--p-a-rgb,185 138 239) / 14%) !important; border-color: rgb(var(--p-a-rgb,185 138 239) / 30%) !important; }
 
 /* Start button: hover is a darker shade of the main colour (the old teal hover is gone) */
 html[data-design="k"] .app .start:hover:not(:disabled), html[data-design="k"] .app .go:hover:not(:disabled), html[data-design="k"] .name-dialog .go:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 82%, #000) !important; filter: none; }
@@ -113,29 +113,29 @@ html[data-design="k"] .app .more-opts.split .setup-chips-row > .wait-chip { orde
 html[data-design="k"] .app .wait-chip select:focus, html[data-design="k"] .app .wait-chip select:focus-visible { outline: none !important; }
 html[data-design="k"] .app .wait-chip:has(select:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r) !important; }
 /* Voice and History dialogs use the look's own dark plum, not the old navy */
-html[data-design="k"] .hist, html[data-design="k"] .hist.vp { background: var(--dk-1, #191221) !important; border-color: rgb(237 232 242 / 14%) !important; }
-html[data-design="k"] .hist-head { border-bottom-color: rgb(237 232 242 / 10%) !important; }
-html[data-design="k"] .hist-ico, html[data-design="k"] .hist-btn { background: rgb(237 232 242 / 6%) !important; border-color: rgb(237 232 242 / 14%) !important; }
+html[data-design="k"] .hist, html[data-design="k"] .hist.vp { background: var(--dk-1, var(--p-d1,#191221)) !important; border-color: rgb(var(--p-dink-rgb,237 232 242) / 14%) !important; }
+html[data-design="k"] .hist-head { border-bottom-color: rgb(var(--p-dink-rgb,237 232 242) / 10%) !important; }
+html[data-design="k"] .hist-ico, html[data-design="k"] .hist-btn { background: rgb(var(--p-dink-rgb,237 232 242) / 6%) !important; border-color: rgb(var(--p-dink-rgb,237 232 242) / 14%) !important; }
 /* Your own voice: a slim row until it is opened */
 html[data-design="k"] .vp details.cl { margin: 0; padding: 0 14px; border-radius: 14px; }
 html[data-design="k"] .vp details.cl[open] { padding-bottom: 14px; }
 html[data-design="k"] .vp details.cl > summary, html[data-design="k"] .vp .cl-h { min-height: 40px; margin: 0; font-size: .95rem; }
-html[data-design="k"] .vp .vp-nopreview { margin-top: 6px; font-size: .8rem; color: var(--dk-muted, #b2a6bf); }
+html[data-design="k"] .vp .vp-nopreview { margin-top: 6px; font-size: .8rem; color: var(--dk-muted, var(--p-dmuted,#b2a6bf)); }
 
 /* The drop-down list that replaces the browser's own list (see designs.js) */
-.k-menu { position: fixed; z-index: 2147483000; overflow: auto; padding: 6px; border-radius: 16px; background: #191221; color: #ede8f2; border: 1px solid rgb(237 232 242 / 16%); box-shadow: 0 18px 40px -12px rgb(0 0 0 / 55%); font: 500 .95rem/1.3 var(--ui, system-ui, sans-serif); }
-.k-menu[data-mode="light"] { background: #fcfbfd; color: #1c0f29; border-color: rgb(28 15 41 / 16%); box-shadow: 0 18px 40px -14px rgb(28 15 41 / 35%); }
+.k-menu { position: fixed; z-index: 2147483000; overflow: auto; padding: 6px; border-radius: 16px; background: var(--p-d1,#191221); color: var(--p-dink,#ede8f2); border: 1px solid rgb(var(--p-dink-rgb,237 232 242) / 16%); box-shadow: 0 18px 40px -12px rgb(0 0 0 / 55%); font: 500 .95rem/1.3 var(--ui, system-ui, sans-serif); }
+.k-menu[data-mode="light"] { background: var(--p-l1,#fcfbfd); color: var(--p-link,#1c0f29); border-color: rgb(var(--p-link-rgb,28 15 41) / 16%); box-shadow: 0 18px 40px -14px rgb(var(--p-link-rgb,28 15 41) / 35%); }
 .k-opt { padding: 11px 14px; border-radius: 10px; cursor: pointer; display: flex; align-items: center; gap: 8px; }
-.k-opt.is-active { background: rgb(185 138 239 / 16%); }
-.k-menu[data-mode="light"] .k-opt.is-active { background: rgb(88 29 154 / 10%); }
-.k-opt.on { font-weight: 700; color: #b98aef; }
-.k-menu[data-mode="light"] .k-opt.on { color: #581d9a; }
+.k-opt.is-active { background: rgb(var(--p-a-rgb,185 138 239) / 16%); }
+.k-menu[data-mode="light"] .k-opt.is-active { background: rgb(var(--p-la-rgb,88 29 154) / 10%); }
+.k-opt.on { font-weight: 700; color: var(--p-a,#b98aef); }
+.k-menu[data-mode="light"] .k-opt.on { color: var(--p-la,#581d9a); }
 .k-opt.on::after { content: "\2713"; margin-left: auto; }
 /* focus rings on the language tiles and voice rows use the look's colours, not each language's own colour */
-html[data-design="k"] .vp-tab:focus-visible, html[data-design="k"] .vp-play:focus-visible { outline-color: var(--dk-accent, #b98aef) !important; }
+html[data-design="k"] .vp-tab:focus-visible, html[data-design="k"] .vp-play:focus-visible { outline-color: var(--dk-accent, var(--p-a,#b98aef)) !important; }
 /* Your own voice: same plum card as the voice rows */
-html[data-design="k"] .vp details.cl { background: var(--dk-2, #24192e); border-color: rgb(237 232 242 / 13%); }
-html[data-design="k"] .vp .cl-h > span { color: var(--dk-accent, #b98aef); display: inline-flex; }
+html[data-design="k"] .vp details.cl { background: var(--dk-2, var(--p-d2,#24192e)); border-color: rgb(var(--p-dink-rgb,237 232 242) / 13%); }
+html[data-design="k"] .vp .cl-h > span { color: var(--dk-accent, var(--p-a,#b98aef)); display: inline-flex; }
 
 /* No coloured borders on the language tiles: a quiet neutral edge when focused, no ring */
 html[data-design="k"] .app .sides .select:focus-within, html[data-design="k"] .app .sides .select:has(select:focus-visible) { outline: none !important; border-color: color-mix(in srgb, var(--dk-ink, var(--ink)) 38%, transparent) !important; }
@@ -174,8 +174,8 @@ html[data-design="k"] .vp details.cl:not([open]) { gap: 0 !important; }
 html[data-design="k"] .vp .cl-h { display: flex; align-items: center; gap: 10px; }
 
 /* Settings: the text-size buttons were bright white; now plum like everything else in the drawer */
-html[data-design="k"] .qo-seg button { background: var(--dk-2, #24192e) !important; color: #ede8f2 !important; border: 1px solid rgb(237 232 242 / 14%) !important; }
-html[data-design="k"] .qo-seg button.on { background: var(--dk-accent, #b98aef) !important; color: #160925 !important; border-color: transparent !important; }
+html[data-design="k"] .qo-seg button { background: var(--dk-2, var(--p-d2,#24192e)) !important; color: var(--p-dink,#ede8f2) !important; border: 1px solid rgb(var(--p-dink-rgb,237 232 242) / 14%) !important; }
+html[data-design="k"] .qo-seg button.on { background: var(--dk-accent, var(--p-a,#b98aef)) !important; color: var(--p-aink,#160925) !important; border-color: transparent !important; }
 
 /* ===== Two devices: one settings list (like a phone's Settings), not a pile of boxes =====
    Tabs, the two language cards, then ONE rounded list with thin lines between rows:
@@ -324,32 +324,32 @@ html[data-design="k"] .app.is-live .stage:has(> .phases) > .copy-chat { position
 html[data-design="k"] .app:not(.is-live) > .popups { top: 100px !important; z-index: 120; }
 
 /* ===== Two devices, in the call: same palette as the rest (violet = you, lime = them), a dark "weak connection" note, copy button not on the Them card ===== */
-html[data-design="k"] .app.is-live .duo-card.me .avatar { background: #b98aef !important; color: #160925 !important; }
-html[data-design="k"] .app.is-live .duo-card.peer .avatar { background: #ceee96 !important; color: #1f2a08 !important; }
+html[data-design="k"] .app.is-live .duo-card.me .avatar { background: var(--p-a,#b98aef) !important; color: var(--p-aink,#160925) !important; }
+html[data-design="k"] .app.is-live .duo-card.peer .avatar { background: var(--p-b,#ceee96) !important; color: #1f2a08 !important; }
 html[data-design="k"] .app.is-live .duo-card.me small { color: #cdb4f3 !important; }
 html[data-design="k"] .app.is-live .duo-card.peer small { color: #dcefb4 !important; }
-html[data-design="k"] .app.is-live .duo-mid.free .pill, html[data-design="k"] .app.is-live .duo-mid.you .pill { border-color: rgb(185 138 239 / 65%) !important; background: rgb(185 138 239 / 16%) !important; }
-html[data-design="k"] .app.is-live .duo-mid.free .chip, html[data-design="k"] .app.is-live .duo-mid.you .chip { background: #b98aef !important; color: #160925 !important; }
-html[data-design="k"] .app.is-live .duo-mid.them .pill { border-color: rgb(206 238 150 / 65%) !important; background: rgb(206 238 150 / 14%) !important; }
-html[data-design="k"] .app.is-live .duo-mid.them .chip { background: #ceee96 !important; color: #1f2a08 !important; }
-html[data-design="k"] .app.is-live .duo-mid.busy .pill, html[data-design="k"] .app.is-live .duo-mid.play .pill { border-color: rgb(185 138 239 / 75%) !important; background: rgb(185 138 239 / 20%) !important; }
-html[data-design="k"] .app.is-live .duo-mid.busy .chip, html[data-design="k"] .app.is-live .duo-mid.play .chip { background: #b98aef !important; color: #160925 !important; box-shadow: 0 0 20px rgb(185 138 239 / 55%) !important; }
+html[data-design="k"] .app.is-live .duo-mid.free .pill, html[data-design="k"] .app.is-live .duo-mid.you .pill { border-color: rgb(var(--p-a-rgb,185 138 239) / 65%) !important; background: rgb(var(--p-a-rgb,185 138 239) / 16%) !important; }
+html[data-design="k"] .app.is-live .duo-mid.free .chip, html[data-design="k"] .app.is-live .duo-mid.you .chip { background: var(--p-a,#b98aef) !important; color: var(--p-aink,#160925) !important; }
+html[data-design="k"] .app.is-live .duo-mid.them .pill { border-color: rgb(var(--p-b-rgb,206 238 150) / 65%) !important; background: rgb(var(--p-b-rgb,206 238 150) / 14%) !important; }
+html[data-design="k"] .app.is-live .duo-mid.them .chip { background: var(--p-b,#ceee96) !important; color: #1f2a08 !important; }
+html[data-design="k"] .app.is-live .duo-mid.busy .pill, html[data-design="k"] .app.is-live .duo-mid.play .pill { border-color: rgb(var(--p-a-rgb,185 138 239) / 75%) !important; background: rgb(var(--p-a-rgb,185 138 239) / 20%) !important; }
+html[data-design="k"] .app.is-live .duo-mid.busy .chip, html[data-design="k"] .app.is-live .duo-mid.play .chip { background: var(--p-a,#b98aef) !important; color: var(--p-aink,#160925) !important; box-shadow: 0 0 20px rgb(var(--p-a-rgb,185 138 239) / 55%) !important; }
 html[data-design="k"] .app.is-live .popups > .pop.wait, html[data-design="k"] .app .popups > .pop.wait { background: #2b2433 !important; color: #f3e9d2 !important; border: 1px solid rgb(245 165 36 / 55%) !important; border-left: 6px solid rgb(245 165 36) !important; font-size: 1rem; font-weight: 600; }
 html[data-design="k"] .app .popups > .pop.wait .ico { color: rgb(245 165 36) !important; }
-html[data-design="k"] .app .popups > .peer.joined, html[data-design="k"] .app .popups > .peer.back { border-left-color: #ceee96 !important; }
-html[data-design="k"] .app .popups > .peer.joined .ico, html[data-design="k"] .app .popups > .peer.back .ico { color: #ceee96 !important; }
+html[data-design="k"] .app .popups > .peer.joined, html[data-design="k"] .app .popups > .peer.back { border-left-color: var(--p-b,#ceee96) !important; }
+html[data-design="k"] .app .popups > .peer.joined .ico, html[data-design="k"] .app .popups > .peer.back .ico { color: var(--p-b,#ceee96) !important; }
 html[data-design="k"] .app .popups > .pop.wait > :not(button):not(.ico) { color: #f3e9d2 !important; }
-html[data-design="k"] .app.is-live .duo-card.me .avatar { border-color: #b98aef !important; box-shadow: 0 0 0 3px rgb(185 138 239 / 30%); }
-html[data-design="k"] .app.is-live .duo-card.peer .avatar { border-color: #ceee96 !important; }
+html[data-design="k"] .app.is-live .duo-card.me .avatar { border-color: var(--p-a,#b98aef) !important; box-shadow: 0 0 0 3px rgb(var(--p-a-rgb,185 138 239) / 30%); }
+html[data-design="k"] .app.is-live .duo-card.peer .avatar { border-color: var(--p-b,#ceee96) !important; }
 
 /* Two devices, waiting for the other person: a tidy card (title + status on the left, Share on the right, mic note + button on the last line), in the page's colours */
-html[data-design="k"] .app.is-live .invite-card { border-left: 1px solid rgb(237 232 242 / 14%) !important; border: 1px solid rgb(237 232 242 / 14%) !important; align-items: center; }
-html[data-design="k"] .app.is-live .invite-card > .ico { background: rgb(185 138 239 / 18%) !important; color: #b98aef !important; }
+html[data-design="k"] .app.is-live .invite-card { border-left: 1px solid rgb(var(--p-dink-rgb,237 232 242) / 14%) !important; border: 1px solid rgb(var(--p-dink-rgb,237 232 242) / 14%) !important; align-items: center; }
+html[data-design="k"] .app.is-live .invite-card > .ico { background: rgb(var(--p-a-rgb,185 138 239) / 18%) !important; color: var(--p-a,#b98aef) !important; }
 html[data-design="k"] .app.is-live .invite-card > div { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; row-gap: 4px; align-items: center; width: 100%; }
 html[data-design="k"] .app.is-live .invite-card > div > strong { grid-column: 1; grid-row: 1; }
 html[data-design="k"] .app.is-live .invite-card > div > .soft { grid-column: 1; grid-row: 2; margin: 0; color: #cdb4f3 !important; }
-html[data-design="k"] .app.is-live .invite-card .invite-btn { grid-column: 2; grid-row: 1 / span 2; margin: 0 !important; background: #b98aef !important; color: #160925 !important; border: 0 !important; box-shadow: none !important; }
-html[data-design="k"] .app.is-live .invite-card .alone-note { grid-column: 1; grid-row: 3; margin: 8px 0 0 !important; text-align: left !important; color: #b2a6bf !important; }
+html[data-design="k"] .app.is-live .invite-card .invite-btn { grid-column: 2; grid-row: 1 / span 2; margin: 0 !important; background: var(--p-a,#b98aef) !important; color: var(--p-aink,#160925) !important; border: 0 !important; box-shadow: none !important; }
+html[data-design="k"] .app.is-live .invite-card .alone-note { grid-column: 1; grid-row: 3; margin: 8px 0 0 !important; text-align: left !important; color: var(--p-dmuted,#b2a6bf) !important; }
 html[data-design="k"] .app.is-live .invite-card .alone-btn { grid-column: 2; grid-row: 3; margin: 8px 0 0 !important; justify-self: end; }
 
 /* Header: the light/dark switch lives with Screen and Settings on the right (it looked lost next to the title), and the header has room above the One/Two devices tabs */
@@ -400,27 +400,27 @@ html[data-design="k"] .app:not(.is-live) > .more-opts .setup-chips-row { positio
 html[data-design="k"] .app:not(.is-live) > .more-opts .mode-panel { position: absolute !important; left: 0; right: 0; z-index: 40; margin: 0 !important; background: var(--panel-2) !important; border: 1px solid var(--line-strong) !important; box-shadow: 0 18px 40px -14px rgb(0 0 0 / 55%); }
 
 /* ===== Light mode: the Voice, History and Settings windows (and the Engine card) are light too, not dark plum. Only the live call screen stays dark. ===== */
-html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) { --dk-0: #f2ecf8; --dk-1: #fcfbfd; --dk-2: #e6daf1; --dk-muted: #5c4d6a; --dk-accent: #581d9a; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) { --dk-0: var(--p-l0,#f2ecf8); --dk-1: var(--p-l1,#fcfbfd); --dk-2: var(--p-l2,#e6daf1); --dk-muted: var(--p-lmuted,#5c4d6a); --dk-accent: var(--p-la,#581d9a); }
 html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) :is(.tech-pop, .all-settings[open], .name-dialog, .invite-sheet, .leave-dialog, .hist, .hx, .tb-menu, .popups) {
-  --booth: #f2ecf8; --panel: #fcfbfd; --panel-2: #e6daf1; --paper: #fcfbfd; --sheet: #e6daf1;
-  --line: rgb(28 15 41 / 14%); --line-strong: rgb(28 15 41 / 32%); --rule: rgb(28 15 41 / 16%);
-  --ink: #1c0f29; --muted: #5c4d6a; --accent: #581d9a; --accent-ink: #ffffff; --sage: #581d9a;
-  --d-soft: rgb(88 29 154 / 10%); --d-mid: rgb(88 29 154 / 40%);
-  color: #1c0f29;
+  --booth: var(--p-l0,#f2ecf8); --panel: var(--p-l1,#fcfbfd); --panel-2: var(--p-l2,#e6daf1); --paper: var(--p-l1,#fcfbfd); --sheet: var(--p-l2,#e6daf1);
+  --line: rgb(var(--p-link-rgb,28 15 41) / 14%); --line-strong: rgb(var(--p-link-rgb,28 15 41) / 32%); --rule: rgb(var(--p-link-rgb,28 15 41) / 16%);
+  --ink: var(--p-link,#1c0f29); --muted: var(--p-lmuted,#5c4d6a); --accent: var(--p-la,#581d9a); --accent-ink: var(--p-laink,#ffffff); --sage: var(--p-la,#581d9a);
+  --d-soft: rgb(var(--p-la-rgb,88 29 154) / 10%); --d-mid: rgb(var(--p-la-rgb,88 29 154) / 40%);
+  color: var(--p-link,#1c0f29);
 }
-html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) :is(.hist, .hist.vp) { background: #fcfbfd !important; border-color: rgb(28 15 41 / 16%) !important; box-shadow: 0 30px 70px -24px rgb(28 15 41 / 40%); }
-html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .hist-head { border-bottom-color: rgb(28 15 41 / 10%) !important; }
-html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) :is(.hist-ico, .hist-btn) { background: rgb(28 15 41 / 6%) !important; border-color: rgb(28 15 41 / 16%) !important; color: #1c0f29 !important; }
-html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .vp-head-ico { color: #581d9a !important; background: rgb(88 29 154 / 10%) !important; border-color: rgb(88 29 154 / 25%) !important; }
-html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .qo-seg button { background: #e6daf1 !important; color: #1c0f29 !important; border-color: rgb(28 15 41 / 16%) !important; }
-html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .qo-seg button.on { background: #581d9a !important; color: #fff !important; }
-html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .hist-back { background: rgb(28 15 41 / 38%) !important; }
-html[data-design="k"][data-mode="light"] .mode-panel { box-shadow: 0 18px 40px -14px rgb(28 15 41 / 30%) !important; }
-html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) :is(.hist-head h2, .cl-h) { color: #1c0f29 !important; -webkit-text-fill-color: #1c0f29 !important; }
-html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) :is(.vp-name small, .vp-gender, .vp-note) { color: #5c4d6a !important; }
-html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .hx { --text: #1c0f29; }
-html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .hx :is(h2, .hx-head h2) { color: #1c0f29 !important; }
-html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .hx-tabs button.on { border-bottom-color: #581d9a; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) :is(.hist, .hist.vp) { background: var(--p-l1,#fcfbfd) !important; border-color: rgb(var(--p-link-rgb,28 15 41) / 16%) !important; box-shadow: 0 30px 70px -24px rgb(var(--p-link-rgb,28 15 41) / 40%); }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .hist-head { border-bottom-color: rgb(var(--p-link-rgb,28 15 41) / 10%) !important; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) :is(.hist-ico, .hist-btn) { background: rgb(var(--p-link-rgb,28 15 41) / 6%) !important; border-color: rgb(var(--p-link-rgb,28 15 41) / 16%) !important; color: var(--p-link,#1c0f29) !important; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .vp-head-ico { color: var(--p-la,#581d9a) !important; background: rgb(var(--p-la-rgb,88 29 154) / 10%) !important; border-color: rgb(var(--p-la-rgb,88 29 154) / 25%) !important; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .qo-seg button { background: var(--p-l2,#e6daf1) !important; color: var(--p-link,#1c0f29) !important; border-color: rgb(var(--p-link-rgb,28 15 41) / 16%) !important; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .qo-seg button.on { background: var(--p-la,#581d9a) !important; color: #fff !important; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .hist-back { background: rgb(var(--p-link-rgb,28 15 41) / 38%) !important; }
+html[data-design="k"][data-mode="light"] .mode-panel { box-shadow: 0 18px 40px -14px rgb(var(--p-link-rgb,28 15 41) / 30%) !important; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) :is(.hist-head h2, .cl-h) { color: var(--p-link,#1c0f29) !important; -webkit-text-fill-color: var(--p-link,#1c0f29) !important; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) :is(.vp-name small, .vp-gender, .vp-note) { color: var(--p-lmuted,#5c4d6a) !important; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .hx { --text: var(--p-link,#1c0f29); }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .hx :is(h2, .hx-head h2) { color: var(--p-link,#1c0f29) !important; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .hx-tabs button.on { border-bottom-color: var(--p-la,#581d9a); }
 html[data-design="k"] .app:not(.is-live) > .more-opts.split { position: relative; }
 
 /* The animation: the button row and the circles each sit in their own bordered frame, so they can never read as overlapping */
@@ -528,7 +528,7 @@ html[data-design="k"] .app .weak-warn, html[data-design="k"] .app .muted-speech 
 html[data-design="k"] .app .weak-warn *, html[data-design="k"] .app .muted-speech strong { color: #f3e9d2 !important; }
 html[data-design="k"] .app .weak-warn .ico, html[data-design="k"] .app .muted-speech .ico { color: rgb(240 110 100) !important; }
 html[data-design="k"] .app .weak-warn .x { background: rgb(214 70 60) !important; color: #fff !important; }
-html[data-design="k"] .app .auto-hint { background: #2b2433 !important; color: #f3e9d2 !important; border: 1px solid rgb(237 232 242 / 18%) !important; }
+html[data-design="k"] .app .auto-hint { background: #2b2433 !important; color: #f3e9d2 !important; border: 1px solid rgb(var(--p-dink-rgb,237 232 242) / 18%) !important; }
 /* call screen: the messages start below the Listening / Processing / Speaking row and the copy button, never under them */
 html[data-design="k"] .app.is-live :is(.convo, [aria-label]):has(> .phases) .transcript, html[data-design="k"] .app.is-live .convo:has(.phases) > .transcript { padding-top: 52px; }
 /* after a call, "Copy the conversation" is a small quiet link under Start, not a wide bar on top of the tabs */
@@ -553,11 +553,11 @@ html[data-design="k"] .app:not(.is-live) > .savechat:hover { color: var(--ink) !
 
 /* keyboard users: one clear 2px ring in the look's accent colour on every control */
 html[data-design="k"] :is(button, a, select, input, summary, [role="button"], [role="switch"], [tabindex]):focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 3px; }
-html[data-design="k"] .app.is-live :is(button, a, select, input, [role="button"]):focus-visible { outline-color: var(--dk-accent, #b98aef) !important; }
+html[data-design="k"] .app.is-live :is(button, a, select, input, [role="button"]):focus-visible { outline-color: var(--dk-accent, var(--p-a,#b98aef)) !important; }
 
 /* Settings window now has a visible title */
 html[data-design="k"] .tech-pop .tech-title { margin: 2px 40px 10px 4px; font-size: 1.1rem; font-weight: 700; color: var(--ink); letter-spacing: 0; }
-html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .tech-pop .tech-title { color: #1c0f29; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .tech-pop .tech-title { color: var(--p-link,#1c0f29); }
 html[data-design="k"] .tech-pop .tech-x { width: 36px; height: 36px; top: 10px; right: 10px; display: grid; place-items: center; font-size: 1.3rem; }
 
 /* notes such as "Connecting…" on the home page show at the bottom, so they never cover the One device / Two devices tabs or the title */
@@ -566,95 +566,95 @@ html[data-design="k"] .tech-pop { max-height: calc(100vh - 104px); overflow-y: a
 html[data-design="k"] .tech-pop .tech-x { font-size: 1.7rem; line-height: 1; color: var(--ink); opacity: .85; }
 
 /* the Leave / Name / Invite dialogs use the look's plum, with a quiet "Stay" and a clear red "Leave" (they were navy with a white slab) */
-html[data-design="k"] :is(.leave-dialog, .name-dialog, .invite-sheet) { background-color: #191221 !important; border: 1px solid rgb(237 232 242 / 16%); color: #ede8f2; box-shadow: 0 28px 70px -20px rgb(0 0 0 / 70%); }
-html[data-design="k"] :is(.leave-dialog, .name-dialog, .invite-sheet) :is(strong, p, label, h2, h3) { color: #ede8f2; }
-html[data-design="k"] :is(.leave-dialog, .name-dialog, .invite-sheet) p { color: #b2a6bf; }
-html[data-design="k"] :is(.leave-dialog, .name-dialog, .invite-sheet) .stay { background: transparent !important; color: #ede8f2 !important; border: 1px solid rgb(237 232 242 / 30%) !important; }
-html[data-design="k"] :is(.leave-dialog, .name-dialog, .invite-sheet) .stay:hover { background: rgb(237 232 242 / 8%) !important; }
-html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) :is(.leave-dialog, .name-dialog, .invite-sheet) { background-color: #fcfbfd !important; border-color: rgb(28 15 41 / 16%); color: #1c0f29; }
-html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) :is(.leave-dialog, .name-dialog, .invite-sheet) :is(strong, label, h2, h3) { color: #1c0f29; }
-html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) :is(.leave-dialog, .name-dialog, .invite-sheet) p { color: #5c4d6a; }
-html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) :is(.leave-dialog, .name-dialog, .invite-sheet) .stay { color: #1c0f29 !important; border-color: rgb(28 15 41 / 30%) !important; }
+html[data-design="k"] :is(.leave-dialog, .name-dialog, .invite-sheet) { background-color: var(--p-d1,#191221) !important; border: 1px solid rgb(var(--p-dink-rgb,237 232 242) / 16%); color: var(--p-dink,#ede8f2); box-shadow: 0 28px 70px -20px rgb(0 0 0 / 70%); }
+html[data-design="k"] :is(.leave-dialog, .name-dialog, .invite-sheet) :is(strong, p, label, h2, h3) { color: var(--p-dink,#ede8f2); }
+html[data-design="k"] :is(.leave-dialog, .name-dialog, .invite-sheet) p { color: var(--p-dmuted,#b2a6bf); }
+html[data-design="k"] :is(.leave-dialog, .name-dialog, .invite-sheet) .stay { background: transparent !important; color: var(--p-dink,#ede8f2) !important; border: 1px solid rgb(var(--p-dink-rgb,237 232 242) / 30%) !important; }
+html[data-design="k"] :is(.leave-dialog, .name-dialog, .invite-sheet) .stay:hover { background: rgb(var(--p-dink-rgb,237 232 242) / 8%) !important; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) :is(.leave-dialog, .name-dialog, .invite-sheet) { background-color: var(--p-l1,#fcfbfd) !important; border-color: rgb(var(--p-link-rgb,28 15 41) / 16%); color: var(--p-link,#1c0f29); }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) :is(.leave-dialog, .name-dialog, .invite-sheet) :is(strong, label, h2, h3) { color: var(--p-link,#1c0f29); }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) :is(.leave-dialog, .name-dialog, .invite-sheet) p { color: var(--p-lmuted,#5c4d6a); }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) :is(.leave-dialog, .name-dialog, .invite-sheet) .stay { color: var(--p-link,#1c0f29) !important; border-color: rgb(var(--p-link-rgb,28 15 41) / 30%) !important; }
 
 /* Invite sheet: plum boxes, one violet main button across the full width (red is only for "Leave") */
-html[data-design="k"] .invite-sheet :is(.invite-code-big, .invite-link) { background-color: #24192e !important; border-color: rgb(185 138 239 / 45%) !important; color: #ede8f2 !important; }
-html[data-design="k"] .invite-sheet .invite-code-big b { color: #ede8f2; }
-html[data-design="k"] .invite-sheet .go { background: #b98aef !important; color: #160925 !important; width: 100%; grid-column: 1 / -1; }
-html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .invite-sheet :is(.invite-code-big, .invite-link) { background-color: #e6daf1 !important; border-color: rgb(88 29 154 / 40%) !important; color: #1c0f29 !important; }
-html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .invite-sheet .invite-code-big b { color: #1c0f29; }
-html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .invite-sheet .go { background: #581d9a !important; color: #fff !important; }
+html[data-design="k"] .invite-sheet :is(.invite-code-big, .invite-link) { background-color: var(--p-d2,#24192e) !important; border-color: rgb(var(--p-a-rgb,185 138 239) / 45%) !important; color: var(--p-dink,#ede8f2) !important; }
+html[data-design="k"] .invite-sheet .invite-code-big b { color: var(--p-dink,#ede8f2); }
+html[data-design="k"] .invite-sheet .go { background: var(--p-a,#b98aef) !important; color: var(--p-aink,#160925) !important; width: 100%; grid-column: 1 / -1; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .invite-sheet :is(.invite-code-big, .invite-link) { background-color: var(--p-l2,#e6daf1) !important; border-color: rgb(var(--p-la-rgb,88 29 154) / 40%) !important; color: var(--p-link,#1c0f29) !important; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .invite-sheet .invite-code-big b { color: var(--p-link,#1c0f29); }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .invite-sheet .go { background: var(--p-la,#581d9a) !important; color: #fff !important; }
 
 /* "Conversation ended" screen: the look's plum, one button shape for all three buttons, a calm icon */
-html[data-design="k"] .ended-card { background: radial-gradient(800px 480px at 50% -120px, #2a1a3a, rgb(42 26 58 / 0%) 65%), #110c16 !important; color: #ede8f2; }
-html[data-design="k"] .ended-card strong { color: #ede8f2; font-weight: 700; }
-html[data-design="k"] .ended-card p { color: #b2a6bf; }
-html[data-design="k"] .ended-card .ended-ico { background: rgb(185 138 239 / 14%) !important; border: 1px solid rgb(185 138 239 / 45%); color: #b98aef !important; }
+html[data-design="k"] .ended-card { background: radial-gradient(800px 480px at 50% -120px, var(--p-glow,#2a1a3a), rgb(var(--p-glow-rgb,42 26 58) / 0%) 65%), var(--p-d0,#110c16) !important; color: var(--p-dink,#ede8f2); }
+html[data-design="k"] .ended-card strong { color: var(--p-dink,#ede8f2); font-weight: 700; }
+html[data-design="k"] .ended-card p { color: var(--p-dmuted,#b2a6bf); }
+html[data-design="k"] .ended-card .ended-ico { background: rgb(var(--p-a-rgb,185 138 239) / 14%) !important; border: 1px solid rgb(var(--p-a-rgb,185 138 239) / 45%); color: var(--p-a,#b98aef) !important; }
 html[data-design="k"] .ended-card .ended-ico svg { width: 30px; height: 30px; }
 html[data-design="k"] .ended-card .ended-actions { gap: 10px; }
 html[data-design="k"] .ended-card .ended-actions button { width: 100%; min-height: 54px; padding: 0 22px; border-radius: 999px !important; font: inherit; font-weight: 700; font-size: 1.02rem; letter-spacing: 0; box-sizing: border-box; border-width: 1px !important; border-style: solid !important; }
-html[data-design="k"] .ended-card .ended-actions .go { background: #b98aef !important; color: #160925 !important; border-color: #b98aef !important; }
-html[data-design="k"] .ended-card .ended-actions .stay { background: transparent !important; color: #ede8f2 !important; border-color: rgb(237 232 242 / 34%) !important; }
-html[data-design="k"] .ended-card .ended-actions .stay:hover { background: rgb(237 232 242 / 8%) !important; }
-html[data-design="k"][data-mode="light"] .ended-card { background: radial-gradient(800px 480px at 50% -120px, #e6daf1, rgb(230 218 241 / 0%) 65%), #fcfbfd !important; color: #1c0f29; }
-html[data-design="k"][data-mode="light"] .ended-card strong { color: #1c0f29; }
-html[data-design="k"][data-mode="light"] .ended-card p { color: #5c4d6a; }
-html[data-design="k"][data-mode="light"] .ended-card .ended-ico { background: rgb(88 29 154 / 10%) !important; border-color: rgb(88 29 154 / 40%); color: #581d9a !important; }
-html[data-design="k"][data-mode="light"] .ended-card .ended-actions .go { background: #581d9a !important; color: #fff !important; border-color: #581d9a !important; }
-html[data-design="k"][data-mode="light"] .ended-card .ended-actions .stay { color: #1c0f29 !important; border-color: rgb(28 15 41 / 34%) !important; }
-html[data-design="k"][data-mode="light"] .ended-card .ended-actions .stay:hover { background: rgb(28 15 41 / 6%) !important; }
+html[data-design="k"] .ended-card .ended-actions .go { background: var(--p-a,#b98aef) !important; color: var(--p-aink,#160925) !important; border-color: var(--p-a,#b98aef) !important; }
+html[data-design="k"] .ended-card .ended-actions .stay { background: transparent !important; color: var(--p-dink,#ede8f2) !important; border-color: rgb(var(--p-dink-rgb,237 232 242) / 34%) !important; }
+html[data-design="k"] .ended-card .ended-actions .stay:hover { background: rgb(var(--p-dink-rgb,237 232 242) / 8%) !important; }
+html[data-design="k"][data-mode="light"] .ended-card { background: radial-gradient(800px 480px at 50% -120px, var(--p-l2,#e6daf1), rgb(230 218 241 / 0%) 65%), var(--p-l1,#fcfbfd) !important; color: var(--p-link,#1c0f29); }
+html[data-design="k"][data-mode="light"] .ended-card strong { color: var(--p-link,#1c0f29); }
+html[data-design="k"][data-mode="light"] .ended-card p { color: var(--p-lmuted,#5c4d6a); }
+html[data-design="k"][data-mode="light"] .ended-card .ended-ico { background: rgb(var(--p-la-rgb,88 29 154) / 10%) !important; border-color: rgb(var(--p-la-rgb,88 29 154) / 40%); color: var(--p-la,#581d9a) !important; }
+html[data-design="k"][data-mode="light"] .ended-card .ended-actions .go { background: var(--p-la,#581d9a) !important; color: #fff !important; border-color: var(--p-la,#581d9a) !important; }
+html[data-design="k"][data-mode="light"] .ended-card .ended-actions .stay { color: var(--p-link,#1c0f29) !important; border-color: rgb(var(--p-link-rgb,28 15 41) / 34%) !important; }
+html[data-design="k"][data-mode="light"] .ended-card .ended-actions .stay:hover { background: rgb(var(--p-link-rgb,28 15 41) / 6%) !important; }
 
 /* first-visit "Which language do you speak?" window: violet, not the old amber */
-html[data-design="k"] .welcome-search svg { color: #b98aef; }
-html[data-design="k"] .welcome-row { box-shadow: inset 3px 0 0 0 #b98aef !important; }
+html[data-design="k"] .welcome-search svg { color: var(--p-a,#b98aef); }
+html[data-design="k"] .welcome-row { box-shadow: inset 3px 0 0 0 var(--p-a,#b98aef) !important; }
 html[data-design="k"] .welcome-row:not([aria-selected="true"]) { box-shadow: none !important; }
-html[data-design="k"][data-mode="light"] .welcome-search svg { color: #581d9a; }
-html[data-design="k"][data-mode="light"] .welcome-row { box-shadow: inset 3px 0 0 0 #581d9a !important; }
+html[data-design="k"][data-mode="light"] .welcome-search svg { color: var(--p-la,#581d9a); }
+html[data-design="k"][data-mode="light"] .welcome-row { box-shadow: inset 3px 0 0 0 var(--p-la,#581d9a) !important; }
 html[data-design="k"][data-mode="light"] .welcome-row:not([aria-selected="true"]) { box-shadow: none !important; }
 
 /* call-screen notes: dark plum cards (no cream slab), and a quiet "Close" instead of a big red one */
-html[data-design="k"] .app.is-live .dropped { background: #2b2433 !important; color: #ede8f2 !important; border-left: 4px solid rgb(245 165 36) !important; border-radius: 12px; padding: 10px 14px; }
-html[data-design="k"] .app.is-live .dropped button { color: #ede8f2 !important; min-width: 44px; }
-html[data-design="k"] .popups .pop .x { background: transparent !important; color: #ede8f2 !important; border: 1px solid rgb(237 232 242 / 38%) !important; border-radius: 999px !important; font-weight: 600; padding: 0 14px; }
-html[data-design="k"] .popups .pop .x:hover { background: rgb(237 232 242 / 10%) !important; }
-html[data-design="k"] .popups .pop .act { color: #ede8f2 !important; border: 1px solid rgb(237 232 242 / 45%) !important; background: transparent !important; font-weight: 600; }
-html[data-design="k"] .popups .pop .act:hover { background: rgb(237 232 242 / 10%) !important; }
+html[data-design="k"] .app.is-live .dropped { background: #2b2433 !important; color: var(--p-dink,#ede8f2) !important; border-left: 4px solid rgb(245 165 36) !important; border-radius: 12px; padding: 10px 14px; }
+html[data-design="k"] .app.is-live .dropped button { color: var(--p-dink,#ede8f2) !important; min-width: 44px; }
+html[data-design="k"] .popups .pop .x { background: transparent !important; color: var(--p-dink,#ede8f2) !important; border: 1px solid rgb(var(--p-dink-rgb,237 232 242) / 38%) !important; border-radius: 999px !important; font-weight: 600; padding: 0 14px; }
+html[data-design="k"] .popups .pop .x:hover { background: rgb(var(--p-dink-rgb,237 232 242) / 10%) !important; }
+html[data-design="k"] .popups .pop .act { color: var(--p-dink,#ede8f2) !important; border: 1px solid rgb(var(--p-dink-rgb,237 232 242) / 45%) !important; background: transparent !important; font-weight: 600; }
+html[data-design="k"] .popups .pop .act:hover { background: rgb(var(--p-dink-rgb,237 232 242) / 10%) !important; }
 html[data-design="k"] .popups .pop .act { opacity: 1 !important; }
-html[data-design="k"] :is(.warn-note, .popups) .warn-note .x, html[data-design="k"] .warn-note > .x { background: transparent !important; color: #ede8f2 !important; border: 1px solid rgb(237 232 242 / 38%) !important; border-radius: 999px !important; font-weight: 600; }
-html[data-design="k"] .warn-note > .x:hover { background: rgb(237 232 242 / 10%) !important; }
-html[data-design="k"] .app.is-live :is(.weak-warn, .muted-speech) .x { background: transparent !important; color: #ede8f2 !important; border: 1px solid rgb(237 232 242 / 38%) !important; border-radius: 999px !important; font-weight: 600; }
-html[data-design="k"] .app.is-live :is(.weak-warn, .muted-speech) .x:hover { background: rgb(237 232 242 / 10%) !important; }
+html[data-design="k"] :is(.warn-note, .popups) .warn-note .x, html[data-design="k"] .warn-note > .x { background: transparent !important; color: var(--p-dink,#ede8f2) !important; border: 1px solid rgb(var(--p-dink-rgb,237 232 242) / 38%) !important; border-radius: 999px !important; font-weight: 600; }
+html[data-design="k"] .warn-note > .x:hover { background: rgb(var(--p-dink-rgb,237 232 242) / 10%) !important; }
+html[data-design="k"] .app.is-live :is(.weak-warn, .muted-speech) .x { background: transparent !important; color: var(--p-dink,#ede8f2) !important; border: 1px solid rgb(var(--p-dink-rgb,237 232 242) / 38%) !important; border-radius: 999px !important; font-weight: 600; }
+html[data-design="k"] .app.is-live :is(.weak-warn, .muted-speech) .x:hover { background: rgb(var(--p-dink-rgb,237 232 242) / 10%) !important; }
 
 /* "They left" window: violet icon circle (it was a peach circle) */
-html[data-design="k"] .gone-dialog .gone-ico { background: rgb(185 138 239 / 14%) !important; border: 1px solid rgb(185 138 239 / 45%); color: #b98aef !important; }
-html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .gone-dialog .gone-ico { background: rgb(88 29 154 / 10%) !important; border-color: rgb(88 29 154 / 40%); color: #581d9a !important; }
+html[data-design="k"] .gone-dialog .gone-ico { background: rgb(var(--p-a-rgb,185 138 239) / 14%) !important; border: 1px solid rgb(var(--p-a-rgb,185 138 239) / 45%); color: var(--p-a,#b98aef) !important; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .gone-dialog .gone-ico { background: rgb(var(--p-la-rgb,88 29 154) / 10%) !important; border-color: rgb(var(--p-la-rgb,88 29 154) / 40%); color: var(--p-la,#581d9a) !important; }
 
 /* "What is your name?" window: plum fields, one violet Continue button, a quiet close button */
-html[data-design="k"] .name-dialog :is(input, select) { background-color: #24192e !important; color: #ede8f2 !important; border: 1px solid rgb(237 232 242 / 24%) !important; border-radius: 12px; min-height: 48px; }
+html[data-design="k"] .name-dialog :is(input, select) { background-color: var(--p-d2,#24192e) !important; color: var(--p-dink,#ede8f2) !important; border: 1px solid rgb(var(--p-dink-rgb,237 232 242) / 24%) !important; border-radius: 12px; min-height: 48px; }
 html[data-design="k"] .name-dialog input::placeholder { color: #a99bb8 !important; -webkit-text-fill-color: #a99bb8 !important; }
-html[data-design="k"] .name-dialog :is(input, select):focus { border-color: #b98aef !important; outline: 2px solid rgb(185 138 239 / 40%); }
-html[data-design="k"] .name-dialog .picker-label { color: #b2a6bf; }
-html[data-design="k"] .name-dialog .go { background: #b98aef !important; color: #160925 !important; border: 0 !important; width: 100%; }
+html[data-design="k"] .name-dialog :is(input, select):focus { border-color: var(--p-a,#b98aef) !important; outline: 2px solid rgb(var(--p-a-rgb,185 138 239) / 40%); }
+html[data-design="k"] .name-dialog .picker-label { color: var(--p-dmuted,#b2a6bf); }
+html[data-design="k"] .name-dialog .go { background: var(--p-a,#b98aef) !important; color: var(--p-aink,#160925) !important; border: 0 !important; width: 100%; }
 html[data-design="k"] .name-dialog .go:disabled { opacity: .45; }
-html[data-design="k"] .name-dialog .dlg-x { background: transparent !important; color: #ede8f2 !important; border: 1px solid rgb(237 232 242 / 38%) !important; }
-html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .name-dialog :is(input, select) { background-color: #e6daf1 !important; color: #1c0f29 !important; border-color: rgb(28 15 41 / 28%) !important; }
-html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .name-dialog input::placeholder { color: #5c4d6a !important; -webkit-text-fill-color: #5c4d6a !important; }
-html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .name-dialog .picker-label { color: #5c4d6a; }
-html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .name-dialog .go { background: #581d9a !important; color: #fff !important; }
-html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .name-dialog .dlg-x { color: #1c0f29 !important; border-color: rgb(28 15 41 / 38%) !important; }
-html[data-design="k"] .name-dialog :is(input, select) { -webkit-text-fill-color: #ede8f2 !important; }
-html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .name-dialog :is(input, select) { -webkit-text-fill-color: #1c0f29 !important; }
+html[data-design="k"] .name-dialog .dlg-x { background: transparent !important; color: var(--p-dink,#ede8f2) !important; border: 1px solid rgb(var(--p-dink-rgb,237 232 242) / 38%) !important; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .name-dialog :is(input, select) { background-color: var(--p-l2,#e6daf1) !important; color: var(--p-link,#1c0f29) !important; border-color: rgb(var(--p-link-rgb,28 15 41) / 28%) !important; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .name-dialog input::placeholder { color: var(--p-lmuted,#5c4d6a) !important; -webkit-text-fill-color: var(--p-lmuted,#5c4d6a) !important; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .name-dialog .picker-label { color: var(--p-lmuted,#5c4d6a); }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .name-dialog .go { background: var(--p-la,#581d9a) !important; color: #fff !important; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .name-dialog .dlg-x { color: var(--p-link,#1c0f29) !important; border-color: rgb(var(--p-link-rgb,28 15 41) / 38%) !important; }
+html[data-design="k"] .name-dialog :is(input, select) { -webkit-text-fill-color: var(--p-dink,#ede8f2) !important; }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .name-dialog :is(input, select) { -webkit-text-fill-color: var(--p-link,#1c0f29) !important; }
 
 /* in-call pop-ups (Any language, My speed...): violet "Done" button (it was green), readable small notes */
-html[data-design="k"] .app.is-live .tb-menu :is(.multi-done, .tb-done) { background: #b98aef !important; color: #160925 !important; border: 0 !important; border-radius: 999px; font-weight: 700; }
-html[data-design="k"] .app.is-live .tb-menu .multi-note { color: #b2a6bf !important; }
-html[data-design="k"] .app.is-live .tb-menu .multi-switch.on .multi-ico + b + i, html[data-design="k"] .app.is-live .tb-menu .multi-switch.on i { background: #ceee96 !important; }
+html[data-design="k"] .app.is-live .tb-menu :is(.multi-done, .tb-done) { background: var(--p-a,#b98aef) !important; color: var(--p-aink,#160925) !important; border: 0 !important; border-radius: 999px; font-weight: 700; }
+html[data-design="k"] .app.is-live .tb-menu .multi-note { color: var(--p-dmuted,#b2a6bf) !important; }
+html[data-design="k"] .app.is-live .tb-menu .multi-switch.on .multi-ico + b + i, html[data-design="k"] .app.is-live .tb-menu .multi-switch.on i { background: var(--p-b,#ceee96) !important; }
 
 /* in-call menus ("I speak" has 45 languages): never taller than the screen, and they scroll */
 html[data-design="k"] .app.is-live .tb-menu { max-height: min(60vh, 420px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 
 /* "Your own voice" (voice copy) steps: violet and lime like the rest, readable in light and dark */
-html[data-design="k"] .cl-card { --cl-ink: #ede8f2; --cl-muted: #b2a6bf; --cl-acc: #b98aef; --cl-acc-ink: #160925; --cl-line: rgb(237 232 242 / 30%); --cl-soft: rgb(237 232 242 / 8%); --cl-ok: #ceee96; }
-html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .cl-card { --cl-ink: #1c0f29; --cl-muted: #5c4d6a; --cl-acc: #581d9a; --cl-acc-ink: #fff; --cl-line: rgb(28 15 41 / 32%); --cl-soft: rgb(88 29 154 / 8%); --cl-ok: #3d5714; }
+html[data-design="k"] .cl-card { --cl-ink: var(--p-dink,#ede8f2); --cl-muted: var(--p-dmuted,#b2a6bf); --cl-acc: var(--p-a,#b98aef); --cl-acc-ink: var(--p-aink,#160925); --cl-line: rgb(var(--p-dink-rgb,237 232 242) / 30%); --cl-soft: rgb(var(--p-dink-rgb,237 232 242) / 8%); --cl-ok: var(--p-b,#ceee96); }
+html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .cl-card { --cl-ink: var(--p-link,#1c0f29); --cl-muted: var(--p-lmuted,#5c4d6a); --cl-acc: var(--p-la,#581d9a); --cl-acc-ink: #fff; --cl-line: rgb(var(--p-link-rgb,28 15 41) / 32%); --cl-soft: rgb(var(--p-la-rgb,88 29 154) / 8%); --cl-ok: var(--p-lbdeep,#3d5714); }
 html[data-design="k"] .cl-card :is(.cl-h, .cl-big, .cl-consent, .cl-use, .cl-passage, legend, label) { color: var(--cl-ink) !important; }
 html[data-design="k"] .cl-card .cl-line, html[data-design="k"] .cl-card .cl-priv, html[data-design="k"] .cl-card small { color: var(--cl-muted) !important; }
 html[data-design="k"] .cl-card .cl-ok { color: var(--cl-ok) !important; }
@@ -677,22 +677,22 @@ html[data-design="k"][data-mode="light"]:not(:has(.app.is-live)) .cl-card .cl-er
 html[data-design="k"] #fx-layer .fx-meter { gap: 14px; min-height: 48px; }
 html[data-design="k"] #fx-layer .fx-meter .ph { width: 48px; min-width: 48px; height: 48px; min-height: 48px; border-width: 2px; transition: background-color .25s, color .25s, border-color .25s, box-shadow .25s; }
 html[data-design="k"] #fx-layer .fx-meter .ph svg { width: 24px; height: 24px; }
-html[data-design="k"] #fx-layer .fx-meter .ph.l { color: #b98aef; border-color: #b98aef; background-color: rgb(185 138 239 / 12%); }
-html[data-design="k"] #fx-layer .fx-meter .ph.s { color: #ceee96; border-color: #ceee96; background-color: rgb(206 238 150 / 12%); }
-html[data-design="k"] #fx-layer .fx-meter .ph.p { color: #ede8f2; border: 2px solid transparent; background: linear-gradient(#191221, #191221) padding-box, linear-gradient(90deg, #b98aef, #ceee96) border-box; }
-html[data-design="k"] #fx-layer .fx-meter[data-dir="0"][data-ph="listen"] .ph.l, html[data-design="k"] #fx-layer .fx-meter[data-dir="0"][data-ph="pause"] .ph.l { background-color: #b98aef; color: #160925; box-shadow: 0 0 0 5px rgb(185 138 239 / 22%); }
-html[data-design="k"] #fx-layer .fx-meter[data-dir="0"][data-ph="speak"] .ph.s, html[data-design="k"] #fx-layer .fx-meter[data-dir="0"][data-ph="hold"] .ph.s { background-color: #ceee96; color: #1d2b08; box-shadow: 0 0 0 5px rgb(206 238 150 / 22%); }
-html[data-design="k"] #fx-layer .fx-meter[data-ph="process"] .ph.p { background: linear-gradient(90deg, #b98aef, #ceee96) padding-box, linear-gradient(90deg, #b98aef, #ceee96) border-box; color: #160925; box-shadow: 0 0 0 5px rgb(185 138 239 / 20%); }
-html[data-design="k"][data-mode="light"] #fx-layer .fx-meter .ph.l { color: #581d9a; border-color: #581d9a; background-color: rgb(88 29 154 / 8%); }
-html[data-design="k"][data-mode="light"] #fx-layer .fx-meter .ph.s { color: #3d5714; border-color: #4d6b19; background-color: rgb(77 107 25 / 10%); }
-html[data-design="k"][data-mode="light"] #fx-layer .fx-meter .ph.p { color: #1c0f29; background: linear-gradient(#fcfbfd, #fcfbfd) padding-box, linear-gradient(90deg, #581d9a, #4d6b19) border-box; }
-html[data-design="k"][data-mode="light"] #fx-layer .fx-meter[data-dir="0"][data-ph="listen"] .ph.l, html[data-design="k"][data-mode="light"] #fx-layer .fx-meter[data-dir="0"][data-ph="pause"] .ph.l { background-color: #581d9a; color: #fff; box-shadow: 0 0 0 5px rgb(88 29 154 / 18%); }
-html[data-design="k"][data-mode="light"] #fx-layer .fx-meter[data-dir="0"][data-ph="speak"] .ph.s, html[data-design="k"][data-mode="light"] #fx-layer .fx-meter[data-dir="0"][data-ph="hold"] .ph.s { background-color: #4d6b19; color: #fff; box-shadow: 0 0 0 5px rgb(77 107 25 / 18%); }
-html[data-design="k"][data-mode="light"] #fx-layer .fx-meter[data-ph="process"] .ph.p { background: linear-gradient(90deg, #581d9a, #4d6b19) padding-box, linear-gradient(90deg, #581d9a, #4d6b19) border-box; color: #fff; }
-html[data-design="k"] #fx-layer .fx-meter .ph.p { background: linear-gradient(135deg, rgb(185 138 239 / 32%), rgb(206 238 150 / 32%)) padding-box, linear-gradient(90deg, #b98aef, #ceee96) border-box; }
-html[data-design="k"][data-mode="light"] #fx-layer .fx-meter .ph.p { background: linear-gradient(135deg, rgb(88 29 154 / 16%), rgb(77 107 25 / 18%)) padding-box, linear-gradient(90deg, #581d9a, #4d6b19) border-box; }
-html[data-design="k"] #fx-layer .fx-meter[data-ph="process"] .ph.p { background: linear-gradient(90deg, #b98aef, #ceee96) padding-box, linear-gradient(90deg, #b98aef, #ceee96) border-box; }
-html[data-design="k"][data-mode="light"] #fx-layer .fx-meter[data-ph="process"] .ph.p { background: linear-gradient(90deg, #581d9a, #4d6b19) padding-box, linear-gradient(90deg, #581d9a, #4d6b19) border-box; }
+html[data-design="k"] #fx-layer .fx-meter .ph.l { color: var(--p-a,#b98aef); border-color: var(--p-a,#b98aef); background-color: rgb(var(--p-a-rgb,185 138 239) / 12%); }
+html[data-design="k"] #fx-layer .fx-meter .ph.s { color: var(--p-b,#ceee96); border-color: var(--p-b,#ceee96); background-color: rgb(var(--p-b-rgb,206 238 150) / 12%); }
+html[data-design="k"] #fx-layer .fx-meter .ph.p { color: var(--p-dink,#ede8f2); border: 2px solid transparent; background: linear-gradient(var(--p-d1,#191221), var(--p-d1,#191221)) padding-box, linear-gradient(90deg, var(--p-a,#b98aef), var(--p-b,#ceee96)) border-box; }
+html[data-design="k"] #fx-layer .fx-meter[data-dir="0"][data-ph="listen"] .ph.l, html[data-design="k"] #fx-layer .fx-meter[data-dir="0"][data-ph="pause"] .ph.l { background-color: var(--p-a,#b98aef); color: var(--p-aink,#160925); box-shadow: 0 0 0 5px rgb(var(--p-a-rgb,185 138 239) / 22%); }
+html[data-design="k"] #fx-layer .fx-meter[data-dir="0"][data-ph="speak"] .ph.s, html[data-design="k"] #fx-layer .fx-meter[data-dir="0"][data-ph="hold"] .ph.s { background-color: var(--p-b,#ceee96); color: var(--p-bink,#1d2b08); box-shadow: 0 0 0 5px rgb(var(--p-b-rgb,206 238 150) / 22%); }
+html[data-design="k"] #fx-layer .fx-meter[data-ph="process"] .ph.p { background: linear-gradient(90deg, var(--p-a,#b98aef), var(--p-b,#ceee96)) padding-box, linear-gradient(90deg, var(--p-a,#b98aef), var(--p-b,#ceee96)) border-box; color: var(--p-aink,#160925); box-shadow: 0 0 0 5px rgb(var(--p-a-rgb,185 138 239) / 20%); }
+html[data-design="k"][data-mode="light"] #fx-layer .fx-meter .ph.l { color: var(--p-la,#581d9a); border-color: var(--p-la,#581d9a); background-color: rgb(var(--p-la-rgb,88 29 154) / 8%); }
+html[data-design="k"][data-mode="light"] #fx-layer .fx-meter .ph.s { color: var(--p-lbdeep,#3d5714); border-color: var(--p-lb,#4d6b19); background-color: rgb(var(--p-lb-rgb,77 107 25) / 10%); }
+html[data-design="k"][data-mode="light"] #fx-layer .fx-meter .ph.p { color: var(--p-link,#1c0f29); background: linear-gradient(var(--p-l1,#fcfbfd), var(--p-l1,#fcfbfd)) padding-box, linear-gradient(90deg, var(--p-la,#581d9a), var(--p-lb,#4d6b19)) border-box; }
+html[data-design="k"][data-mode="light"] #fx-layer .fx-meter[data-dir="0"][data-ph="listen"] .ph.l, html[data-design="k"][data-mode="light"] #fx-layer .fx-meter[data-dir="0"][data-ph="pause"] .ph.l { background-color: var(--p-la,#581d9a); color: #fff; box-shadow: 0 0 0 5px rgb(var(--p-la-rgb,88 29 154) / 18%); }
+html[data-design="k"][data-mode="light"] #fx-layer .fx-meter[data-dir="0"][data-ph="speak"] .ph.s, html[data-design="k"][data-mode="light"] #fx-layer .fx-meter[data-dir="0"][data-ph="hold"] .ph.s { background-color: var(--p-lb,#4d6b19); color: #fff; box-shadow: 0 0 0 5px rgb(var(--p-lb-rgb,77 107 25) / 18%); }
+html[data-design="k"][data-mode="light"] #fx-layer .fx-meter[data-ph="process"] .ph.p { background: linear-gradient(90deg, var(--p-la,#581d9a), var(--p-lb,#4d6b19)) padding-box, linear-gradient(90deg, var(--p-la,#581d9a), var(--p-lb,#4d6b19)) border-box; color: #fff; }
+html[data-design="k"] #fx-layer .fx-meter .ph.p { background: linear-gradient(135deg, rgb(var(--p-a-rgb,185 138 239) / 32%), rgb(var(--p-b-rgb,206 238 150) / 32%)) padding-box, linear-gradient(90deg, var(--p-a,#b98aef), var(--p-b,#ceee96)) border-box; }
+html[data-design="k"][data-mode="light"] #fx-layer .fx-meter .ph.p { background: linear-gradient(135deg, rgb(var(--p-la-rgb,88 29 154) / 16%), rgb(var(--p-lb-rgb,77 107 25) / 18%)) padding-box, linear-gradient(90deg, var(--p-la,#581d9a), var(--p-lb,#4d6b19)) border-box; }
+html[data-design="k"] #fx-layer .fx-meter[data-ph="process"] .ph.p { background: linear-gradient(90deg, var(--p-a,#b98aef), var(--p-b,#ceee96)) padding-box, linear-gradient(90deg, var(--p-a,#b98aef), var(--p-b,#ceee96)) border-box; }
+html[data-design="k"][data-mode="light"] #fx-layer .fx-meter[data-ph="process"] .ph.p { background: linear-gradient(90deg, var(--p-la,#581d9a), var(--p-lb,#4d6b19)) padding-box, linear-gradient(90deg, var(--p-la,#581d9a), var(--p-lb,#4d6b19)) border-box; }
 
 /* Home animation: spread the row. Mic above the left circle, speaker above the right circle, the swap in the middle between them. */
 html[data-design="k"] #fx-layer .fx-meter { justify-content: space-between; padding-inline: calc(var(--fx-r, 60px) + 6px - 24px) !important; box-sizing: border-box; width: 100%; }
@@ -709,28 +709,28 @@ html[data-design="k"] #fx-layer .fx-space { height: 200px; margin-top: 10px; }
 
 /* ===== Depth pass (home page): soft light in the background, raised cards with a bright top edge and a soft shadow, a lit Start button.
    Layout and features are untouched; to remove this look, delete this whole block. ===== */
-html[data-design="k"] body { background-image: radial-gradient(60% 55% at 18% 24%, rgb(185 138 239 / 17%), transparent 70%), radial-gradient(50% 50% at 86% 12%, rgb(206 238 150 / 9%), transparent 70%), radial-gradient(70% 60% at 70% 100%, rgb(185 138 239 / 11%), transparent 70%) !important; background-attachment: fixed !important; }
-html[data-design="k"][data-mode="light"] body { background-image: radial-gradient(60% 55% at 18% 24%, rgb(88 29 154 / 11%), transparent 70%), radial-gradient(50% 50% at 86% 12%, rgb(77 107 25 / 9%), transparent 70%), radial-gradient(70% 60% at 70% 100%, rgb(88 29 154 / 8%), transparent 70%) !important; }
+html[data-design="k"] body { background-image: radial-gradient(60% 55% at 18% 24%, rgb(var(--p-a-rgb,185 138 239) / 17%), transparent 70%), radial-gradient(50% 50% at 86% 12%, rgb(var(--p-b-rgb,206 238 150) / 9%), transparent 70%), radial-gradient(70% 60% at 70% 100%, rgb(var(--p-a-rgb,185 138 239) / 11%), transparent 70%) !important; background-attachment: fixed !important; }
+html[data-design="k"][data-mode="light"] body { background-image: radial-gradient(60% 55% at 18% 24%, rgb(var(--p-wash-rgb,88 29 154) / 11%), transparent 70%), radial-gradient(50% 50% at 86% 12%, rgb(var(--p-lb-rgb,77 107 25) / 9%), transparent 70%), radial-gradient(70% 60% at 70% 100%, rgb(var(--p-wash-rgb,88 29 154) / 8%), transparent 70%) !important; }
 html[data-design="k"] .app.app.app.app:not(.is-live) :is(.side, .setup-chip, .any-switch, .modes) { background-image: linear-gradient(180deg, rgb(255 255 255 / 6%), rgb(255 255 255 / 0%) 60%) !important; box-shadow: inset 0 1px 0 rgb(255 255 255 / 10%), 0 1px 2px rgb(0 0 0 / 30%), 0 10px 24px -12px rgb(0 0 0 / 55%) !important; }
-html[data-design="k"][data-mode="light"] .app.app.app.app:not(.is-live) :is(.side, .setup-chip, .any-switch, .modes) { background-image: linear-gradient(180deg, rgb(255 255 255 / 70%), rgb(255 255 255 / 0%) 70%) !important; box-shadow: inset 0 1px 0 rgb(255 255 255 / 90%), 0 1px 2px rgb(28 15 41 / 10%), 0 12px 26px -14px rgb(60 20 100 / 35%) !important; }
-html[data-design="k"] .app.app.app.app:not(.is-live) .start { background-image: linear-gradient(180deg, rgb(255 255 255 / 28%), rgb(255 255 255 / 0%) 55%) !important; box-shadow: inset 0 1px 0 rgb(255 255 255 / 45%), 0 8px 24px -6px rgb(185 138 239 / 55%), 0 2px 4px rgb(0 0 0 / 30%) !important; }
-html[data-design="k"] .app.app.app.app:not(.is-live) .start:hover { box-shadow: inset 0 1px 0 rgb(255 255 255 / 45%), 0 12px 28px -6px rgb(185 138 239 / 65%), 0 2px 4px rgb(0 0 0 / 30%) !important; }
-html[data-design="k"][data-mode="light"] .app.app.app.app:not(.is-live) .start { box-shadow: inset 0 1px 0 rgb(255 255 255 / 35%), 0 10px 24px -8px rgb(88 29 154 / 55%), 0 2px 4px rgb(28 15 41 / 20%) !important; }
-html[data-design="k"] .app.app.app.app:not(.is-live) h2, html[data-design="k"] .app.app.app.app:not(.is-live) h1:not(.brand) { text-shadow: 0 2px 30px rgb(185 138 239 / 22%); }
+html[data-design="k"][data-mode="light"] .app.app.app.app:not(.is-live) :is(.side, .setup-chip, .any-switch, .modes) { background-image: linear-gradient(180deg, rgb(255 255 255 / 70%), rgb(255 255 255 / 0%) 70%) !important; box-shadow: inset 0 1px 0 rgb(255 255 255 / 90%), 0 1px 2px rgb(var(--p-link-rgb,28 15 41) / 10%), 0 12px 26px -14px rgb(60 20 100 / 35%) !important; }
+html[data-design="k"] .app.app.app.app:not(.is-live) .start { background-image: linear-gradient(180deg, rgb(255 255 255 / 28%), rgb(255 255 255 / 0%) 55%) !important; box-shadow: inset 0 1px 0 rgb(255 255 255 / 45%), 0 8px 24px -6px rgb(var(--p-a-rgb,185 138 239) / 55%), 0 2px 4px rgb(0 0 0 / 30%) !important; }
+html[data-design="k"] .app.app.app.app:not(.is-live) .start:hover { box-shadow: inset 0 1px 0 rgb(255 255 255 / 45%), 0 12px 28px -6px rgb(var(--p-a-rgb,185 138 239) / 65%), 0 2px 4px rgb(0 0 0 / 30%) !important; }
+html[data-design="k"][data-mode="light"] .app.app.app.app:not(.is-live) .start { box-shadow: inset 0 1px 0 rgb(255 255 255 / 35%), 0 10px 24px -8px rgb(var(--p-la-rgb,88 29 154) / 55%), 0 2px 4px rgb(var(--p-link-rgb,28 15 41) / 20%) !important; }
+html[data-design="k"] .app.app.app.app:not(.is-live) h2, html[data-design="k"] .app.app.app.app:not(.is-live) h1:not(.brand) { text-shadow: 0 2px 30px rgb(var(--p-a-rgb,185 138 239) / 22%); }
 
 /* Home animation, mistake fixed: the mic / speaker lights now follow the circle that is really active (the direction flips every round), and the swap circle no longer turns muddy brown in light mode. */
-html[data-design="k"] #fx-layer .fx-meter[data-dir="1"][data-ph="listen"] .ph.s, html[data-design="k"] #fx-layer .fx-meter[data-dir="1"][data-ph="pause"] .ph.s { background-color: #ceee96; color: #1d2b08; box-shadow: 0 0 0 5px rgb(206 238 150 / 22%); }
-html[data-design="k"] #fx-layer .fx-meter[data-dir="1"][data-ph="speak"] .ph.l, html[data-design="k"] #fx-layer .fx-meter[data-dir="1"][data-ph="hold"] .ph.l { background-color: #b98aef; color: #160925; box-shadow: 0 0 0 5px rgb(185 138 239 / 22%); }
-html[data-design="k"][data-mode="light"] #fx-layer .fx-meter[data-dir="1"][data-ph="listen"] .ph.s, html[data-design="k"][data-mode="light"] #fx-layer .fx-meter[data-dir="1"][data-ph="pause"] .ph.s { background-color: #4d6b19; color: #fff; box-shadow: 0 0 0 5px rgb(77 107 25 / 18%); }
-html[data-design="k"][data-mode="light"] #fx-layer .fx-meter[data-dir="1"][data-ph="speak"] .ph.l, html[data-design="k"][data-mode="light"] #fx-layer .fx-meter[data-dir="1"][data-ph="hold"] .ph.l { background-color: #581d9a; color: #fff; box-shadow: 0 0 0 5px rgb(88 29 154 / 18%); }
-html[data-design="k"] #fx-layer .fx-meter .ph.p { background: linear-gradient(135deg in oklch, rgb(185 138 239 / 32%), rgb(206 238 150 / 32%)) padding-box, linear-gradient(90deg in oklch, #b98aef, #ceee96) border-box; }
-html[data-design="k"][data-mode="light"] #fx-layer .fx-meter .ph.p { background: linear-gradient(135deg in oklch, rgb(88 29 154 / 16%), rgb(77 107 25 / 18%)) padding-box, linear-gradient(90deg in oklch, #7b3bc4, #5f8a1c) border-box; }
-html[data-design="k"] #fx-layer .fx-meter[data-ph="process"] .ph.p { background: linear-gradient(90deg in oklch, #b98aef, #ceee96) padding-box, linear-gradient(90deg in oklch, #b98aef, #ceee96) border-box; }
-html[data-design="k"][data-mode="light"] #fx-layer .fx-meter[data-ph="process"] .ph.p { background: linear-gradient(90deg in oklch, #7b3bc4, #5f8a1c) padding-box, linear-gradient(90deg in oklch, #7b3bc4, #5f8a1c) border-box; }
+html[data-design="k"] #fx-layer .fx-meter[data-dir="1"][data-ph="listen"] .ph.s, html[data-design="k"] #fx-layer .fx-meter[data-dir="1"][data-ph="pause"] .ph.s { background-color: var(--p-b,#ceee96); color: var(--p-bink,#1d2b08); box-shadow: 0 0 0 5px rgb(var(--p-b-rgb,206 238 150) / 22%); }
+html[data-design="k"] #fx-layer .fx-meter[data-dir="1"][data-ph="speak"] .ph.l, html[data-design="k"] #fx-layer .fx-meter[data-dir="1"][data-ph="hold"] .ph.l { background-color: var(--p-a,#b98aef); color: var(--p-aink,#160925); box-shadow: 0 0 0 5px rgb(var(--p-a-rgb,185 138 239) / 22%); }
+html[data-design="k"][data-mode="light"] #fx-layer .fx-meter[data-dir="1"][data-ph="listen"] .ph.s, html[data-design="k"][data-mode="light"] #fx-layer .fx-meter[data-dir="1"][data-ph="pause"] .ph.s { background-color: var(--p-lb,#4d6b19); color: #fff; box-shadow: 0 0 0 5px rgb(var(--p-lb-rgb,77 107 25) / 18%); }
+html[data-design="k"][data-mode="light"] #fx-layer .fx-meter[data-dir="1"][data-ph="speak"] .ph.l, html[data-design="k"][data-mode="light"] #fx-layer .fx-meter[data-dir="1"][data-ph="hold"] .ph.l { background-color: var(--p-la,#581d9a); color: #fff; box-shadow: 0 0 0 5px rgb(var(--p-la-rgb,88 29 154) / 18%); }
+html[data-design="k"] #fx-layer .fx-meter .ph.p { background: linear-gradient(135deg in oklch, rgb(var(--p-a-rgb,185 138 239) / 32%), rgb(var(--p-b-rgb,206 238 150) / 32%)) padding-box, linear-gradient(90deg in oklch, var(--p-a,#b98aef), var(--p-b,#ceee96)) border-box; }
+html[data-design="k"][data-mode="light"] #fx-layer .fx-meter .ph.p { background: linear-gradient(135deg in oklch, rgb(var(--p-la-rgb,88 29 154) / 16%), rgb(var(--p-lb-rgb,77 107 25) / 18%)) padding-box, linear-gradient(90deg in oklch, var(--p-lamid,#7b3bc4), var(--p-lbmid,#5f8a1c)) border-box; }
+html[data-design="k"] #fx-layer .fx-meter[data-ph="process"] .ph.p { background: linear-gradient(90deg in oklch, var(--p-a,#b98aef), var(--p-b,#ceee96)) padding-box, linear-gradient(90deg in oklch, var(--p-a,#b98aef), var(--p-b,#ceee96)) border-box; }
+html[data-design="k"][data-mode="light"] #fx-layer .fx-meter[data-ph="process"] .ph.p { background: linear-gradient(90deg in oklch, var(--p-lamid,#7b3bc4), var(--p-lbmid,#5f8a1c)) padding-box, linear-gradient(90deg in oklch, var(--p-lamid,#7b3bc4), var(--p-lbmid,#5f8a1c)) border-box; }
 
 /* ===== Depth pass 2: the light follows the pointer, fine grain on the page, a slow shine on Start, and one soft rise-in on load. All of it is off when the person asked for less motion. ===== */
-html[data-design="k"] body { background-image: radial-gradient(60% 55% at calc(18% + var(--mx, 0) * 5%) calc(24% + var(--my, 0) * 5%), rgb(185 138 239 / 17%), transparent 70%), radial-gradient(50% 50% at calc(86% - var(--mx, 0) * 4%) calc(12% - var(--my, 0) * 4%), rgb(206 238 150 / 9%), transparent 70%), radial-gradient(70% 60% at calc(70% - var(--mx, 0) * 3%) 100%, rgb(185 138 239 / 11%), transparent 70%) !important; }
-html[data-design="k"][data-mode="light"] body { background-image: radial-gradient(60% 55% at calc(18% + var(--mx, 0) * 5%) calc(24% + var(--my, 0) * 5%), rgb(88 29 154 / 11%), transparent 70%), radial-gradient(50% 50% at calc(86% - var(--mx, 0) * 4%) calc(12% - var(--my, 0) * 4%), rgb(77 107 25 / 9%), transparent 70%), radial-gradient(70% 60% at calc(70% - var(--mx, 0) * 3%) 100%, rgb(88 29 154 / 8%), transparent 70%) !important; }
+html[data-design="k"] body { background-image: radial-gradient(60% 55% at calc(18% + var(--mx, 0) * 5%) calc(24% + var(--my, 0) * 5%), rgb(var(--p-a-rgb,185 138 239) / 17%), transparent 70%), radial-gradient(50% 50% at calc(86% - var(--mx, 0) * 4%) calc(12% - var(--my, 0) * 4%), rgb(var(--p-b-rgb,206 238 150) / 9%), transparent 70%), radial-gradient(70% 60% at calc(70% - var(--mx, 0) * 3%) 100%, rgb(var(--p-a-rgb,185 138 239) / 11%), transparent 70%) !important; }
+html[data-design="k"][data-mode="light"] body { background-image: radial-gradient(60% 55% at calc(18% + var(--mx, 0) * 5%) calc(24% + var(--my, 0) * 5%), rgb(var(--p-wash-rgb,88 29 154) / 11%), transparent 70%), radial-gradient(50% 50% at calc(86% - var(--mx, 0) * 4%) calc(12% - var(--my, 0) * 4%), rgb(var(--p-lb-rgb,77 107 25) / 9%), transparent 70%), radial-gradient(70% 60% at calc(70% - var(--mx, 0) * 3%) 100%, rgb(var(--p-wash-rgb,88 29 154) / 8%), transparent 70%) !important; }
 html[data-design="k"]::after { content: ""; position: fixed; inset: 0; z-index: 2147483000; pointer-events: none; opacity: .07; mix-blend-mode: overlay; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
 html[data-design="k"][data-mode="light"]::after { opacity: .05; mix-blend-mode: multiply; }
 @media (prefers-reduced-motion: no-preference) {
@@ -748,13 +748,13 @@ html[data-design="k"][data-mode="light"]::after { opacity: .05; mix-blend-mode: 
    Boxes and rows (languages, Voice / Engine / Wait, Understand any language, code, name, same room) rise 3px; buttons (Start, One / Two devices, Join, mode, settings, swap, screen language) rise 2px;
    the history tab slides out 3px. Everything presses back down on click. The `translate` property is used so no existing transform is overwritten. */
 html[data-design="k"] .app.app.app.app:not(.is-live) :is(.join, .name-field, .check) { box-shadow: inset 0 1px 0 rgb(255 255 255 / 10%), 0 1px 2px rgb(0 0 0 / 30%), 0 10px 24px -12px rgb(0 0 0 / 55%) !important; }
-html[data-design="k"][data-mode="light"] .app.app.app.app:not(.is-live) :is(.join, .name-field, .check) { box-shadow: inset 0 1px 0 rgb(255 255 255 / 90%), 0 1px 2px rgb(28 15 41 / 10%), 0 12px 26px -14px rgb(60 20 100 / 35%) !important; }
+html[data-design="k"][data-mode="light"] .app.app.app.app:not(.is-live) :is(.join, .name-field, .check) { box-shadow: inset 0 1px 0 rgb(255 255 255 / 90%), 0 1px 2px rgb(var(--p-link-rgb,28 15 41) / 10%), 0 12px 26px -14px rgb(60 20 100 / 35%) !important; }
 @media (prefers-reduced-motion: no-preference) {
   html[data-design="k"] .app.app.app.app:not(.is-live) :is(.side, .setup-chip, .any-switch, .join, .name-field, .check),
   html[data-design="k"] .app.app.app.app :is(.uilang, .mode-toggle, .tech-btn, .swap-btn, .modes button, .join button, .start),
   html[data-design="k"] .dev-handle { transition: translate .2s cubic-bezier(.2, .7, .2, 1), box-shadow .2s, background-color .2s, border-color .2s, color .2s, opacity .2s !important; }
   html[data-design="k"] .app.app.app.app:not(.is-live) :is(.side, .setup-chip, .any-switch, .join, .name-field, .check):hover { translate: 0 -3px; box-shadow: inset 0 1px 0 rgb(255 255 255 / 14%), 0 2px 4px rgb(0 0 0 / 30%), 0 18px 32px -12px rgb(0 0 0 / 65%) !important; }
-  html[data-design="k"][data-mode="light"] .app.app.app.app:not(.is-live) :is(.side, .setup-chip, .any-switch, .join, .name-field, .check):hover { box-shadow: inset 0 1px 0 rgb(255 255 255 / 90%), 0 2px 4px rgb(28 15 41 / 12%), 0 18px 32px -12px rgb(60 20 100 / 45%) !important; }
+  html[data-design="k"][data-mode="light"] .app.app.app.app:not(.is-live) :is(.side, .setup-chip, .any-switch, .join, .name-field, .check):hover { box-shadow: inset 0 1px 0 rgb(255 255 255 / 90%), 0 2px 4px rgb(var(--p-link-rgb,28 15 41) / 12%), 0 18px 32px -12px rgb(60 20 100 / 45%) !important; }
   html[data-design="k"] .app.app.app.app :is(.uilang, .mode-toggle, .tech-btn, .swap-btn, .modes button, .join button, .start):hover:not(:disabled) { translate: 0 -2px; }
   html[data-design="k"] .app.app.app.app :is(.uilang, .mode-toggle, .tech-btn, .swap-btn, .join button):hover { box-shadow: 0 8px 16px -8px rgb(0 0 0 / 60%) !important; }
   html[data-design="k"][data-mode="light"] .app.app.app.app :is(.uilang, .mode-toggle, .tech-btn, .swap-btn, .join button):hover { box-shadow: 0 8px 16px -8px rgb(60 20 100 / 40%) !important; }
@@ -777,7 +777,7 @@ html[data-design="k"] .app.app.app.app.app.app:has(> :is(.join, .name-field)):no
 html[data-design="k"] .app.app.app.app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .multi-row .any-switch { background-color: rgb(255 255 255 / 5.5%) !important; }
 html[data-design="k"][data-mode="light"] .app.app.app.app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .multi-row .any-switch { background-color: rgb(255 255 255 / 55%) !important; }
 html[data-design="k"] .app.app.app.app.app.app:has(> :is(.join, .name-field)):not(.is-live) > :is(.name-field, .join, label.check):not(:hover), html[data-design="k"] .app.app.app.app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip:not(:hover), html[data-design="k"] .app.app.app.app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .multi-row .any-switch:not(:hover) { box-shadow: inset 0 1px 0 rgb(255 255 255 / 10%), 0 1px 2px rgb(0 0 0 / 30%), 0 10px 24px -12px rgb(0 0 0 / 55%) !important; }
-html[data-design="k"][data-mode="light"] .app.app.app.app.app.app:has(> :is(.join, .name-field)):not(.is-live) > :is(.name-field, .join, label.check):not(:hover), html[data-design="k"][data-mode="light"] .app.app.app.app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip:not(:hover), html[data-design="k"][data-mode="light"] .app.app.app.app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .multi-row .any-switch:not(:hover) { box-shadow: inset 0 1px 0 rgb(255 255 255 / 90%), 0 1px 2px rgb(28 15 41 / 10%), 0 12px 26px -14px rgb(60 20 100 / 35%) !important; }
+html[data-design="k"][data-mode="light"] .app.app.app.app.app.app:has(> :is(.join, .name-field)):not(.is-live) > :is(.name-field, .join, label.check):not(:hover), html[data-design="k"][data-mode="light"] .app.app.app.app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip:not(:hover), html[data-design="k"][data-mode="light"] .app.app.app.app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .multi-row .any-switch:not(:hover) { box-shadow: inset 0 1px 0 rgb(255 255 255 / 90%), 0 1px 2px rgb(var(--p-link-rgb,28 15 41) / 10%), 0 12px 26px -14px rgb(60 20 100 / 35%) !important; }
 html[data-design="k"] .app.app.app.app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .more-opts .setup-chip, html[data-design="k"] .app.app.app.app.app.app:has(> :is(.join, .name-field)):not(.is-live) > .multi-row .any-switch { background-image: linear-gradient(180deg, rgb(255 255 255 / 6%), rgb(255 255 255 / 0%) 60%) !important; }
 /* on a tall window Two devices has room for the same row heights as One device (52 and 54); on a short window the rows stay slimmer so everything still fits */
 @media (min-height: 800px) {
@@ -803,3 +803,22 @@ html[data-design="k"] .app.app.app.app .uilang .uicap, html[data-design="k"] .ap
    (before, the right one started at the middle of the picture, far from its circle, in every language, in One device and in Two devices). The two devices flip sides each round. */
 html[data-design="k"] #fx-layer .fx-stage[data-dir="0"] .fx-from, html[data-design="k"] #fx-layer .fx-stage[data-dir="1"] .fx-to { justify-self: start; text-align: left; margin-inline: 6px 0; max-width: calc(100% - 6px); }
 html[data-design="k"] #fx-layer .fx-stage[data-dir="0"] .fx-to, html[data-design="k"] #fx-layer .fx-stage[data-dir="1"] .fx-from { justify-self: end; text-align: right; margin-inline: 0 6px; max-width: calc(100% - 6px); }
+
+/* Two more colour sets you picked, live next to the default Violet and lime. Open the page with ?palette=navy (Navy and butter), ?palette=lime (Chartreuse and carbon) or ?palette=violet to go back. Only colours change. */
+html[data-design="k"][data-palette="navy"] { --p-a: #f2d98a; --p-b: #9dbdf0; --p-aink: #1a1405; --p-d0: #0e1729; --p-d1: #16223a; --p-d2: #1f2d4d; --p-dink: #eef0f6; --p-dmuted: #a9b4cc; --p-bink: #0d1a33; --p-glow: #1b2a4a; --p-la: #1f3d7a; --p-lb: #a05a14; --p-link: #14203d; --p-lmuted: #55607a; --p-l0: #f7f1e2; --p-l1: #fffaf0; --p-l2: #ece2cb; --p-lbdeep: #7a430c; --p-lamid: #2c55a8; --p-lbmid: #c27a2c; --p-a-rgb: 242 217 138; --p-b-rgb: 157 189 240; --p-dink-rgb: 238 240 246; --p-la-rgb: 31 61 122; --p-lb-rgb: 160 90 20; --p-link-rgb: 20 32 61; --p-glow-rgb: 27 42 74; }
+html[data-design="k"][data-palette="lime"] { --p-a: #a3e636; --p-b: #e180ad; --p-aink: #10200a; --p-d0: #0b0b0d; --p-d1: #151518; --p-d2: #1f1f24; --p-dink: #f2f2f0; --p-dmuted: #a8a8ae; --p-bink: #2a0d1c; --p-glow: #1d2a0e; --p-la: #15180f; --p-lb: #cc1f73; --p-link: #15180f; --p-lmuted: #5a5f4e; --p-l0: #f6f5ee; --p-l1: #ffffff; --p-l2: #eaf5c8; --p-lbdeep: #8a1458; --p-lamid: #15180f; --p-lbmid: #e0348a; --p-a-rgb: 163 230 54; --p-b-rgb: 225 128 173; --p-dink-rgb: 242 242 240; --p-la-rgb: 21 24 15; --p-lb-rgb: 204 31 115; --p-link-rgb: 21 24 15; --p-glow-rgb: 29 42 14; --p-laink: #c9f55a; --p-wash-rgb: 163 230 54; }
+
+/* The sentence under each circle is always shown whole: the words not yet spoken are faint, then light up one by one (before, they were invisible, so a half sentence looked like a mistake) */
+html[data-design="k"] #fx-layer .fx-from span:not(.on), html[data-design="k"] #fx-layer .fx-to span:not(.on) { opacity: .24; transform: none; }
+
+/* Chartreuse and carbon, light mode: paper, ink, a lime highlighter and one pink voice. The logo dot is lime with an ink ring (it was a faded pink), and the page glow is lime only, so the page never turns pastel */
+html[data-design="k"][data-palette="lime"][data-mode="light"] .top h1::before { background-color: #a3e636 !important; box-shadow: 0 0 0 2px var(--p-link, #15180f) !important; }
+html[data-design="k"][data-palette="lime"][data-mode="light"] body { background-image: radial-gradient(60% 55% at calc(18% + var(--mx, 0) * 5%) calc(24% + var(--my, 0) * 5%), rgb(163 230 54 / 16%), transparent 70%), radial-gradient(70% 60% at calc(70% - var(--mx, 0) * 3%) 100%, rgb(163 230 54 / 9%), transparent 70%) !important; }
+
+/* Alerts: every alert has the same RED Close button, every Leave button is red, and all of it is flat (no gradients, rings or raised shadows) */
+html[data-design][data-design][data-design][data-design="k"] :is(.error, .warn, .warn-note, .pop, .weak-warn, .muted-speech) :is(.x, .x:hover, .x:focus-visible) { background-color: #dc2f3c !important; background-image: none !important; color: #fff !important; -webkit-text-fill-color: #fff !important; border: 0 !important; border-radius: 999px !important; box-shadow: none !important; font-weight: 700; padding: 0 16px; opacity: 1 !important; }
+html[data-design][data-design][data-design][data-design="k"] :is(.error, .warn, .warn-note, .pop, .weak-warn, .muted-speech) .x:hover { background-color: #c4222f !important; }
+html[data-design][data-design][data-design][data-design="k"] :is(.error, .warn, .warn-note, .pop, .weak-warn, .muted-speech, .leave-dialog) { background-image: none !important; box-shadow: none !important; outline: 0 !important; }
+html[data-design][data-design][data-design][data-design="k"] .leave-dialog:not(.invite-sheet):not(.name-dialog) .leave-actions .go { background-color: #dc2f3c !important; background-image: none !important; color: #fff !important; -webkit-text-fill-color: #fff !important; border: 0 !important; box-shadow: none !important; }
+html[data-design][data-design][data-design][data-design="k"] .leave-dialog:not(.invite-sheet):not(.name-dialog) .leave-actions .go:hover { background-color: #c4222f !important; filter: none !important; }
+html[data-design][data-design][data-design][data-design="k"] .app .cb-leave .disc { background-color: #dc2f3c !important; background-image: none !important; color: #fff !important; border-color: #dc2f3c !important; box-shadow: none !important; }
