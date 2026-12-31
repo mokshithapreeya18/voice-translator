@@ -36,15 +36,16 @@ HIDDEN = {"/docs", "/redoc", "/openapi.json", "/docs/oauth2-redirect"}
 
 
 class Landing:
-    """ASGI middleware. `/` and `/client...` show a short page that links to the app. `/health` answers `{"status":"ok"}`.
+    """ASGI middleware. `/` and `/client...` show a short page that links to the app. `/health` answers `{"status":"ok"}` plus any details given (the relay status).
     `/room/<code>` says whether a conversation code is open, waiting for a second person, or full (so the invite page
     can tell a visitor before they join). GET and HEAD both work, so an uptime monitor that sends HEAD sees a healthy
     server, not "405 Method Not Allowed"."""
 
-    def __init__(self, app, frontend_url: str = FRONTEND_URL, room_info=None):
+    def __init__(self, app, frontend_url: str = FRONTEND_URL, room_info=None, health_details=None):
         self.app = app
         self.page = landing_page(frontend_url)
         self.room_info = room_info  # callable(code) -> dict, or None
+        self.health_details = health_details  # callable() -> dict added to /health (the owner sees at a glance if the relay is missing), or None
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http" or scope["method"] not in ("GET", "HEAD"):
@@ -54,7 +55,7 @@ class Landing:
             await send({"type": "http.response.start", "status": 404, "headers": [(b"content-type", b"application/json")]})
             return await send({"type": "http.response.body", "body": b'{"detail":"Not Found"}'})
         if path == "/health":
-            body, kind = b'{"status":"ok"}', b"application/json"
+            body, kind = json.dumps({"status": "ok", **(self.health_details() if self.health_details else {})}).encode(), b"application/json"
         elif path == "/" or path == "/client" or path.startswith("/client/"):
             body, kind = self.page, b"text/html; charset=utf-8"
         elif path.startswith("/room/") and self.room_info is not None and path.count("/") == 2:

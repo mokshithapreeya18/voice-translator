@@ -1499,6 +1499,15 @@ class Dispatcher(FrameProcessor):
             return False
         return words[-1] in self.CONNECTORS or (words[-1] in self.DANGLING and not text.endswith(self.ENDINGS))
 
+    # Phrases that ask for something but do not say what ("Can you tell me?" ... "When does the meeting start?").
+    OPEN_ENDINGS = ("tell me", "let me know", "do you know", "i want to know", "i would like to know", "बता सकते हैं", "बता सकती हैं")
+    OPEN_EXTRA_SECS = float(os.getenv("OPEN_EXTRA_SECS", "0.8"))
+
+    def _ends_open_text(self, text: str) -> bool:
+        """True when the words end on a word or phrase a sentence cannot end on: the speaker is almost surely still thinking."""
+        t = text.strip().lower().rstrip(".,;:!?\u0964\u2026 ")
+        return self._ends_on_connector_text(text) or t.endswith(self.OPEN_ENDINGS)
+
     def _finished(self) -> bool:
         return self._finished_text(" ".join(self.seat.spoken))
 
@@ -1559,6 +1568,12 @@ class Dispatcher(FrameProcessor):
                 logger.info(f"DISPATCHER: {self.seat.marks['why']}")
                 self._keep_floor(wait + 1.0)
                 await asyncio.sleep(wait)  # a sentence that stops mid-way: give the speaker time to go on
+            elif self.one_pause and self._ends_open_text(" ".join(self.seat.spoken)):
+                # Only a sentence that plainly stops mid-thought waits a little more; every other sentence keeps exactly the chosen pause.
+                self.seat.marks["why"] = f"waited {self.OPEN_EXTRA_SECS:.1f} s more: the words end on something a sentence cannot end on"
+                logger.info(f"DISPATCHER: {self.seat.marks['why']}")
+                self._keep_floor(self.OPEN_EXTRA_SECS + 1.0)
+                await asyncio.sleep(self.OPEN_EXTRA_SECS)
             loop = asyncio.get_running_loop()
             # Recognition for Hindi and Telugu can be seconds behind the voice. While the voice detector still says
             # the person is talking, silence from the recogniser is not the end of the sentence: keep waiting for

@@ -296,3 +296,11 @@ def test_the_framework_api_pages_are_not_shown_on_the_public_address():
     for path in ("/docs", "/redoc", "/openapi.json"):
         status, _, reached, _ = asyncio.run(_call(_landing(), "GET", path))
         assert status == 404 and not reached
+
+
+def test_health_check_says_whether_the_relay_is_ready_and_still_answers_ok():
+    for ready in (True, False):
+        mw = lambda inner, ready=ready: Landing(inner, health_details=lambda: {"relay": ready})
+        status, body, reached, _ = asyncio.run(_call(mw, "GET", "/health"))
+        assert status == 200 and not reached
+        assert json.loads(body) == {"status": "ok", "relay": ready}

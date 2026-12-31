@@ -90,6 +90,7 @@ and two-device turn-taking (who has the turn, simultaneous starts, noise, what i
 - **Backend (current):** one Oracle Cloud VM running the Docker image with Podman, reached at a fixed free DuckDNS name (`voice-interpreter.duckdns.org`) with HTTPS from Caddy. The exact commands, the update script and the weak points are in [docs/ORACLE.md](docs/ORACLE.md). Keys live in an env file on the server, never in this repo. Outage alerts: [docs/UPTIME.md](docs/UPTIME.md).
 - **Backend (fallback):** a free Render *Web Service* from this repo, runtime Docker (slower under two-person load, see docs/PERFORMANCE.md). Environment for either host: `PORT=7860`, `DEEPGRAM_API_KEY`,
   `DEEPGRAM_API_KEY`, `SARVAM_API_KEY` (Telugu listening, translation and one-device listening; with it no Groq key is needed), `HF_TOKEN`, optionally `SPEECHIFY_API_KEY` with `SPEECHIFY_VOICE` (or `_TE`, `_HI`, `_EN`) and `TTS_ORDER=sarvam,speechify,piper` (off by default), and optionally `GROQ_API_KEY` (only used if no Sarvam key), `CARTESIA_API_KEY`, `CARTESIA_VOICE_ID` and `GEMINI_API_KEY` (for the Speech-to-speech engine). Add `DEEPGRAM_API_KEY` for streaming speech recognition (default when present); without it the app uses free Whisper on Groq. `STT_PROVIDER` forces one. `MAX_SESSIONS` (default 3; a two-person conversation uses two) can be raised on a bigger machine.
+- **Health check:** open `<backend address>/health`. `"relay": true` means calls from other networks can connect; `false` means the free relay key was not fetched yet (the server retries every 30 s, or restart it).
 - **Frontend:** a Vercel project from this repo, Root Directory `frontend`, preset Vite, environment `VITE_BOT_URL=<the backend address, no slash at the end>`.
   Never put API keys on the frontend host.
 
@@ -105,6 +106,16 @@ and two-device turn-taking (who has the turn, simultaneous starts, noise, what i
 ## How this was built
 
 Built with AI coding help (Claude Code). The file `CLAUDE.md` holds the notes that tool works from, and it is left in on purpose. I chose what to build, tested it myself, and can explain every part.
+
+## The pipeline at a glance
+
+```
+mic -> echo cancel -> voice boost -> half-duplex gate -> speech to text
+    -> narrator -> dispatcher (the pause you chose) -> gate
+    -> translator (main model, then spare models if it fails) -> text to speech -> speaker
+```
+
+Speech-to-speech mode skips the middle and talks to one live model (`direct.py`). `conversation.py` holds the seats, the gates and the dispatcher; `bot.py` builds the pipeline and the failover.
 
 ## Layout
 

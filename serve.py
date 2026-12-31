@@ -69,7 +69,10 @@ app.add_middleware(VoiceRoutes, trust_cloudflare=os.getenv("TRUST_CLOUDFLARE_IP"
 from clone import CloneRoutes  # noqa: E402
 
 app.add_middleware(CloneRoutes, trust_cloudflare=os.getenv("TRUST_CLOUDFLARE_IP", "0") == "1")  # POST /voice-clone/create, DELETE /voice-clone/<id>, POST /voice-clone/preview (update FK)
-app.add_middleware(Landing, room_info=bot_module.HUB.info)  # the server address shows a short page that links to the app, not Pipecat's test page
+import turn as _turn  # noqa: E402
+
+# /health keeps answering 200 (the Docker check needs that) but also says whether the relay is ready: "relay": false means calls from other networks will fail
+app.add_middleware(Landing, room_info=bot_module.HUB.info, health_details=lambda: {"relay": _turn.credential_age_minutes() >= 0})  # the server address shows a short page that links to the app, not Pipecat's test page
 
 if __name__ == "__main__":
     main()

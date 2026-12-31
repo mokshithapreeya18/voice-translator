@@ -2226,3 +2226,32 @@ def test_a_single_word_with_middling_confidence_is_still_translated():
 
     assert asyncio.run(run("Yes", 0.45))  # one word, 0.45: kept
     assert not asyncio.run(run("yes I want to go to the station", 0.45))  # a sentence at 0.45: asked again
+
+
+def test_one_pause_a_sentence_that_plainly_stops_mid_thought_is_recognised_but_a_whole_one_is_not():
+    """Only these sentences get the small extra wait; every other sentence keeps exactly the pause the person chose."""
+    d = c.Dispatcher(c.Seat(lang="en", hears="hi"), one_pause=True)
+    for open_text in ("Can you tell me?", "Please let me know", "I went to the market and", "क्या आप बता सकते हैं?"):
+        assert d._ends_open_text(open_text), open_text
+    for whole in ("Can you tell me the time?", "Where is the station?", "Hello, how are you?", "मैं ठीक हूँ।"):
+        assert not d._ends_open_text(whole), whole
+
+
+def test_one_pause_an_open_sentence_waits_a_little_more_and_a_whole_one_does_not():
+    async def run(words):
+        seat = c.Seat(lang="en", hears="hi")
+        d = c.Dispatcher(seat, one_pause=True)
+        d.OPEN_EXTRA_SECS = 0.3
+        seat.spoken = words.split()
+        sent = []
+
+        async def fake_flush():
+            sent.append(asyncio.get_running_loop().time())
+
+        d.flush = fake_flush
+        t0 = asyncio.get_running_loop().time()
+        await d._flush_after(0.0)
+        return sent[0] - t0
+
+    assert asyncio.run(run("Can you tell me")) >= 0.3
+    assert asyncio.run(run("Where is the station")) < 0.1
