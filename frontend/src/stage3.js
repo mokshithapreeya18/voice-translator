@@ -191,7 +191,7 @@ function tick(now) {
 function paint(S) {
   const P = S.P;
   stage.dataset.ph = S.ph; stage.dataset.dir = S.dir; stage.dataset.waiting = P.waiting ? "1" : "0";
-  stage.querySelector(".fx-meter").dataset.ph = S.ph;
+  stage.querySelector(".fx-meter").dataset.ph = S.ph; stage.querySelector(".fx-meter").dataset.dir = S.dir;
   if (FX[kind].paint) return FX[kind].paint(S);
   const f = stage.querySelector(".fx-from"), t = stage.querySelector(".fx-to");
   const nf = S.ph === "listen" ? Math.ceil(S.p * P.wf.length) : P.wf.length;

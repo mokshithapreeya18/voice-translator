@@ -530,3 +530,13 @@ def test_home_page_has_depth_in_both_modes():
     assert "radial-gradient" in tail and "inset 0 1px 0" in tail            # background light and a bright top edge
     assert '[data-mode="light"] body' in tail and '[data-mode="light"] .app' in tail   # light mode has its own
     assert ".is-live" not in tail.replace(":not(.is-live)", "")           # the call screen is not touched
+
+
+def test_mic_and_speaker_lights_follow_the_active_circle():
+    src = Path(__file__).resolve().parent.parent / "frontend" / "src"
+    js = (src / "stage3.js").read_text(encoding="utf8")
+    css = (src / "designs5.css").read_text(encoding="utf8")
+    assert 'dataset.dir = S.dir' in js
+    for ph, side in (("listen", "s"), ("pause", "s"), ("speak", "l"), ("hold", "l")):   # flipped round: the right icon listens, the left one speaks
+        assert f'.fx-meter[data-dir="1"][data-ph="{ph}"] .ph.{side}' in css
+    assert 'data-dir="0"][data-ph="listen"] .ph.l' in css
