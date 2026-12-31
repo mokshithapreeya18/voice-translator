@@ -18,17 +18,17 @@ const MOON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke
 function readMode() {
   let m = "dark";
   try {
-    // Dark is the default look: once, a light choice saved before this change is reset to dark (the sun/moon button and ?mode=light still work after that).
-    if (localStorage.getItem("mode-default") !== "dark") { localStorage.setItem("mode", "dark"); localStorage.setItem("mode-default", "dark"); }
+    // Dark is the default on every new visit. A light choice (button or ?mode=light) lasts only for this browser tab, so reopening the page is dark again.
+    localStorage.removeItem("mode");
     const q = new URLSearchParams(window.location.search).get("mode");
-    if (q === "light" || q === "dark") localStorage.setItem("mode", q);
-    m = localStorage.getItem("mode") === "light" ? "light" : "dark";
+    if (q === "light" || q === "dark") sessionStorage.setItem("mode", q);
+    m = sessionStorage.getItem("mode") === "light" ? "light" : "dark";
   } catch { /* private mode: dark */ }
   return m;
 }
 function applyMode(m) {
   document.documentElement.setAttribute("data-mode", m);
-  try { localStorage.setItem("mode", m); } catch { /* ignore */ }
+  try { sessionStorage.setItem("mode", m); } catch { /* ignore */ }
   const b = document.getElementById("mode-toggle");
   if (b) {
     b.setAttribute("aria-pressed", String(m === "light"));

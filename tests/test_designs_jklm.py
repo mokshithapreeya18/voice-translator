@@ -163,7 +163,7 @@ def test_colours_are_violet_and_lime_readable_in_dark_and_light_and_there_is_one
 
 def test_light_and_dark_button_is_only_in_the_look_and_is_remembered():
     c5 = read5()
-    assert 'localStorage.setItem("mode"' in PICK and "data-mode" in PICK
+    assert 'sessionStorage.setItem("mode"' in PICK and "data-mode" in PICK
     assert '=== "k"' in PICK                                              # the button exists only in K, never in A
     assert "--dk-0" in c5                                                  # call screen, Settings, dialogs stay dark in light mode
 
@@ -661,7 +661,7 @@ def test_every_alert_has_a_red_close_every_leave_is_red_and_alerts_are_flat():
 
 
 def test_dark_is_the_default_and_the_picture_does_not_scroll_with_the_page():
-    assert 'localStorage.getItem("mode-default") !== "dark"' in PICK and 'setItem("mode", "dark")' in PICK
+    assert 'sessionStorage.setItem("mode", q)' in PICK and 'localStorage.removeItem("mode")' in PICK and 'sessionStorage.getItem("mode") === "light" ? "light" : "dark"' in PICK
     assert "bottom + (window.scrollY || 0) + 26" in STAGE
 
 
