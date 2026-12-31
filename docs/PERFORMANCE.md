@@ -15,7 +15,7 @@
 | Second engine | Live voice: Google Gemini Live Translate (speech to speech) |
 | Server | Oracle Cloud VM in Hyderabad (1 OCPU, 4 GB), Podman, Caddy with HTTPS |
 | Page | React + Vite on Vercel |
-| Languages | English, Hindi, Telugu, in every direction (22 more are written in `languages.py`, switched off until tested) |
+| Languages | English, Hindi, Telugu, in every direction are the tested core (45 languages are selectable by default in `languages.py`; the others are much less tested) |
 
 ## Fill in the numbers (three steps, about five minutes)
 

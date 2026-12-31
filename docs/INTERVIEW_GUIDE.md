@@ -82,7 +82,7 @@ Rejected, with the reason: Soniox (asks for a card), Cartesia as the main voice 
 
 ## 5. Languages
 
-English, Hindi and Telugu are on. The code table holds 22 more, switched off (`LANGUAGES_ENABLED`). Why only three: **quality I can stand behind**. I cannot judge Hindi or Telugu output myself, so each added language is an unchecked promise. English and Hindi on Deepgram, Telugu on Sarvam. A test fails if the page's language list and the server's list drift apart.
+English, Hindi and Telugu are the tested core; the server enables all 45 languages of the code table by default (`LANGUAGES_ENABLED` narrows it). Why three are the core: **quality I can stand behind**. I cannot judge Hindi or Telugu output myself, so each added language is an unchecked promise. English and Hindi on Deepgram, Telugu on Sarvam. A test fails if the page's language list and the server's list drift apart.
 
 ---
 

@@ -53,3 +53,11 @@ def test_two_conversations_in_one_visit_are_both_kept(tmp_path):
     out = subprocess.run([node, str(script)], capture_output=True, text=True, timeout=30)
     assert out.returncode == 0, out.stderr
     assert '"n":60' in out.stdout and '"first":89' in out.stdout
+
+
+def test_a_service_out_of_credits_is_told_to_the_person_not_left_as_listening():
+    app = (SRC / "App.jsx").read_text(encoding="utf-8")
+    assert app.count('tr(uiLang, "errCredits")') == 2             # the fatal path and the "non-fatal" path both say it
+    assert app.index('"errCredits"') < app.index('"errLimit"')    # credits are checked before the generic "limit" wording
+    strings = (SRC / "strings.js").read_text(encoding="utf-8")
+    assert strings.count("errCredits:") == 3                      # English, Hindi, Telugu

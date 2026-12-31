@@ -301,6 +301,8 @@ function explain(e) {
     return tr(uiLang, "errTooMany");
   if (/server_busy|\b503\b|service unavailable/i.test(msg))
     return tr(uiLang, "errBusy");
+  if (/credit|exhaust|insufficient|payment required|\b402\b|quota_exceeded/i.test(msg))
+    return tr(uiLang, "errCredits"); // a paid service ran out of credit: say so, not "Listening" forever
   if (/429|rate.?limit|quota|too many requests/i.test(msg))
     return tr(uiLang, "errLimit");
   if (/deepgram|speech recognition/i.test(msg))
@@ -1279,6 +1281,7 @@ export default function App() {
           // An error the server calls non-fatal (a service had a moment of trouble and has its own note, see service_problem) must not turn
           // into "Press Start to try again" while the call is working. Fatal ones, and anything unclassified, are shown as before.
           if (m?.data?.fatal === false) {
+            if (/credit|exhaust|insufficient|payment required|\b402\b|quota_exceeded/i.test(String(m?.data?.error || ""))) { setNotice(tr(uiLang, "errCredits")); return; }
             if (/stt|recogni|deepgram|realtime/i.test(String(m?.data?.error || ""))) { setNotice(tr(uiLang, "problemListeningSoft")); }
             return;
           }
