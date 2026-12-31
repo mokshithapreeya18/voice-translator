@@ -66,7 +66,10 @@ def test_strings_file_is_valid_javascript(tmp_path):
     assert r.returncode == 0, r.stderr
 
 
-def test_home_headline_says_both_ways():
-    src = (__import__("pathlib").Path(__file__).resolve().parent.parent / "frontend" / "src" / "strings.js").read_text(encoding="utf-8")
-    assert "Your voice in their ears.\\nTheir voice in yours." in src and "Speak your language" not in src
-    assert "Live translation, both ways, in {n} languages." in src
+def test_home_headline_is_different_for_one_device_and_two_devices():
+    root = __import__("pathlib").Path(__file__).resolve().parent.parent / "frontend" / "src"
+    src = (root / "strings.js").read_text(encoding="utf-8")
+    assert "Speak your language.\\nBe heard in theirs." in src
+    assert "Speak yours.\\nHear yours.\\nFrom anywhere." in src
+    assert src.count("showTitleRoom:") == 3 and src.count("showSubRoom:") == 3      # en, hi, te
+    assert 't(inRoom ? "showTitleRoom" : "showTitle")' in (root / "App.jsx").read_text(encoding="utf-8")

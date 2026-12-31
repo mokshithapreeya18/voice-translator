@@ -2668,8 +2668,8 @@ export default function App() {
       {!live && <Greeting mine={source} where="phone" />}
       {!live && (
         <aside className="showcase" aria-hidden="true">
-          <h2>{t("showTitle")}</h2>
-          <p className="show-sub">{t("showSub", { n: LANGUAGES.length })}</p>
+          <h2>{t(inRoom ? "showTitleRoom" : "showTitle")}</h2>
+          <p className="show-sub">{t(inRoom ? "showSubRoom" : "showSub", { n: LANGUAGES.length })}</p>
           <Greeting mine={source} where="wide" />
         </aside>
       )}
