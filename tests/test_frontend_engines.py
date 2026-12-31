@@ -61,3 +61,11 @@ def test_a_service_out_of_credits_is_told_to_the_person_not_left_as_listening():
     assert app.index('"errCredits"') < app.index('"errLimit"')    # credits are checked before the generic "limit" wording
     strings = (SRC / "strings.js").read_text(encoding="utf-8")
     assert strings.count("errCredits:") == 3                      # English, Hindi, Telugu
+
+
+def test_the_page_says_to_wait_for_listening_while_it_connects():
+    # Measured: Start -> "Listening" took about 7-9 s, and a sentence spoken before that was lost without a word.
+    app = (SRC / "App.jsx").read_text(encoding="utf-8")
+    assert 't("connectWait")' in app and 'conn === "connecting"' in app.split('t("connectWait")')[0].splitlines()[-1]
+    strings = (SRC / "strings.js").read_text(encoding="utf-8")
+    assert strings.count("connectWait:") == 3                     # English, Hindi, Telugu

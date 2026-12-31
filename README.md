@@ -102,6 +102,10 @@ and two-device turn-taking (who has the turn, simultaneous starts, noise, what i
 - The free server sleeps when idle and has a small share of one CPU. Each person uses one session, so a public server holds 3 people (one conversation of two plus one more), each for as long as they keep talking (a call ends after 5 minutes of silence).
 - Text sent to a free LLM or speech provider may be used by that provider. The page says so in one line. Do not translate private information.
 
+## How this was built
+
+Built with AI coding help (Claude Code). The file `CLAUDE.md` holds the notes that tool works from, and it is left in on purpose. I chose what to build, tested it myself, and can explain every part.
+
 ## Layout
 
 ```
