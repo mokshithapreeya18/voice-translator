@@ -557,7 +557,7 @@ def test_one_dotted_arc_one_way_on_one_device_and_back_and_forth_on_two():
     assert 'document.querySelector(".name-field, .join")' in js and '"|" + twoWay()' in js   # a switch of mode restarts the story
     assert 'const run = S.ph === "process"' in body                      # the glow runs only while the translation is really being made
     assert "pointer.cx" in body and "lit * lit * 12" in body             # dots are stirred by the cursor and rise into a wave crest
-    assert "pointer.x * 8" in body and "ctx.ellipse" in body              # circles float with the pointer and cast a shadow
+    assert "translate(pointer" not in body and "ctx.ellipse" in body              # circles no longer drift with the pointer; they cast a shadow
     assert "createRadialGradient(p.x" not in body and "qq" not in body    # no lingering light after the translation arrives
 
 
@@ -682,3 +682,32 @@ def test_light_mode_finishing_touches_glow_and_a_blinking_lime_dot_but_no_marker
     assert "text-decoration-thickness" not in css                  # no lime line under the headline
     assert "html[data-design=\"k\"] .showcase h2 { white-space: pre-line; }" in css
     assert "--accent-glow" in STAGE
+
+
+def test_light_mode_pink_is_soft_and_the_speaker_and_swap_buttons_follow_the_dark_recipe():
+    css = read5(raw=True)
+    blk = css[css.index('html[data-design="k"][data-palette="lime"] {'):].split("}")[0]
+    assert "--p-lb: #d6528f;" in blk and "--p-lbmid: #ee86b6;" in blk and "#cc1f73" not in blk
+    tail = css[css.index("Light mode, speaker and swap buttons"):]
+    assert "linear-gradient(90deg, #a3e636, #ee86b6)" in tail and "color: #2a0d1c !important" in tail
+
+
+def test_light_mode_mic_button_lights_up_lime_on_its_turn():
+    css = read5(raw=True)
+    tail = css[css.index("Light mode, mic button"):]
+    assert "background-color: #ffffff !important" in tail                          # waiting: quiet outline
+    assert 'data-dir="0"][data-ph="listen"] .ph.l' in tail and 'data-dir="1"][data-ph="speak"] .ph.l' in tail
+    assert "background-color: #a3e636 !important" in tail and "0 0 22px 4px rgb(163 230 54 / 55%)" in tail   # its turn: lime fill and glow
+
+
+def test_circles_sit_under_the_buttons_and_the_picture_stays_put():
+    body = STAGE
+    assert "S.ax = a.left + a.width / 2" in body and "S.bx = b.left + b.width / 2" in body   # circle centres come from the real button positions
+    assert "translate(pointer" not in body                                                    # nothing drifts with the mouse
+    assert "areaTop" in body and "(window.scrollY || 0) < 2" in body                          # measured at the top, kept while scrolling
+
+
+def test_two_devices_understand_any_language_row_has_the_same_colour_as_the_other_rows_in_light_mode():
+    lines = read5(raw=True).splitlines()
+    row = [l for l in lines if 'data-mode="light"]' in l and "> .multi-row .any-switch { background-color" in l]
+    assert row and all("5.5%" in l and "55%" not in l.replace("5.5%", "") for l in row)

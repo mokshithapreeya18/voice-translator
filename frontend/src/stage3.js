@@ -44,11 +44,14 @@ function wanted() {
   if (!app || app.classList.contains("is-live")) return "";
   return d;
 }
+let areaTop = null, areaW = 0;
 function area() {
   const sub = document.querySelector(".showcase .show-sub"), box = document.querySelector(".showcase");
   const b = box ? box.getBoundingClientRect() : { left: 140, width: 560 };
   // The picture stays where it sits on the screen when the page is scrolled: measure the headline as if the page were at the top (it used to slide down with the page)
-  const top = sub ? sub.getBoundingClientRect().bottom + (window.scrollY || 0) + 26 : 330;
+  let top = sub ? sub.getBoundingClientRect().bottom + (window.scrollY || 0) + 26 : 330;
+  // Like a sticky hero in real sites: the spot is measured only while the page is at the top, then kept, so scrolling (or a page that changes height below) never moves the picture
+  if ((window.scrollY || 0) < 2 || areaTop == null || Math.abs(areaW - innerWidth) > 1) { areaTop = top; areaW = innerWidth; } else top = areaTop;
   return { left: b.left, width: Math.min(Math.max(b.width, 420), 580), top: Math.max(top, 230) };
 }
 // Two devices, before the other person has joined: their language is not known yet, so the picture waits for them instead of inventing one.
@@ -186,6 +189,8 @@ function tick(now) {
     const sr = sp && sp.getBoundingClientRect();
     // the mic sits over the first circle, the speaker over the second one, the swap in the middle: tell the row where the circle centres are
     if (sr && sr.height > 60) stage.style.setProperty("--fxo", (Math.min(60, sr.height * 0.3) + 6) + "px");
+    const bl = stage.querySelector(".ph.l"), bs = stage.querySelector(".ph.s");
+    if (bl && bs) { const a = bl.getBoundingClientRect(), b = bs.getBoundingClientRect(); S.ax = a.left + a.width / 2; S.bx = b.left + b.width / 2; }
     if (sr && sr.height > 60 && (!mt || sr.top >= mt.getBoundingClientRect().bottom - 1)) FX[kind].draw(S, sr);   // never draw the circles while they would sit on the button row
   }
   if (!still()) raf = requestAnimationFrame(tick);
@@ -211,16 +216,16 @@ function drawField(S, r) {
   const you = col("--accent-strong", col("--accent", "#b98aef")), youGlow = col("--accent-glow", you), them = col("--accent2", "#ceee96"), ink = col("--ink", "#f1ecdd"), line = col("--line-strong", "#ffffff44"), panel = col("--panel", "#12291f"), panel2 = col("--panel-2", "#1c3a2c"), muted = col("--muted", "#999");
   // Fit the circle AND its glow and ripples inside the picture, so on a short window they can never reach up onto the mic and speaker buttons (glow reaches R+34, the pointer moves it 5, the shadow sits 19 below).
   const R = Math.max(22, Math.min(60, r.height * 0.3, r.height * 0.6 - 44, r.height * 0.4 - 19)), cy = r.top + r.height * 0.6;
-  const ax = r.left + R + 6, bx = r.left + r.width - R - 6;
+  const ax = S.ax != null ? S.ax : r.left + R + 6, bx = S.bx != null ? S.bx : r.left + r.width - R - 6;   // the circles sit exactly under the mic and speaker buttons: one measurement, so they can never drift apart
   const sender = S.dir ? 1 : 0;           // 0 = left circle speaks
   // One dotted half-circle above the circles. The glow runs along it only while the sentence is really being translated, from the speaker to the listener
   // (always left to right on one device; back and forth on two devices), and is gone the moment the other side starts to speak.
   // The dots are little particles: where the glow passes they rise into a wave crest, and the cursor gently pushes them aside.
   const dx = R * Math.cos(0.6), dy = R * Math.sin(0.6), N = 34, lift = Math.max(8, Math.min(52, cy - dy - r.top - 8));
   const run = S.ph === "process" && !S.P.waiting, dark = root.getAttribute("data-mode") !== "light";
-  const mx = pointer.cx - pointer.x * 3, my = pointer.cy - pointer.y * 2;   // the cursor, in the arc's own drifting frame
+  const mx = pointer.cx, my = pointer.cy;   // the cursor
   ctx.save(); ctx.beginPath(); ctx.rect(0, r.top, innerWidth, innerHeight); ctx.clip();   // last safety: nothing in the picture is ever drawn above its top edge, where the buttons are
-  ctx.save(); ctx.translate(pointer.x * 3, pointer.y * 2);   // the arc sits a little deeper than the circles, so it drifts less with the pointer
+  ctx.save();   // nothing in the picture drifts with the pointer any more: it stays exactly where the buttons are
   const sx = ax + dx, ex = bx - dx, glow = sender ? them : you;
   for (let i = 0; i <= N; i++) {
     const u = i / N, f = sender ? 1 - u : u, lit = run ? Math.max(0, 1 - Math.abs(f - S.p) * 5) : 0;
@@ -237,7 +242,7 @@ function drawField(S, r) {
   ctx.restore();
   ctx.globalAlpha = 1;
   // the two circles
-  ctx.save(); ctx.translate(pointer.x * 8, pointer.y * 5);   // the circles float closest to you: they follow the pointer a little
+  ctx.save();
   const codes = [S.P.a.toUpperCase(), S.P.waiting ? "" : S.P.b.toUpperCase()];
   [[ax, 0, you], [bx, 1, them]].forEach(([x, side, c]) => {
     if (S.P.waiting && side === 1) {            // two devices, nobody there yet: a quiet dashed circle with a person in it that breathes, waiting for the other person
@@ -261,7 +266,7 @@ function drawField(S, r) {
       g.addColorStop(0, gc); g.addColorStop(1, "transparent");
       ctx.globalAlpha = 0.22 + (talking ? 0.1 * Math.sin(S.t * 6) : 0); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, cy, R + 30, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
     }
-    const fill = ctx.createRadialGradient(x - R * 0.3 - pointer.x * R * 0.3, cy - R * 0.4 - pointer.y * R * 0.3, R * 0.1, x, cy, R);
+    const fill = ctx.createRadialGradient(x - R * 0.3, cy - R * 0.4, R * 0.1, x, cy, R);
     fill.addColorStop(0, panel2); fill.addColorStop(1, panel);
     ctx.fillStyle = fill; ctx.strokeStyle = c; ctx.lineWidth = talking || holding ? 2.5 : 1.2;
     ctx.beginPath(); ctx.arc(x, cy, R, 0, 7); ctx.fill(); ctx.stroke();
