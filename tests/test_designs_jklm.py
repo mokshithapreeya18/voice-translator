@@ -547,3 +547,13 @@ def test_dotted_line_glows_only_while_translating():
     body = js[js.index("function drawField"):]
     assert 'const run = S.ph === "process"' in body and "gap = 14" in body
     assert "createRadialGradient(p.x" not in body and "qq" not in body   # no lingering light after the translation arrives
+
+
+def test_depth_pass_two_is_gentle_and_respects_reduced_motion():
+    src = Path(__file__).resolve().parent.parent / "frontend" / "src"
+    css = (src / "designs5.css").read_text(encoding="utf8")
+    js = (src / "designs.js").read_text(encoding="utf8")
+    tail = css[css.index("Depth pass 2"):]
+    assert "prefers-reduced-motion: no-preference" in tail and "k-shine" in tail and "k-rise" in tail
+    assert "pointer-events: none" in tail                                   # the grain never blocks a click
+    assert "prefers-reduced-motion: reduce" in js and 'classList.remove("k-enter")' in js

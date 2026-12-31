@@ -143,3 +143,15 @@ document.addEventListener("keydown", (e) => {
   }
   if (document.documentElement.getAttribute("data-design") === "k" && mouseLike() && t && t.matches && t.matches(MENU_FOR) && (e.key === "Enter" || e.key === " " || e.key === "ArrowDown" || e.key === "ArrowUp")) { e.preventDefault(); openMenu(t); }
 }, true);
+
+/* Depth: the background light drifts a little with the pointer, and the home page rises in once on load. Both are skipped for people who asked for less motion. */
+if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  const root = document.documentElement;
+  let pend = 0;
+  addEventListener("pointermove", (e) => {
+    if (pend || e.pointerType === "touch") return;
+    pend = requestAnimationFrame(() => { pend = 0; root.style.setProperty("--mx", (e.clientX / innerWidth - 0.5).toFixed(3)); root.style.setProperty("--my", (e.clientY / innerHeight - 0.5).toFixed(3)); });
+  }, { passive: true });
+  root.classList.add("k-enter");
+  setTimeout(() => root.classList.remove("k-enter"), 1600);
+}
