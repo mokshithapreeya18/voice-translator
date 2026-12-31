@@ -41,8 +41,8 @@ delay a listener actually feels is longer than the number shown. Say this whenev
 
 | Date | Direction | Sentences | Median (s) | Fastest (s) | Slowest (s) | Notes |
 |---|---|---|---|---|---|---|
-| | Hindi to English | | | | | |
-| | English to Hindi | | | | | |
+| 31 Dec 2026 | Hindi to English | 5 | 0.73 | 0.64 | 0.87 | Server on my PC with real services (own keys), computer-made voice through a fake microphone, measured by the app itself (`LATENCY (stop)`). Not measured from Oracle in India or with a human voice |
+| 31 Dec 2026 | English to Hindi | 5 | 0.77 | 0.73 | 1.09 | Server on my PC with real services (own keys), computer-made voice through a fake microphone, measured by the app itself (`LATENCY (stop)`). Not measured from Oracle in India or with a human voice (the 1.09 s was the first sentence of the call) |
 | | English to Telugu | | | | | |
 
 ### Speech-to-speech (speech to speech)
@@ -117,10 +117,10 @@ Every sentence is split into four measured parts, logged as `LATENCY BREAKDOWN`,
 
 | Part | What it is | Median (fill in from a real run) |
 |---|---|---|
-| Speech recognition | End of speech until the recogniser's words arrive | |
-| Waiting on purpose | The wait that stops one sentence being cut in two (depends on "Wait time") | |
-| Translation | Words sent to the translator until the first translated words | |
-| Voice | First translated words until the first sound leaves the server | |
+| Speech recognition | End of speech until the recogniser's words arrive | 0.35 (31 Dec 2026, 10 sentences, same run as above) |
+| Waiting on purpose | The wait that stops one sentence being cut in two (depends on "Wait time") | 0.01 (31 Dec 2026, 10 sentences, same run as above) |
+| Translation | Words sent to the translator until the first translated words | 0.18 (31 Dec 2026, 10 sentences, same run as above) |
+| Voice | First translated words until the first sound leaves the server | 0.18 (31 Dec 2026, 10 sentences, same run as above) |
 
 `python scripts/analyze_latency.py latency_log.csv` prints these medians and names the largest. Nothing is filled in here until it has been measured: the part that dominates is a measurement, not a guess.
 - The free Render server has a small share of one processor. The server log line `LOAD:` showed the app using about 13 to 15 % of one processor while a call was running, and the server's clock running up to about 90 ms late during speech (once 216 ms). That is consistent with the voice sometimes breaking up on that server; it is not a controlled benchmark.
