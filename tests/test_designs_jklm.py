@@ -542,11 +542,14 @@ def test_mic_and_speaker_lights_follow_the_active_circle():
     assert 'data-dir="0"][data-ph="listen"] .ph.l' in css
 
 
-def test_two_dotted_half_circles_and_the_glow_only_while_translating():
+def test_one_dotted_arc_one_way_on_one_device_and_back_and_forth_on_two():
     js = (Path(__file__).resolve().parent.parent / "frontend" / "src" / "stage3.js").read_text(encoding="utf8")
     body = js[js.index("function drawField"):]
-    assert "[[-1, 0], [1, 1]]" in body                                   # one arc above (left to right), one below (the reply, right to left)
-    assert 'const run = S.ph === "process"' in body and "sender === active" in body
+    assert "[[-1, 0], [1, 1]]" not in body and "cy + sgn" not in body       # the bottom arc is gone
+    assert 'const flip = twoWay() && cycle % 2 === 1' in js               # one device never flips: you speak, it is translated, nothing comes back
+    assert 'document.querySelector(".name-field, .join")' in js and '"|" + twoWay()' in js   # a switch of mode restarts the story
+    assert 'const run = S.ph === "process"' in body                      # the glow runs only while the translation is really being made
+    assert "pointer.cx" in body and "lit * lit * 12" in body             # dots are stirred by the cursor and rise into a wave crest
     assert "pointer.x * 8" in body and "ctx.ellipse" in body              # circles float with the pointer and cast a shadow
     assert "createRadialGradient(p.x" not in body and "qq" not in body    # no lingering light after the translation arrives
 

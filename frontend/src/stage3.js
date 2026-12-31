@@ -22,8 +22,8 @@ const ICO = {
   spk: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h4l5 4V6l-5 4zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>',
 };
 let plug = null, stampNow = "", layer = null, canvas = null, ctx = null, stage = null, raf = 0, kind = "", last = 0, clock = 0, cycle = 0, lastKey = "", info = null;
-const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
-window.addEventListener("pointermove", (e) => { pointer.tx = e.clientX / innerWidth - 0.5; pointer.ty = e.clientY / innerHeight - 0.5; }, { passive: true });
+const pointer = { x: 0, y: 0, tx: 0, ty: 0, cx: -999, cy: -999 };
+window.addEventListener("pointermove", (e) => { pointer.tx = e.clientX / innerWidth - 0.5; pointer.ty = e.clientY / innerHeight - 0.5; pointer.cx = e.clientX; pointer.cy = e.clientY; }, { passive: true });
 window.addEventListener("resize", () => { resizeCanvas(); kick(); });
 window.addEventListener("scroll", () => kick(), { passive: true });
 window.addEventListener("orientationchange", () => kick());
@@ -51,6 +51,7 @@ function area() {
   return { left: b.left, width: Math.min(Math.max(b.width, 420), 580), top: Math.max(top, 230) };
 }
 // Two devices, before the other person has joined: their language is not known yet, so the picture waits for them instead of inventing one.
+const twoWay = () => !!document.querySelector(".name-field, .join");
 function isWaiting() {
   const sides = [...document.querySelectorAll(".sides .side")];
   return !!document.querySelector(".name-field") && sides.length > 1 && !sides[1].dataset.lang;
@@ -95,7 +96,7 @@ function plan() {
   const pause = readPause();
   const waiting = false;                        // the picture always plays the full story; in two devices before anyone joins, their language is a changing guess
   if (isWaiting()) { const pool = GUESS.filter((c) => c !== a); b = pool[Math.floor(cycle / 2) % pool.length]; }
-  const flip = cycle % 2 === 1;
+  const flip = twoWay() && cycle % 2 === 1;   // one device: you speak, it is translated, nothing comes back. Two devices: the other person answers, so the direction flips every round
   const from = flip ? b : a, to = flip ? a : b;
   const wf = words(sampleOf(from), from), wt = waiting ? [] : words(sampleOf(to), to);
   const dL = 0.5 + wf.length * 0.34, dP = pause, dT = 0.9, dS = 0.6 + wt.length * 0.3, dH = 1.5;
@@ -169,7 +170,7 @@ function tick(now) {
   const room = formEl ? formEl.getBoundingClientRect().left - 24 - a.left : a.width;
   if (room > 0 && room < a.width) a.width = Math.max(300, room);
   stage.style.left = a.left + "px"; stage.style.top = a.top + "px"; stage.style.width = a.width + "px";
-  const stamp = readPair().join() + "|" + readPause() + "|" + isWaiting();
+  const stamp = readPair().join() + "|" + readPause() + "|" + isWaiting() + "|" + twoWay();
   let P = info;
   if (!P || stamp !== stampNow) { stampNow = stamp; clock = 0; P = info = plan(); }
   else if (!still() && clock >= P.total) { cycle++; clock = 0; P = info = plan(); }
@@ -210,20 +211,26 @@ function drawField(S, r) {
   const R = Math.min(60, r.height * 0.3), cy = r.top + r.height * 0.6;
   const ax = r.left + R + 6, bx = r.left + r.width - R - 6;
   const sender = S.dir ? 1 : 0;           // 0 = left circle speaks
-  // two dotted half-circles between the circles: one above, one below. The sender's side carries the glow while the sentence is really being translated:
-  // the top arc runs left to right, the bottom arc right to left (the reply). The glow stops the moment the other side starts to speak.
-  const dx = R * Math.cos(0.6), dy = R * Math.sin(0.6), lift = 34, N = 30;
-  const run = S.ph === "process" && !S.P.waiting;
-  ctx.save(); ctx.translate(pointer.x * 3, pointer.y * 2);   // the arcs sit a little deeper than the circles, so they drift less with the pointer
-  [[-1, 0], [1, 1]].forEach(([sgn, active]) => {
-    const on = run && sender === active, sx = ax + dx, ex = bx - dx;
-    for (let i = 0; i <= N; i++) {
-      const u = i / N, x = sx + (ex - sx) * u, y = cy + sgn * dy + sgn * Math.sin(u * Math.PI) * lift;
-      const f = sender ? 1 - u : u, lit = on ? Math.max(0, 1 - Math.abs(f - S.p) * 5) : 0;
-      ctx.fillStyle = lit > 0.05 ? (sender ? them : you) : muted; ctx.globalAlpha = lit > 0.05 ? 0.4 + lit * 0.6 : 0.55;
-      ctx.beginPath(); ctx.arc(x, y, 2 + lit * 2.8, 0, 7); ctx.fill();
-    }
-  });
+  // One dotted half-circle above the circles. The glow runs along it only while the sentence is really being translated, from the speaker to the listener
+  // (always left to right on one device; back and forth on two devices), and is gone the moment the other side starts to speak.
+  // The dots are little particles: where the glow passes they rise into a wave crest, and the cursor gently pushes them aside.
+  const dx = R * Math.cos(0.6), dy = R * Math.sin(0.6), lift = 52, N = 34;
+  const run = S.ph === "process" && !S.P.waiting, dark = root.getAttribute("data-mode") !== "light";
+  const mx = pointer.cx - pointer.x * 3, my = pointer.cy - pointer.y * 2;   // the cursor, in the arc's own drifting frame
+  ctx.save(); ctx.translate(pointer.x * 3, pointer.y * 2);   // the arc sits a little deeper than the circles, so it drifts less with the pointer
+  const sx = ax + dx, ex = bx - dx, glow = sender ? them : you;
+  for (let i = 0; i <= N; i++) {
+    const u = i / N, f = sender ? 1 - u : u, lit = run ? Math.max(0, 1 - Math.abs(f - S.p) * 5) : 0;
+    let x = sx + (ex - sx) * u, y = cy - dy - Math.sin(u * Math.PI) * lift - lit * lit * 12;     // the crest of the glow lifts the dots
+    const ddx = x - mx, ddy = y - my, d = Math.hypot(ddx, ddy), push = d < 70 ? (70 - d) / 70 : 0;   // the cursor stirs them
+    if (push) { x += (ddx / (d || 1)) * push * 14; y += (ddy / (d || 1)) * push * 14; }
+    const on = lit > 0.05;
+    if (on && dark) ctx.globalCompositeOperation = "lighter";
+    if (on) { ctx.fillStyle = glow; ctx.globalAlpha = lit * 0.18; ctx.beginPath(); ctx.arc(x, y, 9 + lit * 6, 0, 7); ctx.fill(); }   // a soft halo round the lit dots
+    ctx.fillStyle = on ? glow : muted; ctx.globalAlpha = on ? 0.45 + lit * 0.55 : 0.5 + push * 0.4;
+    ctx.beginPath(); ctx.arc(x, y, 2 + lit * 3 + push * 1.5, 0, 7); ctx.fill();
+    ctx.globalCompositeOperation = "source-over";
+  }
   ctx.restore();
   ctx.globalAlpha = 1;
   // the two circles
