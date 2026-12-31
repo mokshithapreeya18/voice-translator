@@ -2478,3 +2478,8 @@ def test_a_translation_whose_voice_broke_up_waits_longer_to_start_next_time_and_
 
     first, second = asyncio.run(run())
     assert first == 0.3 and 0.19 < second < 0.21
+
+
+def test_the_live_translation_guide_tells_the_model_to_repair_a_misheard_word_only_when_the_sentence_points_to_it():
+    text = d.guide_text("Hindi", ["English"], None)
+    assert "misheard" in text and "most likely meant" in text and "clearly points to it" in text
