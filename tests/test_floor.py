@@ -1572,3 +1572,10 @@ def test_talking_while_the_voice_plays_is_kept_and_played_into_the_pipeline_afte
     assert during == 0  # the live microphone stays silent while the voice plays (no echo)
     assert after >= 40  # what was said meanwhile is played in after the voice
     assert not [m for m in told if m.get("type") == "missed"]  # and nobody is told "please wait"
+
+
+def test_the_not_heard_notice_needs_real_speech_to_have_been_dropped(monkeypatch):
+    """Found in a two-person test: A was told 'That part was not heard' although the log said 0.0 s of sound was dropped (B took the floor)."""
+    monkeypatch.setattr(c, "MISSED_MIN_SECS", 0.8)  # the real value (the other tests here set it to 0)
+    assert not c.missed_is_real(0.0) and not c.missed_is_real(0.3)
+    assert c.missed_is_real(c.MISSED_MIN_SECS) and c.missed_is_real(2.4)

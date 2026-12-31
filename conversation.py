@@ -623,6 +623,11 @@ class Seat:
     spoken: list = field(default_factory=list)  # recognised sentences of the current turn, not yet sent to translation
 
 
+def missed_is_real(dropped_secs: float) -> bool:
+    """Was enough sound thrown away to tell the person "not heard"? (0 s, a click or a cough: no.)"""
+    return dropped_secs >= MISSED_MIN_SECS
+
+
 class Hub:
     """Who sits where. Pure bookkeeping: no audio, no network."""
 
@@ -1930,7 +1935,7 @@ class HalfDuplex(FrameProcessor):
         self._seen_kept += 1 if speech else 0
         if self._seen_frames >= 250:
             logger.info(
-                f"MIC CLOSED: last {self._seen_frames} frames, loudest {self._seen_peak}, background {seat.keeper.noise:.0f}, "
+                f"MIC CLOSED ({seat.lang} seat): last {self._seen_frames} frames, loudest {self._seen_peak}, background {seat.keeper.noise:.0f}, "
                 f"counted as speech {self._seen_kept}, kept so far {self._saved_secs:.1f}s"
             )
             self._seen_frames = self._seen_peak = self._seen_kept = 0
@@ -2102,10 +2107,15 @@ class HalfDuplex(FrameProcessor):
             return frame
         if closed == "floor" and self._own_kept:
             # The other person took the floor while this person's own next part was being kept: it would arrive after the conversation moved on.
+            dropped_secs = self._saved_secs
             self._saved.clear()
             self._saved_secs, self._saving, self._own_kept = 0.0, False, False
             await self._tell({"type": "saved", "state": "done"})
-            await self._tell({"type": "missed"})
+            # Found in a two-person test: the person was told "not heard" although 0.0 s of sound was dropped (the flag was set by silence and
+            # noise). Only tell them when real speech was thrown away, with the same minimum as everywhere else.
+            logger.info(f"MISSED ({seat.lang} seat): the other person took the floor while this person's own next part was being kept ({dropped_secs:.1f} s of sound dropped){'' if missed_is_real(dropped_secs) else ': too little to be speech, not told'}")
+            if missed_is_real(dropped_secs):
+                await self._tell({"type": "missed"})
             self._told = True
         if closed in ("floor", "sealed"):
             # Sealed = this person's own earlier part is being translated and played, and they are carrying on with the same speech (a long speech with a pause):

@@ -112,6 +112,8 @@ GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 GROQ_BACKUP_MODEL = os.getenv("GROQ_BACKUP_MODEL", "openai/gpt-oss-20b")
 BACKUP_HOURS = 6.0  # how long new calls keep using the backup model after the main one ran out
 LLM_SWITCH = {"at": None}
+LLM_BLIP = {"at": None}  # when the main translator last failed a sentence for a reason other than its allowance (503, too slow): new calls skip it for a few minutes
+BLIP_MINUTES = float(os.getenv("BLIP_MINUTES", "3"))
 INDIC_EXTRA_WAIT = float(os.getenv("INDIC_EXTRA_WAIT", "0.05"))  # extra wait after a pause for Hindi and Telugu speakers
 INCOMPLETE_WAIT = float(os.getenv("INCOMPLETE_WAIT", "1.5"))  # extra wait when the words stop in the middle of a sentence
 AFTER_STOP_SECS = float(os.getenv("AFTER_STOP_SECS", "0.1"))  # first short wait after the voice stops
@@ -1102,8 +1104,9 @@ class LatestOnly(FrameProcessor):
     FAILING = ("CONNECTIVITY", "SERVER", "AUTHENTICATION", "AUTHORIZATION")  # Pipecat's names for: not reachable, provider error, key refused
     SLOW = re.compile(r"timed? ?out|timeout", re.I)
 
-    def __init__(self, seat: Seat, backup: str | None = None, clock=time.monotonic, merge: bool = True, backup_service=None, any_error: bool = False, later_services=(), remember_limit: bool = True):
+    def __init__(self, seat: Seat, backup: str | None = None, clock=time.monotonic, merge: bool = True, backup_service=None, any_error: bool = False, later_services=(), remember_limit: bool = True, first_is_google: bool = False):
         super().__init__()
+        self.first_is_google = first_is_google  # this call's first translator is Google's: a timeout or 503 from it is remembered for a few minutes (see recently_failed)
         self.remember_limit = remember_limit  # False when the main translator of this call is not Sarvam: its limit says nothing about the Sarvam credit
         self.later_services = list(later_services)  # more backups, tried one after the other when the one before also fails
         self.any_error = any_error  # the first translator is a new, untried one: ANY error (not only "out of allowance") hands the sentence to the backup
@@ -1149,6 +1152,8 @@ class LatestOnly(FrameProcessor):
         if self.on_backup:
             return False
         self.on_backup = True
+        if self.first_is_google and (failing or self.any_error):
+            LLM_BLIP["at"] = self.clock()  # a blip is remembered only briefly (BLIP_MINUTES), a real limit for hours (below)
         if limited and self.remember_limit:  # remembered: for a few hours new calls start on the backup instead of failing on the main one first
             LLM_SWITCH["at"] = self.clock()
         if self.backup_service is not None:
@@ -1297,6 +1302,12 @@ def gemini_first_wanted() -> bool:
     return TRANSLATE_FIRST == "gemini" and TRANSLATE_PROVIDER == "sarvam" and bool(os.getenv("GEMINI_API_KEY"))
 
 
+def recently_failed() -> bool:
+    """The main translator failed a sentence a moment ago (overloaded, no answer): a new call should not wait for it again."""
+    at = LLM_BLIP["at"]
+    return at is not None and time.monotonic() - at < BLIP_MINUTES * 60
+
+
 def recently_switched() -> bool:
     at = LLM_SWITCH["at"]
     return at is not None and time.monotonic() - at < BACKUP_HOURS * 3600
@@ -1311,6 +1322,7 @@ def current_model() -> tuple[str, str | None]:
     return main, backup
 
 
+GEMINI_WAIT_SECS = float(os.getenv("GEMINI_WAIT_SECS", "6"))  # Google's translator: no answer for this long = give the sentence to the backup (the library waits 20 s; a normal answer starts in under 2 s)
 LLM_WAIT_SECS = float(os.getenv("LLM_WAIT_SECS", "15"))  # longest silence from a translator before the request is given up (the library default is 600 s)
 
 
@@ -2064,7 +2076,14 @@ def live_sessions(main: str, seat):
 LIVE_BACKUP = os.getenv("LIVE_BACKUP", "1") != "0"  # LIVE_BACKUP=0: Live voice never moves to the other speech-to-speech model by itself
 
 
-def pipeline_info(seat, provider: str, direct: bool, tts, model: str) -> dict:
+def translator_label(first_source: str, first_target: str) -> str | None:
+    """Who really translates this pair first, when it is not Sarvam (the panel used to say "Sarvam" for every pair): French, Chinese, Urdu, ... go to Google first."""
+    if TRANSLATE_PROVIDER == "sarvam" and os.getenv("GEMINI_API_KEY") and GEMINI_BACKUP_MODEL not in ("", "off") and not (first_source in SARVAM_TRANSLATES and first_target in SARVAM_TRANSLATES):
+        return f"Google: {GEMINI_TRANSLATE_MODEL}"
+    return None
+
+
+def pipeline_info(seat, provider: str, direct: bool, tts, model: str, translator: str | None = None) -> dict:
     """What the developer panel shows: every component a sentence passes, in order, and who owns it. Only names, models
     and the built-in wait times; no keys and no personal data."""
     voices = [type(x).__name__.replace("MultiVoice", "").replace("TTSService", "") for x in getattr(tts, "services", [tts])] if tts is not None else []
@@ -2090,7 +2109,7 @@ def pipeline_info(seat, provider: str, direct: bool, tts, model: str) -> dict:
             {"who": "model", "name": "Silero VAD", "detail": "hears when you start and stop making sound"},
             {"who": "service", "name": stt_name, "detail": "turns your voice into words", "stage": "recognise"},
             {"who": "our code", "name": "Turn timer", "detail": f"silence that ends a turn: {PAUSE_SECS:g} s at Normally (shorter at Fast, longer at Slowly), then the Dispatcher sends the sentence on", "stage": "wait"},
-            {"who": "service", "name": f"{'Sarvam' if TRANSLATE_PROVIDER == 'sarvam' else 'Groq'}: {model}", "detail": "translates the sentence", "stage": "translate"},
+            {"who": "service", "name": translator or f"{'Sarvam' if TRANSLATE_PROVIDER == 'sarvam' else 'Groq'}: {model}", "detail": "translates the sentence", "stage": "translate"},
             {"who": "service", "name": "Voice: " + " > ".join(voices), "detail": "first one that works speaks; the next takes over if it fails" + piper_note(), "stage": "voice"},
             {"who": "our code", "name": "Handoff", "detail": "sends the voice to the other person's speaker"},
             {"who": "browser", "name": "Speaker", "detail": "WebRTC audio"},
@@ -2334,6 +2353,8 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         later_services = []
         remember_limit = True
         gemini_first = False
+        chain_for_flag = []
+        gemini_spare = None
         on_backup_now = first_model != (SARVAM_LLM_MODEL if TRANSLATE_PROVIDER == "sarvam" else GROQ_MODEL)
         if TRANSLATE_PROVIDER == "sarvam":
             from pipecat.services.sarvam.llm import SarvamLLMService
@@ -2344,6 +2365,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
 
                 gemini_llm = GoogleLLMService(
                     api_key=os.environ["GEMINI_API_KEY"],
+                    stream_idle_timeout_secs=GEMINI_WAIT_SECS,
                     settings=GoogleLLMService.Settings(
                         model=GEMINI_TRANSLATE_MODEL, system_instruction=SYSTEM_PROMPT, temperature=0.2, max_tokens=MAX_TRANSLATION_TOKENS
                     ),  # thinking is left to Pipecat's default: the lowest setting Google documents for the model, for the fastest answer
@@ -2359,21 +2381,22 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                 # 1) Gemini Flash-Lite (free tier), 2) Groq gpt-oss (free tier, outside India). New calls start on the last one for a few hours after the
                 # Sarvam credit ran out. Sarvam's own second model (SARVAM_SECOND_MODEL) is only used when asked for.
                 spare = []
+                gemini_spare = None
                 if SARVAM_SECOND_MODEL not in ("", "off") and SARVAM_SECOND_MODEL != first_model:
                     spare.append(limit_wait(SarvamLLMService(api_key=os.environ["SARVAM_API_KEY"], settings=llm_settings(SARVAM_SECOND_MODEL))))
                 if os.getenv("GEMINI_API_KEY") and GEMINI_BACKUP_MODEL not in ("", "off"):
                     from pipecat.services.google.llm import GoogleLLMService
 
-                    spare.append(
-                        limit_wait(
+                    gemini_spare = limit_wait(
                             GoogleLLMService(
                                 api_key=os.environ["GEMINI_API_KEY"],
+                                stream_idle_timeout_secs=GEMINI_WAIT_SECS,
                                 settings=GoogleLLMService.Settings(
                                     model=(GEMINI_BACKUP_MODEL if (first_source in SARVAM_TRANSLATES and first_target in SARVAM_TRANSLATES) else GEMINI_TRANSLATE_MODEL), system_instruction=SYSTEM_PROMPT, temperature=0.2, max_tokens=MAX_TRANSLATION_TOKENS
                                 ),
                             )
                         )
-                    )
+                    spare.append(gemini_spare)
                 if os.getenv("GROQ_API_KEY"):
                     spare.append(limit_wait(GroqLLMService(api_key=os.environ["GROQ_API_KEY"], settings=llm_settings(GROQ_MODEL, "groq"))))
                 recent = recently_switched()
@@ -2383,6 +2406,10 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
                     # Sarvam is out of credit, or the pair has a language Sarvam does not list (French, Chinese, Urdu, ...): start on the first backup
                     # (Gemini); Sarvam is only the very last try
                     chain = spare + [llm]
+                    if gemini_spare is not None and recently_failed():
+                        # Google's translator failed a sentence a moment ago (overloaded): start this call on the next one, so its first sentence does not wait for Google again
+                        chain = [s for s in spare if s is not gemini_spare] + [gemini_spare, llm]
+                chain_for_flag = chain
                 llm = ServiceSwitcher(services=chain, strategy_type=ServiceSwitcherStrategyManual)
                 backup_service = chain[1] if len(chain) > 1 else None
                 later_services = chain[2:]
@@ -2397,7 +2424,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             async def _stt_connected(service):
                 if seat.switching_until > time.monotonic():
                     seat.switching_until = time.monotonic() + 0.3  # connected again: a moment for the stream to warm up
-        latest = LatestOnly(seat, backup=backup_model, merge=False, backup_service=backup_service, any_error=gemini_first, later_services=later_services, remember_limit=remember_limit)  # nothing is ever cut off: every sentence is translated once
+        latest = LatestOnly(seat, backup=backup_model, merge=False, backup_service=backup_service, any_error=gemini_first, later_services=later_services, remember_limit=remember_limit, first_is_google=(gemini_spare is not None and len(chain_for_flag) > 0 and chain_for_flag[0] is gemini_spare))  # nothing is ever cut off: every sentence is translated once
         latest.on_backup = on_backup_now and backup_service is None  # a call that starts on the first backup can still move on to the next one
 
         async def tell_problem(stage, backup):
@@ -2971,7 +2998,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
         except Exception:  # noqa: BLE001
             pass
         try:
-            await notify({"type": "pipeline", **pipeline_info(seat, provider, direct, tts, (current_model()[0]))})
+            await notify({"type": "pipeline", **pipeline_info(seat, provider, direct, tts, (current_model()[0]), translator_label(first_source, first_target))})
         except Exception as e:  # the panel is an extra: it must never break a call
             logger.warning(f"Developer panel info not sent: {e}")
 

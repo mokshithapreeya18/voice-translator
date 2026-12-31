@@ -1670,3 +1670,81 @@ def test_only_a_recent_sentence_of_the_partner_in_a_room_is_used_as_context():
         assert bot.LatestOnly(a)._other_said() is None  # one device: nobody else
     finally:
         hub.rooms.pop("ZZTOP1", None)
+
+
+def test_a_failed_main_translator_is_skipped_by_new_calls_for_a_few_minutes_only(monkeypatch):
+    """Live test: Google answered 503 / no answer, and EVERY new call waited 15 to 20 s on it before going to the backup."""
+    import bot
+
+    monkeypatch.setattr(bot, "LLM_BLIP", {"at": None})
+    assert bot.recently_failed() is False
+    bot.LLM_BLIP["at"] = bot.time.monotonic()
+    assert bot.recently_failed() is True
+    bot.LLM_BLIP["at"] = bot.time.monotonic() - bot.BLIP_MINUTES * 60 - 1
+    assert bot.recently_failed() is False  # a blip is forgotten after a few minutes, a real limit is remembered for hours
+    assert bot.BLIP_MINUTES * 60 < 600 and bot.BACKUP_HOURS >= 1
+
+
+def test_google_translator_is_given_up_after_six_seconds_not_twenty():
+    import bot
+
+    assert 2 <= bot.GEMINI_WAIT_SECS <= 10
+    src = open(bot.__file__, encoding="utf-8").read()
+    assert "stream_idle_timeout_secs=GEMINI_WAIT_SECS" in src
+
+
+def test_a_timeout_on_the_main_translator_is_remembered_as_a_short_blip_not_as_a_limit(monkeypatch):
+    import bot
+    from pipecat.frames.frames import ErrorFrame
+
+    monkeypatch.setattr(bot, "TRANSLATE_PROVIDER", "sarvam")
+    monkeypatch.setitem(bot.LLM_SWITCH, "at", None)
+    monkeypatch.setitem(bot.LLM_BLIP, "at", None)
+
+    async def run():
+        latest = bot.LatestOnly(bot.Seat(), backup="gemma4", first_is_google=True)
+        latest._last = object()
+
+        async def capture(frame, direction=None):
+            pass
+
+        latest.push_frame = capture
+        return await latest._switch_to_backup(ErrorFrame(error="LLM completion timeout"))
+
+    assert asyncio.run(run()) is True
+    assert bot.recently_failed() is True  # the next call skips the main translator for a few minutes
+    assert bot.LLM_SWITCH["at"] is None  # but this is not the "allowance is used up" memory (hours)
+
+
+def test_a_timeout_on_a_translator_that_is_not_google_is_not_remembered_as_a_google_blip(monkeypatch):
+    import bot
+    from pipecat.frames.frames import ErrorFrame
+
+    monkeypatch.setattr(bot, "TRANSLATE_PROVIDER", "sarvam")
+    monkeypatch.setitem(bot.LLM_SWITCH, "at", None)
+    monkeypatch.setitem(bot.LLM_BLIP, "at", None)
+
+    async def run():
+        latest = bot.LatestOnly(bot.Seat(), backup="gemma4")  # Sarvam first: its trouble must not push Google-first calls to the backup
+        latest._last = object()
+
+        async def capture(frame, direction=None):
+            pass
+
+        latest.push_frame = capture
+        return await latest._switch_to_backup(ErrorFrame(error="LLM completion timeout"))
+
+    assert asyncio.run(run()) is True
+    assert bot.recently_failed() is False
+
+
+def test_the_developer_panel_names_google_as_the_translator_for_pairs_sarvam_does_not_translate(monkeypatch):
+    import bot
+
+    monkeypatch.setattr(bot, "TRANSLATE_PROVIDER", "sarvam")
+    monkeypatch.setenv("GEMINI_API_KEY", "x")
+    assert bot.translator_label("en", "hi") is None  # Sarvam pair: the usual "Sarvam: <model>" row stays
+    assert bot.translator_label("en", "fr").startswith("Google: ")
+    assert bot.translator_label("zh", "en").startswith("Google: ")
+    monkeypatch.delenv("GEMINI_API_KEY")
+    assert bot.translator_label("en", "fr") is None  # no Google key: no claim about Google
