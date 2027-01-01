@@ -84,6 +84,16 @@ Checked again with real speech on 1 Jan 2027 (synthetic Telugu voice, four sente
 
 Not fixed, and said plainly: the very first sentence of a call, with no earlier sentence to learn from, can still come back in Hindi letters when it is a very short Telugu sentence ("ela unnavu?" was heard as two unclear words). Real-voice Telugu calls by the owner went well; this was a synthetic voice.
 
+Long Telugu conversation pasted by the owner (1 Jan 2027), repeated with real speech and the real services:
+
+| What the log showed | Fix | Result |
+|---|---|---|
+| A translation began with the earlier sentences translated again, in other words ("I feel like my daughter did very well. This is my daughter ..."), which the exact-match check could not see | While an answer still starts like an earlier translation, its sentences are held; when a new sentence arrives the held ones are dropped, only if the answer is clearly longer than what was said (`is_reworded_repeat`, `_gate`). An answer that is only such sentences is left as it is | The merged lines were dropped in the real run (log lines "put N reworded earlier sentence(s) in front") |
+| The model wrote its own thoughts after a translation ("<extra>The user wants me to translate ...", 157 words), the voice read them for a minute and the next sentences waited | Everything from such a tag on is cut, also when the tag arrives split over two pieces (`_CHATTER`, `_screen`) | Not seen again in two real runs |
+| Details added that were never said ("I'm already married!", "sit on that side") | The instruction no longer asks "what would a sensible person be saying here"; it now says one speech in, one translation out, never add facts, never finish or join a broken fragment, and the context is never part of the answer | Broken fragments ("On that side.") came back as exactly that |
+
+Not fixed: the model sometimes says the same sentence twice inside one answer; two spoken sentences can still be sent as one when the recogniser returns them together (by design: a sentence that sounds unfinished waits for its rest).
+
 Home picture, 1 Jan 2027: random walks of 25 to 30 steps (scroll, resize, one/two devices, languages, wait setting, light/dark, swap, any-language, settings, reload, reduced motion) over 13 starting seeds and window sizes 1100x700 to 1920x1000 found no wrong position. Four full calls started and stopped with the picture checked every 0.1 s for 12 s after each call found no wrong position. New safety: if the picture layer is ever removed or moved, or cannot be drawn for 1.5 s, it is rebuilt by itself (at most three times), and the circles can never be drawn above the mic row. Limit: Chromium only (Firefox and Safari engines were not installed here).
 
 

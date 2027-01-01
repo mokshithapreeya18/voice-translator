@@ -1269,6 +1269,41 @@ def history_verdict(head: str, ended: bool, earlier: list[str]) -> tuple[str, st
     return "go", text
 
 
+_SENT_END = re.compile(r"[.!?\u0964\u061f\u2026]+[\"')\]]*\s|[\u3002\uff01\uff1f]")
+
+
+# Update KH: the translation model sometimes starts writing its own thoughts after the translation ("<extra>The user wants me to translate the speech ..."), 157 words
+# in a real call, which the voice then read out for a minute while the next sentences waited. Everything from such a tag on is cut, and nothing more is let through.
+_CHATTER = re.compile(r"<\s*(?:extra|think|thinking|reasoning|analysis|context|unsure|note|notes|assistant|user|system)\b", re.I)
+
+
+def _sent_bits(text: str) -> set:
+    """Comparable pieces of a sentence: its words (split on spaces and stripped of punctuation, so Telugu and Hindi words stay whole), or pairs of characters in a script written without spaces."""
+    words = [w for w in (re.sub(r"^[\W_]+|[\W_]+$", "", w.lower()) for w in text.split()) if w]
+    if len(words) >= 3 or len(text.strip()) < 8:
+        return set(words)
+    flat = re.sub(r"[\W_]+", "", text.lower())
+    return {flat[i:i + 2] for i in range(len(flat) - 1)}
+
+
+def _size(text: str) -> float:
+    """How long a sentence is, in words (split on spaces: the plain form breaks Telugu and Hindi words at their vowel signs), or in characters / 2.5 when it has no spaces."""
+    words = text.split()
+    return float(len(words)) if len(words) >= 3 or len(text.strip()) < 8 else len(text.replace(" ", "")) / 2.5
+
+
+def is_reworded_repeat(sentence: str, earlier: list[str]) -> bool:
+    """Update KH: the sentence says (nearly) what an earlier translation said, in other words ("In my opinion, my daughter did very well." then
+    "I feel like my daughter did very well."). Six tenths of the smaller sentence found in the other; too short ones never count."""
+    a = _sent_bits(sentence)
+    for e in earlier:
+        b = _sent_bits(e)
+        small = min(len(a), len(b))
+        if small >= (6 if any(len(t) == 2 and not t.isascii() for t in a) else 4) and len(a & b) / small >= 0.6:
+            return True
+    return False
+
+
 class CleanTranslation(FrameProcessor):
     """The translation model is told "Translate into <language> (<script>):" on the first line and the speech between <speech> tags. Some
     models repeat that line, or write the tags, or copy the speech before the translation (all seen with Telugu: the page showed it and the
@@ -1283,18 +1318,78 @@ class CleanTranslation(FrameProcessor):
         self._first = None
         self._decided = False
         self._tags = TagStripper()
+        self._buf, self._held, self._gating = "", [], False
+        self._earlier_all: list[str] = []
+        self._pend, self._dead = "", False
 
     def _reset(self):
+        self._pend, self._dead = "", False
         self._head, self._first, self._decided = "", None, False
+        self._buf, self._held, self._gating = "", [], False
         self._tags = TagStripper()
         self._earlier = repeats_of_earlier(getattr(self.seat, "past", None), getattr(self.seat, "last_source", "")) if self.seat is not None else []
+        self._earlier_all = self._earlier[:4]
+
+    def _screen(self, text: str, end: bool = False) -> str:
+        """Cuts the model's own chatter (a <extra> or <think> tag and everything after it) out of the stream; a tag split between two chunks is waited for."""
+        if self._dead:
+            return ""
+        s = self._pend + text
+        self._pend = ""
+        m = _CHATTER.search(s)
+        if m:
+            self._dead = True
+            logger.info("CLEAN: the model started writing its own thoughts after the translation; everything from there on was cut")
+            return s[:m.start()].rstrip()
+        i = s.rfind("<")
+        if not end and i != -1 and len(s) - i < 14:
+            self._pend = s[i:]
+            return s[:i]
+        return s
+
+    def _gate(self, text: str, end: bool = False) -> str:
+        """Update KH (found in a real call: "I feel like my daughter did very well. This is my daughter, well, not my daughter ... " in front of the new sentence).
+        A model that saw earlier sentences as context sometimes translates them again, reworded, in front of the new one, and the exact-match check cannot see that.
+        While the answer still starts like an earlier translation, its sentences are held; the first sentence that does not is the new one and the held ones are dropped
+        (only when the answer is clearly longer than what was said). An answer that is nothing but such sentences is left as it is. Costs nothing when the first
+        sentence is new: it is released at once."""
+        if not self._gating:
+            return text
+        self._buf += text
+        src = getattr(self.seat, "last_source", "") or ""
+        while True:
+            m = _SENT_END.search(self._buf)
+            if not m:
+                break
+            sent, self._buf = self._buf[:m.end()], self._buf[m.end():]
+            if is_reworded_repeat(sent, self._earlier_all):
+                self._held.append(sent)
+                continue
+            held, self._held, self._gating = self._held, [], False
+            out = sent + self._buf
+            self._buf = ""
+            if held and _size(" ".join(held + [sent])) > 1.2 * _size(src) + 2:
+                logger.info(f"CLEAN: the model put {len(held)} reworded earlier sentence(s) in front of the new one; they were dropped")
+                return out
+            return "".join(held) + out
+        if end or len(self._buf) > 400 or (not self._held and len(self._buf) > 200):
+            held, rest, self._held, self._buf, self._gating = self._held, self._buf, [], "", False
+            if held and rest.strip() and not is_reworded_repeat(rest, self._earlier_all) and _size(" ".join(held + [rest])) > 1.2 * _size(src) + 2:
+                logger.info(f"CLEAN: the model put {len(held)} reworded earlier sentence(s) in front of the new one; they were dropped")
+                return rest
+            return "".join(held) + rest
+        return ""
 
     async def _release(self, text: str, direction):
-        text = self._tags.feed(text)
+        text = self._screen(self._tags.feed(text))
+        if self._earlier_all:
+            self._gating = True
+            text = self._gate(text)
         if text and self._first is not None:
             self._first.text = text
             frame, self._first = self._first, None
             await self.push_frame(frame, direction)
+
 
     async def process_frame(self, frame, direction):
         await super().process_frame(frame, direction)
@@ -1302,7 +1397,7 @@ class CleanTranslation(FrameProcessor):
             self._reset()
         elif isinstance(frame, LLMTextFrame):
             if self._decided:
-                frame.text = self._tags.feed(frame.text)
+                frame.text = self._gate(self._screen(self._tags.feed(frame.text)))
                 if frame.text:
                     await self.push_frame(frame, direction)
                 return
@@ -1335,7 +1430,9 @@ class CleanTranslation(FrameProcessor):
                             logger.info("CLEAN: the model translated earlier sentences again in front of the new one; the repeat was dropped")
                         text = text2
                     await self._release(text, direction)  # a short answer that was held (no line break came: it is a real sentence)
-            tail = self._tags.flush()
+            tail = self._screen(self._tags.flush(), end=True)
+            if self._gating:
+                tail = self._gate(tail, end=True)
             if tail:
                 await self.push_frame(LLMTextFrame(tail), direction)
             self._reset()

@@ -2319,3 +2319,63 @@ def test_repeated_earlier_translations_are_dropped_in_every_kind_of_script(first
     said = first + " " + second + " Take this again here."
     for size in (1, 4, 9):
         assert _clean_with(seat, said, size=size).strip() == "Take this again here.", (first[:6], size)
+
+
+# ---- update KH: merged earlier sentences, found in a real Telugu call (the log the owner pasted on 1 Jan 2027) -----------------------------------
+
+_DAUGHTER = [("\u0c2e\u0c3e \u0c2a\u0c3e\u0c2a \u0c1a\u0c3e\u0c32\u0c3e \u0c2c\u0c3e\u0c17\u0c3e \u0c1a\u0c47\u0c38\u0c3f\u0c02\u0c26\u0c28\u0c3f \u0c28\u0c3e \u0c05\u0c2d\u0c3f\u0c2a\u0c4d\u0c30\u0c3e\u0c2f\u0c02", "In my opinion, my daughter did very well."),
+             ("\u0c07\u0c26\u0c3f \u0c28\u0c3e \u0c2a\u0c3e\u0c2a \u0c05\u0c02\u0c1f\u0c47 \u0c2a\u0c3e\u0c2a \u0c15\u0c3e\u0c26\u0c41 \u0c2e\u0c3e \u0c2a\u0c3e\u0c2a \u0c32\u0c3e\u0c02\u0c1f\u0c3f\u0c26\u0c3f", "This is my daughter, I mean, not my daughter, like my daughter.")]
+_NEW_SRC = "\u0c2e\u0c3e \u0c05\u0c15\u0c4d\u0c15 \u0c35\u0c3e\u0c33\u0c4d\u0c33 \u0c2a\u0c3e\u0c2a \u0c28\u0c3e \u0c2a\u0c3e\u0c2a \u0c32\u0c3e\u0c02\u0c1f\u0c3f\u0c26\u0c47"
+
+
+def _seat_with(past, source):
+    return types.SimpleNamespace(past=list(past), last_source=source)
+
+
+def test_reworded_earlier_sentences_in_front_of_the_new_one_are_dropped_from_the_log_the_owner_pasted():
+    merged = ("I feel like my daughter did very well. This is my daughter\u2014well, not my daughter, but like my daughter. "
+              "My older sister's daughter is just like my daughter.")
+    out = _clean_with(_seat_with(_DAUGHTER, _NEW_SRC), merged)
+    assert out.strip() == "My older sister's daughter is just like my daughter."
+
+
+def test_a_new_sentence_that_only_sounds_a_little_like_an_earlier_one_is_kept_whole():
+    out = _clean_with(_seat_with(_DAUGHTER, "\u0c2e\u0c3e \u0c2a\u0c3e\u0c2a \u0c38\u0c4d\u0c15\u0c42\u0c32\u0c4d\u0c32\u0c4b \u0c1a\u0c3e\u0c32\u0c3e \u0c2c\u0c3e\u0c17\u0c3e \u0c1a\u0c26\u0c41\u0c35\u0c41\u0c24\u0c41\u0c02\u0c26\u0c3f \u0c15\u0c42\u0c21\u0c3e \u0c2e\u0c4a\u0c26\u0c1f\u0c3f \u0c1a\u0c26\u0c41\u0c35\u0c41\u0c24\u0c41\u0c02\u0c26\u0c3f"), "My daughter did very well at school. She was first in class.")
+    assert out == "My daughter did very well at school. She was first in class."
+
+
+def test_a_single_sentence_answer_that_repeats_an_earlier_meaning_is_left_alone():
+    assert _clean_with(_seat_with(_DAUGHTER, "\u0c2e\u0c3e \u0c2a\u0c3e\u0c2a \u0c2c\u0c3e\u0c17\u0c3e \u0c1a\u0c47\u0c38\u0c3f\u0c02\u0c26\u0c3f"), "My daughter did very well.") == "My daughter did very well."
+
+
+def test_an_answer_of_only_reworded_earlier_sentences_is_left_as_it_is():
+    said = "I think my daughter did very well. Honestly this is my daughter, well, not my daughter, just like my daughter."
+    out = _clean_with(_seat_with(_DAUGHTER, "x"), said)
+    assert out == said
+
+
+def test_a_first_translation_with_no_earlier_sentences_streams_as_before():
+    assert _clean_with(_seat_with([], "hola"), "Hello there. How are you today?") == "Hello there. How are you today?"
+
+
+def test_reworded_repeats_are_dropped_in_other_languages_too():
+    past = [("Mi hija lo hizo muy bien en la escuela", "Mi hija lo hizo muy bien en la escuela."), ("\u6211\u5973\u513f\u505a\u5f97\u5f88\u597d\u800c\u4e14\u5f88\u7528\u529f", "\u6211\u7684\u5973\u513f\u505a\u5f97\u5f88\u597d\u3002")]
+    out = _clean_with(_seat_with(past[:1], "La estaci\u00f3n de tren esta cerca de aqui ahora"), "Mi hija lo hizo muy bien en la escuela. La estaci\u00f3n de tren est\u00e1 cerca de aqu\u00ed. Gracias por preguntar.")
+    assert out.startswith("La estaci\u00f3n de tren")
+
+
+def test_the_models_own_thoughts_after_the_translation_are_cut_whatever_the_chunk_size():
+    said = "You're too energetic. <extra>The user wants me to translate the speech into English. The context is in Telugu but I should only translate the speech."
+    for size in (1, 2, 3, 5, 7, 40):
+        assert _clean_with(_seat_with([], "x"), said, size).strip() == "You're too energetic.", size
+    assert _clean_with(_seat_with([], "x"), "Ten is <b>less</b> than 5 < 7 so fine.", 4) == "Ten is <b>less</b> than 5 < 7 so fine."
+    assert _clean_with(_seat_with([], "x"), "<think>hmm</think>Good morning.", 5) == ""   # the answer started with its thoughts: nothing is spoken from them
+
+
+def test_a_less_than_sign_at_the_very_end_is_not_lost():
+    assert _clean_with(_seat_with([], "x"), "Five is less than <", 4) == "Five is less than <"
+
+
+def test_telugu_and_hindi_sentences_are_measured_in_real_words_not_in_vowel_fragments():
+    assert c._size("\u0c07\u0c26\u0c3f \u0c28\u0c3e \u0c2a\u0c3e\u0c2a \u0c05\u0c02\u0c1f\u0c47 \u0c2a\u0c3e\u0c2a \u0c15\u0c3e\u0c26\u0c41") == 6.0
+    assert c._size("\u6211\u7684\u5973\u513f\u505a\u5f97\u5f88\u597d\u800c\u4e14\u5f88\u7528\u529f") > 3

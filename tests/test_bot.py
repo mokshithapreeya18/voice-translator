@@ -1748,3 +1748,12 @@ def test_the_developer_panel_names_google_as_the_translator_for_pairs_sarvam_doe
     assert bot.translator_label("zh", "en").startswith("Google: ")
     monkeypatch.delenv("GEMINI_API_KEY")
     assert bot.translator_label("en", "fr") is None  # no Google key: no claim about Google
+
+
+def test_prompt_forbids_translating_the_context_and_inventing_details():
+    # update KH: found in a real Telugu call (earlier sentences translated again, reworded, in front of the new one; details added that were never said)
+    p = bot.SYSTEM_PROMPT
+    assert "ONE speech in, ONE translation out" in p and "none of it, not even reworded or summed up" in p
+    assert "Never finish it, explain it, join it to what came before" in p
+    assert "never lets you add a fact, a reason, a feeling, a person or a detail the speaker did not say" in p
+    assert "what would a sensible person be saying here" not in p
