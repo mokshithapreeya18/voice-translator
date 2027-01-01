@@ -4,6 +4,8 @@ One page for a reviewer. For each of the six scenarios: how to try it on the liv
 automated tests in this repository, and what has only been checked by hand. The **Live result** column is filled only from real
 calls; "Not re-checked live" means it has not been repeated by hand yet, not that it failed.
 
+Noise, soft voices, several voices, headphones, pauses and network drops are in `docs/TEST_MATRIX.md`.
+
 Run all automated tests: `pip install -r requirements.txt -r requirements-dev.txt` then `python -m pytest -q`
 (they use stand-in services, so they need no keys and do not call any speech or translation service).
 

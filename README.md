@@ -16,6 +16,7 @@ in any direction. The page offers 45 languages in all (`languages.py`); English,
 |---|---|
 | Try it | the Live demo link just below; two phones or one phone with two cards |
 | See the six assignment test scenarios, how to try them and what is tested | [docs/TEST_SCENARIOS.md](docs/TEST_SCENARIOS.md) |
+| See what happens with noise, soft voices, several voices, headphones, pauses and network drops (about 50 real calls) | [docs/TEST_MATRIX.md](docs/TEST_MATRIX.md) |
 | See the architecture diagram and the reasons for each technology | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | See latency method, stack and limits | [docs/PERFORMANCE.md](docs/PERFORMANCE.md) |
 | See the design decisions and screenshots | [docs/UI_UX.md](docs/UI_UX.md) |
