@@ -44,7 +44,7 @@ function wanted() {
   if (!app || app.classList.contains("is-live")) return "";
   return d;
 }
-let areaTop = null, areaW = 0, off = 0, heals = 0, skipped = 0;
+let areaTop = null, areaW = 0, off = 0, heals = 0, skipped = 0, lx = 0, ly = 0;
 function area() {
   const sub = document.querySelector(".showcase .show-sub"), box = document.querySelector(".showcase");
   const b = box ? box.getBoundingClientRect() : { left: 140, width: 560 };
@@ -138,7 +138,7 @@ function ensure(d) {
   stage = document.createElement("div");
   stage.className = "fx-stage";
   layer.appendChild(stage);
-  plug = null; kind = d; lastKey = ""; clock = 0; cycle = 0; info = null; stampNow = "";
+  lx = ly = 0; plug = null; kind = d; lastKey = ""; clock = 0; cycle = 0; info = null; stampNow = "";
   resizeCanvas();
 }
 function teardown() {
@@ -165,6 +165,9 @@ function tick(now) {
   if (!d) { if (layer) teardown(); raf = requestAnimationFrame(tick); return; }
   if (layer && !layer.isConnected) teardown();   // update KF: the layer was taken out of the page (nothing should, but if anything ever does, build it again, as a refresh would)
   if (d !== kind || !layer) ensure(d);
+  // update KI: the layer must sit exactly on the screen (top left corner at 0, 0). If anything in a browser ever makes it drift (it then moves with the page when it is scrolled),
+  // its real position is measured and cancelled out, so the buttons, the circles and the text always stay where they were put on the screen.
+  { const lr = layer.getBoundingClientRect(); if (Math.abs(lr.left) > 0.5 || Math.abs(lr.top) > 0.5) { lx -= lr.left; ly -= lr.top; layer.style.translate = lx + "px " + ly + "px"; } }
   if (canvasIsStale()) resizeCanvas();   // the picture must always match the real screen size and pixel ratio (a stale canvas drew the circles on top of the buttons on first open)
   if (document.hidden) { raf = requestAnimationFrame(tick); return; }
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -222,6 +225,7 @@ function drawField(S, r) {
   // Fit the circle AND its glow and ripples inside the picture, so on a short window they can never reach up onto the mic and speaker buttons (glow reaches R+34, the pointer moves it 5, the shadow sits 19 below).
   const R = Math.max(22, Math.min(60, r.height * 0.3, r.height * 0.6 - 44, r.height * 0.4 - 19)), cy = Math.max(r.top + r.height * 0.6, (S.mb != null ? S.mb + 2 : r.top) + Math.max(22, Math.min(60, r.height * 0.3, r.height * 0.6 - 44, r.height * 0.4 - 19)) + 30);   // update KF: the circle and its ripples can never reach up to the mic row
   const ax = S.ax != null ? S.ax : r.left + R + 6, bx = S.bx != null ? S.bx : r.left + r.width - R - 6;   // the circles sit exactly under the mic and speaker buttons: one measurement, so they can never drift apart
+  canvas.dataset.ax = Math.round(ax); canvas.dataset.bx = Math.round(bx);   // update KI: where the circles were drawn, so a test (and the self-check) can compare them with the buttons
   const sender = S.dir ? 1 : 0;           // 0 = left circle speaks
   // One dotted half-circle above the circles. The glow runs along it only while the sentence is really being translated, from the speaker to the listener
   // (always left to right on one device; back and forth on two devices), and is gone the moment the other side starts to speak.

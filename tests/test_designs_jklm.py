@@ -738,3 +738,10 @@ def test_home_picture_rebuilds_itself_and_never_draws_on_the_mic_row():
     assert "layer && !layer.isConnected" in src
     assert "heals < 3" in src and "skipped > 90" in src
     assert "S.mb" in src and "ctx.rect(0, Math.max(r.top, S.mb" in src
+
+
+def test_home_picture_layer_is_pulled_back_to_the_screen_corner_if_it_ever_drifts():
+    # update KI: a layer that drifts (scrolls with the page) is measured and cancelled out every frame, and the drawn circle positions are exposed for checks
+    src = (SRC / "stage3.js").read_text(encoding="utf-8")
+    assert "layer.getBoundingClientRect()" in src and "layer.style.translate" in src and "lx -= lr.left" in src
+    assert "canvas.dataset.ax" in src and "canvas.dataset.bx" in src
