@@ -190,6 +190,9 @@ function tick(now) {
   S.t = now / 1000; S.P = P; S.dir = P.flip ? 1 : 0;
   paint(S);
   if (ctx) {
+    // update KJ: the canvas forgets its scaling when the browser drops and rebuilds its graphics (seen on a real screen at 125%: circles drawn at 0.8 of their place, off the buttons,
+    // and stuck like that until a refresh). The scaling is put back at the start of EVERY frame, from the real size of the bitmap.
+    ctx.setTransform(canvas.width / innerWidth, 0, 0, canvas.height / innerHeight, 0, 0);
     ctx.clearRect(0, 0, innerWidth, innerHeight);
     const sp = stage.querySelector(".fx-space"), mt = stage.querySelector(".fx-meter");
     const sr = sp && sp.getBoundingClientRect();

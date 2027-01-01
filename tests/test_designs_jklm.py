@@ -745,3 +745,10 @@ def test_home_picture_layer_is_pulled_back_to_the_screen_corner_if_it_ever_drift
     src = (SRC / "stage3.js").read_text(encoding="utf-8")
     assert "layer.getBoundingClientRect()" in src and "layer.style.translate" in src and "lx -= lr.left" in src
     assert "canvas.dataset.ax" in src and "canvas.dataset.bx" in src
+
+
+def test_canvas_scaling_is_put_back_at_the_start_of_every_frame():
+    # update KJ: a real 125% screen lost the canvas scaling, so circles were drawn at 0.8 of their place and stayed off the buttons until a refresh
+    src = (SRC / "stage3.js").read_text(encoding="utf-8")
+    i = src.index("ctx.setTransform(canvas.width / innerWidth, 0, 0, canvas.height / innerHeight, 0, 0);")
+    assert i < src.index("ctx.clearRect(0, 0, innerWidth, innerHeight);")
