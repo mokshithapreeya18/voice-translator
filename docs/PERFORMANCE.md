@@ -32,6 +32,7 @@ delay a listener actually feels is longer than the number shown. Say this whenev
 - **On the server:** every sentence is logged as `LATENCY` and appended to `latency_log.csv`; the end of a call logs `SESSION LATENCY`
   (count, median, min, max). `python scripts/analyze_latency.py latency_log.csv` prints the count, median, p90, min and max per direction.
 - **On the page:** the same numbers arrive on the page, which shows the median and a *Copy results* button.
+- **Default wait (1 Jan 2027):** a new visitor starts on Fast, now labelled 0.4 s (the setting the figures in this report were measured at). The list shows the real start after you stop: Very fast 0.3 s, Fast 0.4 s, Normal 0.5 s, Slow 1 s, Very slow 2 s (`docs/TEST_MATRIX.md`). The first two are 0.1 s and 0.2 s of quiet plus about 0.2 s the recogniser needs (measured from a home PC; the server may be quicker).
 - **Not included:** network time between the server and the listener. State this when quoting the numbers. (Versions before 21 December 2026 did not include the wait to be sure the sentence was finished, so older measurements are lower.)
 
 **Procedure:** quiet room, headphones, one run per direction, at least 5 utterances of 5 to 15 words each, normal pace.

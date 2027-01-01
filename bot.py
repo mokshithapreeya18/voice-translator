@@ -926,6 +926,11 @@ class AutoLanguageGroqSTT(GroqSTTService):
         pair = [c for c in (self.pair or ()) if c]
         if not text or not heard:
             return response, heard
+        # update KA: English said by the recogniser, Latin letters and not one everyday English word in it, while a language that has its own script (Telugu, Hindi, Tamil,
+        # Bengali, Urdu, Japanese ...) is in the call or was used a moment ago: it may be THAT language written in English letters ("Em chey."), so the audio is read again in it.
+        own_script = [c for c in dict.fromkeys([*pair, *self._recent()]) if c != "en" and c in LANGUAGES and LANGUAGES[c].get("script") not in (None, "latin")]
+        if heard == "en" and own_script and langid.looks_unenglish(text):
+            return await self._reread_english_letters(audio, response, text, own_script[:2])
         close = len(langid.siblings(heard)) > 1 or (heard == "en" and any(c in langid.ROMAN for c in pair))
         if not close:
             self._remember(heard, text)
@@ -981,6 +986,33 @@ class AutoLanguageGroqSTT(GroqSTTService):
         except Exception as e:  # noqa: BLE001  (an extra: the first answer stands)
             logger.warning(f"SIMILAR LANGUAGE failed: {type(e).__name__}")
         return response, heard
+
+    async def _reread_english_letters(self, audio: bytes, response, text: str, candidates: list):
+        """Update KA: the recogniser said English but wrote no everyday English word, and a language with its own script is in the call. Listen again as each such language
+        and keep the better reading; when it is close the other-script reading wins, because English letters with no English word in them is the sign of a wrong label."""
+        try:
+            first = self.score(response)
+            tries = await asyncio.gather(*[self._call(audio, c) for c in candidates], return_exceptions=True)
+            readings = [(first + 0.05, "en", response)]
+            for code, r in zip(candidates, tries):
+                if isinstance(r, Exception) or not (getattr(r, "text", "") or "").strip():
+                    continue
+                readings.append((self.score(r) + 0.05, code, r))
+            readings.sort(key=lambda t: -t[0])
+            logger.info("SIMILAR LANGUAGE: '" + text[:40] + "' has no English word; read again: " + ", ".join(f"{c} {v:.2f}" for v, c, _ in readings))
+            if readings[0][1] != "en" or len(readings) == 1:
+                best = readings[0]
+            elif readings[0][0] - readings[1][0] >= self.SIMILAR_MARGIN:
+                best = readings[0]  # English is clearly the better reading
+            else:
+                best = readings[1]  # close: the reading in the language of the call wins
+            if best[1] != "en":
+                logger.info(f"SIMILAR LANGUAGE: heard as en, but the sentence is {best[1]}: taking the {best[1]} reading")
+            self._remember(best[1], best[2].text)
+            return best[2], best[1]
+        except Exception as e:  # noqa: BLE001  (an extra: the first answer stands)
+            logger.warning(f"SIMILAR LANGUAGE failed: {type(e).__name__}")
+            return response, "en"
 
     def _recent(self):
         if getattr(self, "recent", None) is None:
@@ -2538,7 +2570,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
             Gate(seat, HUB),
             latest,
             llm,
-            CleanTranslation(),
+            CleanTranslation(seat),
             Trace("translation", began),
             Narrator(seat, HUB, "translation", show_text=LOG_TRANSCRIPTS),
             tts,

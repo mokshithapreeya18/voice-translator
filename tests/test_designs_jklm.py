@@ -304,7 +304,7 @@ def test_two_devices_form_has_one_label_column_and_one_field_column():
 def test_less_text_short_labels_with_the_long_explanation_on_hover():
     app = (SRC / "App.jsx").read_text(encoding="utf-8")
     strings = (SRC / "strings.js").read_text(encoding="utf-8")
-    assert 't("patienceShort")' in app and 'title={t("patienceTip")}' in app      # "Wait" on the page, the full sentence on hover
+    assert 't("patienceShort")' in app and 't("patienceTip")' in app and 'title={engine === "direct" ? t("patienceTip")' in app      # "Wait" on the page, the full sentence on hover
     assert 'title={t("codeTip")}' in app and 'title={t("sameRoomTip")}' in app
     for key in ("codeTip", "patienceShort", "patienceTip"):
         assert strings.count(f"{key}:") == 3                                      # English, Hindi, Telugu
@@ -704,10 +704,29 @@ def test_circles_sit_under_the_buttons_and_the_picture_stays_put():
     body = STAGE
     assert "S.ax = a.left + a.width / 2" in body and "S.bx = b.left + b.width / 2" in body   # circle centres come from the real button positions
     assert "translate(pointer" not in body                                                    # nothing drifts with the mouse
-    assert "areaTop" in body and "(window.scrollY || 0) < 2" in body                          # measured at the top, kept while scrolling
+    assert "(window.scrollY || 0) < 2" not in body and "areaTop = top" in body                # update KB: measured from the layout every time (a kept early measurement stayed wrong until a refresh); the layer is position: fixed
 
 
 def test_two_devices_understand_any_language_row_has_the_same_colour_as_the_other_rows_in_light_mode():
     lines = read5(raw=True).splitlines()
     row = [l for l in lines if 'data-mode="light"]' in l and "> .multi-row .any-switch { background-color" in l]
     assert row and all("5.5%" in l and "55%" not in l.replace("5.5%", "") for l in row)
+
+
+def test_the_home_light_and_picture_stay_fixed_when_the_page_scrolls():
+    assert "#fx-layer { position: fixed; inset: 0;" in (SRC / "designs3.css").read_text(encoding="utf-8")
+    css = read5(raw=True)
+    assert 'html[data-design="k"] body { background-attachment: fixed !important; }' in css   # update KB: the soft light behind the page does not scroll away with the page
+
+
+def test_fast_stays_the_default_wait_and_the_labels_show_the_setting_itself():
+    app = (SRC / "App.jsx").read_text(encoding="utf-8")
+    strings = (SRC / "strings.js").read_text(encoding="utf-8")
+    assert '? Number(v) : 1; } catch { return 1; }' in app                           # update KD: a new visitor starts on Fast 0.2 s (the lowest delay, the setting the report was measured at)
+    assert 'level === 1 && t ? " · " + t("timerDefault")' in app and 'level === 2 && t' not in app   # the "default" tag sits on Fast
+    assert "→ ≈" not in app and "RECOGNISER_FLOOR_MS" not in app                       # no arrows
+    assert strings.count("patienceFloor:") == 3 and 'title={engine === "direct" ? t("patienceTip")' in app   # the tooltip gives the real starts (English, Hindi, Telugu)
+    assert "about how long after you stop talking the translation starts" in strings
+    assert 'const TIMER_SECS = { 0: "0.3", 1: "0.4", 2: "0.5", 4: "1", 5: "2" };' in app   # update KE: the list shows the real start of each choice (0.3, 0.4, 0.5, 1, 2 s)
+    assert "const SPEED_LEVELS = [0, 1, 2, 4, 5];" in app                              # the ids the server knows are unchanged
+    assert "const [speedDraft, setSpeedDraft] = useState(1);" in app                    # the welcome dialog also starts on Fast

@@ -153,3 +153,56 @@ def test_a_failing_second_reading_never_breaks_the_call():
     s = _stt({})
     r, code = asyncio.run(s._settle_similar(b"", _first("Olá, tenho uma consulta amanhã e não sei onde fica", -0.3, "es"), "es"))
     assert code == "es"  # the first answer stands
+
+
+# ---- update KA: Telugu, Hindi or Tamil written in Latin letters and labelled English ---------------------------------------------------------------
+
+def test_a_short_telugu_sentence_written_in_latin_letters_is_read_again_as_telugu():
+    s = _stt({"en": ("Em chey.", -0.60), "te": ("\u0c0f\u0c02 \u0c1a\u0c47\u0c2f\u0c3f.", -0.30)}, pair=("te", "en"))
+    r, code = asyncio.run(s._settle_similar(b"", _first("Em chey.", -0.60, "en"), "en"))
+    assert code == "te" and "te" in s.calls  # two words, no Telugu word the list knew: the audio is read again and the Telugu reading wins
+
+
+def test_a_one_word_telugu_question_is_read_again_too():
+    s = _stt({"en": ("Baagunnaava?", -0.55), "te": ("\u0c2c\u0c3e\u0c17\u0c41\u0c28\u0c4d\u0c28\u0c3e\u0c35\u0c3e?", -0.25)}, pair=("te", "en"))
+    r, code = asyncio.run(s._settle_similar(b"", _first("Baagunnaava?", -0.55, "en"), "en"))
+    assert code == "te"
+
+
+def test_a_language_used_a_moment_ago_counts_even_when_it_is_not_in_the_pair():
+    s = _stt({"en": ("Nuvvem chesthunnavu?", -0.60), "te": ("\u0c28\u0c41\u0c35\u0c4d\u0c35\u0c47\u0c02 \u0c1a\u0c47\u0c38\u0c4d\u0c24\u0c41\u0c28\u0c4d\u0c28\u0c3e\u0c35\u0c41?", -0.30)}, pair=("en", "hi"), recent=["te", "te"])
+    r, code = asyncio.run(s._settle_similar(b"", _first("Nuvvem chesthunnavu?", -0.60, "en"), "en"))
+    assert code == "te"
+
+
+def test_plain_english_is_never_read_again_as_telugu():
+    for said in ("Good morning.", "Where is the nearest railway station?", "Yes.", "Thank you", "My flight leaves at six"):
+        s = _stt({"en": (said, -0.3), "te": ("x", -0.3)}, pair=("te", "en"))
+        r, code = asyncio.run(s._settle_similar(b"", _first(said, -0.30, "en"), "en"))
+        assert code == "en" and "te" not in s.calls, said
+
+
+def test_the_everyday_english_check_flags_latin_letter_indian_sentences_and_no_english_one():
+    for said in ("Em chey.", "Ela unnavu?", "Baagunnaava?", "Yaar pesuraangala?", "Aap kaise hain", "Mera naam Priya hai"):
+        assert L.looks_unenglish(said), said
+    for said in ("Good morning.", "Sure", "Okay.", "Jeevitha is speaking.", "Two tickets to Hyderabad", "Take this mistake again here."):
+        assert not L.looks_unenglish(said), said
+
+
+def test_every_language_with_its_own_script_is_read_again_when_it_comes_back_as_english_letters():
+    import languages as LG
+    own = [c for c, v in LG.LANGUAGES.items() if c != "en" and v.get("script") not in (None, "latin")]
+    assert len(own) >= 15
+    for code in own:
+        s = _stt({"en": ("Em chey.", -0.60), code: ("native " + code, -0.30)}, pair=(code, "en"))
+        r, got = asyncio.run(s._settle_similar(b"", _first("Em chey.", -0.60, "en"), "en"))
+        assert got == code and r.text == "native " + code, code
+        s2 = _stt({"en": ("Em chey.", -0.60), code: ("native " + code, -0.30)}, pair=("en", "en"), recent=[code, code])  # not in the call, but used a moment ago
+        r, got = asyncio.run(s2._settle_similar(b"", _first("Em chey.", -0.60, "en"), "en"))
+        assert got == code, code
+
+
+def test_english_stays_english_when_it_is_clearly_the_better_reading():
+    s = _stt({"en": ("Rhythm Hmm", -0.10), "te": ("x", -0.90)}, pair=("te", "en"))
+    r, code = asyncio.run(s._settle_similar(b"", _first("Rhythm Hmm", -0.10, "en"), "en"))
+    assert code == "en"

@@ -50,8 +50,8 @@ function area() {
   const b = box ? box.getBoundingClientRect() : { left: 140, width: 560 };
   // The picture stays where it sits on the screen when the page is scrolled: measure the headline as if the page were at the top (it used to slide down with the page)
   let top = sub ? sub.getBoundingClientRect().bottom + (window.scrollY || 0) + 26 : 330;
-  // Like a sticky hero in real sites: the spot is measured only while the page is at the top, then kept, so scrolling (or a page that changes height below) never moves the picture
-  if ((window.scrollY || 0) < 2 || areaTop == null || Math.abs(areaW - innerWidth) > 1) { areaTop = top; areaW = innerWidth; } else top = areaTop;
+  // update KB: headline bottom + scroll position is the same number at any scroll, so it is measured every time (a spot kept from an early, half-loaded measurement stayed wrong until a refresh). The layer is position: fixed, so the picture never moves when the page scrolls.
+  areaTop = top; areaW = innerWidth;
   return { left: b.left, width: Math.min(Math.max(b.width, 420), 580), top: Math.max(top, 230) };
 }
 // Two devices, before the other person has joined: their language is not known yet, so the picture waits for them instead of inventing one.

@@ -65,6 +65,33 @@ Safari or Firefox, Bluetooth microphones, slow-network throttling, or languages 
 | Server says it is busy | "Server is busy. Try again in a minute." |
 | Four people press Start together | **Not verified.** My computer could not open four browsers at once. The busy message above is the path used. |
 
+## Found by the owner's own testing on 1 Jan 2027, and fixed
+
+| What happened | Cause | Fix |
+|---|---|---|
+| The soft light behind the home page scrolled away with the page | The page background was not fixed | It stays fixed now |
+| The home picture (circles, mic, speaker) could sit too high or on the wrong spot until a refresh | Its spot was kept from an early measurement once the page was scrolled even a little | It is measured from the real layout every time |
+| A translation sometimes began with the earlier sentences translated again | The model is shown the sentences said before, and sometimes translates them too | Earlier translations the model repeats in front of the new one are dropped before the voice, unless the person really said that sentence again (tests in `tests/test_conversation.py`) |
+| Short Telugu sentences ("Em chey.") were shown in English letters as English | The recogniser labelled them English, and the check for Telugu written in English letters skipped sentences of one or two words | Such a sentence (no everyday English word in it, and Telugu, Hindi or Tamil in the call or used a moment ago) is listened to again in that language (tests in `tests/test_similar_language.py`) |
+
+Not re-checked with a real Telugu speaker after the fix: the re-listening step is tested with stand-in readings, so the owner's next
+live Telugu call is the real check.
+
+### Does "Wait after I pause" really wait that long? (measured 1 Jan 2027, local copy, English, same sentence)
+
+Seconds from the real end of your speech until the sentence was sent to the translator (the server's own timing marks):
+
+| Setting on the page | Sent after (seconds) | Comment |
+|---|---|---|
+| Very fast (page says 0.3 s; 0.1 s of quiet) | 0.30 to 0.39 | the speech recogniser needs about 0.35 s to hand over the final words, so nothing can go faster than that |
+| Fast (page says 0.4 s; 0.2 s of quiet; default) | 0.38 to 0.47 | 0.2 s of quiet, then the last words arrive from the recogniser (the "+350 ms, waiting for the last words" row in the developer panel) |
+| Normal 0.5 s | 0.50 to 0.51 | the setting is the wait |
+| Slow 1 s | 1.00 | the setting is the wait |
+
+Decision (owner, 1 Jan 2027): the list shows the real start so nobody is misled: 0.3 s (Very fast), 0.4 s (Fast, the default, lowest delay), 0.5 s, 1 s, 2 s. The first two are 0.1 s and 0.2 s of quiet on the server plus about 0.2 s the speech recogniser needs after it (measured from a home PC; the server may be quicker). A custom time is the quiet only, and the tooltip says so. So the setting is real, not decoration: from 0.5 s up the wait is exactly the setting. Below about 0.4 s the recogniser's own finishing time is the floor,
+and the panel shows that part as its own row ("Waiting for the last words", a service, not a wait added by our code). Our own extra wait after the timer was
+about 0.01 s in all 13 sentences.
+
 ## Connecting time
 
 On the live site a call is connected about 3 s after pressing Start. On my local copy it took 7 to 9 s (the local server is slower

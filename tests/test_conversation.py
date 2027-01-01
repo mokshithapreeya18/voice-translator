@@ -1,6 +1,7 @@
 """Offline tests for seats, rooms and the hand-over of the translated voice."""
 import asyncio
 import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -2255,3 +2256,66 @@ def test_one_pause_an_open_sentence_waits_a_little_more_and_a_whole_one_does_not
 
     assert asyncio.run(run("Can you tell me")) >= 0.3
     assert asyncio.run(run("Where is the station")) < 0.1
+
+
+# ---- update KA: a model that translates the earlier sentences again in front of the new one -------------------------------------------------------
+
+def _clean_with(seat, text, size=6):
+    from pipecat.frames.frames import LLMFullResponseStartFrame
+
+    async def run():
+        proc = c.CleanTranslation(seat)
+        out = []
+
+        async def keep(frame, direction=None):
+            out.append(frame)
+
+        proc.push_frame = keep
+        await proc.process_frame(LLMFullResponseStartFrame(), None)
+        for i in range(0, len(text), size):
+            await proc.process_frame(LLMTextFrame(text[i:i + size]), None)
+        await proc.process_frame(LLMFullResponseEndFrame(), None)
+        return "".join(f.text for f in out if isinstance(f, LLMTextFrame))
+
+    return asyncio.run(run())
+
+
+_PAST = [("నా పేరు మోక్షిత ప్రియ", "Hello, my name is Mokshita Priya."), ("యు ఆర్ డూయింగ్ రియల్లీ గ్రేట్", "You are doing really great.")]
+
+
+def test_earlier_translations_the_model_repeats_in_front_of_the_new_one_are_dropped_before_the_voice():
+    seat = types.SimpleNamespace(past=list(_PAST), last_source="ఇక్కడ మళ్ళీ మిస్టేక్ తీసుకోండి.")
+    said = "Hello, my name is Mokshita Priya. You are doing really great. Take this mistake again here."
+    assert _clean_with(seat, said) == "Take this mistake again here."
+    assert _clean_with(seat, said, size=1) == "Take this mistake again here."  # word by word or letter by letter: the same
+
+
+def test_a_new_sentence_is_not_held_back_when_it_does_not_start_like_an_earlier_one():
+    seat = types.SimpleNamespace(past=list(_PAST), last_source="ఇక్కడ మళ్ళీ")
+    assert _clean_with(seat, "Take this mistake again here.") == "Take this mistake again here."
+
+
+def test_a_real_repeat_is_kept_when_the_person_said_the_earlier_sentence_again():
+    seat = types.SimpleNamespace(past=list(_PAST), last_source="యు ఆర్ డూయింగ్ రియల్లీ గ్రేట్ and then more")
+    said = "You are doing really great. And then more."
+    assert _clean_with(seat, said) == said  # its own sentence is inside what was said now: nothing is dropped
+
+
+def test_an_answer_that_is_only_a_repeat_is_left_as_it_is():
+    seat = types.SimpleNamespace(past=list(_PAST), last_source="something else entirely")
+    assert _clean_with(seat, "You are doing really great.") == "You are doing really great."
+
+
+@pytest.mark.parametrize("first,second,new_source", [
+    ("\u3053\u3093\u306b\u3061\u306f\u3001\u79c1\u306e\u540d\u524d\u306f\u30e2\u30af\u30b7\u30bf\u3067\u3059\u3002", "\u3068\u3066\u3082\u826f\u3044\u3067\u3059\u3002", "Take this again."),  # Japanese: no spaces between words
+    ("\u4f60\u597d\uff0c\u6211\u7684\u540d\u5b57\u662f\u83ab\u5e0c\u5854\u3002", "\u4f60\u505a\u5f97\u5f88\u597d\u3002", "Take this again."),  # Chinese
+    ("\u0645\u0631\u062d\u0628\u0627\u060c \u0627\u0633\u0645\u064a \u0645\u0648\u0643\u0634\u064a\u062a\u0627.", "\u0623\u0646\u062a \u062a\u0642\u0648\u0645 \u0628\u0639\u0645\u0644 \u0631\u0627\u0626\u0639.", "Take this again."),  # Arabic
+    ("\u041f\u0440\u0438\u0432\u0435\u0442, \u043c\u0435\u043d\u044f \u0437\u043e\u0432\u0443\u0442 \u041c\u043e\u043a\u0448\u0438\u0442\u0430.", "\u0422\u044b \u0431\u043e\u043b\u044c\u0448\u043e\u0439 \u043c\u043e\u043b\u043e\u0434\u0435\u0446.", "Take this again."),  # Russian
+    ("\u0928\u092e\u0938\u094d\u0924\u0947, \u092e\u0947\u0930\u093e \u0928\u093e\u092e \u092e\u094b\u0915\u094d\u0937\u093f\u0924\u093e \u0939\u0948\u0964", "\u0906\u092a \u092c\u0939\u0941\u0924 \u0905\u091a\u094d\u091b\u093e \u0915\u0930 \u0930\u0939\u0947 \u0939\u0948\u0902\u0964", "Take this again."),  # Hindi
+    ("Hola, me llamo Mokshita.", "Lo est\u00e1s haciendo muy bien.", "Take this again."),  # Spanish
+])
+def test_repeated_earlier_translations_are_dropped_in_every_kind_of_script(first, second, new_source):
+    seat = types.SimpleNamespace(past=[("my name is Mokshita", first), ("you are doing great", second)], last_source=new_source)
+    said = first + " " + second + " Take this again here."
+    for size in (1, 4, 9):
+        assert _clean_with(seat, said, size=size).strip() == "Take this again here.", (first[:6], size)

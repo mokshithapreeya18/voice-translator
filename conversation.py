@@ -611,6 +611,7 @@ class Seat:
     manual: bool = False  # the person ends each turn by tapping Done (nothing is sent on a timer)
     keep_early: bool = False  # one device: the other card was tapped while the first translation was still being made or played: what is said now is kept and translated as soon as the voice has ended
     last_source: str = ""  # the last sentence sent for translation and what it was translated to (context for a continuation)
+    past: list = field(default_factory=list)  # (source, translation) of the last translations: CleanTranslation drops a model's repeat of one of them
     last_translation: str = ""
     last_sent_at: float = 0.0
     cut_text: str = ""  # the half sentence that was not translated because the connection went in the middle of it
@@ -1116,6 +1117,8 @@ class Narrator(FrameProcessor):
                         self.seat.echo_text, self.seat.echo_until = text_all, self.hub.clock() + ECHO_WINDOW  # this speaker plays it
                     self.seat.said.clear()  # it was translated: nothing is waiting
                     self.seat.last_translation = text
+                    self.seat.past.append((self.seat.last_source, text))
+                    del self.seat.past[:-4]
                     logger.info(f"TRANSLATED: {text if self.show_text else str(len(text.split())) + ' words'}")
                     note = {"voice": self.seat.voice_stats} if self.seat.voice_stats else {}
                     if script_mismatch(text, label or self.seat.turn_target):
@@ -1213,14 +1216,69 @@ def head_verdict(head: str, ended: bool) -> tuple[str, str]:
     return "go", head
 
 
+def _plain(s: str) -> str:
+    return " ".join(re.sub(r"[\W_]+", " ", s.lower()).split())
+
+
+def _cut_prefix(text: str, prefix: str) -> str | None:
+    """`text` without its first words when they are `prefix` (capitals, spaces and punctuation ignored), otherwise None."""
+    want, i = _plain(prefix).replace(" ", ""), 0
+    if not want:
+        return None
+    for pos, ch in enumerate(text):
+        if not (ch.isalnum()):
+            continue
+        if i >= len(want) or ch.lower() != want[i]:
+            return None if i < len(want) else text[pos:].lstrip(" .,;:!?\u0964\u2026-")
+        i += 1
+    return "" if i >= len(want) else None
+
+
+def repeats_of_earlier(past, source: str) -> list[str]:
+    """The earlier translations a model may wrongly repeat in front of the new one: those whose own sentence is NOT part of the sentence
+    being translated now (when it is, the repeat is real: the person said it again)."""
+    here = _plain(source)
+    def long_enough(t):  # 6 letters, or 3 in a script written without spaces (Chinese, Japanese, Thai), where 3 characters are already a few words
+        p = _plain(t)
+        return len(p) >= (3 if any("\u0e00" <= ch <= "\u0e7f" or "\u3040" <= ch <= "\u30ff" or "\u4e00" <= ch <= "\u9fff" for ch in p) else 6)
+    return [t for s, t in reversed(past or []) if long_enough(t) and (not _plain(s) or _plain(s) not in here)]
+
+
+def history_verdict(head: str, ended: bool, earlier: list[str]) -> tuple[str, str]:
+    """A translation model that was shown the sentences said before sometimes translates them again in front of the new one
+    ("Hello, my name is Priya. You are doing great. Take it again here."). The new words start after the earlier translations:
+    ("hold", "") while the first words could still be the start of one of them, else ("go", text) without the repeated part.
+    An answer that is nothing but a repeat is left as it is."""
+    text, cut = head, False
+    while earlier:
+        found = False
+        for e in earlier:
+            rest = _cut_prefix(text, e)
+            if rest is None:
+                continue
+            if rest:
+                text, cut, found = rest, True, True
+                break
+            return ("go", head) if ended else ("hold", "")  # nothing but a repeat so far: wait for the rest, and at the end leave the answer as it is
+        if not found:
+            break
+    if not ended and text.strip() and len(text) < 400:
+        plain = _plain(text).replace(" ", "")
+        if plain and any(_plain(e).replace(" ", "").startswith(plain) for e in earlier):
+            return "hold", ""
+    return "go", text
+
+
 class CleanTranslation(FrameProcessor):
     """The translation model is told "Translate into <language> (<script>):" on the first line and the speech between <speech> tags. Some
     models repeat that line, or write the tags, or copy the speech before the translation (all seen with Telugu: the page showed it and the
     voice read it out). The first words that come out of the model are held until it is clear what they are, then released; instruction
     lines, tags and a copy of the speech are dropped, and tags that appear later in the answer are taken out as it streams."""
 
-    def __init__(self, **kwargs):
+    def __init__(self, seat=None, **kwargs):
         super().__init__(**kwargs)
+        self.seat = seat
+        self._earlier: list[str] = []
         self._head = ""
         self._first = None
         self._decided = False
@@ -1229,6 +1287,7 @@ class CleanTranslation(FrameProcessor):
     def _reset(self):
         self._head, self._first, self._decided = "", None, False
         self._tags = TagStripper()
+        self._earlier = repeats_of_earlier(getattr(self.seat, "past", None), getattr(self.seat, "last_source", "")) if self.seat is not None else []
 
     async def _release(self, text: str, direction):
         text = self._tags.feed(text)
@@ -1253,6 +1312,13 @@ class CleanTranslation(FrameProcessor):
             verdict, text = head_verdict(self._head, False)
             if verdict == "hold":
                 return
+            if self._earlier:
+                verdict, text2 = history_verdict(text, False, self._earlier)
+                if verdict == "hold":
+                    return
+                if text2 != text:
+                    logger.info("CLEAN: the model translated earlier sentences again in front of the new one; the repeat was dropped")
+                    self._head, text = text2, text2
             self._decided = True
             if text != self._head:
                 logger.info("CLEAN: the model wrote something around the translation (an instruction line, a tag, a label or a copy of the speech); it was dropped")
@@ -1263,6 +1329,11 @@ class CleanTranslation(FrameProcessor):
                 self._decided = True
                 if self._head:
                     verdict, text = head_verdict(self._head, True)
+                    if self._earlier:
+                        _, text2 = history_verdict(text, True, self._earlier)
+                        if text2 != text:
+                            logger.info("CLEAN: the model translated earlier sentences again in front of the new one; the repeat was dropped")
+                        text = text2
                     await self._release(text, direction)  # a short answer that was held (no line break came: it is a real sentence)
             tail = self._tags.flush()
             if tail:

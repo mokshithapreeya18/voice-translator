@@ -64,6 +64,20 @@ def siblings(code: str | None) -> tuple:
     return _GROUP_OF.get(code, (code,) if code else ())
 
 
+# Everyday Telugu, Hindi and Tamil words in Latin letters that a recogniser writes when it wrongly thinks the speech is English (update KA).
+ROMAN["te"] = ROMAN["te"] | _W("em chey cheyyi chesthunnavu chestunnavu chesthunnaru nuvvem nuvvu baagunnava baagunnaava baagunnara bagunnava baagunnaanu ela unnavu unnaru unnara enti ento ayindi ayyindi vachanu vastunna velthunna ekkadiki evaru cheppu cheppandi ippudu appudu inka kani mari amma nanna")
+ROMAN["ta"] = ROMAN["ta"] | _W("pesuraangala pesuraanga pesunga saapta saapdu paarunga sollunga nalla iruken irukeengala enga")
+
+
+COMMON_EN = _W("a about after again all also am an and any are as at back bad be because been before but by can could day did do does done down for from get give go going good great had has have he hello her here hi him his how i if in into is it its just know last let like little look make many me more morning most much my name need never new next nice no not now of off ok okay on one only or other our out over please right said say see she should so some sorry sure take tell thank thanks that the their them then there these they thing think this time to today tomorrow tonight too two up us very want was way we well were what when where which who why will with would yes yesterday you your afternoon evening night welcome bye goodbye excuse help late early open close stop start wait bring call come eat drink buy pay cost price ticket bus train flight hotel room water food tea coffee phone number money home work office school doctor hospital police station airport taxi road city market shop meeting table people person man woman boy girl mother father sister brother friend family three four five six seven eight nine ten hundred thousand first second third long short big small hot cold fast slow easy hard happy sad tired hungry busy ready free again still always maybe something nothing everything someone anyone really actually already both each every few same another than while during between under around through without within against along")
+
+
+def looks_unenglish(text: str) -> bool:
+    """Latin letters and not one everyday English word: probably Hindi, Telugu or Tamil written in Latin letters by a recogniser that thought it heard English."""
+    words = words_of(text)
+    return script_of(text) == "latin" and bool(words) and not any(w in COMMON_EN or w in MARKERS.get("en", ()) or w.isdigit() for w in words)
+
+
 def hits(text: str, code: str, roman: bool = False) -> int:
     """How many words of the sentence (every occurrence) belong to this language, and not to its neighbours; its own letters count double."""
     table = ROMAN.get(code) if roman else MARKERS.get(code)

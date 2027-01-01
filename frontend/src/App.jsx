@@ -397,11 +397,13 @@ async function readLink(client) {
 // Turn timer choices (like video quality: one default, the person can change it). The number is how long a pause must last before
 // the sentence is sent for translation; the levels are the ids the server knows (3 is the old "tap Done" mode, not shown here).
 const SPEED_LEVELS = [0, 1, 2, 4, 5];
-const TIMER_SECS = { 0: "0.1", 1: "0.2", 2: "0.5", 4: "1", 5: "2" };
+const TIMER_SECS = { 0: "0.3", 1: "0.4", 2: "0.5", 4: "1", 5: "2" };  // update KE: the number is the real start (seconds after you stop until the sentence goes to translation); ids 0 and 1 are still 0.1 s and 0.2 s of quiet for the server
 const CUSTOM_MIN = 100, CUSTOM_MAX = 3000; // the person may type their own turn timer, in milliseconds (a saved level of 100 or more is such a value)
 const isCustom = (level) => Number.isInteger(level) && level >= CUSTOM_MIN && level <= CUSTOM_MAX;
 const TIMER_NAME = { 0: "pauseVeryFast", 1: "pauseFast", 2: "pauseNormal", 4: "pauseSlow", 5: "pauseVerySlow" };
-const timerLabel = (level, t) => isCustom(level) ? `${level} ms` : `${t && TIMER_NAME[level] ? t(TIMER_NAME[level]) + " · " : ""}${TIMER_SECS[level] ?? "0.2"} s${level === 1 && t ? " · " + t("timerDefault") : ""}`;
+// update KE: the list shows when the translation really starts after you stop: 0.3 s (Very fast), 0.4 s (Fast, the default, lowest delay), 0.5 s, 1 s, 2 s. For the first two that is the quiet
+// the app waits for (0.1 s and 0.2 s) plus about 0.2 s the speech recogniser needs to finish your last words (measured, docs/TEST_MATRIX.md); from 0.5 s up it is the quiet itself.
+const timerLabel = (level, t) => isCustom(level) ? `${level} ms` : `${t && TIMER_NAME[level] ? t(TIMER_NAME[level]) + " · " : ""}${TIMER_SECS[level] ?? "0.4"} s${level === 1 && t ? " · " + t("timerDefault") : ""}`;
 const nextLevel = (level) => { const i = SPEED_LEVELS.indexOf(level); return i >= 0 && i < SPEED_LEVELS.length - 1 ? SPEED_LEVELS[i + 1] : null; };
 
 // The turn timer: a list of choices plus "Custom", where the person types the milliseconds themselves.
@@ -2776,7 +2778,7 @@ export default function App() {
       )}
             </div>
           )}
-          <label className="setup-chip wait-chip" title={t("patienceTip")}>
+          <label className="setup-chip wait-chip" title={engine === "direct" ? t("patienceTip") : `${t("patienceTip")} ${t("patienceFloor")}`}>
             <span className="mo-ico" aria-hidden="true">{ICONS.timer}</span>
             <span className="mo-text"><small>{t("patienceShort")}</small><TimerSelect value={patience} onChange={choosePatience} t={t} label={t("patienceLabel")} /></span>
           </label>
