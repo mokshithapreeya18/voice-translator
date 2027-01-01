@@ -759,3 +759,12 @@ def test_the_whole_left_side_of_the_home_page_stays_still_when_the_page_scrolls(
     css = read5(raw=True)
     assert 'html.app-wide[data-design="k"] main.app.app:not(.is-live) > .showcase { position: sticky !important; top: var(--sc-top, 140px) !important; }' in css
     assert '--sc-top' in STAGE and 'marginTop' in STAGE and ':scope > .modes' in STAGE
+
+
+def test_home_headline_block_adds_no_blank_page_and_the_top_bar_is_pinned_too():
+    # update KM: the headline block no longer spans 40 grid rows (their empty rows and gaps added ~330px of blank page, the only reason the page scrolled far)
+    # update KN: the top bar is pinned like the headline block and the picture; nothing is shrunk to fit (no zoom), only the set-up cards scroll
+    css = read5(raw=True)
+    assert 'html.app-wide[data-design="k"] main.app.app:not(.is-live) > .showcase { grid-row: 2 !important; height: 0 !important; overflow: visible !important; }' in css
+    assert 'main.app.app:not(.is-live) > .top { position: sticky !important; top: var(--bar-top, 0px);' in css
+    assert "fitOneScreen" not in STAGE and "zoom" not in STAGE.split("function area")[0][-400:]

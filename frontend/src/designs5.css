@@ -857,3 +857,10 @@ html[data-design="k"][data-palette="lime"][data-mode="light"] #fx-layer .fx-mete
 
 /* update KL: on the home page the headline block stays where it is when the page scrolls, like the picture under it (only the setup column on the right scrolls). Its spot (--sc-top) is set by stage3.js. */
 html.app-wide[data-design="k"] main.app.app:not(.is-live) > .showcase { position: sticky !important; top: var(--sc-top, 140px) !important; }
+
+/* update KM: the headline block used to span 40 grid rows; the empty rows and their gaps added about 330px of blank page under the setup column, which is the only reason the one-phone home page scrolled. It now sits in one row and adds no height (its text and the picture overflow, as before). */
+html.app-wide[data-design="k"] main.app.app:not(.is-live) > .showcase { grid-row: 2 !important; height: 0 !important; overflow: visible !important; }
+
+/* update KN: the top bar (logo, language of the page, settings) is pinned as well, like the headline block and the picture: on the one-phone home page everything stays in its place and only the set-up cards scroll, under the bar. */
+html.app-wide[data-design="k"] main.app.app:not(.is-live) > .top { position: sticky !important; top: var(--bar-top, 0px); z-index: 80; }
+html.app-wide.pg-scrolled[data-design="k"] main.app.app:not(.is-live) > .top { background: color-mix(in srgb, var(--page-solid, #0b0b0d) 94%, transparent); border-radius: 0 0 16px 16px; }   /* no blur on purpose: a blur would trap the bar's pop-up menus inside it */

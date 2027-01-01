@@ -56,6 +56,8 @@ function area() {
   if (sub && box && head) {
     const docTop = head.getBoundingClientRect().top + (window.scrollY || 0) + (parseFloat(getComputedStyle(box).marginTop) || 0);
     box.style.setProperty("--sc-top", Math.round(docTop) + "px");
+    const bar = app.querySelector(":scope > .top");   // update KN: the top bar is pinned at its own spot the same way (its place when the page is at the top)
+    if (bar) app.style.setProperty("--bar-top", Math.max(0, Math.round(head.getBoundingClientRect().top + (window.scrollY || 0) - bar.offsetHeight - (parseFloat(getComputedStyle(bar).marginBottom) || 0) - (parseFloat(getComputedStyle(app).rowGap) || 0))) + "px");
     top = docTop + (sub.getBoundingClientRect().bottom - box.getBoundingClientRect().top) + 26;
   } else if (sub) top = sub.getBoundingClientRect().bottom + (window.scrollY || 0) + 26;
   // update KB: headline bottom + scroll position is the same number at any scroll, so it is measured every time (a spot kept from an early, half-loaded measurement stayed wrong until a refresh). The layer is position: fixed, so the picture never moves when the page scrolls.
@@ -172,6 +174,9 @@ function tick(now) {
   if (!settled) { raf = requestAnimationFrame(tick); return; }
   if (!d) { if (layer) teardown(); raf = requestAnimationFrame(tick); return; }
   if (layer && !layer.isConnected) teardown();   // update KF: the layer was taken out of the page (nothing should, but if anything ever does, build it again, as a refresh would)
+  const scrolled = (window.scrollY || 0) > 2;
+  root.classList.toggle("pg-scrolled", scrolled);
+  if (scrolled) root.style.setProperty("--page-solid", getComputedStyle(document.body).backgroundColor);   // update KN: the pinned top bar gets its glass back only while the page is scrolled (at rest the look is unchanged)
   if (d !== kind || !layer) ensure(d);
   // update KI: the layer must sit exactly on the screen (top left corner at 0, 0). If anything in a browser ever makes it drift (it then moves with the page when it is scrolled),
   // its real position is measured and cancelled out, so the buttons, the circles and the text always stay where they were put on the screen.
