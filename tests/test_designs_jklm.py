@@ -752,3 +752,10 @@ def test_canvas_scaling_is_put_back_at_the_start_of_every_frame():
     src = (SRC / "stage3.js").read_text(encoding="utf-8")
     i = src.index("ctx.setTransform(canvas.width / innerWidth, 0, 0, canvas.height / innerHeight, 0, 0);")
     assert i < src.index("ctx.clearRect(0, 0, innerWidth, innerHeight);")
+
+
+def test_the_whole_left_side_of_the_home_page_stays_still_when_the_page_scrolls():
+    # update KL: the headline block is pinned (sticky) where it sits at the top, so the picture never slides away from its headline; only the setup column scrolls
+    css = read5(raw=True)
+    assert 'html.app-wide[data-design="k"] main.app.app:not(.is-live) > .showcase { position: sticky !important; top: var(--sc-top, 140px) !important; }' in css
+    assert '--sc-top' in STAGE and 'marginTop' in STAGE and ':scope > .modes' in STAGE

@@ -49,7 +49,15 @@ function area() {
   const sub = document.querySelector(".showcase .show-sub"), box = document.querySelector(".showcase");
   const b = box ? box.getBoundingClientRect() : { left: 140, width: 560 };
   // The picture stays where it sits on the screen when the page is scrolled: measure the headline as if the page were at the top (it used to slide down with the page)
-  let top = sub ? sub.getBoundingClientRect().bottom + (window.scrollY || 0) + 26 : 330;
+  // update KL: the whole left side (headline, line under it, picture) stays still while the page scrolls, so the picture never slides away from its headline. The headline block is pinned (CSS: position sticky)
+  // at the spot it has when the page is at the top; that spot is worked out from the first item of the setup column (which scrolls away) and not from the headline itself (which is pinned and no longer moves).
+  const app = document.querySelector("main.app"), head = app && app.querySelector(":scope > .modes");   // the first item of the setup column: it starts the same row as the headline block
+  let top = 330;
+  if (sub && box && head) {
+    const docTop = head.getBoundingClientRect().top + (window.scrollY || 0) + (parseFloat(getComputedStyle(box).marginTop) || 0);
+    box.style.setProperty("--sc-top", Math.round(docTop) + "px");
+    top = docTop + (sub.getBoundingClientRect().bottom - box.getBoundingClientRect().top) + 26;
+  } else if (sub) top = sub.getBoundingClientRect().bottom + (window.scrollY || 0) + 26;
   // update KB: headline bottom + scroll position is the same number at any scroll, so it is measured every time (a spot kept from an early, half-loaded measurement stayed wrong until a refresh). The layer is position: fixed, so the picture never moves when the page scrolls.
   areaTop = top; areaW = innerWidth;
   return { left: b.left, width: Math.min(Math.max(b.width, 420), 580), top: Math.max(top, 230) };
