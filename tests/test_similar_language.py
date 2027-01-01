@@ -206,3 +206,41 @@ def test_english_stays_english_when_it_is_clearly_the_better_reading():
     s = _stt({"en": ("Rhythm Hmm", -0.10), "te": ("x", -0.90)}, pair=("te", "en"))
     r, code = asyncio.run(s._settle_similar(b"", _first("Rhythm Hmm", -0.10, "en"), "en"))
     assert code == "en"
+
+
+# ---- update KG: found with real speech on 1 Jan 2027 (Telugu written in Hindi letters) ------------------------------------------------------
+
+TE = "\u0c28\u0c3e\u0c15\u0c41 \u0c12\u0c15 \u0c15\u0c2a\u0c4d\u0c2a\u0c41 \u0c1f\u0c40 \u0c15\u0c3e\u0c35\u0c3e\u0c32\u0c3f"
+TE_IN_HINDI_LETTERS = "\u0928\u093e\u0915\u0941 \u0913\u0915 \u0915\u092a\u094d\u092a\u0942 \u091f\u0940 \u0915\u093e\u0935\u0932\u0940"
+REAL_HINDI = "\u092e\u0941\u091d\u0947 \u090f\u0915 \u0915\u092a \u091a\u093e\u092f \u091a\u093e\u0939\u093f\u090f"
+
+
+def test_telugu_written_in_hindi_letters_right_after_telugu_is_read_again_as_telugu():
+    s = _stt({"te": (TE, -0.07), "hi": (TE_IN_HINDI_LETTERS, -0.13)}, pair=("en", "hi"), recent=("te", "te"))
+    r, code = asyncio.run(s._settle_similar(b"", _first(TE_IN_HINDI_LETTERS, -0.13, "hi"), "hi"))
+    assert code == "te" and r.text == TE and s.calls == ["te"]
+
+
+def test_real_hindi_right_after_telugu_stays_hindi_when_the_telugu_reading_is_not_surer():
+    s = _stt({"te": ("\u0c2e\u0c41\u0c1d\u0c47 \u0c0f\u0c15 \u0c15\u0c2a\u0c4d \u0c1a\u0c3e\u0c2f\u0c4d", -0.15), "hi": (REAL_HINDI, -0.08)}, pair=("en", "hi"), recent=("te", "te"))
+    r, code = asyncio.run(s._settle_similar(b"", _first(REAL_HINDI, -0.08, "hi"), "hi"))
+    assert code == "hi" and r.text == REAL_HINDI
+
+
+def test_hindi_with_hindi_marker_words_is_never_listened_to_again_as_telugu():
+    said = "\u0906\u092a \u0915\u0948\u0938\u0947 \u0939\u0948\u0902"
+    s = _stt({"te": ("x", -0.01), "hi": (said, -0.2)}, pair=("en", "hi"), recent=("te",))
+    r, code = asyncio.run(s._settle_similar(b"", _first(said, -0.2, "hi"), "hi"))
+    assert code == "hi" and "te" not in s.calls
+
+
+def test_hindi_without_any_telugu_before_it_is_left_alone():
+    s = _stt({"te": (TE, 0.0), "hi": (TE_IN_HINDI_LETTERS, -0.2)}, pair=("en", "hi"), recent=("hi", "hi"))
+    r, code = asyncio.run(s._settle_similar(b"", _first(TE_IN_HINDI_LETTERS, -0.2, "hi"), "hi"))
+    assert code == "hi" and "te" not in s.calls
+
+
+def test_an_english_label_on_words_written_in_another_script_is_read_again_in_the_language_used_a_moment_ago():
+    s = _stt({"en": (TE_IN_HINDI_LETTERS, -0.5), "te": (TE, -0.2), "hi": (TE_IN_HINDI_LETTERS, -0.4)}, pair=("en", "hi"), recent=("te",))
+    r, code = asyncio.run(s._settle_similar(b"", _first(TE_IN_HINDI_LETTERS, -0.5, "en"), "en"))
+    assert code == "te" and s.calls[0] == "te"

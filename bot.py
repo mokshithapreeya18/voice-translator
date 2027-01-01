@@ -67,7 +67,7 @@ from pipecat.turns.user_start import TranscriptionUserTurnStartStrategy, VADUser
 from pipecat.turns.user_turn_strategies import UserTurnStrategies
 from pipecat.workers.runner import WorkerRunner
 
-from languages import LANGUAGES as LANGUAGE_TABLE, WHISPER_NAMES, live_pair_ok
+from languages import LANGUAGES as LANGUAGE_TABLE, WHISPER_NAMES, live_pair_ok, script_of
 from speculate import Speculator  # noqa: E402  (update JL)
 import langid  # noqa: E402  (update JJ: the language of a whole sentence, for close languages)
 from collections import deque  # noqa: E402
@@ -915,6 +915,7 @@ class AutoLanguageGroqSTT(GroqSTTService):
         return response, heard
 
     SIMILAR_REREAD = int(os.getenv("SIMILAR_REREAD", "2"))  # how many close languages are listened to again when a sentence does not settle it (0 = never; the words still decide)
+    REREAD_GAIN = float(os.getenv("REREAD_GAIN", "0.02"))  # update KG: the other-language reading must be this much surer than the first one (log scale)
     SIMILAR_MARGIN = float(os.getenv("SIMILAR_MARGIN", "0.10"))  # a reading must beat the next one by this much confidence (log scale)
 
     async def _settle_similar(self, audio: bytes, response, heard):
@@ -928,9 +929,27 @@ class AutoLanguageGroqSTT(GroqSTTService):
             return response, heard
         # update KA: English said by the recogniser, Latin letters and not one everyday English word in it, while a language that has its own script (Telugu, Hindi, Tamil,
         # Bengali, Urdu, Japanese ...) is in the call or was used a moment ago: it may be THAT language written in English letters ("Em chey."), so the audio is read again in it.
-        own_script = [c for c in dict.fromkeys([*pair, *self._recent()]) if c != "en" and c in LANGUAGES and LANGUAGES[c].get("script") not in (None, "latin")]
-        if heard == "en" and own_script and langid.looks_unenglish(text):
+        # update KG: the same when the label says English but the words come back in ANOTHER script (real test: Telugu written in Devanagari, labelled English). The
+        # language used a moment ago is listened to first, because it is the most likely one.
+        own_script = [c for c in dict.fromkeys([*reversed(list(self._recent())), *pair]) if c != "en" and c in LANGUAGES and LANGUAGES[c].get("script") not in (None, "latin")]
+        wrong_script = heard == "en" and script_of(text) not in (None, "latin")
+        if heard == "en" and own_script and (wrong_script or langid.looks_unenglish(text)):
             return await self._reread_english_letters(audio, response, text, own_script[:2])
+        # update KG: Telugu (Tamil, Kannada ...) said right after that same language, but the recogniser wrote it in Hindi letters ("nakoo oka kappu tea kavali"): the
+        # audio is listened to once more as the language used a moment ago, and that reading wins only when it is in its own script, the Hindi reading has no Hindi marker word
+        # in it and the new reading is clearly the surer one (real test: Telugu lines 0.06 better, real Hindi lines 0.02 to 0.07 worse).
+        last = (list(self._recent())[-1] if self._recent() else None)
+        if (heard in ("hi", "mr", "ne") and last and last != heard and last in LANGUAGES and LANGUAGES[last].get("script") not in (None, "latin", "devanagari")
+                and script_of(text) == "devanagari" and len(langid.words_of(text)) >= 2 and langid.hits(text, heard) == 0):
+            try:
+                first, again = self.score(response), await self._call(audio, last)
+                at = (getattr(again, "text", "") or "").strip()
+                logger.info(f"SIMILAR LANGUAGE: '{text[:40]}' heard as {heard} just after {last}: read again as {last}: {self.score(again):.2f} against {first:.2f}")
+                if at and script_of(at) == LANGUAGES[last]["script"] and self.score(again) >= first + self.REREAD_GAIN:
+                    self._remember(last, at)
+                    return again, last
+            except Exception as e:  # noqa: BLE001  (an extra: the first answer stands)
+                logger.warning(f"SIMILAR LANGUAGE failed: {type(e).__name__}")
         close = len(langid.siblings(heard)) > 1 or (heard == "en" and any(c in langid.ROMAN for c in pair))
         if not close:
             self._remember(heard, text)

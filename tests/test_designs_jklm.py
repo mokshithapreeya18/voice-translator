@@ -420,7 +420,7 @@ def test_two_devices_voice_engine_wait_match_one_device_and_the_animation_waits_
     assert "#fx-layer .fx-space { border: 0" in c5 and "#fx-layer .fx-meter { padding: 0; border: 0; background: none" in c5   # no visible frames
     js = (SRC / "stage3.js").read_text(encoding="utf-8")
     assert "document.fonts.ready" in js and "if (!settled)" in js
-    assert "sr.top >= mt.getBoundingClientRect().bottom - 1" in js     # never draw circles on the button row
+    assert "sr.top >= S.mb - 1" in js and "mt.getBoundingClientRect().bottom" in js     # never draw circles on the button row
 
 
 def test_two_devices_cards_shrink_together_on_short_windows_and_mic_circles_keep_their_shape():
@@ -644,7 +644,7 @@ def test_navy_and_lime_palettes_are_live_and_default_is_unchanged():
 
 def test_circles_glow_and_ripples_fit_inside_the_picture_and_the_sentence_is_always_whole():
     # short window: the circle shrinks so glow and ripples stay below the mic and speaker buttons, and nothing is drawn above the picture
-    assert "r.height * 0.6 - 44" in STAGE and "ctx.rect(0, r.top, innerWidth, innerHeight); ctx.clip()" in STAGE
+    assert "r.height * 0.6 - 44" in STAGE and "ctx.rect(0, Math.max(r.top, S.mb" in STAGE
     assert STAGE.count("ctx.save()") == STAGE.count("ctx.restore()")
     # words not yet spoken are faint, not invisible
     assert ".fx-from span:not(.on)" in CSS and "opacity: .24" in CSS
@@ -730,3 +730,11 @@ def test_fast_stays_the_default_wait_and_the_labels_show_the_setting_itself():
     assert 'const TIMER_SECS = { 0: "0.3", 1: "0.4", 2: "0.5", 4: "1", 5: "2" };' in app   # update KE: the list shows the real start of each choice (0.3, 0.4, 0.5, 1, 2 s)
     assert "const SPEED_LEVELS = [0, 1, 2, 4, 5];" in app                              # the ids the server knows are unchanged
     assert "const [speedDraft, setSpeedDraft] = useState(1);" in app                    # the welcome dialog also starts on Fast
+
+
+def test_home_picture_rebuilds_itself_and_never_draws_on_the_mic_row():
+    # update KF: if the layer is removed, the stage is moved, or the picture cannot be drawn for ~1.5 s, it is built again; the circle is kept below the mic row
+    src = (SRC / "stage3.js").read_text(encoding="utf-8")
+    assert "layer && !layer.isConnected" in src
+    assert "heals < 3" in src and "skipped > 90" in src
+    assert "S.mb" in src and "ctx.rect(0, Math.max(r.top, S.mb" in src

@@ -74,8 +74,18 @@ Safari or Firefox, Bluetooth microphones, slow-network throttling, or languages 
 | A translation sometimes began with the earlier sentences translated again | The model is shown the sentences said before, and sometimes translates them too | Earlier translations the model repeats in front of the new one are dropped before the voice, unless the person really said that sentence again (tests in `tests/test_conversation.py`) |
 | Short Telugu sentences ("Em chey.") were shown in English letters as English | The recogniser labelled them English, and the check for Telugu written in English letters skipped sentences of one or two words | Such a sentence (no everyday English word in it, and Telugu, Hindi or Tamil in the call or used a moment ago) is listened to again in that language (tests in `tests/test_similar_language.py`) |
 
-Not re-checked with a real Telugu speaker after the fix: the re-listening step is tested with stand-in readings, so the owner's next
-live Telugu call is the real check.
+Checked again with real speech on 1 Jan 2027 (synthetic Telugu voice, four sentences, then four Hindi sentences, in "Understand any language" on a local copy with the real services):
+
+| What the real run showed | Fix | Result after the fix |
+|---|---|---|
+| A Telugu sentence said right after other Telugu came back in Hindi letters ("nakoo oka kappu tea kavali" written in Devanagari) and was translated wrongly, mixing in the sentence before | If the recogniser names Hindi/Marathi/Nepali, the text is in Devanagari with no Hindi marker word, and the language just before was Telugu/Tamil/...: the audio is listened to once more in that language, and that reading wins only if it is clearly surer (`REREAD_GAIN`) | Shown in Telugu letters and translated correctly ("I need a cup of tea") |
+| The same check flipped real Hindi sentences after Telugu into Telugu letters (found by the same run, before the final rule) | Added the Hindi-marker rule and the surer-reading rule above (Telugu lines were 0.06 surer, real Hindi lines 0.02 to 0.07 less sure) | Four real Hindi sentences after Telugu stay Hindi |
+| The recogniser labelled words English but wrote them in another script | The language used a moment ago is now listened to first | Unit-tested |
+
+Not fixed, and said plainly: the very first sentence of a call, with no earlier sentence to learn from, can still come back in Hindi letters when it is a very short Telugu sentence ("ela unnavu?" was heard as two unclear words). Real-voice Telugu calls by the owner went well; this was a synthetic voice.
+
+Home picture, 1 Jan 2027: random walks of 25 to 30 steps (scroll, resize, one/two devices, languages, wait setting, light/dark, swap, any-language, settings, reload, reduced motion) over 13 starting seeds and window sizes 1100x700 to 1920x1000 found no wrong position. Four full calls started and stopped with the picture checked every 0.1 s for 12 s after each call found no wrong position. New safety: if the picture layer is ever removed or moved, or cannot be drawn for 1.5 s, it is rebuilt by itself (at most three times), and the circles can never be drawn above the mic row. Limit: Chromium only (Firefox and Safari engines were not installed here).
+
 
 ### Does "Wait after I pause" really wait that long? (measured 1 Jan 2027, local copy, English, same sentence)
 

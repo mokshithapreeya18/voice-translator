@@ -44,7 +44,7 @@ function wanted() {
   if (!app || app.classList.contains("is-live")) return "";
   return d;
 }
-let areaTop = null, areaW = 0;
+let areaTop = null, areaW = 0, off = 0, heals = 0, skipped = 0;
 function area() {
   const sub = document.querySelector(".showcase .show-sub"), box = document.querySelector(".showcase");
   const b = box ? box.getBoundingClientRect() : { left: 140, width: 560 };
@@ -163,6 +163,7 @@ function tick(now) {
   const d = wanted();
   if (!settled) { raf = requestAnimationFrame(tick); return; }
   if (!d) { if (layer) teardown(); raf = requestAnimationFrame(tick); return; }
+  if (layer && !layer.isConnected) teardown();   // update KF: the layer was taken out of the page (nothing should, but if anything ever does, build it again, as a refresh would)
   if (d !== kind || !layer) ensure(d);
   if (canvasIsStale()) resizeCanvas();   // the picture must always match the real screen size and pixel ratio (a stale canvas drew the circles on top of the buttons on first open)
   if (document.hidden) { raf = requestAnimationFrame(tick); return; }
@@ -174,6 +175,8 @@ function tick(now) {
   const room = formEl ? formEl.getBoundingClientRect().left - 24 - a.left : a.width;
   if (room > 0 && room < a.width) a.width = Math.max(300, room);
   stage.style.left = a.left + "px"; stage.style.top = a.top + "px"; stage.style.width = a.width + "px";
+  // update KF: self-check. The stage must sit exactly where it was told to. If something in the page ever moves it (for more than a few frames), rebuild it, which is what a refresh did by hand; at most three times, so a permanent clash cannot make it flicker.
+  { const sb = stage.getBoundingClientRect(); off = Math.abs(sb.top - a.top) > 2 || Math.abs(sb.left - a.left) > 2 ? off + 1 : 0; if (off > 6 && heals < 3) { heals++; off = 0; teardown(); raf = requestAnimationFrame(tick); return; } }
   const stamp = readPair().join() + "|" + readPause() + "|" + isWaiting() + "|" + twoWay();
   let P = info;
   if (!P || stamp !== stampNow) { stampNow = stamp; clock = 0; P = info = plan(); }
@@ -191,7 +194,9 @@ function tick(now) {
     if (sr && sr.height > 60) stage.style.setProperty("--fxo", (Math.min(60, sr.height * 0.3) + 6) + "px");
     const bl = stage.querySelector(".ph.l"), bs = stage.querySelector(".ph.s");
     if (bl && bs) { const a = bl.getBoundingClientRect(), b = bs.getBoundingClientRect(); S.ax = a.left + a.width / 2; S.bx = b.left + b.width / 2; }
-    if (sr && sr.height > 60 && (!mt || sr.top >= mt.getBoundingClientRect().bottom - 1)) FX[kind].draw(S, sr);   // never draw the circles while they would sit on the button row
+    S.mb = mt ? mt.getBoundingClientRect().bottom : null;   // update KF: where the mic row ends; nothing is ever drawn above it
+    if (sr && sr.height > 60 && (!mt || sr.top >= S.mb - 1)) { skipped = 0; FX[kind].draw(S, sr); }
+    else if (++skipped > 90 && heals < 3) { heals++; skipped = 0; teardown(); raf = requestAnimationFrame(tick); return; }   // the picture could not be drawn for about 1.5 s: build it again   // never draw the circles while they would sit on the button row
   }
   if (!still()) raf = requestAnimationFrame(tick);
 }
@@ -215,7 +220,7 @@ const ease = (u) => (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2);
 function drawField(S, r) {
   const you = col("--accent-strong", col("--accent", "#b98aef")), youGlow = col("--accent-glow", you), them = col("--accent2", "#ceee96"), ink = col("--ink", "#f1ecdd"), line = col("--line-strong", "#ffffff44"), panel = col("--panel", "#12291f"), panel2 = col("--panel-2", "#1c3a2c"), muted = col("--muted", "#999");
   // Fit the circle AND its glow and ripples inside the picture, so on a short window they can never reach up onto the mic and speaker buttons (glow reaches R+34, the pointer moves it 5, the shadow sits 19 below).
-  const R = Math.max(22, Math.min(60, r.height * 0.3, r.height * 0.6 - 44, r.height * 0.4 - 19)), cy = r.top + r.height * 0.6;
+  const R = Math.max(22, Math.min(60, r.height * 0.3, r.height * 0.6 - 44, r.height * 0.4 - 19)), cy = Math.max(r.top + r.height * 0.6, (S.mb != null ? S.mb + 2 : r.top) + Math.max(22, Math.min(60, r.height * 0.3, r.height * 0.6 - 44, r.height * 0.4 - 19)) + 30);   // update KF: the circle and its ripples can never reach up to the mic row
   const ax = S.ax != null ? S.ax : r.left + R + 6, bx = S.bx != null ? S.bx : r.left + r.width - R - 6;   // the circles sit exactly under the mic and speaker buttons: one measurement, so they can never drift apart
   const sender = S.dir ? 1 : 0;           // 0 = left circle speaks
   // One dotted half-circle above the circles. The glow runs along it only while the sentence is really being translated, from the speaker to the listener
@@ -224,7 +229,7 @@ function drawField(S, r) {
   const dx = R * Math.cos(0.6), dy = R * Math.sin(0.6), N = 34, lift = Math.max(8, Math.min(52, cy - dy - r.top - 8));
   const run = S.ph === "process" && !S.P.waiting, dark = root.getAttribute("data-mode") !== "light";
   const mx = pointer.cx, my = pointer.cy;   // the cursor
-  ctx.save(); ctx.beginPath(); ctx.rect(0, r.top, innerWidth, innerHeight); ctx.clip();   // last safety: nothing in the picture is ever drawn above its top edge, where the buttons are
+  ctx.save(); ctx.beginPath(); ctx.rect(0, Math.max(r.top, S.mb != null ? S.mb + 2 : r.top), innerWidth, innerHeight); ctx.clip();   // last safety: nothing in the picture is ever drawn above its top edge, where the buttons are
   ctx.save();   // nothing in the picture drifts with the pointer any more: it stays exactly where the buttons are
   const sx = ax + dx, ex = bx - dx, glow = sender ? them : you;
   for (let i = 0; i <= N; i++) {
