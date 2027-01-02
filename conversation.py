@@ -51,6 +51,7 @@ CODE_LENGTH = (4, 8)
 from languages import CODES as SUPPORTED, candidates, script_of  # noqa: E402  (languages the app can speak)
 import langid  # noqa: E402  (update JJ: the language of a whole sentence)
 from evidence import VoiceEvidence  # noqa: E402  (update JJ: proof from the sound that a person really spoke)
+from tempo import Tempo  # noqa: E402  (update KU: speeds a voice up without changing its pitch)
 HOLD_MAX_SECS = 25.0  # one device: the microphone stays closed for a translation at most this long past its last sound
 PASS_DELAY_SECS = 0.5  # one device: pass the turn this long after the translated voice has ended
 LISTENER_CUTS_VOICE = os.getenv("LISTENER_CUTS_VOICE", "0") == "1"
@@ -93,6 +94,22 @@ KEEP_SPEECH = os.getenv("KEEP_SPEECH_OFF", "0") != "1"  # update GJ: the old KEE
 PARALLEL_LIVE = os.getenv("PARALLEL_LISTEN_LIVE", "1") == "1"  # update GP: Live voice too (the model translates as a continuous stream, so new speech can go in while it speaks)
 PARALLEL_LISTEN = os.getenv("PARALLEL_LISTEN", "1") == "1"  # update GM: OFF by default (on speakers the microphone hears the translated voice and types it); the page switch "Headphones" is the safe way to keep talking while it translates. Old note:  # update GL: one device, Standard: the microphone stays open while a translation plays (what is said is recognised and translated at once; the voice queues). PARALLEL_LISTEN=0 = the old closed microphone with keep-and-replay
 HOLD_FOR_PLAYBACK = os.getenv("HOLD_FOR_PLAYBACK", "1") == "1"  # update IH: one device: a new sentence is translated after the one that is playing
+EARLY_RELEASE = os.getenv("EARLY_RELEASE", "1") == "1"  # update KT: a sentence waiting for the voice before it is sent a little early (its own delay), so the new voice starts the moment the old one ends instead of after a gap
+CATCH_UP_FROM = float(os.getenv("CATCH_UP_FROM", "0.15"))  # update KT/KU: seconds a sentence stood in line before its voice is sped up
+CATCH_UP_GAIN = float(os.getenv("CATCH_UP_GAIN", "0.25"))  # ...by this much faster per second of standing in line
+CATCH_UP_MAX = float(os.getenv("CATCH_UP_MAX", "1.4"))  # ...never faster than this (1 = switched off)
+LONG_FROM = int(os.getenv("LONG_FROM", "20"))  # words after which a sentence's voice starts a little faster
+LONG_GAIN = float(os.getenv("LONG_GAIN", "0.01"))  # ...by this much per extra word (at most +0.2)
+
+
+def catch_up_pace(queued: float, previous: float = 1.0, words: int = 0) -> float:
+    """Update KT/KU: the speed of the voice for the next sentence (1 = as the voice service made it). A sentence that stood in line `queued` seconds
+    (CATCH_UP_FROM or more) raises it by CATCH_UP_GAIN per second, up to CATCH_UP_MAX; a sentence that did not stand in line lowers it 0.05, so it does not
+    swing back to normal between two sentences of one long stretch of speech. A long sentence starts a little faster (its voice runs longer than the speech)."""
+    want = previous + CATCH_UP_GAIN * queued if queued >= CATCH_UP_FROM else previous - 0.05
+    long_pace = 1.0 + min(0.2, LONG_GAIN * max(0, words - LONG_FROM))
+    return round(max(long_pace, 1.0, min(CATCH_UP_MAX, want)), 2)
+
 ECHO_GATE = os.getenv("ECHO_GATE", "0") == "1"  # update IH: OFF by default (see HalfDuplex)
 ECHO_CAL_SECS = 0.25  # update GN: at the start of a voice the microphone can only hear the echo: that level is measured first
 ECHO_FACTOR = float(os.getenv("ECHO_FACTOR", "1.15"))  # a sound this much louder than the echo is the person speaking (the classic double-talk test of echo cancellers: Geigel)
@@ -572,6 +589,9 @@ class Seat:
     targets: list = field(default_factory=list)  # one entry per translation request on its way: the language IT goes into (the next sentence may already be gated)
     voice: str | None = None  # language the voice was last set to
     playing_until: float = 0.0  # when the translated voice now playing to this person ends
+    src_words: int = 0  # update KT: words in the sentence now being translated
+    pace_level: float = 1.0  # update KT: the voice pace now in use for this person's translations (1 = normal; see catch_up_pace in bot.py)
+    own_lead: float = 0.5  # update KT: how long a sentence takes from being sent to its first sound (recent average); the next sentence is sent this much BEFORE the playing voice ends
     alternate: bool = False  # one device, tap-to-speak: after a translation has played, the other card gets the turn
     pass_pending: bool = False  # a translation was spoken and the turn has not been passed yet
     tts_open: bool = False  # the voice is still producing the translation (its sentences may have gaps)
@@ -1767,7 +1787,7 @@ class Dispatcher(FrameProcessor):
         loop = asyncio.get_running_loop()
         began = loop.time()
         seat = self.seat
-        while loop.time() - began < limit and (seat.llm_busy or seat.voice_open or self._now() < seat.playing_until):
+        while loop.time() - began < limit and (seat.llm_busy or seat.voice_open or self._now() < seat.playing_until - (min(max(seat.own_lead, 0.25), 1.0) if EARLY_RELEASE else 0.0)):
             await asyncio.sleep(0.1)
         if loop.time() - began > 0.2:
             seat.marks["queued"] = round(loop.time() - began, 2)  # update IX: kept apart from this sentence's own delay (see Handoff._breakdown)
@@ -1844,6 +1864,7 @@ class Dispatcher(FrameProcessor):
             # One line that says why the sentence was sent NOW: how many recognised pieces, how long since the last words came, how long since the
             # voice stopped, and the waits in force. When a sentence is cut in two, these lines show which wait ran out.
             _loop_now = self._flushed_at
+            self.seat.src_words = len(text.split())  # update KT: a long sentence is spoken a little faster from its first word (see catch_up_pace in bot.py)
             _quiet = (_loop_now - self._vad_stop_loop) if self._vad_stop_loop else -1.0
             logger.info(
                 f"DISPATCHER: sent {len(self.seat.spoken)} piece(s), {len(text.split())} words; last words {_loop_now - self._last_words:.1f}s ago, "
@@ -2466,6 +2487,8 @@ class Handoff(FrameProcessor):
         self._stopped_at = None
         self._vad_stopped_at = None  # when the voice detector heard the speech end: the honest start of the delay
         self._muted = False  # the listener started talking: drop the rest of the sentence they interrupted
+        self._pace_level, self._pace_frame, self._in_tail = 1.0, None, False
+        self._tempo = None  # update KU: speeds the voice of a sentence that stood in line (any voice service, any language)
 
     def _breakdown(self, began: float, now: float) -> dict | None:
         """Where the delay went, in seconds: recognising the words, the wait on purpose (so a sentence is not cut in two),
@@ -2550,6 +2573,37 @@ class Handoff(FrameProcessor):
             set_stage(self.seat, "speaking", self._clock())
         elif isinstance(frame, TTSStoppedFrame):
             set_stage(self.seat, "", self._clock())  # what is left is playing on the listener's speaker (`playing_until`)
+        if isinstance(frame, TTSStartedFrame):
+            self._tempo = None
+            self._pace_frame = None
+            try:
+                level = self.seat.pace_level = catch_up_pace(float(self.seat.marks.get("queued") or 0.0), self.seat.pace_level, self.seat.src_words)
+                if level > 1.0:
+                    logger.info(f"VOICE: this sentence is spoken {level:g} times as fast (it stood in line {float(self.seat.marks.get('queued') or 0.0):.1f} s, {self.seat.src_words} words)")
+                self._pace_level = level
+            except Exception as e:  # noqa: BLE001  (an extra: a failure here means normal speed)
+                self._pace_level = 1.0
+                logger.warning(f"VOICE: speed-up skipped ({type(e).__name__})")
+        elif isinstance(frame, TTSAudioRawFrame) and getattr(self, "_pace_level", 1.0) > 1.0 and not getattr(self, "_in_tail", False):
+            try:
+                if self._tempo is None:
+                    self._tempo = Tempo(self._pace_level, frame.sample_rate)
+                    self._pace_frame = frame
+                audio = self._tempo.push(frame.audio)
+            except Exception as e:  # noqa: BLE001
+                logger.warning(f"VOICE: speed-up stopped ({type(e).__name__}); normal speed")
+                self._pace_level, self._tempo, audio = 1.0, None, frame.audio
+            if not audio:
+                return
+            frame = TTSAudioRawFrame(audio, frame.sample_rate, frame.num_channels, context_id=getattr(frame, "context_id", None))
+        elif isinstance(frame, TTSStoppedFrame) and self._tempo is not None:
+            tail, ref, self._tempo = self._tempo.flush(), self._pace_frame, None
+            if tail:
+                self._in_tail = True
+                try:
+                    await self.process_frame(TTSAudioRawFrame(tail, ref.sample_rate, ref.num_channels, context_id=getattr(ref, "context_id", None)), direction)
+                finally:
+                    self._in_tail = False
         if isinstance(frame, self.SOUND):
             listener = self.hub.partner(self.seat) if self.seat.room else None
             if self.seat.room is not None:
@@ -2597,6 +2651,9 @@ class Handoff(FrameProcessor):
                     if parts is not None and parts.get("queued"):
                         parts["felt"] = round(secs, 2)  # what the person felt, line-up included
                         secs = max(0.0, secs - parts["queued"])  # the sentence's own delay: this is what the delay figure and the typical (median) delay use
+                    if parts is not None:
+                        own = parts["translate"] + parts["voice"]
+                        self.seat.own_lead = round(0.7 * self.seat.own_lead + 0.3 * min(max(own, 0.25), 1.0), 3)
                     self.seat.marks.clear()
                     if self._on_latency:
                         await (self._on_latency(secs, parts=parts) if parts else self._on_latency(secs))

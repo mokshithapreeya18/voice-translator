@@ -1740,10 +1740,10 @@ def make_speechify(key: str, voices: dict, first: str, lang):
 # the three below are the ones Sarvam's own best-practice page lists for English, Hindi and Telugu (SARVAM_VOICE_EN / _HI / _TE change them).
 # SARVAM_MODEL=bulbul:v3 goes back to the old model, which uses the one voice SARVAM_VOICE for every language.
 SARVAM_MODEL = os.getenv("SARVAM_MODEL", "bulbul:v4-flash")
-SARVAM_VOICES_V4 = dict(voice_catalog.STANDARD_DEFAULTS)  # update FY: one named default for each of the 11 languages (voices.py)
 
 
 SARVAM_TRANSLATES = frozenset({"en", "hi", "bn", "ta", "te", "gu", "kn", "ml", "mr", "pa", "or"})  # the 11 languages Sarvam lists for sarvam-105b (10 Indian + English). Update GW: a pair with any other language is translated by Gemini (Gemini 3.8 Flash, free tier, 100+ languages), then Groq, with Sarvam only as the last try
+SARVAM_VOICES_V4 = dict(voice_catalog.STANDARD_DEFAULTS)  # update FY: one named default for each of the 11 languages (voices.py)
 SARVAM_SPEAKS = frozenset({"en", "hi", "te", "ta", "bn", "mr", "gu", "kn", "ml", "pa", "or"})  # Bulbul v4 Flash: 10 Indian languages + English (Sarvam's model page)
 _STYLES = ("conversation", "companion", "customer", "social", "edtech", "narration", "news")
 

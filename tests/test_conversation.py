@@ -1,5 +1,6 @@
 """Offline tests for seats, rooms and the hand-over of the translated voice."""
 import asyncio
+import time
 import sys
 import types
 from pathlib import Path
@@ -2136,6 +2137,41 @@ def test_one_device_a_new_sentence_waits_for_the_playing_translation():
     assert 0.3 <= waited < 1.5
 
 
+def _wait_with_voice_ending_in(secs, early):
+    seat = c.Seat(lang="en")
+    loop_now = time.monotonic
+    seat.playing_until = loop_now() + secs
+    seat.own_lead = 0.5
+    old = c.EARLY_RELEASE
+    c.EARLY_RELEASE = early
+
+    async def run():
+        d = c.Dispatcher.__new__(c.Dispatcher)
+        d.seat, d.hub = seat, None
+        d._now = loop_now
+        t0 = asyncio.get_running_loop().time()
+        await d._wait_for_playback(limit=5)
+        return asyncio.get_running_loop().time() - t0
+
+    try:
+        return asyncio.run(run())
+    finally:
+        c.EARLY_RELEASE = old
+
+
+def test_update_kt_next_sentence_is_sent_one_own_delay_before_the_voice_ends():
+    # update KT: without it the new voice starts one full translation delay AFTER the old one ended (the gap that made sentences 2 s late)
+    early = _wait_with_voice_ending_in(1.0, True)
+    late = _wait_with_voice_ending_in(1.0, False)
+    assert 0.35 <= early <= 0.75, early
+    assert late >= 0.9, late
+
+
+def test_update_kt_learns_the_sentences_own_delay_from_what_was_measured():
+    seat = c.Seat(lang="en")
+    assert 0.25 <= seat.own_lead <= 1.0
+
+
 def test_text_invented_out_of_silence_is_ignored_but_real_short_words_are_kept():
     assert c.invented_text("Thanks for watching!") and c.invented_text("Subtitles by the Amara.org community") and c.invented_text("a")
     assert not c.invented_text("Thank you.") and not c.invented_text("Okay") and not c.invented_text("నమస్తే")
@@ -2379,3 +2415,58 @@ def test_a_less_than_sign_at_the_very_end_is_not_lost():
 def test_telugu_and_hindi_sentences_are_measured_in_real_words_not_in_vowel_fragments():
     assert c._size("\u0c07\u0c26\u0c3f \u0c28\u0c3e \u0c2a\u0c3e\u0c2a \u0c05\u0c02\u0c1f\u0c47 \u0c2a\u0c3e\u0c2a \u0c15\u0c3e\u0c26\u0c41") == 6.0
     assert c._size("\u6211\u7684\u5973\u513f\u505a\u5f97\u5f88\u597d\u800c\u4e14\u5f88\u7528\u529f") > 3
+
+
+def test_update_kt_voice_speaks_faster_only_after_standing_in_line_and_never_over_the_cap():
+    assert c.catch_up_pace(0.0) == 1.0 and c.catch_up_pace(c.CATCH_UP_FROM - 0.01) == 1.0
+    assert 1.0 < c.catch_up_pace(1.0) <= c.CATCH_UP_MAX
+    assert c.catch_up_pace(30.0) == c.CATCH_UP_MAX <= 1.5
+    up = c.catch_up_pace(1.0)
+    assert 1.0 < c.catch_up_pace(0.0, up) < up  # it does not fall straight back to normal
+    assert c.catch_up_pace(0.0, 1.0) == 1.0
+    assert c.catch_up_pace(0.0, 1.0, 10) == 1.0 and 1.0 < c.catch_up_pace(0.0, 1.0, 36) <= 1.2  # a long sentence starts a little faster
+
+
+def test_update_ku_tempo_shortens_audio_and_keeps_the_pitch():
+    import numpy as np
+    from tempo import Tempo
+
+    sr = 24000
+    t = np.arange(sr * 3) / sr
+    x = (8000 * np.sin(2 * np.pi * 200 * t)).astype(np.int16).tobytes()
+    for speed in (1.2, 1.4):
+        tp, out = Tempo(speed, sr), b""
+        for i in range(0, len(x), 4800):
+            out += tp.push(x[i : i + 4800])
+        out += tp.flush()
+        assert abs(len(x) / len(out) - speed) < 0.05
+        y = np.frombuffer(out, np.int16).astype(float)
+        peak = np.fft.rfftfreq(len(y), 1 / sr)[np.abs(np.fft.rfft(y * np.hanning(len(y)))).argmax()]
+        assert abs(peak - 200) < 10
+
+
+def test_update_ku_handoff_speeds_up_a_sentence_that_stood_in_line_for_any_voice():
+    from pipecat.frames.frames import TTSAudioRawFrame, TTSStartedFrame, TTSStoppedFrame
+
+    seat = c.Seat(lang="hi")
+    seat.marks["queued"], seat.src_words = 1.2, 10
+    h = c.Handoff(seat, c.Hub())
+    sent = []
+
+    async def push(frame, direction=None):
+        sent.append(frame)
+
+    h.push_frame = push
+    h.process_frame_base = None
+    sr, audio = 24000, bytes(2 * 24000)  # one second of silence
+
+    async def run():
+        for f in (TTSStartedFrame(), *[TTSAudioRawFrame(audio[: 9600], sr, 1) for _ in range(5)], TTSStoppedFrame()):
+            try:
+                await h.process_frame(f, None)
+            except Exception:
+                pass
+
+    asyncio.run(run())
+    secs = sum(len(f.audio) for f in sent if isinstance(f, TTSAudioRawFrame)) / (2 * sr)
+    assert seat.pace_level > 1.0 and secs < 0.92 * (5 * 9600 / (2 * sr))
