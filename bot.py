@@ -482,11 +482,22 @@ async def speculative_translate(latest, seat, text: str, target: str) -> str:
     return out
 
 
+def looks_romanized(text: str) -> bool:
+    """Update KZ: an Indian language written in English letters (Hindi, Telugu or Tamil said to a call set to English, or the other way round). True when
+    such words clearly outnumber English ones."""
+    try:
+        return any(langid.hits(text, c, roman=True) >= 2 and langid.hits(text, c, roman=True) > langid.hits(text, "en") for c in langid.ROMAN if c != "en")
+    except Exception:  # noqa: BLE001  (a guess only: a failure means "not romanized")
+        return False
+
+
 def make_prompt(target: str, terms, text: str, earlier=None, other=None, unsure=None) -> str:
     """One translation request: the instruction line, optionally the sentences said just before as context (update JK: and what the OTHER person said to this one, which is
     what a short answer replies to), then the speech."""
     context = ""
     pieces = []
+    if looks_romanized(text):
+        earlier = other = None  # update KZ: with Hindi in English letters the model translated the earlier sentences again (26 words out of 17, 7 s of voice, the next sentences stood in line behind it): no context for it
     if other and TRANSLATE_CONTEXT > 0:
         pieces.append(f"other person: {' '.join(str(other).split())[-300:]}")
     if earlier and TRANSLATE_CONTEXT > 0:
@@ -1376,7 +1387,7 @@ def current_model() -> tuple[str, str | None]:
 
 
 GEMINI_WAIT_SECS = float(os.getenv("GEMINI_WAIT_SECS", "6"))  # Google's translator: no answer for this long = give the sentence to the backup (the library waits 20 s; a normal answer starts in under 2 s)
-LLM_WAIT_SECS = float(os.getenv("LLM_WAIT_SECS", "15"))  # longest silence from a translator before the request is given up (the library default is 600 s)
+LLM_WAIT_SECS = float(os.getenv("LLM_WAIT_SECS", "2.5"))  # longest silence from a translator before the request is given up (the library default is 600 s)
 
 
 def limit_wait(service):
@@ -1387,7 +1398,7 @@ def limit_wait(service):
     if client is not None and hasattr(client, "with_options"):
         import httpx
 
-        service._client = client.with_options(timeout=httpx.Timeout(LLM_WAIT_SECS, connect=5.0))
+        service._client = client.with_options(timeout=httpx.Timeout(LLM_WAIT_SECS, connect=5.0), max_retries=0)  # update KY: no silent retries inside the library (they waited 0.5 to 8 s each before the backup even heard about it); the backup takes the sentence at once
     return service
 
 

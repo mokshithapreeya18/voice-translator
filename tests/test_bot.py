@@ -336,6 +336,7 @@ def test_a_translation_request_that_gets_no_answer_is_given_up_after_a_limit_and
 
     service = bot.limit_wait(SarvamLLMService(api_key="x", settings=bot.llm_settings(bot.SARVAM_LLM_MODEL, "sarvam")))
     assert service._client.timeout.read == bot.LLM_WAIT_SECS <= 30  # the library's own limit is 600 s
+    assert bot.LLM_WAIT_SECS <= 3 and service._client.max_retries == 0  # update KY: a stalled translator hands the sentence to the backup within seconds, never after silent retries
 
     runs = []
 
@@ -1757,3 +1758,11 @@ def test_prompt_forbids_translating_the_context_and_inventing_details():
     assert "Never finish it, explain it, join it to what came before" in p
     assert "never lets you add a fact, a reason, a feeling, a person or a detail the speaker did not say" in p
     assert "what would a sensible person be saying here" not in p
+
+
+def test_update_kz_hindi_in_english_letters_is_sent_without_earlier_sentences_but_english_keeps_them():
+    hinglish = "Ab humein doosre charan ke liye lagbhag 12 logon. Aur 45000 dollar ke budget ki zaroorat hai."
+    assert bot.looks_romanized(hinglish) and not bot.looks_romanized("The first phase is finished and the team delivered it early.")
+    earlier = ["Pehla charan poora ho gaya hai.", "The team delivered it early."]
+    assert "<context>" not in bot.make_prompt("te", None, hinglish, earlier, "What is the plan?")
+    assert "<context>" in bot.make_prompt("te", None, "We need twelve people for the second phase.", earlier)

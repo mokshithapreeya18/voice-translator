@@ -1259,7 +1259,7 @@ You asked for every error and corner case of Live voice (Google speech to speech
 6. If the connection never opened, the "say it again" notice never came (nothing counted as sent). Speech waiting for a connection now counts.
 
 **Standard (cascading), found and fixed**
-1. A translation request that got no answer waited up to 10 minutes (library default). Now 15 s of silence gives it up (`LLM_WAIT_SECS`; a long translation that keeps arriving is never cut).
+1. A translation request that got no answer waited up to 10 minutes (library default). Now 2.5 s of silence gives it up (`LLM_WAIT_SECS`; a long translation that keeps arriving is never cut), with no silent retries inside the library (update KY), so the backup translator takes the sentence at once instead of after a 6 to 14 s stall.
 2. If the translator ended with no words (error, refusal, only tags) the page said "translating" for up to 25 s and then showed nothing. Now, 2 s later (long enough for a repeat on the backup), the person is told "not translated, say it again" with their words, and "translating" is cleared.
 3. With a Groq backup key set, the backup took over only for "limit reached". A translator that is down, unreachable, too slow or refusing the key now also hands the sentence to the backup (free). Only a real limit is remembered for the next calls; a blip does not move the next calls to the backup for hours.
 4. An error while handing a sentence to the translator ended the sending timer silently: the sentence was lost, the floor and the two-device "sealed" state stayed held. Now it is logged, released, and the person is told.
