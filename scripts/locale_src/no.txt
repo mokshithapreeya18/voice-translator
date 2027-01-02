@@ -97,7 +97,7 @@
 97|Hva heter du?
 98|Snakk på ditt språk.\nBli hørt på deres.
 99|Én telefon mellom dere, live, på {n} språk.
-100|Din enhet. Ditt språk.\nDeres enhet. Deres språk.
+100|Snakk på ditt språk. Bli hørt på deres.\nOg hør dem på ditt.
 101|Alle blir med fra sin egen enhet. Live, på {n} språk.
 102|{who} snakker også {lang}. Velg et annet språk.
 103|Begge sider er {lang}. Bytt ett av dem.

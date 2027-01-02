@@ -97,7 +97,7 @@
 97|Kā jūs sauc?
 98|Runājiet savā valodā.\nBūsiet sadzirdēts viņu valodā.
 99|Viens tālrunis starp jums, tiešraidē, {n} valodās.
-100|Jūsu ierīce. Jūsu valoda.\nViņu ierīce. Viņu valoda.
+100|Runājiet savā valodā. Būsiet sadzirdēts viņu valodā.\nUn dzirdiet viņus savā.
 101|Katrs pievienojas no savas ierīces. Tiešraidē, {n} valodās.
 102|{who} arī runā {lang}. Izvēlieties citu valodu.
 103|Abās pusēs ir {lang}. Nomainiet vienu.

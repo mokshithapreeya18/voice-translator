@@ -97,7 +97,7 @@
 97|Com et dius?
 98|Parla en la teva llengua.\nFes-te sentir en la seva.
 99|Un telèfon entre vosaltres, en directe, en {n} llengües.
-100|El teu dispositiu. La teva llengua.\nEl seu dispositiu. La seva llengua.
+100|Parla en la teva llengua. Fes-te sentir en la seva.\nI sent-los en la teva.
 101|Cadascú s'uneix des del seu dispositiu. En directe, en {n} llengües.
 102|{who} també parla {lang}. Tria una altra llengua.
 103|Hi ha {lang} als dos costats. Canvia'n una.

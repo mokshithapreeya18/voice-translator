@@ -98,7 +98,7 @@
 "nameTitle": "你叫什么名字？",
 "showTitle": "说你的语言。\n让对方听到他们的语言。",
 "showSub": "你们之间一部手机，实时，支持 {n} 种语言。",
-"showTitleRoom": "你的设备，你的语言。\n对方的设备，对方的语言。",
+"showTitleRoom": "说你的语言。 让对方听到他们的语言。\n并用你的语言听到对方。",
 "showSubRoom": "每个人用自己的设备加入。实时，支持 {n} 种语言。",
 "sameLangHint": "{who}也说{lang}。请选择不同的语言。",
 "sameSolo": "双方都是{lang}。请更改其中一方。",

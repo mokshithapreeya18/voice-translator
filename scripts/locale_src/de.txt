@@ -97,7 +97,7 @@
 97|Wie heißen Sie?
 98|Sprechen Sie Ihre Sprache.\nWerden Sie in ihrer gehört.
 99|Ein Handy zwischen Ihnen, live, in {n} Sprachen.
-100|Ihr Gerät. Ihre Sprache.\nDas andere Gerät. Die andere Sprache.
+100|Sprechen Sie Ihre Sprache. Werden Sie in ihrer gehört.\nUnd hören Sie sie in Ihrer.
 101|Jede Person tritt von ihrem eigenen Gerät bei. Live, in {n} Sprachen.
 102|{who} spricht auch {lang}. Wählen Sie eine andere Sprache.
 103|Beide Seiten sind {lang}. Ändern Sie eine.

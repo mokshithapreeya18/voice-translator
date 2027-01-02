@@ -97,7 +97,7 @@
 97|Come ti chiami?
 98|Parla nella tua lingua.\nFatti sentire nella loro.
 99|Un telefono tra voi, dal vivo, in {n} lingue.
-100|Il tuo dispositivo. La tua lingua.\nIl loro dispositivo. La loro lingua.
+100|Parla nella tua lingua. Fatti sentire nella loro.\nE ascoltali nella tua.
 101|Ognuno si collega dal proprio dispositivo. Dal vivo, in {n} lingue.
 102|Anche {who} parla {lang}. Scegli una lingua diversa.
 103|Entrambe le parti sono {lang}. Cambiane una.

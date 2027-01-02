@@ -97,7 +97,7 @@
 97|Adınız nedir?
 98|Kendi dilinizde konuşun.\nOnların dilinde duyulun.
 99|Aranızda tek telefon, canlı, {n} dilde.
-100|Sizin cihazınız. Sizin diliniz.\nOnun cihazı. Onun dili.
+100|Kendi dilinizde konuşun. Onların dilinde duyulun.\nOnları da kendi dilinizde duyun.
 101|Herkes kendi cihazından katılır. Canlı, {n} dilde.
 102|{who} da {lang} konuşuyor. Farklı bir dil seçin.
 103|İki taraf da {lang}. Birini değiştirin.

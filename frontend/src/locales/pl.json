@@ -98,7 +98,7 @@
 "nameTitle": "Jak masz na imię?",
 "showTitle": "Mów w swoim języku.\nBądź słyszany w ich języku.",
 "showSub": "Jeden telefon między wami, na żywo, w {n} językach.",
-"showTitleRoom": "Twoje urządzenie. Twój język.\nIch urządzenie. Ich język.",
+"showTitleRoom": "Mów w swoim języku. Bądź słyszany w ich języku.\nI słyszcie ich w swoim.",
 "showSubRoom": "Każdy dołącza z własnego urządzenia. Na żywo, w {n} językach.",
 "sameLangHint": "{who} też mówi po: {lang}. Wybierz inny język.",
 "sameSolo": "Po obu stronach jest {lang}. Zmień jeden.",

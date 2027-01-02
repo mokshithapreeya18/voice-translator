@@ -97,7 +97,7 @@
 97|Kako se zovete?
 98|Govorite svojim jezikom.\nBudite shvaćeni na njihovom.
 99|Jedan telefon među vama, uživo, na {n} jezika.
-100|Vaš uređaj. Vaš jezik.\nNjihov uređaj. Njihov jezik.
+100|Govorite svojim jezikom. Budite shvaćeni na njihovom.\nI čujte njih na svome.
 101|Svatko se pridružuje sa svog uređaja. Uživo, na {n} jezika.
 102|{who} također govori {lang}. Odaberite drugi jezik.
 103|S obje strane je {lang}. Promijenite jedan.

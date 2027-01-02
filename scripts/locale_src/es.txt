@@ -97,7 +97,7 @@
 97|¿Cómo te llamas?
 98|Habla en tu idioma.\nQue te escuchen en el suyo.
 99|Un teléfono entre ustedes, en directo, en {n} idiomas.
-100|Tu dispositivo. Tu idioma.\nSu dispositivo. Su idioma.
+100|Habla en tu idioma. Que te escuchen en el suyo.\nY escúchalos en la tuya.
 101|Cada persona se une desde su propio dispositivo. En directo, en {n} idiomas.
 102|{who} también habla {lang}. Elige otro idioma.
 103|Ambos lados son {lang}. Cambia uno.

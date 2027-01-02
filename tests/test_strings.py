@@ -70,6 +70,6 @@ def test_home_headline_is_different_for_one_device_and_two_devices():
     root = __import__("pathlib").Path(__file__).resolve().parent.parent / "frontend" / "src"
     src = (root / "strings.js").read_text(encoding="utf-8")
     assert "Speak your language.\\nBe heard in theirs." in src
-    assert "Your device. Your language.\\nTheir device. Their language." in src   # says what the mode is, for someone who sees it for the first time
+    assert "Speak your language. Be heard in theirs.\\nAnd hear them in yours." in src   # says what the mode is, for someone who sees it for the first time
     assert src.count("showTitleRoom:") == 3 and src.count("showSubRoom:") == 3      # en, hi, te
     assert 't(inRoom ? "showTitleRoom" : "showTitle")' in (root / "App.jsx").read_text(encoding="utf-8")

@@ -97,7 +97,7 @@
 97|Wat is je naam?
 98|Spreek je eigen taal.\nWord verstaan in die van de ander.
 99|Eén telefoon tussen jullie, live, in {n} talen.
-100|Jouw apparaat. Jouw taal.\nHun apparaat. Hun taal.
+100|Spreek je eigen taal. Word verstaan in die van de ander.\nEn hoor hen in die van jou.
 101|Iedereen doet mee vanaf het eigen apparaat. Live, in {n} talen.
 102|{who} spreekt ook {lang}. Kies een andere taal.
 103|Beide kanten zijn {lang}. Verander er een.

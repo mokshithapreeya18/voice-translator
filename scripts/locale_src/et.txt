@@ -97,7 +97,7 @@
 97|Mis on teie nimi?
 98|Rääkige oma keeles.\nOlge kuulda nende keeles.
 99|Üks telefon teie vahel, otse, {n} keeles.
-100|Teie seade. Teie keel.\nNende seade. Nende keel.
+100|Rääkige oma keeles. Olge kuulda nende keeles.\nJa kuule neid enda keeles.
 101|Igaüks liitub oma seadmest. Otse, {n} keeles.
 102|{who} räägib samuti keelt {lang}. Valige muu keel.
 103|Mõlemal poolel on {lang}. Muutke üks.

@@ -97,7 +97,7 @@
 97|Mi a neved?
 98|Beszélj a saját nyelveden.\nÉrtsenek meg az övükön.
 99|Egy telefon köztetek, élőben, {n} nyelven.
-100|A te eszközöd. A te nyelved.\nAz ő eszközük. Az ő nyelvük.
+100|Beszélj a saját nyelveden. Értsenek meg az övükön.\nÉs hallgasd őket a sajátodon.
 101|Mindenki a saját eszközéről csatlakozik. Élőben, {n} nyelven.
 102|{who} is {lang} nyelven beszél. Válassz másik nyelvet.
 103|Mindkét oldalon {lang} van. Változtass meg egyet.

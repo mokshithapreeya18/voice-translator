@@ -97,7 +97,7 @@
 97|Koks jūsų vardas?
 98|Kalbėkite sava kalba.\nBūkite išgirsti jų kalba.
 99|Vienas telefonas tarp jūsų, gyvai, {n} kalbomis.
-100|Jūsų įrenginys. Jūsų kalba.\nJų įrenginys. Jų kalba.
+100|Kalbėkite sava kalba. Būkite išgirsti jų kalba.\nIr girdėkite juos savo kalba.
 101|Kiekvienas jungiasi iš savo įrenginio. Gyvai, {n} kalbomis.
 102|{who} taip pat kalba {lang}. Pasirinkite kitą kalbą.
 103|Abiejose pusėse yra {lang}. Pakeiskite vieną.

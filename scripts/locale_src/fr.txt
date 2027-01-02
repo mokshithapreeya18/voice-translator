@@ -97,7 +97,7 @@
 97|Quel est votre nom ?
 98|Parlez votre langue.\nSoyez entendu dans la leur.
 99|Un seul téléphone entre vous, en direct, en {n} langues.
-100|Votre appareil. Votre langue.\nLeur appareil. Leur langue.
+100|Parlez votre langue. Soyez entendu dans la leur.\nEt entendez-les dans la vôtre.
 101|Chacun rejoint depuis son propre appareil. En direct, en {n} langues.
 102|{who} parle aussi {lang}. Choisissez une autre langue.
 103|Les deux côtés sont en {lang}. Changez-en un.

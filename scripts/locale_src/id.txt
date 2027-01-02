@@ -97,7 +97,7 @@
 97|Siapa nama Anda?
 98|Bicara dalam bahasa Anda.\nDidengar dalam bahasa mereka.
 99|Satu ponsel di antara Anda, langsung, dalam {n} bahasa.
-100|Perangkat Anda. Bahasa Anda.\nPerangkat mereka. Bahasa mereka.
+100|Bicara dalam bahasa Anda. Didengar dalam bahasa mereka.\nDan dengarkan mereka dalam bahasa Anda.
 101|Setiap orang bergabung dari perangkatnya sendiri. Langsung, dalam {n} bahasa.
 102|{who} juga berbicara {lang}. Pilih bahasa yang berbeda.
 103|Kedua sisi {lang}. Ubah salah satu.

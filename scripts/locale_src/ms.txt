@@ -97,7 +97,7 @@
 97|Siapa nama anda?
 98|Bercakaplah dalam bahasa anda.\nDidengari dalam bahasa mereka.
 99|Satu telefon antara anda berdua, secara langsung, dalam {n} bahasa.
-100|Peranti anda. Bahasa anda.\nPeranti mereka. Bahasa mereka.
+100|Bercakaplah dalam bahasa anda. Didengari dalam bahasa mereka.\nDan dengar mereka dalam bahasa anda.
 101|Setiap orang menyertai dari peranti masing-masing. Secara langsung, dalam {n} bahasa.
 102|{who} juga bertutur dalam {lang}. Pilih bahasa lain.
 103|Kedua-dua pihak ialah {lang}. Tukar salah satu.

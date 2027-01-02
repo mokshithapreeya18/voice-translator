@@ -97,7 +97,7 @@
 97|Jak se jmenujete?
 98|Mluvte svým jazykem.\nBuďte slyšet jejich.
 99|Jeden telefon mezi vámi, živě, v {n} jazycích.
-100|Vaše zařízení. Váš jazyk.\nJejich zařízení. Jejich jazyk.
+100|Mluvte svým jazykem. Buďte slyšet jejich.\nA slyšte je ve své.
 101|Každý se připojí ze svého zařízení. Živě, v {n} jazycích.
 102|{who} také mluví {lang}. Vyberte jiný jazyk.
 103|Na obou stranách je {lang}. Jeden změňte.

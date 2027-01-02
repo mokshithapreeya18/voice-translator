@@ -98,7 +98,7 @@
 "nameTitle": "Kā jūs sauc?",
 "showTitle": "Runājiet savā valodā.\nBūsiet sadzirdēts viņu valodā.",
 "showSub": "Viens tālrunis starp jums, tiešraidē, {n} valodās.",
-"showTitleRoom": "Jūsu ierīce. Jūsu valoda.\nViņu ierīce. Viņu valoda.",
+"showTitleRoom": "Runājiet savā valodā. Būsiet sadzirdēts viņu valodā.\nUn dzirdiet viņus savā.",
 "showSubRoom": "Katrs pievienojas no savas ierīces. Tiešraidē, {n} valodās.",
 "sameLangHint": "{who} arī runā {lang}. Izvēlieties citu valodu.",
 "sameSolo": "Abās pusēs ir {lang}. Nomainiet vienu.",

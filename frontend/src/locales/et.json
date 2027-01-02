@@ -98,7 +98,7 @@
 "nameTitle": "Mis on teie nimi?",
 "showTitle": "Rääkige oma keeles.\nOlge kuulda nende keeles.",
 "showSub": "Üks telefon teie vahel, otse, {n} keeles.",
-"showTitleRoom": "Teie seade. Teie keel.\nNende seade. Nende keel.",
+"showTitleRoom": "Rääkige oma keeles. Olge kuulda nende keeles.\nJa kuule neid enda keeles.",
 "showSubRoom": "Igaüks liitub oma seadmest. Otse, {n} keeles.",
 "sameLangHint": "{who} räägib samuti keelt {lang}. Valige muu keel.",
 "sameSolo": "Mõlemal poolel on {lang}. Muutke üks.",

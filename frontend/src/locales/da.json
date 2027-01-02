@@ -98,7 +98,7 @@
 "nameTitle": "Hvad hedder du?",
 "showTitle": "Tal på dit sprog.\nBliv hørt på deres.",
 "showSub": "Én telefon mellem jer, live, på {n} sprog.",
-"showTitleRoom": "Din enhed. Dit sprog.\nDeres enhed. Deres sprog.",
+"showTitleRoom": "Tal på dit sprog. Bliv hørt på deres.\nOg hør dem i dit.",
 "showSubRoom": "Hver deltager kommer med fra sin egen enhed. Live, på {n} sprog.",
 "sameLangHint": "{who} taler også {lang}. Vælg et andet sprog.",
 "sameSolo": "Begge sider har {lang}. Skift det ene.",

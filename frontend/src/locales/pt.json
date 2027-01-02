@@ -98,7 +98,7 @@
 "nameTitle": "Qual é o seu nome?",
 "showTitle": "Fale no seu idioma.\nSeja ouvido no deles.",
 "showSub": "Um celular entre vocês, ao vivo, em {n} idiomas.",
-"showTitleRoom": "Seu aparelho. Seu idioma.\nO aparelho deles. O idioma deles.",
+"showTitleRoom": "Fale no seu idioma. Seja ouvido no deles.\nE ouça-os na sua.",
 "showSubRoom": "Cada pessoa entra pelo próprio aparelho. Ao vivo, em {n} idiomas.",
 "sameLangHint": "{who} também fala {lang}. Escolha outro idioma.",
 "sameSolo": "Os dois lados estão em {lang}. Mude um deles.",

@@ -97,7 +97,7 @@
 97|Ako sa voláš?
 98|Hovor vo svojom jazyku.\nBuď vypočutý v ich jazyku.
 99|Jeden telefón medzi vami, naživo, v {n} jazykoch.
-100|Tvoje zariadenie. Tvoj jazyk.\nIch zariadenie. Ich jazyk.
+100|Hovor vo svojom jazyku. Buď vypočutý v ich jazyku.\nA počuj ich vo svojom.
 101|Každý sa pripojí zo svojho zariadenia. Naživo, v {n} jazykoch.
 102|{who} hovorí aj jazykom {lang}. Vyber iný jazyk.
 103|Obe strany sú {lang}. Jednu zmeň.

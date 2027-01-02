@@ -98,7 +98,7 @@
 "nameTitle": "Bạn tên là gì?",
 "showTitle": "Nói bằng ngôn ngữ của bạn.\nĐược nghe bằng ngôn ngữ của họ.",
 "showSub": "Một chiếc điện thoại giữa hai bạn, trực tiếp, {n} ngôn ngữ.",
-"showTitleRoom": "Thiết bị của bạn. Ngôn ngữ của bạn.\nThiết bị của họ. Ngôn ngữ của họ.",
+"showTitleRoom": "Nói bằng ngôn ngữ của bạn. Được nghe bằng ngôn ngữ của họ.\nVà nghe họ bằng ngôn ngữ của bạn.",
 "showSubRoom": "Mỗi người tham gia từ thiết bị của riêng mình. Trực tiếp, {n} ngôn ngữ.",
 "sameLangHint": "{who} cũng nói {lang}. Hãy chọn ngôn ngữ khác.",
 "sameSolo": "Cả hai bên đều là {lang}. Hãy đổi một bên.",

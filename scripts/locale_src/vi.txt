@@ -97,7 +97,7 @@
 97|Bạn tên là gì?
 98|Nói bằng ngôn ngữ của bạn.\nĐược nghe bằng ngôn ngữ của họ.
 99|Một chiếc điện thoại giữa hai bạn, trực tiếp, {n} ngôn ngữ.
-100|Thiết bị của bạn. Ngôn ngữ của bạn.\nThiết bị của họ. Ngôn ngữ của họ.
+100|Nói bằng ngôn ngữ của bạn. Được nghe bằng ngôn ngữ của họ.\nVà nghe họ bằng ngôn ngữ của bạn.
 101|Mỗi người tham gia từ thiết bị của riêng mình. Trực tiếp, {n} ngôn ngữ.
 102|{who} cũng nói {lang}. Hãy chọn ngôn ngữ khác.
 103|Cả hai bên đều là {lang}. Hãy đổi một bên.

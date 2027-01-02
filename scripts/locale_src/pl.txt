@@ -97,7 +97,7 @@
 97|Jak masz na imię?
 98|Mów w swoim języku.\nBądź słyszany w ich języku.
 99|Jeden telefon między wami, na żywo, w {n} językach.
-100|Twoje urządzenie. Twój język.\nIch urządzenie. Ich język.
+100|Mów w swoim języku. Bądź słyszany w ich języku.\nI słyszcie ich w swoim.
 101|Każdy dołącza z własnego urządzenia. Na żywo, w {n} językach.
 102|{who} też mówi po: {lang}. Wybierz inny język.
 103|Po obu stronach jest {lang}. Zmień jeden.

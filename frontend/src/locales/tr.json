@@ -98,7 +98,7 @@
 "nameTitle": "Adınız nedir?",
 "showTitle": "Kendi dilinizde konuşun.\nOnların dilinde duyulun.",
 "showSub": "Aranızda tek telefon, canlı, {n} dilde.",
-"showTitleRoom": "Sizin cihazınız. Sizin diliniz.\nOnun cihazı. Onun dili.",
+"showTitleRoom": "Kendi dilinizde konuşun. Onların dilinde duyulun.\nOnları da kendi dilinizde duyun.",
 "showSubRoom": "Herkes kendi cihazından katılır. Canlı, {n} dilde.",
 "sameLangHint": "{who} da {lang} konuşuyor. Farklı bir dil seçin.",
 "sameSolo": "İki taraf da {lang}. Birini değiştirin.",

@@ -620,7 +620,7 @@ A full visual redo, same features:
 
 ## Update AZ (23 Dec 2026): desktop start page with a live example
 - Problem: on wide screens the start page was a form on the right and empty space on the left.
-- Fix: from 1000 px wide, the left side shows the headline "One device: "Speak your language. Be heard in theirs." Two devices: "Your device. Your language. Their device. Their language." (changed on 2 Jan 2027 from "Speak yours. Hear yours. From anywhere.", which did not say what the mode is)" plus a sample conversation (English and Hindi). It is decoration only (`aria-hidden`), shows no real data, and is hidden on phones and tablets.
+- Fix: from 1000 px wide, the left side shows the headline "One device: "Speak your language. Be heard in theirs." Two devices: "Speak your language. Be heard in theirs. And hear them in yours." (changed on 2 Jan 2027 from "Speak yours. Hear yours. From anywhere.", which did not say what the mode is)" plus a sample conversation (English and Hindi). It is decoration only (`aria-hidden`), shows no real data, and is hidden on phones and tablets.
 - Checked: no scroll on the desktop start page at 1912x900, 1280x720, 1280x680 and 1100x760; phone layout unchanged.
 
 ## Update BA (23 Dec 2026): speaking during a translation, one device

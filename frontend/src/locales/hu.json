@@ -98,7 +98,7 @@
 "nameTitle": "Mi a neved?",
 "showTitle": "Beszélj a saját nyelveden.\nÉrtsenek meg az övükön.",
 "showSub": "Egy telefon köztetek, élőben, {n} nyelven.",
-"showTitleRoom": "A te eszközöd. A te nyelved.\nAz ő eszközük. Az ő nyelvük.",
+"showTitleRoom": "Beszélj a saját nyelveden. Értsenek meg az övükön.\nÉs hallgasd őket a sajátodon.",
 "showSubRoom": "Mindenki a saját eszközéről csatlakozik. Élőben, {n} nyelven.",
 "sameLangHint": "{who} is {lang} nyelven beszél. Válassz másik nyelvet.",
 "sameSolo": "Mindkét oldalon {lang} van. Változtass meg egyet.",

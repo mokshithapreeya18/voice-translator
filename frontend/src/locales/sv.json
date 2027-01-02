@@ -98,7 +98,7 @@
 "nameTitle": "Vad heter du?",
 "showTitle": "Tala på ditt språk.\nBli hörd på deras.",
 "showSub": "En telefon mellan er, live, på {n} språk.",
-"showTitleRoom": "Din enhet. Ditt språk.\nDeras enhet. Deras språk.",
+"showTitleRoom": "Tala på ditt språk. Bli hörd på deras.\nOch hör dem på ditt.",
 "showSubRoom": "Var och en går med från sin egen enhet. Live, på {n} språk.",
 "sameLangHint": "{who} talar också {lang}. Välj ett annat språk.",
 "sameSolo": "Båda sidor är {lang}. Byt en av dem.",

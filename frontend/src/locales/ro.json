@@ -98,7 +98,7 @@
 "nameTitle": "Cum te cheamă?",
 "showTitle": "Vorbește în limba ta.\nFii auzit în a lor.",
 "showSub": "Un telefon între voi, în direct, în {n} limbi.",
-"showTitleRoom": "Dispozitivul tău. Limba ta.\nDispozitivul lor. Limba lor.",
+"showTitleRoom": "Vorbește în limba ta. Fii auzit în a lor.\nȘi auziți-i în a voastră.",
 "showSubRoom": "Fiecare se conectează de pe propriul dispozitiv. În direct, în {n} limbi.",
 "sameLangHint": "{who} vorbește și {lang}. Alege altă limbă.",
 "sameSolo": "Ambele părți sunt {lang}. Schimbă una.",

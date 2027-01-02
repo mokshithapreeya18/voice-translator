@@ -98,7 +98,7 @@
 "nameTitle": "¿Cómo te llamas?",
 "showTitle": "Habla en tu idioma.\nQue te escuchen en el suyo.",
 "showSub": "Un teléfono entre ustedes, en directo, en {n} idiomas.",
-"showTitleRoom": "Tu dispositivo. Tu idioma.\nSu dispositivo. Su idioma.",
+"showTitleRoom": "Habla en tu idioma. Que te escuchen en el suyo.\nY escúchalos en la tuya.",
 "showSubRoom": "Cada persona se une desde su propio dispositivo. En directo, en {n} idiomas.",
 "sameLangHint": "{who} también habla {lang}. Elige otro idioma.",
 "sameSolo": "Ambos lados son {lang}. Cambia uno.",

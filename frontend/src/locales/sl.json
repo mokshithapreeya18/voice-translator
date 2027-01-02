@@ -98,7 +98,7 @@
 "nameTitle": "Kako ti je ime?",
 "showTitle": "Govori v svojem jeziku.\nBodi slišan v njihovem.",
 "showSub": "En telefon med vama, v živo, v {n} jezikih.",
-"showTitleRoom": "Tvoja naprava. Tvoj jezik.\nNjihova naprava. Njihov jezik.",
+"showTitleRoom": "Govori v svojem jeziku. Bodi slišan v njihovem.\nIn slišite njih v svojem.",
 "showSubRoom": "Vsak se pridruži s svoje naprave. V živo, v {n} jezikih.",
 "sameLangHint": "{who} govori tudi {lang}. Izberi drug jezik.",
 "sameSolo": "Na obeh straneh je {lang}. Spremeni enega.",

@@ -97,7 +97,7 @@
 97|Ano ang pangalan mo?
 98|Magsalita sa wika mo.\nMarinig sa wika nila.
 99|Isang telepono sa pagitan ninyo, live, sa {n} wika.
-100|Ang device mo. Ang wika mo.\nAng device nila. Ang wika nila.
+100|Magsalita sa wika mo. Marinig sa wika nila.\nAt pakinggan sila sa wika mo.
 101|Sumasali ang bawat isa mula sa sarili niyang device. Live, sa {n} wika.
 102|Nagsasalita rin si {who} ng {lang}. Pumili ng ibang wika.
 103|Parehong {lang} ang magkabilang panig. Palitan ang isa.

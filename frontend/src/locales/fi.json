@@ -98,7 +98,7 @@
 "nameTitle": "Mikä sinun nimesi on?",
 "showTitle": "Puhu omalla kielelläsi.\nTule kuulluksi heidän kielellään.",
 "showSub": "Yksi puhelin teidän välillänne, livenä, {n} kielellä.",
-"showTitleRoom": "Sinun laitteesi. Sinun kielesi.\nHeidän laitteensa. Heidän kielensä.",
+"showTitleRoom": "Puhu omalla kielelläsi. Tule kuulluksi heidän kielellään.\nJa kuule heidät omallasi.",
 "showSubRoom": "Jokainen liittyy omalta laitteeltaan. Livenä, {n} kielellä.",
 "sameLangHint": "{who} puhuu myös kieltä {lang}. Valitse toinen kieli.",
 "sameSolo": "Molemmilla puolilla on {lang}. Vaihda toinen.",

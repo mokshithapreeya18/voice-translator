@@ -97,7 +97,7 @@
 97|Cum te cheamă?
 98|Vorbește în limba ta.\nFii auzit în a lor.
 99|Un telefon între voi, în direct, în {n} limbi.
-100|Dispozitivul tău. Limba ta.\nDispozitivul lor. Limba lor.
+100|Vorbește în limba ta. Fii auzit în a lor.\nȘi auziți-i în a voastră.
 101|Fiecare se conectează de pe propriul dispozitiv. În direct, în {n} limbi.
 102|{who} vorbește și {lang}. Alege altă limbă.
 103|Ambele părți sunt {lang}. Schimbă una.

@@ -98,7 +98,7 @@
 "nameTitle": "Com et dius?",
 "showTitle": "Parla en la teva llengua.\nFes-te sentir en la seva.",
 "showSub": "Un telèfon entre vosaltres, en directe, en {n} llengües.",
-"showTitleRoom": "El teu dispositiu. La teva llengua.\nEl seu dispositiu. La seva llengua.",
+"showTitleRoom": "Parla en la teva llengua. Fes-te sentir en la seva.\nI sent-los en la teva.",
 "showSubRoom": "Cadascú s'uneix des del seu dispositiu. En directe, en {n} llengües.",
 "sameLangHint": "{who} també parla {lang}. Tria una altra llengua.",
 "sameSolo": "Hi ha {lang} als dos costats. Canvia'n una.",

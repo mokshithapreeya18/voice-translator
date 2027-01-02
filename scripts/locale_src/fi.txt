@@ -97,7 +97,7 @@
 97|Mikä sinun nimesi on?
 98|Puhu omalla kielelläsi.\nTule kuulluksi heidän kielellään.
 99|Yksi puhelin teidän välillänne, livenä, {n} kielellä.
-100|Sinun laitteesi. Sinun kielesi.\nHeidän laitteensa. Heidän kielensä.
+100|Puhu omalla kielelläsi. Tule kuulluksi heidän kielellään.\nJa kuule heidät omallasi.
 101|Jokainen liittyy omalta laitteeltaan. Livenä, {n} kielellä.
 102|{who} puhuu myös kieltä {lang}. Valitse toinen kieli.
 103|Molemmilla puolilla on {lang}. Vaihda toinen.

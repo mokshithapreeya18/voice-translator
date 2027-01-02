@@ -97,7 +97,7 @@
 97|Qual é o seu nome?
 98|Fale no seu idioma.\nSeja ouvido no deles.
 99|Um celular entre vocês, ao vivo, em {n} idiomas.
-100|Seu aparelho. Seu idioma.\nO aparelho deles. O idioma deles.
+100|Fale no seu idioma. Seja ouvido no deles.\nE ouça-os na sua.
 101|Cada pessoa entra pelo próprio aparelho. Ao vivo, em {n} idiomas.
 102|{who} também fala {lang}. Escolha outro idioma.
 103|Os dois lados estão em {lang}. Mude um deles.
