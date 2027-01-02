@@ -1,0 +1,523 @@
+1|Silnik
+2|Kaskada
+3|Głos na głos
+4|Teraz działa
+5|Wybrane przez osobę, która zaczęła: {engine}.
+6|Ten język działa tylko w trybie Głos na żywo.
+7|Głos
+8|Model
+9|Dowolny
+10|OpenAI mówi tylko w 13 językach. Gemini mówi w większej liczbie.
+11|Zostanie użyte od Twojego następnego zdania.
+12|{model} nie obsługuje języka: {lang}. Wybierz inny język lub inny model.
+13|Teraz nie można zmienić.
+14|Żaden silnik nie potrafi przetłumaczyć tej pary. Wybierz inne języki.
+15|brak: {lang}
+16|Zmieniono model dla tych języków.
+17|Skopiowany głos zniknął z serwera. Nagraj go ponownie w sekcji Głos.
+18|Druga osoba też użyje tego silnika.
+19|Przełączono na {engine}, tak jak u drugiej osoby.
+20|Mikrofon włączony · dotknij, aby wyciszyć
+21|Mikrofon wyciszony · dotknij, aby włączyć
+22|Ta przeglądarka nie obsługuje połączeń. Użyj Chrome, Edge, Firefox lub Safari.
+23|Otwórz ten link w Chrome lub Safari.
+24|Czym się to różni?
+25|Kaskada: trzy osobne kroki AI jeden po drugim. Twoja mowa staje się tekstem, tekst jest tłumaczony, a tłumaczenie czyta model głosowy. Możesz przeczytać każdy krok i działa to w każdym języku. To ustawienie domyślne.
+26|Głos na głos: jeden model AI (Google Gemini Live Translate) zamienia Twoją mowę od razu w przetłumaczoną mowę, bez kroku tekstowego, i tłumaczy w trakcie Twojej wypowiedzi. W darmowym pakiecie Google dźwięk może być używany do ulepszania jego produktów: nie używaj do prywatnych rozmów.
+27|Po prostu mów. Tłumaczy w obie strony.
+28|Nie trzeba niczego dotykać
+29|Mów w dowolnym z dwóch języków.
+30|Słucham…
+31|Odtwarzanie tłumaczenia…
+32|Wybierz dwa języki, naciśnij Start i zezwól na mikrofon.
+33|Mów w dowolnym z dwóch języków. Tłumaczenie jest czytane i zapisywane tutaj.
+34|Druga osoba odpowiada w swoim języku. Nikt niczego nie dotyka.
+35|Głos na żywo niedostępny. Używam trybu standardowego.
+36|Głos na żywo niedostępny. Używam trybu standardowego.
+37|Osiągnięto limit Głosu na żywo. Używam trybu standardowego.
+38|Głos na żywo niedostępny. Używam trybu standardowego.
+39|Głos na żywo nie jest tu dostępny. Używam trybu standardowego.
+40|Nie udało się połączyć z głosem bezpośrednim. Przełączono na silnik standardowy.
+41|Głos na żywo nie zadziałał. Używam trybu standardowego.
+42|mowa → tekst → przetłumaczony tekst → głos (3 kroki AI)
+43|mowa → przetłumaczona mowa (1 model AI, bez kroku tekstowego)
+44|rozpoznanie {r} s · czekanie, by upewnić się, że skończyłeś {w} s · tłumaczenie {t} s · głos {v} s
+45|pierwszy przetłumaczony dźwięk {s} s po rozpoczęciu mówienia
+46|głos gotowy {s} s po tym, jak przestałeś mówić
+47|Czekanie po mojej pauzie
+48|Własne
+49|milisekundy
+50|Model mowy
+51|Domyślnie
+52|Wyślij teraz
+53|Skończone? Przetłumacz teraz to, co powiedziałeś
+54|Szybko
+55|Normalnie
+56|Wolno
+57|Tłumaczenie…
+58|Odtwarzanie tłumaczenia…
+59|Wybierz oba języki, a potem naciśnij Start.
+60|Naciśnij Start, a potem mów.
+61|Wybierz dwa języki, naciśnij Start i zezwól na mikrofon.
+62|Mów w dowolnym z dwóch języków. Aplikacja sama rozpozna, który to.
+63|Tłumaczenie jest odtwarzane. Dotknij mikrofonu, aby wstrzymać słuchanie.
+64|Masz kod?
+65|Kod
+66|Masz kod od drugiej osoby? Wpisz go tutaj, aby dołączyć do jej pokoju.
+67|Czekanie
+68|Jak długo czekać po tym, jak przestaniesz mówić, zanim zacznie się tłumaczenie.
+69|Ta liczba pokazuje w przybliżeniu, jak długo po Twojej pauzie zaczyna się tłumaczenie (rozpoznawaniu mowy potrzeba ok. 0,2 s, by dokończyć Twoje ostatnie słowa). Własny czas to tylko cisza: poniżej ok. 0,3 s prawdziwy start jest opóźniony o ok. 0,2 s.
+70|Druga osoba
+71|{name} (Ty)
+72|{name} mówi
+73|Twoje imię
+74|Imiona i specjalne słowa
+75|Radhika, Hyderabad, Dr. Rao
+76|Wpisz, oddzielając przecinkami, imiona lub słowa, które aplikacja często rozumie źle. Będzie ich słuchać uważniej i zachowa je w tłumaczeniu tak, jak zostały wypowiedziane.
+77|Zamień języki
+78|Filtr szumów na moim mikrofonie
+79|aby było wiadomo, kto mówi
+80|Wpisz swoje imię, aby kontynuować.
+81|{who} czeka na Ciebie. Mówi: {them}. Ty mówisz: {me}.
+82|Rozmowa zakończona
+83|Tłumacz zatrzymał się
+84|Czas rozmowy {time}
+85|z {name}
+86|Dołącz ponownie
+87|Zacznij od nowa
+88|Wróć na stronę główną
+89|Nikt nie mówił przez 5 minut, więc rozmowa się zakończyła.
+90|Rozmowa osiągnęła limit bezpieczeństwa.
+91|Połączenie zostało utracone i nie udało się go przywrócić.
+92|Jak masz na imię?
+93|Druga osoba zobaczy Twoje imię, jak na spotkaniu.
+94|Kontynuuj
+95|Użyj jednego urządzenia
+96|Zanim zaczniesz
+97|Jak masz na imię?
+98|Mów w swoim języku.\nBądź słyszany w ich języku.
+99|Jeden telefon między wami, na żywo, w {n} językach.
+100|Twoje urządzenie. Twój język.\nIch urządzenie. Ich język.
+101|Każdy dołącza z własnego urządzenia. Na żywo, w {n} językach.
+102|{who} też mówi po: {lang}. Wybierz inny język.
+103|Po obu stronach jest {lang}. Zmień jeden.
+104|Twój mikrofon pozostanie wyłączony, dopóki druga osoba nie dołączy.
+105|Włącz mimo to mój mikrofon
+106|Twój mikrofon jest włączony, ale nikt jeszcze nie dołączył.
+107|Kopiuj link
+108|Udostępnij zaproszenie
+109|Link skopiowany.
+110|Zaproszenie skopiowane. Zawiera Twoje imię, link i kod.
+111|Nie udało się skopiować. Zaznacz link i skopiuj go ręcznie.
+112|Kod
+113|Kopiuj kod
+114|Kod skopiowany.
+115|Połączenie z {name} zostało utracone.
+116|Możesz poczekać na powrót tej osoby, ponownie udostępnić zaproszenie lub wyjść.
+117|Ta rozmowa już się zakończyła. Poproś o nowy link.
+118|Są tu już dwie osoby. Poproś o nowy kod.
+119|Rozmowa używa innego trybu. Naciśnij Dołącz jeszcze raz.
+120|Zły kod. Użyj 4–8 liter lub cyfr.
+121|Zakończ rozmowę i zacznij ponownie.
+122|Za dużo prób. Poczekaj chwilę.
+123|Serwer jest zajęty. Spróbuj ponownie za minutę.
+124|Osiągnięto darmowy limit. Spróbuj ponownie za chwilę.
+125|Słuchanie się nie rozpoczęło. Naciśnij Start jeszcze raz.
+126|Anuluj
+127|Brak połączenia z serwerem. Sprawdź internet, a potem naciśnij Start.
+128|Nie udało się załadować mikrofonu. Spróbuj na danych komórkowych lub wyłącz blokery reklam. Potem naciśnij Start.
+129|Jak tego używasz
+130|Języki
+131|Rozmowa
+132|Transkrypcja
+133|Mikrofon jest zajęty. Zamknij inne aplikacje, a potem naciśnij Start.
+134|Coś poszło nie tak. Naciśnij Start jeszcze raz.
+135|Oboje mówicie po: {lang}. Jedna osoba powinna wybrać inny język.
+136|Ten link jest nieaktualny. Poproś o nowy.
+137|W tej rozmowie są już dwie osoby. Rozpocznij nową poniżej.
+138|Ten link jest nieprawidłowy. Sprawdź go lub rozpocznij nową rozmowę.
+139|Dłuższy czasomierz czeka dłużej, jeśli często robisz pauzy.
+140|Co aplikacja robi teraz
+141|Słucha
+142|Tłumaczy
+143|Mówi
+144|Przełącz
+145|Ty
+146|Oni
+147|Tłumaczenie
+148|Przetłumaczyło, zanim skończyłeś? Wybierz „{level}”, aby czekać dłużej.
+149|Przełącz na „{level}”
+150|Tłumaczy, gdy tylko skończę
+151|Zrównoważone
+152|Czeka, gdy robię dużo pauz
+153|Mój język
+154|Ja mówię
+155|Szybko
+156|Normalnie
+157|Wolno
+158|Gotowe
+159|Poczekaj na nich
+160|Zakończ rozmowę
+161|Tej części nie usłyszano. Powiedz jeszcze raz.
+162|Mikrofon się zatrzymał. Sprawdź słuchawki.
+163|Tej części nie usłyszano. Powiedz jeszcze raz.
+164|Tej części nie usłyszano. Powiedz jeszcze raz.
+165|Słucha…
+166|Przepraszamy, jeszcze nie potrafimy tłumaczyć tego języka.
+167|Nie usłyszano wyraźnie. Powiedz po: {a} lub {b}.
+168|Wyciszony
+169|Słucha Cię…
+170|Oni mówią
+171|Kopiuj rozmowę
+172|Poprzednie rozmowy
+173|Szczegóły szybkości
+174|Ta rozmowa
+175|Typowe opóźnienie
+176|Zdania pojawią się tutaj w trakcie rozmowy.
+177|Słuchanie
+178|Czekanie na pauzę
+179|W kolejce za poprzednim dźwiękiem
+180|Mówiłeś, gdy poprzednie tłumaczenie jeszcze się odtwarzało. To zdanie czekało w kolejce, aż tamto się skończy. To nie jest część jego własnego opóźnienia.
+181|Tłumaczenie
+182|Głos
+183|Bardzo szybko
+184|Szybko
+185|Normalnie
+186|Wolno
+187|Bardzo wolno
+188|Głosy: {lang}
+189|Drugi język
+190|2 · głos: {lang}
+191|Polecane
+192|Więcej głosów
+193|Styl wymowy
+194|Deepgram
+195|Sarvam
+196|Dowolny język
+197|Mów w dowolnym języku, a i tak zostanie przetłumaczone. Druga strona słyszy odpowiedź w Twoim głównym języku.
+198|„Dowolny język” jest niedostępny dla tej pary. Używany jest Twój główny język.
+199|Twój region
+200|Region
+201|Indie
+202|USA
+203|Region: które serwery słuchają i mówią. Wybierz najbliższy. Zadziała od następnej rozmowy.
+204|Historia
+205|Historia
+206|Głos
+207|Poczekaj chwilę, potem spróbuj ponownie.
+208|Dzisiejsze próbki się skończyły.
+209|Ten głos jest niedostępny. Lista została odświeżona.
+210|Od następnego zdania.
+211|Od następnego zdania, po krótkiej pauzie.
+212|Zostanie użyte od następnej rozmowy.
+213|Głos
+214|Ładowanie głosów…
+215|Lista głosów jest teraz niedostępna. Używany jest głos domyślny.
+216|Posłuchaj
+217|Zatrzymaj
+218|Odtwarza się tłumaczenie. Posłuchaj po jego zakończeniu.
+219|Podsłuch jest ograniczony. Spróbuj ponownie za chwilę.
+220|Podsłuch jest teraz wyłączony.
+221|Brak internetu.
+222|Nie udało się odtworzyć. Spróbuj ponownie.
+223|Podsłuch jest niedostępny dla tego silnika.
+224|Domyślny
+225|Głos domyślny
+226|Głos mówiący po: {lang}
+227|dla każdego języka
+228|Brak głosów
+229|Mój głos
+230|Mów cokolwiek przez około {n} sekund. Potem tłumaczenie zabrzmi głosem podobnym do Twojego, w każdym języku.
+231|Jedno nagranie, dowolny język, każdy język
+232|Mów {n} sekund lub dłużej
+233|W dowolnym języku. Na przykład opowiedz o swoim dniu.
+234|Twój własny głos
+235|Gotowe głosy
+236|Twój własny głos jest włączony dla każdego języka. Wyłącz go, aby usłyszeć gotowy głos.
+237|Wybierz gotowy głos lub nagraj własny.
+238|Ustaw
+239|Ustaw przed rozmową
+240|Nagraj przed rozpoczęciem rozmowy. Zapisane głosy nadal można włączać i wyłączać.
+241|Krok {n} z {total}
+242|Znajdź ciche miejsce
+243|Trzymaj telefon blisko. Bez muzyki, bez innych głosów.
+244|Twoja zgoda
+245|To mój głos albo osoba mówiąca zezwoliła mi go skopiować.
+246|Twoje nagranie nie jest przechowywane. Kopia jest usuwana po {h} godz. lub gdy ją usuniesz.
+247|Przeczytaj to na głos ({n} s lub więcej)
+248|Dalej
+249|Anuluj
+250|Nagrywaj
+251|Zatrzymaj
+252|Nagrywanie
+253|Mów dalej: jeszcze {n} s
+254|Wystarczy. Możesz przestać.
+255|Posłuchaj, potem zapisz
+256|Jeszcze raz
+257|Zapisz
+258|Zapisywanie
+259|Gotowe
+260|Użyj mojego głosu
+261|Wypróbuj
+262|Usuń
+263|Jeśli coś pójdzie nie tak, zabrzmi głos domyślny.
+264|Głos na żywo sam kopiuje głos każdej osoby mówiącej.
+265|Kopiowanie głosu jest wyłączone.
+266|Kopiowanie głosu jest tu wyłączone: ten serwer nie ma klucza Sarvam. Dodaj go w ustawieniach serwera, aby włączyć.
+267|Zezwól na mikrofon, a potem spróbuj ponownie.
+268|Nic nie usłyszano. Podejdź bliżej i spróbuj ponownie.
+269|Zbyt krótkie. Przeczytaj cały tekst.
+270|Zbyt długie. Spróbuj ponownie.
+271|Nie udało się odczytać nagrania. Spróbuj ponownie.
+272|Najpierw zaznacz pole.
+273|Za dużo prób. Poczekaj minutę.
+274|Dzisiejszy limit został wykorzystany. Spróbuj jutro.
+275|Kopiowanie głosu jest teraz wyłączone.
+276|Nie udało się zapisać. Zabrzmi głos domyślny.
+277|Brak internetu. Spróbuj ponownie.
+278|Aktywny
+279|Kobieta
+280|Mężczyzna
+281|Brak rozmów
+282|Wstecz
+283|Dwa urządzenia
+284|Jedno urządzenie
+285|Głos na żywo
+286|Standardowy
+287|Usunąć wszystko?
+288|Tak
+289|Nie
+290|Usuń wszystko
+291|Kopiuj
+292|Tekst
+293|Usuń
+294|Ja
+295|Inni
+296|Rozmowa
+297|Czasy
+298|Dla tej rozmowy nie zapisano czasów.
+299|Najszybciej
+300|Najwolniej
+301|Ponad 3 s
+302|Usługi
+303|Głosy
+304|Rozumiej dowolny język
+305|Głos i tryb
+306|Ja mówię
+307|Oni słyszą
+308|Powiedz cokolwiek. Zawsze wyjdzie po: {to}.
+309|Rozumiane tylko: {main}.
+310|Dowolny język
+311|Otwórz historię
+312|Zamknij historię
+313|Każdy używa własnego telefonu. Udostępnij zaproszenie, aby dołączyć.
+314|Więcej opcji
+315|Połączenie utracone. Łączę ponownie… (próba {n} z {max})
+316|Rozmowa osiągnęła limit bezpieczeństwa. Naciśnij Start, aby kontynuować.
+317|Rozmowa zakończona: nikt nie mówił przez 5 minut. Naciśnij Start, aby kontynuować.
+318|Połączenie utracone. Naciśnij Start, aby spróbować ponownie.
+319|Gdy mówisz, Twój głos jest wysyłany tylko do Google (Gemini Live Translate), nigdzie indziej. Serwer niczego nie nagrywa. W darmowym pakiecie Google może używać dźwięku do ulepszania swoich produktów.
+320|Twój głos jest wysyłany do Sarvam lub Deepgram (mowa na tekst); potem Sarvam tłumaczy słowa, a głos Sarvam je wypowiada (jeśli Sarvam jest niedostępny, przejmuje własny głos serwera). Serwer niczego nie nagrywa.
+321|Gdy jedna osoba mówi, mikrofon drugiej jest wstrzymany. Poczekaj na głos, a potem mów.
+322|Ten sam pokój
+323|Udostępnij
+324|Włącz, jeśli oba telefony są blisko siebie.
+325|Łączenie…
+326|Uruchamianie. Do minuty.
+327|Nadal łączenie. Proszę czekać.
+328|Łączenie. Zacznij mówić dopiero po pojawieniu się napisu Słucha. Słowa wypowiedziane wcześniej nie są słyszane.
+329|{name} się rozłączył(a). Jego/jej słowa zostaną przetłumaczone po powrocie.
+330|Serwer nie odpowiedział. Poczekaj minutę, a potem odśwież stronę.
+331|Tłumacz głosowy na żywo
+332|Panel dewelopera (szybkość i kontrola stanu)
+333|Niepołączony
+334|Łączenie…
+335|Połączono
+336|Rozłączono
+337|Słucha
+338|Przetwarzanie
+339|Mówi
+340|Jedno urządzenie
+341|Dwa urządzenia
+342|Język
+343|Czekam…
+344|Start
+345|Start
+346|Dołącz
+347|Zacznij nową
+348|Łączenie…
+349|Zakończ
+350|Czekam na drugą osobę. Nic nie jest słyszane, dopóki nie dołączy.
+351|Połączono. Druga osoba mówi po: {lang}.
+352|Połączenie utracone: „{text}”. Powiedz jeszcze raz.
+353|Ich zdanie zostało ucięte. Powiedzą je jeszcze raz.
+354|Tłumaczenie do tej pory: {text}
+355|Nie przetłumaczono: „{text}”. Powiedz jeszcze raz. Sprawdź, czy język jest poprawny.
+356|Usłyszano Cię, ale tłumaczenie nie wróciło. Powiedz jeszcze raz.
+357|Połączenie utracone, gdy mówiłeś „{text}”. Powiedz całość jeszcze raz.
+358|Połączenie utracone. Powiedz jeszcze raz.
+359|Nie usłyszano wyraźnie. Powiedz jeszcze raz.
+360|Twój głos jest zbyt cichy lub daleki. Mów odrobinę głośniej lub zbliż się do mikrofonu.
+361|Ich internet jest słaby.
+362|Nie przetłumaczono: „{text}”. Jeśli coś mówiłeś, powtórz.
+363|Zamknij
+364|To, co mówisz, jest nagrywane. Zaraz potem zostanie przetłumaczone.
+365|To, co mówisz, jest nagrywane. Zaraz potem zostanie przetłumaczone.
+366|Filtr szumów
+367|Włączony: łagodzi stały szum tła (wentylator, ruch uliczny). Nie usunie telewizora ani innych mówiących osób. Wyłączony: zachowuje bardzo ciche głosy w całości.
+368|Słuchawki
+369|Auto
+370|Założone
+371|Zdjęte
+372|Słuchawki założone: możesz mówić dalej, gdy odtwarza się tłumaczenie. Zdjęte: mikrofon czeka, gdy gra dźwięk, a to, co powiesz, jest nagrywane.
+373|Nagrywanie… {n} s. Po zakończeniu dźwięku tekst jest zapisywany i tłumaczony.
+374|Mówiłeś długo. Zachowane zostaną tylko pierwsze {s} sekundy.
+375|Twoja mowa
+376|Ich mowa
+377|Mówią: {text}
+378|Skopiowano
+379|Udostępnij
+380|Kod
+381|Ty
+382|Druga osoba
+383|Rozmawiaj z kimś, kto mówi w innym języku.
+384|Wybierz swój język, naciśnij Start i wyślij zaproszenie.
+385|Druga osoba je otwiera, wybiera swój język i naciska Start.
+386|Opóźnienie jest mierzone po pierwszym przetłumaczonym zdaniu.
+387|Mediana opóźnienia {x} s dla {n} zdań
+388|Kopiuj wyniki
+389|Dźwięk jest zablokowany. Dotknij ekranu.
+390|Włącz dźwięk
+391|Brak internetu. Połączy się ponownie.
+392|Połączenie utracone. Łączę ponownie…
+393|Znów online. Ponownie tłumaczę zdanie, które powiedziałeś.
+394|Znów online. Powtórz część, która została ucięta.
+395|Znów online. Mikrofon znów jest otwarty: mów dalej.
+396|Znów online. Mikrofon jest wyciszony: dotknij, aby słuchać.
+397|Znów online.
+398|Gdy Cię nie było, dodano {n} linii (tylko tekst).
+399|Połączenie utracone. Ponownie tłumaczę: „{text}”.
+400|Nadal tłumaczę… wolniej niż zwykle.
+401|Wystąpił problem z tłumaczeniem. Próbuję ponownie. Jeśli nic nie usłyszysz, powiedz jeszcze raz.
+402|Wystąpił problem z tłumaczeniem. Używam kopii zapasowej. Jeśli nic nie usłyszysz, powiedz jeszcze raz.
+403|Wystąpił problem z głosem. Nadal możesz czytać tłumaczenie.
+404|Słuchanie się zatrzymało. Łączę ponownie. Twój czat tu zostanie.
+405|Słuchanie na chwilę się zacięło. Jeśli coś mi umknęło, powiedz jeszcze raz.
+406|Skończył się kredyt usługi używanej przez tę aplikację, więc tłumaczenie jest wstrzymane. Spróbuj ponownie później.
+407|Słuchanie teraz nie działa. Poczekaj kilka minut, a potem naciśnij Start.
+408|Mikrofon jest zablokowany. Dotknij ikony kłódki obok adresu, zezwól na mikrofon, a potem odśwież stronę.
+409|Nie znaleziono mikrofonu. Podłącz go, a potem naciśnij Start.
+410|Ktoś na Ciebie czeka. Mówi: {them}. Ty mówisz: {me}.
+411|Nie usłyszano: to nie była Twoja kolej. Powiedz jeszcze raz.
+412|Ustawienia
+413|Twój mikrofon jest wyłączony.
+414|Dotknij przycisku mikrofonu, aby włączyć.
+415|Ja mówię
+416|Dowolny język
+417|Moja prędkość
+418|Więcej
+419|Każdy może mówić
+420|Odtwarzanie…
+421|Mówisz
+422|Mówią
+423|Mikrofon wyłączony
+424|Zamień języki
+425|Zatrzymaj
+426|Zatrzymaj tłumaczenie
+427|Duży tekst
+428|Godzina {clock}, czas rozmowy {elapsed}
+429|Silne
+430|Średnie
+431|Słabe
+432|Offline
+433|Mikrofon jest otwarty. Możesz mówić.
+434|Mówisz
+435|Tłumaczenie… Możesz mówić dalej.
+436|{name} mówi.
+437|Posłuchaj. Odtwarza się tłumaczenie.
+438|Język ekranu
+439|Połączenie: silne
+440|Połączenie: średnie
+441|Połączenie: słabe
+442|Brak połączenia
+443|Słabe połączenie
+444|Tłumaczenia mogą być wolniejsze. Przysuń się do Wi-Fi.
+445|Wstrzymano. Dotknij, aby kontynuować
+446|Zaproś drugą osobę
+447|Czekam, aż dołączy…
+448|{name} zaprasza Cię na rozmowę z tłumaczem głosowym.\nLink: {link}\nKod: {code}
+449|Dołącz do mojej rozmowy z tłumaczem głosowym.\nLink: {link}\nKod: {code}
+450|{name} dołączył(a).
+451|{name} wrócił(a).
+452|{name} opuścił(a) rozmowę.
+453|{name} się rozłączył(a). Czekam.
+454|Zamknij
+455|Zdanie po zdaniu: słucha, zapisuje, tłumaczy, a potem mówi.
+456|Mówi, gdy Ty mówisz: jeden model słucha i mówi bezpośrednio.
+457|Jak to działa
+458|Sieć
+459|Wycisz mikrofon (gdy wyciszony, przytrzymaj, aby mówić)
+460|Włącz mikrofon
+461|Udostępnij link i kod zaproszenia
+462|Otwórz ustawienia
+463|Opuść tę rozmowę
+464|Zakończ rozmowę
+465|Dotknij, aby wstrzymać lub wznowić mikrofon
+466|Sterowanie rozmową
+467|Wycisz
+468|Włącz dźwięk
+469|Mówi…
+470|Udostępnij
+471|Opuść
+472|Opuścić tę rozmowę?
+473|Druga osoba zostanie poinformowana, że wyszedłeś.
+474|Ten czat zostanie wyczyszczony. W razie potrzeby najpierw go skopiuj.
+475|Zostań
+476|Proszę czekać…
+477|Dotknij mikrofonu i mów. Tłumaczy, gdy przestajesz.
+478|Twarzą w twarz
+479|Obróć górną połowę dla osoby siedzącej naprzeciwko
+480|Po prostu mów. Dotknij mikrofonu, aby wyciszyć.
+481|Rozumiem
+482|Twój mikrofon jest wyciszony.
+483|Zmiana języka… chwileczkę.
+484|Język zmieniony. Powiedz jeszcze raz.
+485|Wyciszono: od jakiegoś czasu nikt nie mówił. Dotknij mikrofonu, aby słuchać.
+486|Tej części nie usłyszano. Powiedz jeszcze raz.
+487|Wyłącz wyciszenie
+488|Ustawienia
+489|Dotknij mikrofonu poniżej i zacznij mówić. To, co powiesz, i jego tłumaczenie pojawią się tutaj.
+490|Mikrofon
+491|Głośnik
+492|Domyślne systemowe
+493|Głośność głosu
+494|Rozmiar tekstu
+495|Zapisuj rozmowy
+496|Zachowuje Twoje poprzednie rozmowy w historii tylko na tym urządzeniu.
+497|Przywróć ustawienia
+498|Pokaż opóźnienie każdego zdania
+499|Nie przetłumaczono. Powiedz jeszcze raz.
+500|Ekran
+501|Drugi język · jeszcze {n}
+502|Szukaj
+503|Szukaj języków
+504|Na żywo
+505|Mediana
+506|zdanie
+507|zdań
+508|{a} na {b}
+509|Skopiowano
+510|Kopiuj rozmowę
+511|Pobierz
+512|Kopiuj to zdanie
+513|Wróć do wszystkich rozmów
+514|Wstecz
+515|Usuń tę rozmowę
+516|Usuń
+517|Usunąć wszystkie zapisane rozmowy?
+518|Tak, usuń
+519|Nie
+520|Usuń wszystko
+521|Pokaż
+522|Rozmowa
+523|Opóźnienie

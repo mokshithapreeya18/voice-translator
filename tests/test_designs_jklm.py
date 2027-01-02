@@ -768,3 +768,11 @@ def test_home_headline_block_adds_no_blank_page_and_the_top_bar_is_pinned_too():
     assert 'html.app-wide[data-design="k"] main.app.app:not(.is-live) > .showcase { grid-row: 2 !important; height: 0 !important; overflow: visible !important; }' in css
     assert 'main.app.app:not(.is-live) > .top { position: sticky !important; top: var(--bar-top, 0px);' in css
     assert "fitOneScreen" not in STAGE and "zoom" not in STAGE.split("function area")[0][-400:]
+
+
+def test_the_pinned_picture_is_scaled_down_evenly_so_its_lower_part_is_never_cut_off():
+    # update KO: in a short window the pinned picture's circles and sentences used to be cut off with no way to scroll to them; the whole picture now scales down evenly (never below half)
+    src = STAGE
+    assert 'transformOrigin = "0 0"' in src and 'Math.max(0.5, Math.min(1, (innerHeight - 14 - a.top) / nat))' in src
+    assert "Math.abs(sb.left - ex) > 2" in src and "--fx-sp" not in src
+    assert "#fx-layer .fx-space { height: 200px; margin-top: 10px; }" in read5(raw=True)

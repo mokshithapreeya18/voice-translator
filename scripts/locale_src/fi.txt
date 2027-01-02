@@ -1,0 +1,523 @@
+1|Moottori
+2|Kaskadi
+3|Ääni äänelle
+4|Käynnissä nyt
+5|Aloittaja valitsi: {engine}.
+6|Tämä kieli toimii vain Live-äänellä.
+7|Ääni
+8|Malli
+9|Mikä tahansa
+10|OpenAI puhuu vain 13 kieltä. Gemini puhuu useampaa.
+11|Käytetään seuraavasta lauseestasi alkaen.
+12|{model} ei osaa kieltä {lang}. Valitse toinen kieli tai toinen malli.
+13|Vaihtaminen ei onnistunut nyt.
+14|Mikään moottori ei osaa kääntää tätä paria. Valitse muut kielet.
+15|ei kieltä {lang}
+16|Malli vaihdettiin näille kielille.
+17|Kopioitu äänesi on poistunut palvelimelta. Nauhoita se uudelleen Ääni-osiossa.
+18|Toinen henkilö käyttää myös tätä moottoria.
+19|Vaihdettu moottoriin {engine}, kuten toisella henkilöllä.
+20|Mikrofoni päällä · mykistä napauttamalla
+21|Mikrofoni mykistetty · kytke päälle napauttamalla
+22|Tämä selain ei voi soittaa puheluita. Käytä Chromea, Edgeä, Firefoxia tai Safaria.
+23|Avaa tämä linkki Chromessa tai Safarissa.
+24|Miten tämä eroaa?
+25|Kaskadi: kolme erillistä tekoälyvaihetta peräkkäin. Puheesi muuttuu tekstiksi, teksti käännetään ja käännöksen lukee ääntämalli. Voit lukea jokaisen vaiheen, ja se toimii kaikilla kielillä. Tämä on oletus.
+26|Ääni äänelle: yksi tekoälymalli (Google Gemini Live Translate) muuttaa puheesi suoraan käännetyksi puheeksi ilman tekstivaihetta ja kääntää samalla kun puhut. Googlen ilmaisella tasolla ääntä voidaan käyttää sen tuotteiden parantamiseen: älä käytä yksityisiin keskusteluihin.
+27|Puhu vain. Kääntää molempiin suuntiin.
+28|Ei tarvitse napauttaa
+29|Puhu jommallakummalla kielellä.
+30|Kuuntelee…
+31|Käännös toistuu…
+32|Valitse kaksi kieltä, paina Aloita ja salli mikrofoni.
+33|Puhu jommallakummalla kielellä. Käännös puhutaan ääneen ja kirjoitetaan tähän.
+34|Toinen henkilö vastaa omalla kielellään. Kenenkään ei tarvitse napauttaa mitään.
+35|Live-ääni ei ole käytettävissä. Käytetään vakiota.
+36|Live-ääni ei ole käytettävissä. Käytetään vakiota.
+37|Live-äänen raja täyttyi. Käytetään vakiota.
+38|Live-ääni ei ole käytettävissä. Käytetään vakiota.
+39|Live-ääni ei ole käytettävissä täällä. Käytetään vakiota.
+40|Suora ääni ei saanut yhteyttä. Vaihdettiin vakiomoottoriin.
+41|Live-ääni ei toiminut. Käytetään vakiota.
+42|puhe → teksti → käännetty teksti → ääni (3 tekoälyvaihetta)
+43|puhe → käännetty puhe (1 tekoälymalli, ei tekstivaihetta)
+44|tunnistus {r} s · odotus varmistamaan, että olet valmis {w} s · käännös {t} s · ääni {v} s
+45|ensimmäinen käännetty ääni {s} s puhumisen aloittamisesta
+46|ääni valmis {s} s tauon jälkeen
+47|Odotus tauon jälkeen
+48|Oma
+49|millisekuntia
+50|Puhemalli
+51|Oletus
+52|Lähetä nyt
+53|Valmis? Käännä sanomasi nyt
+54|Nopea
+55|Normaali
+56|Hidas
+57|Käännetään…
+58|Käännös toistuu…
+59|Valitse molemmat kielet ja paina sitten Aloita.
+60|Paina Aloita ja puhu sitten.
+61|Valitse kaksi kieltä, paina Aloita ja salli mikrofoni.
+62|Puhu jommallakummalla kielellä. Sovellus tunnistaa itse, kumpi se on.
+63|Käännös toistuu. Keskeytä kuuntelu napauttamalla mikrofonia.
+64|Onko sinulla koodi?
+65|Koodi
+66|Sait koodin toiselta henkilöltä? Kirjoita se tähän liittyäksesi hänen huoneeseensa.
+67|Odotus
+68|Kuinka kauan odotetaan, kun lopetat puhumisen, ennen kuin käännös alkaa.
+69|Tämä luku näyttää suunnilleen, kuinka kauan tauon jälkeen käännös alkaa (puheentunnistus tarvitsee noin 0,2 s viimeisten sanojesi viimeistelyyn). Oma aika on vain hiljaisuutta: alle noin 0,3 s:n todellinen alku viivästyy noin 0,2 s.
+70|Toinen henkilö
+71|{name} (sinä)
+72|{name} puhuu
+73|Nimesi
+74|Nimet ja erikoissanat
+75|Radhika, Hyderabad, Dr. Rao
+76|Kirjoita pilkuilla erotettuina nimet tai sanat, joita sovellus usein ymmärtää väärin. Se kuuntelee niitä tarkemmin ja säilyttää ne käännöksessä sellaisina kuin ne sanottiin.
+77|Vaihda kielet
+78|Melusuodatin mikrofonissani
+79|jotta tiedetään, kuka puhuu
+80|Kirjoita nimesi jatkaaksesi.
+81|{who} odottaa sinua. Hän puhuu kieltä {them}. Sinä puhut kieltä {me}.
+82|Puhelu päättyi
+83|Tulkki pysähtyi
+84|Puhelun kesto {time}
+85|käyttäjän {name} kanssa
+86|Liity uudelleen
+87|Aloita alusta
+88|Takaisin etusivulle
+89|Kukaan ei puhunut 5 minuuttiin, joten puhelu päättyi.
+90|Puhelu saavutti turvarajan.
+91|Yhteys katkesi, eikä sitä voitu palauttaa.
+92|Mikä sinun nimesi on?
+93|Toinen henkilö näkee nimesi, kuten kokouksessa.
+94|Jatka
+95|Käytä yhtä laitetta
+96|Ennen aloitusta
+97|Mikä sinun nimesi on?
+98|Puhu omalla kielelläsi.\nTule kuulluksi heidän kielellään.
+99|Yksi puhelin teidän välillänne, livenä, {n} kielellä.
+100|Sinun laitteesi. Sinun kielesi.\nHeidän laitteensa. Heidän kielensä.
+101|Jokainen liittyy omalta laitteeltaan. Livenä, {n} kielellä.
+102|{who} puhuu myös kieltä {lang}. Valitse toinen kieli.
+103|Molemmilla puolilla on {lang}. Vaihda toinen.
+104|Mikrofonisi pysyy pois päältä, kunnes toinen henkilö liittyy.
+105|Kytke mikrofoni silti päälle
+106|Mikrofonisi on päällä, mutta kukaan ei ole vielä liittynyt.
+107|Kopioi linkki
+108|Jaa kutsu
+109|Linkki kopioitu.
+110|Kutsu kopioitu. Se sisältää nimesi, linkin ja koodin.
+111|Kopiointi ei onnistunut. Valitse linkki ja kopioi se käsin.
+112|Koodi
+113|Kopioi koodi
+114|Koodi kopioitu.
+115|Käyttäjän {name} yhteys katkesi.
+116|Voit odottaa hänen paluutaan, jakaa kutsun uudelleen tai poistua.
+117|Tämä puhelu on jo päättynyt. Pyydä uusi linkki.
+118|Täällä on jo kaksi henkilöä. Pyydä uusi koodi.
+119|Puhelu käyttää toista tilaa. Paina Liity uudelleen.
+120|Väärä koodi. Käytä 4–8 kirjainta tai numeroa.
+121|Lopeta puhelu ja aloita alusta.
+122|Liian monta yritystä. Odota hetki.
+123|Palvelin on varattu. Yritä uudelleen minuutin kuluttua.
+124|Ilmainen raja täyttyi. Yritä uudelleen hetken kuluttua.
+125|Kuuntelu ei alkanut. Paina Aloita uudelleen.
+126|Peruuta
+127|Ei yhteyttä palvelimeen. Tarkista internet ja paina sitten Aloita.
+128|Mikrofonia ei voitu ladata. Kokeile mobiilidataa tai poista mainosten esto käytöstä. Paina sitten Aloita.
+129|Miten käytät sitä
+130|Kielet
+131|Keskustelu
+132|Litteraatti
+133|Mikrofoni on varattu. Sulje muut sovellukset ja paina sitten Aloita.
+134|Jokin meni pieleen. Paina Aloita uudelleen.
+135|Te molemmat puhutte kieltä {lang}. Toisen on valittava eri kieli.
+136|Tämä linkki on vanhentunut. Pyydä uusi.
+137|Tässä keskustelussa on jo kaksi henkilöä. Aloita uusi alla.
+138|Tämä linkki ei kelpaa. Tarkista se tai aloita uusi keskustelu.
+139|Pidempi ajastin odottaa kauemmin, jos pidät paljon taukoja.
+140|Mitä sovellus tekee nyt
+141|Kuuntelee
+142|Kääntää
+143|Puhuu
+144|Vaihda
+145|Sinä
+146|He
+147|Käännös
+148|Kääntyikö ennen kuin ehdit lopettaa? Valitse ”{level}”, niin odottaa kauemmin.
+149|Vaihda tilaan ”{level}”
+150|Kääntää heti kun pidän tauon
+151|Tasapainoinen
+152|Odottaa, jos pidän paljon taukoja
+153|Kieleni
+154|Minä puhun
+155|Nopea
+156|Normaali
+157|Hidas
+158|Valmis
+159|Odota heitä
+160|Lopeta puhelu
+161|Tätä osaa ei kuultu. Sano se uudelleen.
+162|Mikrofoni pysähtyi. Tarkista kuulokkeesi.
+163|Tätä osaa ei kuultu. Sano se uudelleen.
+164|Tätä osaa ei kuultu. Sano se uudelleen.
+165|Kuuntelee…
+166|Valitettavasti emme vielä osaa kääntää tätä kieltä.
+167|Ei kuulunut selvästi. Puhu kielellä {a} tai {b}.
+168|Mykistetty
+169|Kuuntelee sinua…
+170|He puhuvat
+171|Kopioi keskustelu
+172|Aiemmat puhelut
+173|Nopeuden tiedot
+174|Tämä puhelu
+175|Tyypillinen viive
+176|Lauseet näkyvät tässä puhelun aikana.
+177|Kuuntelu
+178|Tauon odotus
+179|Jonossa edellisen äänen takana
+180|Puhuit, kun edellistä käännöstä vielä toistettiin. Tämä lause odotti jonossa, kunnes se päättyi. Tämä ei kuulu sen omaan viiveeseen.
+181|Käännös
+182|Ääni
+183|Hyvin nopea
+184|Nopea
+185|Normaali
+186|Hidas
+187|Hyvin hidas
+188|{lang}-äänet
+189|Toinen kieli
+190|2 · {lang}-ääni
+191|Suositellut
+192|Lisää ääniä
+193|Ääntämistyyli
+194|Deepgram
+195|Sarvam
+196|Mikä tahansa kieli
+197|Puhu millä kielellä tahansa, niin se käännetään silti. Toinen puoli saa vastauksen pääkielelläsi.
+198|”Mikä tahansa kieli” ei ole käytettävissä tälle parille. Käytetään pääkieltäsi.
+199|Alueesi
+200|Alue
+201|Intia
+202|Yhdysvallat
+203|Alue: mitkä palvelimet kuuntelevat ja puhuvat. Valitse lähinnä sinua oleva. Tulee voimaan seuraavasta puhelusta.
+204|Historia
+205|Historia
+206|Ääni
+207|Odota hetki ja yritä sitten uudelleen.
+208|Päivän näytteet on käytetty.
+209|Tämä ääni ei ole käytettävissä. Luettelo päivitettiin.
+210|Seuraavasta lauseesta alkaen.
+211|Seuraavasta lauseesta alkaen, lyhyen tauon jälkeen.
+212|Käytetään seuraavasta puhelusta alkaen.
+213|Ääni
+214|Ladataan ääniä…
+215|Äänien luettelo ei ole nyt käytettävissä. Käytetään tavallista ääntä.
+216|Kuuntele
+217|Pysäytä
+218|Käännöstä toistetaan. Kuuntele, kun se on päättynyt.
+219|Esikuuntelu on rajoitettu. Yritä uudelleen hetken kuluttua.
+220|Esikuuntelu on nyt pois päältä.
+221|Ei internetiä.
+222|Toisto ei onnistunut. Yritä uudelleen.
+223|Esikuuntelu ei ole käytettävissä tälle moottorille.
+224|Oletus
+225|Tavallinen ääni
+226|Ääni, joka puhuu kieltä {lang}
+227|jokaiselle kielelle
+228|Ei ääniä
+229|Oma ääneni
+230|Puhu mitä tahansa noin {n} sekuntia. Sen jälkeen käännös kuulostaa sinun kaltaiseltasi äänelta, jokaisella kielellä.
+231|Yksi nauhoitus, mikä tahansa kieli, jokainen kieli
+232|Puhu {n} sekuntia tai kauemmin
+233|Millä kielellä tahansa. Kerro esimerkiksi päivästäsi.
+234|Oma äänesi
+235|Valmiit äänet
+236|Oma äänesi on päällä jokaiselle kielelle. Kytke se pois kuullaksesi valmiin äänen.
+237|Valitse valmis ääni tai nauhoita oma.
+238|Määritä
+239|Määritä ennen puhelua
+240|Nauhoita ennen puhelun alkua. Tallennettuja ääniä voi yhä kytkeä päälle ja pois.
+241|Vaihe {n} / {total}
+242|Etsi hiljainen paikka
+243|Pidä puhelin lähellä. Ei musiikkia, ei muita ääniä.
+244|Suostumuksesi
+245|Tämä on minun ääneni, tai puhuja on antanut luvan kopioida sen.
+246|Nauhoitustasi ei säilytetä. Kopio poistetaan {h} tunnin kuluttua tai kun poistat sen.
+247|Lue tämä ääneen ({n} s tai kauemmin)
+248|Seuraava
+249|Peruuta
+250|Nauhoita
+251|Pysäytä
+252|Nauhoitetaan
+253|Jatka: vielä {n} s
+254|Riittää. Voit lopettaa.
+255|Kuuntele ja tallenna sitten
+256|Uudelleen
+257|Tallenna
+258|Tallennetaan
+259|Valmis
+260|Käytä ääntäni
+261|Kokeile
+262|Poista
+263|Jos jokin menee pieleen, tavallinen ääni puhuu.
+264|Live-ääni kopioi itse jokaisen puhujan äänen.
+265|Äänen kopiointi on pois päältä.
+266|Äänen kopiointi on täällä pois päältä: tällä palvelimella ei ole Sarvam-avainta. Lisää se palvelimen asetuksiin kytkeäksesi sen päälle.
+267|Salli mikrofoni ja yritä sitten uudelleen.
+268|Mitään ei kuulunut. Tule lähemmäs ja yritä uudelleen.
+269|Liian lyhyt. Lue koko teksti.
+270|Liian pitkä. Yritä uudelleen.
+271|Nauhoitusta ei voitu lukea. Yritä uudelleen.
+272|Valitse ensin ruutu.
+273|Liian monta yritystä. Odota minuutti.
+274|Päivän raja on käytetty. Yritä huomenna.
+275|Äänen kopiointi on nyt pois päältä.
+276|Tallennus ei onnistunut. Tavallinen ääni puhuu.
+277|Ei internetiä. Yritä uudelleen.
+278|Aktiivinen
+279|Nainen
+280|Mies
+281|Ei vielä keskusteluja
+282|Takaisin
+283|Kaksi laitetta
+284|Yksi laite
+285|Live-ääni
+286|Vakio
+287|Poistetaanko kaikki?
+288|Kyllä
+289|Ei
+290|Poista kaikki
+291|Kopioi
+292|Teksti
+293|Poista
+294|Minä
+295|Muut
+296|Keskustelu
+297|Ajat
+298|Tälle keskustelulle ei ole tallennettu aikoja.
+299|Nopein
+300|Hitain
+301|Yli 3 s
+302|Palvelut
+303|Äänet
+304|Ymmärrä mitä tahansa kieltä
+305|Ääni ja tila
+306|Minä puhun
+307|He kuulevat
+308|Sano mitä tahansa. Se tulee aina ulos kielellä {to}.
+309|Vain kieli {main} ymmärretään.
+310|Mikä tahansa kieli
+311|Avaa historia
+312|Sulje historia
+313|Jokainen käyttää omaa puhelintaan. Jaa kutsu liittyäksesi.
+314|Lisää vaihtoehtoja
+315|Yhteys katkesi. Yhdistetään uudelleen… (yritys {n} / {max})
+316|Puhelu saavutti turvarajan. Jatka painamalla Aloita.
+317|Puhelu päättyi: kukaan ei puhunut 5 minuuttiin. Jatka painamalla Aloita.
+318|Yhteys katkesi. Yritä uudelleen painamalla Aloita.
+319|Kun puhut, äänesi lähetetään vain Googlelle (Gemini Live Translate), ei minnekään muualle. Palvelin ei tallenna mitään. Googlen ilmaisella tasolla Google voi käyttää ääntä tuotteidensa parantamiseen.
+320|Äänesi lähetetään Sarvamille tai Deepgramille (puheesta tekstiksi); sitten Sarvam kääntää sanat ja Sarvamin ääni sanoo ne (jos Sarvam ei ole käytettävissä, palvelimen oma ääni ottaa vastuun). Palvelin ei tallenna mitään.
+321|Kun toinen puhuu, toisen mikrofoni on tauolla. Odota ääntä ja puhu sitten.
+322|Sama huone
+323|Jaa
+324|Kytke päälle, jos molemmat puhelimet ovat lähekkäin.
+325|Yhdistetään…
+326|Käynnistyy. Enintään minuutin.
+327|Yhdistetään yhä. Odota hetki.
+328|Yhdistetään. Aloita puhuminen vasta, kun näkyy Kuuntelee. Sitä ennen sanottuja sanoja ei kuulla.
+329|{name} katkaisi yhteyden. Hänen sanansa käännetään, kun hän palaa.
+330|Palvelin ei vastannut. Odota minuutti ja lataa sitten uudelleen.
+331|Live-äänitulkki
+332|Kehittäjäpaneeli (nopeus ja kunnon tarkistus)
+333|Ei yhdistetty
+334|Yhdistetään…
+335|Yhdistetty
+336|Yhteys katkaistu
+337|Kuuntelee
+338|Käsittelee
+339|Puhuu
+340|Yksi laite
+341|Kaksi laitetta
+342|Kieli
+343|Odotetaan…
+344|Aloita
+345|Aloita
+346|Liity
+347|Aloita uusi
+348|Yhdistetään…
+349|Lopeta
+350|Odotetaan toista henkilöä. Mitään ei kuulu, ennen kuin hän liittyy.
+351|Yhdistetty. Toinen henkilö puhuu kieltä {lang}.
+352|Yhteys katkesi: ”{text}”. Sano se uudelleen.
+353|Hänen lauseensa katkesi. Hän sanoo sen uudelleen.
+354|Käännös tähän mennessä: {text}
+355|Ei käännetty: ”{text}”. Sano se uudelleen. Tarkista, että kielesi on oikea.
+356|Kuulimme sinut, mutta käännös ei palannut. Sano se uudelleen.
+357|Yhteys katkesi, kun sanoit ”{text}”. Sano kaikki uudelleen.
+358|Yhteys katkesi. Sano se uudelleen.
+359|Ei kuulunut selvästi. Sano se uudelleen.
+360|Äänesi on liian hiljainen tai kaukainen. Puhu hieman kovempaa tai tule lähemmäs mikrofonia.
+361|Heidän internetyhteytensä on heikko.
+362|Ei käännetty: ”{text}”. Jos sanoit jotain, sano se uudelleen.
+363|Sulje
+364|Sanomasi tallennetaan. Se käännetään heti sen jälkeen.
+365|Sanomasi tallennetaan. Se käännetään heti sen jälkeen.
+366|Melusuodatin
+367|Päällä: vaimentaa tasaista taustamelua (tuuletin, liikenne). Ei voi poistaa televisiota tai muita puhujia. Pois: säilyttää hyvin hiljaiset äänet kokonaan.
+368|Kuulokkeet
+369|Auto
+370|Päässä
+371|Ei päässä
+372|Kuulokkeet päässä: voit jatkaa puhumista käännöksen toistuessa. Ilman: mikrofoni odottaa äänen soidessa, ja sanomasi tallennetaan.
+373|Tallennetaan… {n} s. Kun ääni päättyy, se kirjoitetaan ja käännetään.
+374|Puhuit pitkään. Vain ensimmäiset {s} sekuntia säilytetään.
+375|Puheesi
+376|Heidän puheensa
+377|He sanovat: {text}
+378|Kopioitu
+379|Jaa
+380|Koodi
+381|Sinä
+382|Toinen henkilö
+383|Puhu jonkun kanssa, joka puhuu toista kieltä.
+384|Valitse kielesi, paina Aloita ja lähetä kutsu.
+385|Toinen avaa sen, valitsee kielensä ja painaa Aloita.
+386|Viive mitataan ensimmäisen käännetyn lauseen jälkeen.
+387|Viiveen mediaani {x} s {n} lauseella
+388|Kopioi tulokset
+389|Ääni on estetty. Napauta näyttöä.
+390|Laita ääni päälle
+391|Ei internetiä. Yhdistää uudelleen.
+392|Yhteys katkesi. Yhdistetään uudelleen…
+393|Taas verkossa. Käännetään uudelleen sanomasi lause.
+394|Taas verkossa. Sano uudelleen osa, joka katkesi.
+395|Taas verkossa. Mikrofoni on taas auki: jatka puhumista.
+396|Taas verkossa. Mikrofoni on mykistetty: kuuntele napauttamalla.
+397|Taas verkossa.
+398|Poissaolosi aikana lisättiin {n} riviä (vain teksti).
+399|Yhteys katkesi. Käännetään uudelleen: ”{text}”.
+400|Käännetään yhä… tavallista hitaammin.
+401|Käännöksessä oli ongelma. Yritetään uudelleen. Jos et kuule mitään, sano se uudelleen.
+402|Käännöksessä oli ongelma. Käytetään varmuuskopiota. Jos et kuule mitään, sano se uudelleen.
+403|Äänessä oli ongelma. Voit yhä lukea käännöksen.
+404|Kuuntelu pysähtyi. Yhdistetään uudelleen. Keskustelusi pysyy tässä.
+405|Kuuntelu takkusi hetken. Jos jäi jotain kuulematta, sano se uudelleen.
+406|Tämän sovelluksen käyttämän palvelun luotto on loppunut, joten käännös on tauolla. Yritä myöhemmin uudelleen.
+407|Kuuntelu ei toimi nyt. Odota muutama minuutti ja paina sitten Aloita.
+408|Mikrofoni on estetty. Napauta osoitteen vieressä olevaa lukkokuvaketta, salli mikrofoni ja lataa sitten uudelleen.
+409|Mikrofonia ei löytynyt. Liitä sellainen ja paina sitten Aloita.
+410|Joku odottaa sinua. Hän puhuu kieltä {them}. Sinä puhut kieltä {me}.
+411|Ei kuulunut: ei ollut sinun vuorosi. Sano se uudelleen.
+412|Asetukset
+413|Mikrofonisi on pois päältä.
+414|Kytke päälle napauttamalla mikrofonipainiketta.
+415|Minä puhun
+416|Mikä tahansa kieli
+417|Nopeuteni
+418|Lisää
+419|Kuka tahansa voi puhua
+420|Toistetaan…
+421|Sinä puhut
+422|He puhuvat
+423|Mikrofoni pois päältä
+424|Vaihda kielet
+425|Pysäytä
+426|Pysäytä käännös
+427|Suuri teksti
+428|Aika {clock}, puhelun kesto {elapsed}
+429|Vahva
+430|Kohtalainen
+431|Heikko
+432|Offline
+433|Mikrofoni on auki. Voit puhua.
+434|Sinä puhut
+435|Käännetään… Voit jatkaa puhumista.
+436|{name} puhuu.
+437|Kuuntele. Käännöstä toistetaan.
+438|Näytön kieli
+439|Yhteys: vahva
+440|Yhteys: kohtalainen
+441|Yhteys: heikko
+442|Ei yhteyttä
+443|Heikko yhteys
+444|Käännökset voivat olla hitaampia. Siirry lähemmäs Wi-Fiä.
+445|Tauolla. Jatka napauttamalla
+446|Kutsu toinen henkilö
+447|Odotetaan, että hän liittyy…
+448|{name} kutsuu sinut äänitulkkipuheluun.\nLinkki: {link}\nKoodi: {code}
+449|Liity äänitulkkipuheluuni.\nLinkki: {link}\nKoodi: {code}
+450|{name} liittyi.
+451|{name} palasi.
+452|{name} poistui puhelusta.
+453|{name} katkaisi yhteyden. Odotetaan.
+454|Sulje
+455|Lause kerrallaan: kuuntelee, kirjoittaa, kääntää ja puhuu sitten.
+456|Puhuu, kun sinä puhut: yksi malli kuuntelee ja puhuu suoraan.
+457|Miten se toimii
+458|Verkko
+459|Mykistä mikrofonisi (kun mykistetty, pidä painettuna puhuaksesi)
+460|Kytke mikrofonisi päälle
+461|Jaa kutsulinkki ja koodi
+462|Avaa asetukset
+463|Poistu tästä keskustelusta
+464|Lopeta puhelu
+465|Keskeytä tai jatka mikrofonia napauttamalla
+466|Puhelun hallinta
+467|Mykistä
+468|Poista mykistys
+469|Puhuu…
+470|Jaa
+471|Poistu
+472|Poistutaanko tästä keskustelusta?
+473|Toiselle henkilölle kerrotaan, että poistuit.
+474|Tämä keskustelu tyhjennetään. Kopioi se ensin, jos tarvitset sen.
+475|Jää
+476|Odota hetki…
+477|Napauta mikrofonia ja puhu. Kääntää, kun pidät tauon.
+478|Kasvokkain
+479|Käännä yläpuoli vastapäätä istuvalle henkilölle
+480|Puhu vain. Mykistä napauttamalla mikrofonia.
+481|Selvä
+482|Mikrofonisi on mykistetty.
+483|Vaihdetaan kieltä… hetki.
+484|Kieli vaihdettu. Sano se uudelleen.
+485|Mykistetty: kukaan ei ole puhunut vähään aikaan. Kuuntele napauttamalla mikrofonia.
+486|Tätä osaa ei kuultu. Sano se uudelleen.
+487|Poista mykistys
+488|Asetukset
+489|Napauta alla olevaa mikrofonia ja aloita puhuminen. Sanomasi ja sen käännös näkyvät tässä.
+490|Mikrofoni
+491|Kaiutin
+492|Järjestelmän oletus
+493|Äänen voimakkuus
+494|Tekstin koko
+495|Tallenna keskustelut
+496|Säilyttää aiemmat puhelusi historiassa vain tällä laitteella.
+497|Palauta asetukset
+498|Näytä jokaisen lauseen viive
+499|Ei käännetty. Sano se uudelleen.
+500|Näyttö
+501|Toinen kieli · {n} lisää
+502|Hae
+503|Hae kieliä
+504|Live
+505|Mediaani
+506|lause
+507|lausetta
+508|{a} kielelle {b}
+509|Kopioitu
+510|Kopioi keskustelu
+511|Lataa
+512|Kopioi tämä lause
+513|Takaisin kaikkiin keskusteluihin
+514|Takaisin
+515|Poista tämä keskustelu
+516|Poista
+517|Poistetaanko kaikki tallennetut keskustelut?
+518|Kyllä, poista
+519|Ei
+520|Poista kaikki
+521|Näytä
+522|Keskustelu
+523|Viive

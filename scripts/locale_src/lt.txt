@@ -1,0 +1,523 @@
+1|Variklis
+2|Kaskada
+3|Balsas į balsą
+4|Veikia dabar
+5|Pasirinko pradėjęs pokalbį: {engine}.
+6|Ši kalba veikia tik su Tiesioginiu balsu.
+7|Balsas
+8|Modelis
+9|Bet kuris
+10|OpenAI kalba tik 13 kalbų. Gemini kalba daugiau.
+11|Bus naudojama nuo kito jūsų sakinio.
+12|{model} nemoka kalbos {lang}. Pasirinkite kitą kalbą arba kitą modelį.
+13|Dabar pakeisti nepavyko.
+14|Joks variklis negali išversti šios poros. Pasirinkite kitas kalbas.
+15|nėra kalbos {lang}
+16|Modelis šioms kalboms pakeistas.
+17|Jūsų nukopijuoto balso serveryje nebėra. Įrašykite jį iš naujo skiltyje Balsas.
+18|Kitas asmuo taip pat naudos šį variklį.
+19|Perjungta į {engine}, kaip ir kitam asmeniui.
+20|Mikrofonas įjungtas · bakstelėkite, kad nutildytumėte
+21|Mikrofonas nutildytas · bakstelėkite, kad įjungtumėte
+22|Ši naršyklė negali skambinti. Naudokite Chrome, Edge, Firefox arba Safari.
+23|Atidarykite šią nuorodą naršyklėje Chrome arba Safari.
+24|Kuo tai skiriasi?
+25|Kaskada: trys atskiri DI žingsniai vienas po kito. Jūsų kalba tampa tekstu, tekstas išverčiamas, o vertimą perskaito balso modelis. Galite perskaityti kiekvieną žingsnį, ir tai veikia su visomis kalbomis. Tai numatytasis pasirinkimas.
+26|Balsas į balsą: vienas DI modelis (Google Gemini Live Translate) jūsų kalbą tiesiogiai paverčia išversta kalba be teksto žingsnio ir verčia jums kalbant. Nemokamame „Google“ lygyje garsas gali būti naudojamas jos produktams tobulinti: nenaudokite privatiems pokalbiams.
+27|Tiesiog kalbėkite. Verčia abiem kryptimis.
+28|Nereikia bakstelėti
+29|Kalbėkite bet kuria iš dviejų kalbų.
+30|Klauso…
+31|Leidžiamas vertimas…
+32|Pasirinkite dvi kalbas, paspauskite Pradėti ir leiskite naudoti mikrofoną.
+33|Kalbėkite bet kuria iš dviejų kalbų. Vertimas ištariamas ir užrašomas čia.
+34|Kitas asmuo atsako savo kalba. Niekam nieko nereikia spausti.
+35|Tiesioginis balsas nepasiekiamas. Naudojamas standartinis.
+36|Tiesioginis balsas nepasiekiamas. Naudojamas standartinis.
+37|Tiesioginio balso riba pasiekta. Naudojamas standartinis.
+38|Tiesioginis balsas nepasiekiamas. Naudojamas standartinis.
+39|Tiesioginis balsas čia nepasiekiamas. Naudojamas standartinis.
+40|Tiesioginio balso nepavyko prijungti. Perjungta į standartinį variklį.
+41|Tiesioginis balsas neveikė. Naudojamas standartinis.
+42|kalba → tekstas → išverstas tekstas → balsas (3 DI žingsniai)
+43|kalba → išversta kalba (1 DI modelis, be teksto žingsnio)
+44|atpažinimas {r} s · laukimas, kad įsitikintų, jog baigėte {w} s · vertimas {t} s · balsas {v} s
+45|pirmas išverstas garsas praėjus {s} s nuo kalbos pradžios
+46|balsas paruoštas praėjus {s} s po pauzės
+47|Laukimas po mano pauzės
+48|Pasirinktinis
+49|milisekundės
+50|Kalbos modelis
+51|Numatytasis
+52|Siųsti dabar
+53|Baigėte? Išverskite, ką pasakėte, dabar
+54|Greitai
+55|Įprastai
+56|Lėtai
+57|Verčiama…
+58|Leidžiamas vertimas…
+59|Pasirinkite abi kalbas, tada paspauskite Pradėti.
+60|Paspauskite Pradėti, tada kalbėkite.
+61|Pasirinkite dvi kalbas, paspauskite Pradėti ir leiskite naudoti mikrofoną.
+62|Kalbėkite bet kuria iš dviejų kalbų. Programa pati supras, kuri tai.
+63|Leidžiamas vertimas. Bakstelėkite mikrofoną, kad sustabdytumėte klausymą.
+64|Turite kodą?
+65|Kodas
+66|Gavote kodą iš kito asmens? Įveskite jį čia, kad prisijungtumėte prie jo kambario.
+67|Laukimas
+68|Kiek laukti, kai nustojate kalbėti, prieš pradedant vertimą.
+69|Šis skaičius apytiksliai rodo, po kiek laiko nuo jūsų pauzės prasideda vertimas (kalbos atpažinimui reikia maždaug 0,2 s paskutiniams žodžiams užbaigti). Pasirinktinis laikas yra tik tyla: mažiau nei maždaug 0,3 s tikrasis startas vėluoja maždaug 0,2 s.
+70|Kitas asmuo
+71|{name} (jūs)
+72|{name} kalba
+73|Jūsų vardas
+74|Vardai ir ypatingi žodžiai
+75|Radhika, Hyderabad, Dr. Rao
+76|Įveskite kableliais atskirtus vardus ar žodžius, kuriuos programa dažnai supranta neteisingai. Ji klausysis jų atidžiau ir vertime išsaugos taip, kaip ištarti.
+77|Sukeisti kalbas
+78|Triukšmo filtras mano mikrofone
+79|kad būtų žinoma, kas kalba
+80|Įveskite savo vardą, kad tęstumėte.
+81|{who} jūsų laukia. Jis kalba {them}. Jūs kalbate {me}.
+82|Skambutis baigėsi
+83|Vertėjas sustojo
+84|Skambučio trukmė {time}
+85|su {name}
+86|Prisijungti iš naujo
+87|Pradėti iš naujo
+88|Atgal į pradžią
+89|5 minutes niekas nekalbėjo, todėl skambutis baigėsi.
+90|Skambutis pasiekė saugos ribą.
+91|Ryšys nutrūko ir jo atkurti nepavyko.
+92|Koks jūsų vardas?
+93|Kitas asmuo matys jūsų vardą, kaip susitikime.
+94|Tęsti
+95|Naudoti vieną įrenginį
+96|Prieš pradedant
+97|Koks jūsų vardas?
+98|Kalbėkite sava kalba.\nBūkite išgirsti jų kalba.
+99|Vienas telefonas tarp jūsų, gyvai, {n} kalbomis.
+100|Jūsų įrenginys. Jūsų kalba.\nJų įrenginys. Jų kalba.
+101|Kiekvienas jungiasi iš savo įrenginio. Gyvai, {n} kalbomis.
+102|{who} taip pat kalba {lang}. Pasirinkite kitą kalbą.
+103|Abiejose pusėse yra {lang}. Pakeiskite vieną.
+104|Jūsų mikrofonas liks išjungtas, kol prisijungs kitas asmuo.
+105|Vis tiek įjungti mano mikrofoną
+106|Jūsų mikrofonas įjungtas, bet dar niekas neprisijungė.
+107|Kopijuoti nuorodą
+108|Bendrinti kvietimą
+109|Nuoroda nukopijuota.
+110|Kvietimas nukopijuotas. Jame yra jūsų vardas, nuoroda ir kodas.
+111|Nukopijuoti nepavyko. Pažymėkite nuorodą ir nukopijuokite patys.
+112|Kodas
+113|Kopijuoti kodą
+114|Kodas nukopijuotas.
+115|{name} ryšys nutrūko.
+116|Galite palaukti, kol grįš, dar kartą bendrinti kvietimą arba išeiti.
+117|Šis skambutis jau baigėsi. Paprašykite naujos nuorodos.
+118|Čia jau yra du žmonės. Paprašykite naujo kodo.
+119|Skambutis naudoja kitą režimą. Dar kartą paspauskite Prisijungti.
+120|Neteisingas kodas. Naudokite 4–8 raides ar skaitmenis.
+121|Užbaikite skambutį ir pradėkite iš naujo.
+122|Per daug bandymų. Šiek tiek palaukite.
+123|Serveris užimtas. Bandykite dar kartą po minutės.
+124|Nemokama riba pasiekta. Bandykite dar kartą po akimirkos.
+125|Klausymas nepradėtas. Dar kartą paspauskite Pradėti.
+126|Atšaukti
+127|Nėra ryšio su serveriu. Patikrinkite internetą, tada paspauskite Pradėti.
+128|Nepavyko įkelti mikrofono. Išbandykite mobiliuosius duomenis arba išjunkite reklamų blokatorius. Tada paspauskite Pradėti.
+129|Kaip tai naudoti
+130|Kalbos
+131|Pokalbis
+132|Nuorašas
+133|Mikrofonas užimtas. Uždarykite kitas programas, tada paspauskite Pradėti.
+134|Kažkas nepavyko. Dar kartą paspauskite Pradėti.
+135|Abu kalbate {lang}. Vienas iš jūsų turi pasirinkti kitą kalbą.
+136|Ši nuoroda pasenusi. Paprašykite naujos.
+137|Šiame pokalbyje jau yra du žmonės. Pradėkite naują žemiau.
+138|Ši nuoroda negalioja. Patikrinkite ją arba pradėkite naują pokalbį.
+139|Ilgesnis laikmatis laukia ilgiau, jei darote daug pauzių.
+140|Ką programa daro dabar
+141|Klauso
+142|Verčia
+143|Kalba
+144|Perjungti
+145|Jūs
+146|Jie
+147|Vertimas
+148|Išvertė, kol dar nebaigėte? Pasirinkite „{level}“, kad laukytų ilgiau.
+149|Perjungti į „{level}“
+150|Verčia vos tik padarau pauzę
+151|Subalansuotas
+152|Laukia, jei darau daug pauzių
+153|Mano kalba
+154|Aš kalbu
+155|Greitai
+156|Įprastai
+157|Lėtai
+158|Paruošta
+159|Palaukite jų
+160|Baigti skambutį
+161|Šios dalies neišgirdau. Pasakykite dar kartą.
+162|Mikrofonas sustojo. Patikrinkite ausines.
+163|Šios dalies neišgirdau. Pasakykite dar kartą.
+164|Šios dalies neišgirdau. Pasakykite dar kartą.
+165|Klauso…
+166|Atsiprašome, šios kalbos dar negalime išversti.
+167|Neišgirdau aiškiai. Kalbėkite {a} arba {b}.
+168|Nutildytas
+169|Jūsų klausosi…
+170|Jie kalba
+171|Kopijuoti pokalbį
+172|Ankstesni skambučiai
+173|Greičio informacija
+174|Šis skambutis
+175|Tipinė delsa
+176|Sakiniai čia rodomi skambučio metu.
+177|Klausymas
+178|Pauzės laukimas
+179|Eilėje už ankstesnio garso
+180|Kalbėjote, kol ankstesnis vertimas dar buvo leidžiamas. Šis sakinys laukė eilėje, kol jis baigėsi. Tai nėra jo paties delsos dalis.
+181|Vertimas
+182|Balsas
+183|Labai greitai
+184|Greitai
+185|Įprastai
+186|Lėtai
+187|Labai lėtai
+188|{lang} balsai
+189|Kita kalba
+190|2 · {lang} balsas
+191|Rekomenduojami
+192|Daugiau balsų
+193|Tarimo stilius
+194|Deepgram
+195|Sarvam
+196|Bet kuri kalba
+197|Kalbėkite bet kuria kalba ir vis tiek bus išversta. Kita pusė gauna atsakymą jūsų pagrindine kalba.
+198|„Bet kuri kalba“ šiai porai nepasiekiama. Naudojama jūsų pagrindinė kalba.
+199|Jūsų regionas
+200|Regionas
+201|Indija
+202|JAV
+203|Regionas: kurie serveriai klauso ir kalba. Pasirinkite arčiausią savęs. Įsigalioja nuo kito skambučio.
+204|Istorija
+205|Istorija
+206|Balsas
+207|Šiek tiek palaukite ir bandykite dar kartą.
+208|Šiandienos pavyzdžiai išnaudoti.
+209|Šis balsas nepasiekiamas. Sąrašas atnaujintas.
+210|Nuo kito sakinio.
+211|Nuo kito sakinio, po trumpos pauzės.
+212|Bus naudojama nuo kito skambučio.
+213|Balsas
+214|Įkeliami balsai…
+215|Balsų sąrašas dabar nepasiekiamas. Naudojamas įprastas balsas.
+216|Paklausyti
+217|Sustabdyti
+218|Leidžiamas vertimas. Paklausykite, kai jis baigsis.
+219|Peržiūra ribojama. Bandykite dar kartą po akimirkos.
+220|Peržiūra dabar išjungta.
+221|Nėra interneto.
+222|Nepavyko paleisti. Bandykite dar kartą.
+223|Peržiūra šiam varikliui nepasiekiama.
+224|Numatytasis
+225|Įprastas balsas
+226|Balsas, kalbantis {lang}
+227|kiekvienai kalbai
+228|Nėra balsų
+229|Mano balsas
+230|Kalbėkite ką nors maždaug {n} sekundžių. Po to vertimas skambės jūsų balsu, kiekviena kalba.
+231|Vienas įrašas, bet kuri kalba, kiekviena kalba
+232|Kalbėkite {n} sekundžių ar ilgiau
+233|Bet kuria kalba. Pavyzdžiui, papasakokite apie savo dieną.
+234|Jūsų paties balsas
+235|Paruošti balsai
+236|Jūsų paties balsas įjungtas kiekvienai kalbai. Išjunkite jį, kad išgirstumėte paruoštą balsą.
+237|Pasirinkite paruoštą balsą arba įrašykite savo.
+238|Nustatyti
+239|Nustatyti prieš skambutį
+240|Įrašykite prieš prasidedant skambučiui. Išsaugotus balsus vis tiek galima įjungti ir išjungti.
+241|{n} žingsnis iš {total}
+242|Suraskite tylią vietą
+243|Laikykite telefoną arti. Jokios muzikos, jokių kitų balsų.
+244|Jūsų sutikimas
+245|Tai mano balsas arba kalbėtojas leido jį kopijuoti.
+246|Jūsų įrašas nesaugomas. Kopija ištrinama po {h} val. arba kai ją ištrinate.
+247|Perskaitykite garsiai ({n} s ar ilgiau)
+248|Toliau
+249|Atšaukti
+250|Įrašyti
+251|Sustabdyti
+252|Įrašoma
+253|Tęskite: dar {n} s
+254|Pakanka. Galite sustoti.
+255|Paklausykite, tada išsaugokite
+256|Dar kartą
+257|Išsaugoti
+258|Saugoma
+259|Paruošta
+260|Naudoti mano balsą
+261|Išbandyti
+262|Ištrinti
+263|Jei kas nors nepavyks, kalbės įprastas balsas.
+264|Tiesioginis balsas pats nukopijuoja kiekvieno kalbėtojo balsą.
+265|Balso kopijavimas išjungtas.
+266|Balso kopijavimas čia išjungtas: šis serveris neturi Sarvam rakto. Pridėkite jį serverio nustatymuose, kad įjungtumėte.
+267|Leiskite naudoti mikrofoną ir bandykite dar kartą.
+268|Nieko neišgirdau. Prisiartinkite ir bandykite dar kartą.
+269|Per trumpa. Perskaitykite visą tekstą.
+270|Per ilga. Bandykite dar kartą.
+271|Įrašo nepavyko nuskaityti. Bandykite dar kartą.
+272|Pirmiausia pažymėkite langelį.
+273|Per daug bandymų. Palaukite minutę.
+274|Šiandienos riba išnaudota. Bandykite rytoj.
+275|Balso kopijavimas dabar išjungtas.
+276|Nepavyko išsaugoti. Kalbės įprastas balsas.
+277|Nėra interneto. Bandykite dar kartą.
+278|Aktyvus
+279|Moteris
+280|Vyras
+281|Dar nėra pokalbių
+282|Atgal
+283|Du įrenginiai
+284|Vienas įrenginys
+285|Tiesioginis balsas
+286|Standartinis
+287|Ištrinti viską?
+288|Taip
+289|Ne
+290|Ištrinti viską
+291|Kopijuoti
+292|Tekstas
+293|Ištrinti
+294|Aš
+295|Kiti
+296|Pokalbis
+297|Laikai
+298|Šiam pokalbiui laikų neišsaugota.
+299|Greičiausias
+300|Lėčiausias
+301|Daugiau nei 3 s
+302|Paslaugos
+303|Balsai
+304|Suprasti bet kurią kalbą
+305|Balsas ir režimas
+306|Aš kalbu
+307|Jie girdi
+308|Sakykite ką norite. Visada nuskambės kalba: {to}.
+309|Suprantama tik {main}.
+310|Bet kuri kalba
+311|Atidaryti istoriją
+312|Uždaryti istoriją
+313|Kiekvienas naudoja savo telefoną. Bendrinkite kvietimą, kad prisijungtumėte.
+314|Daugiau parinkčių
+315|Ryšys nutrūko. Jungiamasi iš naujo… ({n} bandymas iš {max})
+316|Skambutis pasiekė saugos ribą. Paspauskite Pradėti, kad tęstumėte.
+317|Skambutis baigėsi: 5 minutes niekas nekalbėjo. Paspauskite Pradėti, kad tęstumėte.
+318|Ryšys prarastas. Paspauskite Pradėti, kad bandytumėte dar kartą.
+319|Kai kalbate, jūsų balsas siunčiamas tik „Google“ (Gemini Live Translate), daugiau niekam. Serveris nieko neįrašo. Nemokamame „Google“ lygyje „Google“ gali naudoti garsą savo produktams tobulinti.
+320|Jūsų balsas siunčiamas „Sarvam“ arba „Deepgram“ (kalba į tekstą); tada „Sarvam“ išverčia žodžius, o „Sarvam“ balsas juos ištaria (jei „Sarvam“ nepasiekiamas, perima paties serverio balsas). Serveris nieko neįrašo.
+321|Kai vienas asmuo kalba, kito mikrofonas pristabdomas. Palaukite balso, tada kalbėkite.
+322|Tas pats kambarys
+323|Bendrinti
+324|Įjunkite, jei abu telefonai yra šalia.
+325|Jungiamasi…
+326|Paleidžiama. Iki minutės.
+327|Vis dar jungiamasi. Palaukite.
+328|Jungiamasi. Pradėkite kalbėti tik kai pasirodys Klauso. Anksčiau pasakyti žodžiai neišgirstami.
+329|{name} atsijungė. Jo žodžiai bus išversti, kai grįš.
+330|Serveris neatsakė. Palaukite minutę ir įkelkite iš naujo.
+331|Gyvas balso vertėjas
+332|Kūrėjo skydelis (greitis ir sveikatos patikra)
+333|Neprisijungta
+334|Jungiamasi…
+335|Prisijungta
+336|Atsijungta
+337|Klauso
+338|Apdoroja
+339|Kalba
+340|Vienas įrenginys
+341|Du įrenginiai
+342|Kalba
+343|Laukiama…
+344|Pradėti
+345|Pradėti
+346|Prisijungti
+347|Pradėti naują
+348|Jungiamasi…
+349|Baigti
+350|Laukiama kito asmens. Nieko negirdėti, kol jis prisijungs.
+351|Prisijungta. Kitas asmuo kalba {lang}.
+352|Ryšys nutrūko: „{text}“. Pasakykite dar kartą.
+353|Jų sakinys nutrūko. Jie pasakys dar kartą.
+354|Vertimas kol kas: {text}
+355|Neišversta: „{text}“. Pasakykite dar kartą. Patikrinkite, ar jūsų kalba teisinga.
+356|Jus išgirdome, bet vertimas negrįžo. Pasakykite dar kartą.
+357|Ryšys nutrūko, kai sakėte „{text}“. Pasakykite viską iš naujo.
+358|Ryšys nutrūko. Pasakykite dar kartą.
+359|Neišgirdau aiškiai. Pasakykite dar kartą.
+360|Jūsų balsas per tylus arba per toli. Kalbėkite kiek garsiau arba prisiartinkite prie mikrofono.
+361|Jų internetas silpnas.
+362|Neišversta: „{text}“. Jei ką nors sakėte, pasakykite dar kartą.
+363|Uždaryti
+364|Tai, ką sakote, įrašoma. Iškart po to bus išversta.
+365|Tai, ką sakote, įrašoma. Iškart po to bus išversta.
+366|Triukšmo filtras
+367|Įjungta: sušvelnina pastovų foninį triukšmą (ventiliatorių, eismą). Negali pašalinti televizoriaus ar kitų kalbėtojų. Išjungta: visiškai išsaugo labai tylius balsus.
+368|Ausinės
+369|Auto
+370|Užsidėtos
+371|Neužsidėtos
+372|Su ausinėmis: galite toliau kalbėti, kol leidžiamas vertimas. Be jų: mikrofonas laukia, kol groja garsas, ir tai, ką sakote, įrašoma.
+373|Įrašoma… {n} s. Kai garsas baigiasi, jis užrašomas ir išverčiamas.
+374|Kalbėjote ilgai. Bus išsaugotos tik pirmosios {s} sekundės.
+375|Jūsų kalba
+376|Jų kalba
+377|Jie sako: {text}
+378|Nukopijuota
+379|Bendrinti
+380|Kodas
+381|Jūs
+382|Kitas asmuo
+383|Kalbėkite su žmogumi, kuris kalba kita kalba.
+384|Pasirinkite savo kalbą, paspauskite Pradėti ir išsiųskite kvietimą.
+385|Jie jį atidaro, pasirenka savo kalbą ir paspaudžia Pradėti.
+386|Delsa matuojama po pirmojo išversto sakinio.
+387|Vidutinė delsa {x} s per {n} sakinius
+388|Kopijuoti rezultatus
+389|Garsas užblokuotas. Bakstelėkite ekraną.
+390|Įjungti garsą
+391|Nėra interneto. Jungsis iš naujo.
+392|Ryšys prarastas. Jungiamasi iš naujo…
+393|Vėl prisijungta. Jūsų pasakytas sakinys verčiamas iš naujo.
+394|Vėl prisijungta. Pakartokite nutrūkusią dalį.
+395|Vėl prisijungta. Mikrofonas vėl atidarytas: kalbėkite toliau.
+396|Vėl prisijungta. Mikrofonas nutildytas: bakstelėkite, kad klausytumėte.
+397|Vėl prisijungta.
+398|Jums nesant pridėta {n} eilučių (tik tekstas).
+399|Ryšys nutrūko. Verčiama iš naujo: „{text}“.
+400|Vis dar verčiama… lėčiau nei įprastai.
+401|Kilo vertimo problema. Bandoma dar kartą. Jei nieko negirdite, pasakykite dar kartą.
+402|Kilo vertimo problema. Naudojamas atsarginis variantas. Jei nieko negirdite, pasakykite dar kartą.
+403|Kilo balso problema. Vertimą vis tiek galite perskaityti.
+404|Klausymas sustojo. Jungiamasi iš naujo. Jūsų pokalbis lieka čia.
+405|Klausymas trumpam sustojo. Jei ką nors praleidau, pasakykite dar kartą.
+406|Vienos šioje programoje naudojamos paslaugos kreditai baigėsi, todėl vertimas pristabdytas. Bandykite vėliau.
+407|Klausymas dabar neveikia. Palaukite kelias minutes, tada paspauskite Pradėti.
+408|Mikrofonas užblokuotas. Bakstelėkite spynos piktogramą šalia adreso, leiskite mikrofoną, tada įkelkite iš naujo.
+409|Mikrofono nerasta. Prijunkite jį, tada paspauskite Pradėti.
+410|Kažkas jūsų laukia. Jis kalba {them}. Jūs kalbate {me}.
+411|Neišgirdau: ne jūsų eilė. Pasakykite dar kartą.
+412|Nustatymai
+413|Jūsų mikrofonas išjungtas.
+414|Bakstelėkite mikrofono mygtuką, kad įjungtumėte.
+415|Aš kalbu
+416|Bet kuri kalba
+417|Mano greitis
+418|Daugiau
+419|Kalbėti gali bet kas
+420|Leidžiama…
+421|Jūs kalbate
+422|Jie kalba
+423|Mikrofonas išjungtas
+424|Sukeisti kalbas
+425|Sustabdyti
+426|Sustabdyti vertimą
+427|Didelis tekstas
+428|Laikas {clock}, skambučio trukmė {elapsed}
+429|Stiprus
+430|Vidutinis
+431|Silpnas
+432|Neprisijungta
+433|Mikrofonas atidarytas. Galite kalbėti.
+434|Jūs kalbate
+435|Verčiama… Galite toliau kalbėti.
+436|{name} kalba.
+437|Klausykite. Leidžiamas vertimas.
+438|Ekrano kalba
+439|Ryšys: stiprus
+440|Ryšys: vidutinis
+441|Ryšys: silpnas
+442|Nėra ryšio
+443|Silpnas ryšys
+444|Vertimai gali būti lėtesni. Prisiartinkite prie „Wi-Fi“.
+445|Pristabdyta. Bakstelėkite, kad tęstumėte
+446|Pakviesti kitą asmenį
+447|Laukiama, kol prisijungs…
+448|{name} kviečia jus į balso vertėjo skambutį.\nNuoroda: {link}\nKodas: {code}
+449|Prisijunkite prie mano balso vertėjo skambučio.\nNuoroda: {link}\nKodas: {code}
+450|{name} prisijungė.
+451|{name} grįžo.
+452|{name} paliko skambutį.
+453|{name} atsijungė. Laukiama.
+454|Uždaryti
+455|Sakinys po sakinio: klauso, užrašo, verčia, tada kalba.
+456|Kalba, kai kalbate jūs: vienas modelis klauso ir kalba tiesiogiai.
+457|Kaip tai veikia
+458|Tinklas
+459|Nutildyti mikrofoną (kai nutildytas, laikykite nuspaudę, kad kalbėtumėte)
+460|Įjungti mikrofoną
+461|Bendrinti kvietimo nuorodą ir kodą
+462|Atidaryti nustatymus
+463|Išeiti iš šio pokalbio
+464|Baigti skambutį
+465|Bakstelėkite, kad pristabdytumėte ar tęstumėte mikrofoną
+466|Skambučio valdikliai
+467|Nutildyti
+468|Įjungti garsą
+469|Kalba…
+470|Bendrinti
+471|Išeiti
+472|Išeiti iš šio pokalbio?
+473|Kitam asmeniui bus pranešta, kad išėjote.
+474|Šis pokalbis bus išvalytas. Jei jo reikia, pirmiausia nukopijuokite.
+475|Likti
+476|Palaukite…
+477|Bakstelėkite mikrofoną ir kalbėkite. Verčia, kai padarote pauzę.
+478|Akis į akį
+479|Pasukite viršutinę pusę prieš sėdinčiam žmogui
+480|Tiesiog kalbėkite. Bakstelėkite mikrofoną, kad nutildytumėte.
+481|Supratau
+482|Jūsų mikrofonas nutildytas.
+483|Keičiama kalba… akimirką.
+484|Kalba pakeista. Pasakykite dar kartą.
+485|Nutildyta: kurį laiką niekas nekalbėjo. Bakstelėkite mikrofoną, kad klausytumėte.
+486|Šios dalies neišgirdau. Pasakykite dar kartą.
+487|Įjungti garsą
+488|Nustatymai
+489|Bakstelėkite mikrofoną žemiau ir pradėkite kalbėti. Tai, ką sakote, ir jo vertimas pasirodys čia.
+490|Mikrofonas
+491|Garsiakalbis
+492|Sistemos numatytasis
+493|Balso garsumas
+494|Teksto dydis
+495|Išsaugoti pokalbius
+496|Ankstesni skambučiai saugomi istorijoje tik šiame įrenginyje.
+497|Atkurti nustatymus
+498|Rodyti kiekvieno sakinio delsą
+499|Neišversta. Pasakykite dar kartą.
+500|Ekranas
+501|Kita kalba · dar {n}
+502|Ieškoti
+503|Ieškoti kalbų
+504|Gyvai
+505|Mediana
+506|sakinys
+507|sakiniai
+508|{a} į {b}
+509|Nukopijuota
+510|Kopijuoti pokalbį
+511|Atsisiųsti
+512|Kopijuoti šį sakinį
+513|Atgal į visus pokalbius
+514|Atgal
+515|Ištrinti šį pokalbį
+516|Ištrinti
+517|Ištrinti visus išsaugotus pokalbius?
+518|Taip, ištrinti
+519|Ne
+520|Ištrinti viską
+521|Rodyti
+522|Pokalbis
+523|Delsa

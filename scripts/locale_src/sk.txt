@@ -1,0 +1,523 @@
+1|Motor
+2|Kaskáda
+3|Hlas na hlas
+4|Práve beží
+5|Vybral ten, kto hovor začal: {engine}.
+6|Tento jazyk funguje iba so živým hlasom.
+7|Hlas
+8|Model
+9|Ľubovoľný
+10|OpenAI hovorí iba 13 jazykmi. Gemini hovorí viacerými.
+11|Použije sa od tvojej ďalšej vety.
+12|{model} nevie {lang}. Vyber iný jazyk alebo iný model.
+13|Teraz sa nepodarilo prepnúť.
+14|Žiadny motor nevie preložiť túto dvojicu. Vyber iné jazyky.
+15|bez jazyka {lang}
+16|Model sa pre tieto jazyky zmenil.
+17|Tvoj skopírovaný hlas na serveri už nie je. Nahraj ho znova v sekcii Hlas.
+18|Druhá osoba bude tiež používať tento motor.
+19|Prepnuté na {engine}, rovnako ako u druhej osoby.
+20|Mikrofón zapnutý · klepnutím stlmíš
+21|Mikrofón stlmený · klepnutím zapneš
+22|Tento prehliadač nevie uskutočňovať hovory. Použi Chrome, Edge, Firefox alebo Safari.
+23|Otvor tento odkaz v prehliadači Chrome alebo Safari.
+24|V čom je rozdiel?
+25|Kaskáda: tri samostatné kroky umelej inteligencie za sebou. Tvoja reč sa zmení na text, text sa preloží a preklad prečíta hlasový model. Každý krok si môžeš prečítať a funguje pre každý jazyk. Toto je predvolená možnosť.
+26|Hlas na hlas: jeden model umelej inteligencie (Google Gemini Live Translate) premení tvoju reč priamo na preloženú reč bez textového kroku a prekladá, kým hovoríš. V bezplatnej úrovni Google môže byť zvuk použitý na zlepšovanie jeho produktov: nepoužívaj to na súkromné rozhovory.
+27|Len hovor. Prekladá oboma smermi.
+28|Nie je potrebné klepať
+29|Hovor ktorýmkoľvek z dvoch jazykov.
+30|Počúva…
+31|Prehráva sa preklad…
+32|Vyber dva jazyky, stlač Štart a povoľ mikrofón.
+33|Hovor ktorýmkoľvek z dvoch jazykov. Preklad sa vyslovuje a píše sem.
+34|Druhá osoba odpovedá vo svojom jazyku. Nikto nemusí nič stláčať.
+35|Živý hlas nie je k dispozícii. Používa sa štandardný.
+36|Živý hlas nie je k dispozícii. Používa sa štandardný.
+37|Limit živého hlasu bol dosiahnutý. Používa sa štandardný.
+38|Živý hlas nie je k dispozícii. Používa sa štandardný.
+39|Živý hlas tu nie je k dispozícii. Používa sa štandardný.
+40|Priamy hlas sa nepodarilo pripojiť. Prepnuté na štandardný motor.
+41|Živý hlas nefungoval. Používa sa štandardný.
+42|reč → text → preložený text → hlas (3 kroky umelej inteligencie)
+43|reč → preložená reč (1 model umelej inteligencie, bez textového kroku)
+44|rozpoznávanie {r} s · čakanie, aby bolo isté, že si skončil {w} s · preklad {t} s · hlas {v} s
+45|prvý preložený zvuk {s} s po tom, čo začneš hovoriť
+46|hlas pripravený {s} s po tvojej prestávke
+47|Čakanie po mojej prestávke
+48|Vlastné
+49|milisekundy
+50|Model reči
+51|Predvolené
+52|Odoslať hneď
+53|Hotovo? Preložiť, čo si povedal, hneď
+54|Rýchlo
+55|Normálne
+56|Pomaly
+57|Prekladá sa…
+58|Prehráva sa preklad…
+59|Vyber oba jazyky a potom stlač Štart.
+60|Stlač Štart a potom hovor.
+61|Vyber dva jazyky, stlač Štart a povoľ mikrofón.
+62|Hovor ktorýmkoľvek z dvoch jazykov. Aplikácia si sama zistí, ktorý to je.
+63|Preklad sa prehráva. Klepnutím na mikrofón pozastavíš počúvanie.
+64|Máš kód?
+65|Kód
+66|Dostal si kód od druhej osoby? Zadaj ho sem, aby si sa pripojil do jej miestnosti.
+67|Čakanie
+68|Ako dlho čakať po tom, čo prestaneš hovoriť, kým sa začne preklad.
+69|Toto číslo približne ukazuje, ako dlho po tvojej prestávke sa začne preklad (rozpoznávanie reči potrebuje asi 0,2 s na dokončenie posledných slov). Vlastný čas je len ticho: pod približne 0,3 s sa skutočný začiatok oneskorí asi o 0,2 s.
+70|Druhá osoba
+71|{name} (ty)
+72|{name} hovorí
+73|Tvoje meno
+74|Mená a osobitné slová
+75|Radhika, Hyderabad, Dr. Rao
+76|Zadaj, oddelené čiarkami, mená alebo slová, ktorým aplikácia často nerozumie. Bude ich počúvať pozornejšie a v preklade ich zachová tak, ako odzneli.
+77|Vymeniť jazyky
+78|Filter šumu na mojom mikrofóne
+79|aby bolo známe, kto hovorí
+80|Na pokračovanie zadaj svoje meno.
+81|{who} na teba čaká. Hovorí {them}. Ty hovoríš {me}.
+82|Hovor skončil
+83|Tlmočník sa zastavil
+84|Trvanie hovoru {time}
+85|s {name}
+86|Pripojiť sa znova
+87|Začať odznova
+88|Späť na úvodnú stránku
+89|Nikto nehovoril 5 minút, preto hovor skončil.
+90|Hovor dosiahol bezpečnostný limit.
+91|Spojenie sa prerušilo a nepodarilo sa ho obnoviť.
+92|Ako sa voláš?
+93|Druhá osoba uvidí tvoje meno, ako na stretnutí.
+94|Pokračovať
+95|Použiť jedno zariadenie
+96|Skôr než začneš
+97|Ako sa voláš?
+98|Hovor vo svojom jazyku.\nBuď vypočutý v ich jazyku.
+99|Jeden telefón medzi vami, naživo, v {n} jazykoch.
+100|Tvoje zariadenie. Tvoj jazyk.\nIch zariadenie. Ich jazyk.
+101|Každý sa pripojí zo svojho zariadenia. Naživo, v {n} jazykoch.
+102|{who} hovorí aj jazykom {lang}. Vyber iný jazyk.
+103|Obe strany sú {lang}. Jednu zmeň.
+104|Tvoj mikrofón zostane vypnutý, kým sa druhá osoba nepripojí.
+105|Napriek tomu zapnúť môj mikrofón
+106|Tvoj mikrofón je zapnutý, ale zatiaľ sa nikto nepripojil.
+107|Kopírovať odkaz
+108|Zdieľať pozvánku
+109|Odkaz skopírovaný.
+110|Pozvánka skopírovaná. Obsahuje tvoje meno, odkaz a kód.
+111|Nepodarilo sa skopírovať. Označ odkaz a skopíruj ho ručne.
+112|Kód
+113|Kopírovať kód
+114|Kód skopírovaný.
+115|Spojenie používateľa {name} sa prerušilo.
+116|Môžeš počkať, kým sa vráti, znova zdieľať pozvánku alebo odísť.
+117|Tento hovor už skončil. Požiadaj o nový odkaz.
+118|Sú tu už dvaja ľudia. Požiadaj o nový kód.
+119|Hovor používa iný režim. Stlač znova Pripojiť sa.
+120|Nesprávny kód. Použi 4 až 8 písmen alebo číslic.
+121|Ukonči hovor a začni odznova.
+122|Príliš veľa pokusov. Chvíľu počkaj.
+123|Server je zaneprázdnený. Skús to znova o minútu.
+124|Bezplatný limit bol dosiahnutý. Skús to znova o chvíľu.
+125|Počúvanie sa nezačalo. Stlač znova Štart.
+126|Zrušiť
+127|Bez spojenia so serverom. Skontroluj internet a potom stlač Štart.
+128|Mikrofón sa nepodarilo načítať. Skús mobilné dáta alebo vypni blokovače reklám. Potom stlač Štart.
+129|Ako to používať
+130|Jazyky
+131|Konverzácia
+132|Prepis
+133|Mikrofón je obsadený. Zavri ostatné aplikácie a potom stlač Štart.
+134|Niečo sa pokazilo. Stlač znova Štart.
+135|Obaja hovoríte {lang}. Jeden z vás musí vybrať iný jazyk.
+136|Tento odkaz je zastaraný. Požiadaj o nový.
+137|V tejto konverzácii sú už dvaja ľudia. Začni nižšie novú.
+138|Tento odkaz nie je platný. Skontroluj ho alebo začni novú konverzáciu.
+139|Dlhší časovač čaká dlhšie, ak robíš veľa prestávok.
+140|Čo aplikácia robí teraz
+141|Počúva
+142|Prekladá
+143|Hovorí
+144|Prepnúť
+145|Ty
+146|Oni
+147|Preklad
+148|Preložilo to skôr, než si skončil? Vyber „{level}“, aby čakalo dlhšie.
+149|Prepnúť na „{level}“
+150|Prekladá hneď, ako urobím prestávku
+151|Vyvážené
+152|Čaká, ak robím veľa prestávok
+153|Môj jazyk
+154|Ja hovorím
+155|Rýchlo
+156|Normálne
+157|Pomaly
+158|Pripravené
+159|Počkaj na nich
+160|Ukončiť hovor
+161|Túto časť sme nepočuli. Povedz to znova.
+162|Mikrofón sa zastavil. Skontroluj slúchadlá.
+163|Túto časť sme nepočuli. Povedz to znova.
+164|Túto časť sme nepočuli. Povedz to znova.
+165|Počúva…
+166|Je nám ľúto, tento jazyk zatiaľ preložiť nevieme.
+167|Nebolo počuť jasne. Hovor po {a} alebo {b}.
+168|Stlmené
+169|Počúva ťa…
+170|Oni hovoria
+171|Kopírovať konverzáciu
+172|Predchádzajúce hovory
+173|Podrobnosti o rýchlosti
+174|Tento hovor
+175|Typické oneskorenie
+176|Vety sa tu zobrazujú počas hovoru.
+177|Počúvanie
+178|Čakanie na prestávku
+179|V rade za predchádzajúcim zvukom
+180|Hovoril si, keď sa ešte prehrával predchádzajúci preklad. Táto veta čakala v rade, kým neskončil. Nie je to súčasť jej vlastného oneskorenia.
+181|Preklad
+182|Hlas
+183|Veľmi rýchlo
+184|Rýchlo
+185|Normálne
+186|Pomaly
+187|Veľmi pomaly
+188|Hlasy pre {lang}
+189|Iný jazyk
+190|2 · hlas pre {lang}
+191|Odporúčané
+192|Viac hlasov
+193|Štýl výslovnosti
+194|Deepgram
+195|Sarvam
+196|Ľubovoľný jazyk
+197|Hovor v ľubovoľnom jazyku a stále sa preloží. Druhá strana dostane odpoveď v tvojom hlavnom jazyku.
+198|„Ľubovoľný jazyk“ nie je pre túto dvojicu k dispozícii. Používa sa tvoj hlavný jazyk.
+199|Tvoj región
+200|Región
+201|India
+202|USA
+203|Región: ktoré servery počúvajú a hovoria. Vyber ten najbližší k tebe. Platí od ďalšieho hovoru.
+204|História
+205|História
+206|Hlas
+207|Chvíľu počkaj a skús to znova.
+208|Dnešné vzorky sú vyčerpané.
+209|Tento hlas nie je k dispozícii. Zoznam sa aktualizoval.
+210|Od ďalšej vety.
+211|Od ďalšej vety, po krátkej prestávke.
+212|Použije sa od ďalšieho hovoru.
+213|Hlas
+214|Načítavajú sa hlasy…
+215|Zoznam hlasov teraz nie je k dispozícii. Používa sa bežný hlas.
+216|Vypočuť
+217|Zastaviť
+218|Prehráva sa preklad. Vypočuj si to, keď skončí.
+219|Náhľad je obmedzený. Skús to znova o chvíľu.
+220|Náhľad je teraz vypnutý.
+221|Bez internetu.
+222|Nepodarilo sa prehrať. Skús to znova.
+223|Náhľad nie je pre tento motor k dispozícii.
+224|Predvolené
+225|Bežný hlas
+226|Hlas, ktorý hovorí {lang}
+227|pre každý jazyk
+228|Žiadne hlasy
+229|Môj hlas
+230|Povedz čokoľvek asi {n} sekúnd. Potom bude preklad znieť ako ty, v každom jazyku.
+231|Jedna nahrávka, ľubovoľný jazyk, každý jazyk
+232|Hovor {n} sekúnd alebo dlhšie
+233|V ľubovoľnom jazyku. Napríklad povedz o svojom dni.
+234|Tvoj vlastný hlas
+235|Hotové hlasy
+236|Tvoj vlastný hlas je zapnutý pre každý jazyk. Vypni ho, aby si počul hotový hlas.
+237|Vyber hotový hlas alebo nahraj vlastný.
+238|Nastaviť
+239|Nastaviť pred hovorom
+240|Nahraj pred začiatkom hovoru. Uložené hlasy možno stále zapínať a vypínať.
+241|Krok {n} z {total}
+242|Nájdi tiché miesto
+243|Drž telefón blízko. Žiadna hudba, žiadne iné hlasy.
+244|Tvoj súhlas
+245|Toto je môj hlas, alebo mi hovoriaci dal povolenie ho skopírovať.
+246|Tvoja nahrávka sa neuchováva. Kópia sa vymaže po {h} hodinách alebo keď ju vymažeš.
+247|Prečítaj nahlas ({n} s alebo dlhšie)
+248|Ďalej
+249|Zrušiť
+250|Nahrať
+251|Zastaviť
+252|Nahráva sa
+253|Pokračuj: ešte {n} s
+254|Stačí. Môžeš prestať.
+255|Vypočuj si a potom ulož
+256|Znova
+257|Uložiť
+258|Ukladá sa
+259|Hotovo
+260|Použiť môj hlas
+261|Vyskúšať
+262|Vymazať
+263|Ak sa niečo pokazí, prehovorí bežný hlas.
+264|Živý hlas kopíruje hlas každého hovoriaceho sám.
+265|Kopírovanie hlasu je vypnuté.
+266|Kopírovanie hlasu je tu vypnuté: tento server nemá kľúč Sarvam. Pridaj ho v nastaveniach servera a zapni ho.
+267|Povoľ mikrofón a skús to znova.
+268|Nič nebolo počuť. Priblíž sa a skús to znova.
+269|Príliš krátke. Prečítaj celý text.
+270|Príliš dlhé. Skús to znova.
+271|Nahrávku sa nepodarilo prečítať. Skús to znova.
+272|Najprv zaškrtni políčko.
+273|Príliš veľa pokusov. Počkaj minútu.
+274|Dnešný limit je vyčerpaný. Skús zajtra.
+275|Kopírovanie hlasu je teraz vypnuté.
+276|Nepodarilo sa uložiť. Prehovorí bežný hlas.
+277|Bez internetu. Skús to znova.
+278|Aktívne
+279|Žena
+280|Muž
+281|Zatiaľ žiadne konverzácie
+282|Späť
+283|Dve zariadenia
+284|Jedno zariadenie
+285|Živý hlas
+286|Štandardný
+287|Vymazať všetko?
+288|Áno
+289|Nie
+290|Vymazať všetko
+291|Kopírovať
+292|Text
+293|Vymazať
+294|Ja
+295|Ostatní
+296|Konverzácia
+297|Časy
+298|Pre túto konverzáciu nie sú uložené žiadne časy.
+299|Najrýchlejšie
+300|Najpomalšie
+301|Nad 3 s
+302|Služby
+303|Hlasy
+304|Rozumieť ľubovoľnému jazyku
+305|Hlas a režim
+306|Ja hovorím
+307|Oni počujú
+308|Povedz čokoľvek. Vždy to vyjde v jazyku {to}.
+309|Rozumie sa iba jazyku {main}.
+310|Ľubovoľný jazyk
+311|Otvoriť históriu
+312|Zavrieť históriu
+313|Každý používa svoj telefón. Na pripojenie zdieľaj pozvánku.
+314|Ďalšie možnosti
+315|Spojenie sa prerušilo. Znova sa pripája… (pokus {n} z {max})
+316|Hovor dosiahol bezpečnostný limit. Pokračuj stlačením Štart.
+317|Hovor skončil: nikto nehovoril 5 minút. Pokračuj stlačením Štart.
+318|Spojenie sa stratilo. Stlač Štart a skús to znova.
+319|Keď hovoríš, tvoj hlas sa posiela iba spoločnosti Google (Gemini Live Translate), nikam inam. Server nič nenahráva. V bezplatnej úrovni môže Google používať zvuk na zlepšovanie svojich produktov.
+320|Tvoj hlas sa posiela spoločnosti Sarvam alebo Deepgram (reč na text); potom Sarvam preloží slová a hlas Sarvam ich vysloví (ak Sarvam nie je k dispozícii, prevezme to vlastný hlas servera). Server nič nenahráva.
+321|Keď hovorí jedna osoba, mikrofón druhej je pozastavený. Počkaj na hlas a potom hovor.
+322|Tá istá miestnosť
+323|Zdieľať
+324|Zapni, ak sú oba telefóny blízko seba.
+325|Pripája sa…
+326|Spúšťa sa. Až minútu.
+327|Stále sa pripája. Počkaj, prosím.
+328|Pripája sa. Začni hovoriť, až keď sa zobrazí Počúva. Slová povedané predtým nie sú počuť.
+329|{name} sa odpojil. Jeho slová sa preložia, keď sa vráti.
+330|Server neodpovedal. Počkaj minútu a načítaj znova.
+331|Živý hlasový tlmočník
+332|Panel pre vývojárov (rýchlosť a kontrola stavu)
+333|Nepripojené
+334|Pripája sa…
+335|Pripojené
+336|Odpojené
+337|Počúva
+338|Spracúva
+339|Hovorí
+340|Jedno zariadenie
+341|Dve zariadenia
+342|Jazyk
+343|Čaká sa…
+344|Štart
+345|Štart
+346|Pripojiť sa
+347|Začať nový
+348|Pripája sa…
+349|Ukončiť
+350|Čaká sa na druhú osobu. Nič nebude počuť, kým sa nepripojí.
+351|Pripojené. Druhá osoba hovorí {lang}.
+352|Spojenie sa prerušilo: „{text}“. Povedz to znova.
+353|Ich veta sa prerušila. Povedia ju znova.
+354|Doterajší preklad: {text}
+355|Nepreložené: „{text}“. Povedz to znova. Skontroluj, či je tvoj jazyk správny.
+356|Počuli sme ťa, ale preklad sa nevrátil. Povedz to znova.
+357|Spojenie sa prerušilo, keď si hovoril „{text}“. Povedz všetko znova.
+358|Spojenie sa prerušilo. Povedz to znova.
+359|Nebolo počuť jasne. Povedz to znova.
+360|Tvoj hlas je príliš tichý alebo vzdialený. Hovor trochu hlasnejšie alebo sa priblíž k mikrofónu.
+361|Ich internet je slabý.
+362|Nepreložené: „{text}“. Ak si niečo povedal, povedz to znova.
+363|Zavrieť
+364|To, čo hovoríš, sa nahráva. Hneď potom sa to preloží.
+365|To, čo hovoríš, sa nahráva. Hneď potom sa to preloží.
+366|Filter šumu
+367|Zapnuté: zmierňuje stály šum v pozadí (ventilátor, premávka). Nevie odstrániť televízor ani iných hovoriacich. Vypnuté: úplne zachová veľmi tiché hlasy.
+368|Slúchadlá
+369|Auto
+370|Nasadené
+371|Nenasadené
+372|So slúchadlami: môžeš hovoriť ďalej, kým sa prehráva preklad. Bez nich: mikrofón počká, kým hrá zvuk, a to, čo povieš, sa nahrá.
+373|Nahráva sa… {n} s. Hneď ako zvuk skončí, prepíše sa a preloží.
+374|Hovoril si dlho. Zachová sa iba prvých {s} sekúnd.
+375|Tvoja reč
+376|Ich reč
+377|Hovoria: {text}
+378|Skopírované
+379|Zdieľať
+380|Kód
+381|Ty
+382|Druhá osoba
+383|Hovor s niekým, kto hovorí iným jazykom.
+384|Vyber svoj jazyk, stlač Štart a pošli pozvánku.
+385|Otvoria ju, vyberú svoj jazyk a stlačia Štart.
+386|Oneskorenie sa meria po prvej preloženej vete.
+387|Stredné oneskorenie {x} s pri {n} vetách
+388|Kopírovať výsledky
+389|Zvuk je zablokovaný. Klepni na obrazovku.
+390|Zapnúť zvuk
+391|Bez internetu. Pripojí sa znova.
+392|Spojenie sa stratilo. Znova sa pripája…
+393|Opäť online. Veta, ktorú si povedal, sa prekladá znova.
+394|Opäť online. Povedz znova časť, ktorá sa prerušila.
+395|Opäť online. Mikrofón je znova otvorený: hovor ďalej.
+396|Opäť online. Mikrofón je stlmený: klepnutím počúvaj.
+397|Opäť online.
+398|Kým si bol preč, pribudlo {n} riadkov (iba text).
+399|Spojenie sa prerušilo. Znova sa prekladá: „{text}“.
+400|Stále sa prekladá… pomalšie ako zvyčajne.
+401|Pri preklade nastala chyba. Skúša sa znova. Ak nič nepočuješ, povedz to znova.
+402|Pri preklade nastala chyba. Používa sa záložné riešenie. Ak nič nepočuješ, povedz to znova.
+403|S hlasom nastala chyba. Preklad si stále môžeš prečítať.
+404|Počúvanie sa zastavilo. Znova sa pripája. Tvoj rozhovor tu zostane.
+405|Počúvanie sa na chvíľu zaseklo. Ak mi niečo ušlo, povedz to znova.
+406|Kredit jednej služby, ktorú táto aplikácia používa, sa minul, preto je preklad pozastavený. Skús to neskôr.
+407|Počúvanie teraz nefunguje. Počkaj pár minút a potom stlač Štart.
+408|Mikrofón je zablokovaný. Klepni na ikonu zámku vedľa adresy, povoľ mikrofón a načítaj znova.
+409|Nenašiel sa žiadny mikrofón. Pripoj ho a potom stlač Štart.
+410|Niekto na teba čaká. Hovorí {them}. Ty hovoríš {me}.
+411|Nebolo počuť: nebol si na rade. Povedz to znova.
+412|Nastavenia
+413|Tvoj mikrofón je vypnutý.
+414|Klepnutím na tlačidlo mikrofónu ho zapneš.
+415|Ja hovorím
+416|Ľubovoľný jazyk
+417|Moja rýchlosť
+418|Viac
+419|Hovoriť môže ktokoľvek
+420|Prehráva sa…
+421|Ty hovoríš
+422|Oni hovoria
+423|Mikrofón vypnutý
+424|Vymeniť jazyky
+425|Zastaviť
+426|Zastaviť preklad
+427|Veľký text
+428|Čas {clock}, trvanie hovoru {elapsed}
+429|Silné
+430|Stredné
+431|Slabé
+432|Offline
+433|Mikrofón je otvorený. Môžeš hovoriť.
+434|Ty hovoríš
+435|Prekladá sa… Môžeš hovoriť ďalej.
+436|{name} hovorí.
+437|Počúvaj. Prehráva sa preklad.
+438|Jazyk obrazovky
+439|Pripojenie: silné
+440|Pripojenie: stredné
+441|Pripojenie: slabé
+442|Bez pripojenia
+443|Slabé pripojenie
+444|Preklady môžu byť pomalšie. Priblíž sa k Wi-Fi.
+445|Pozastavené. Klepnutím pokračuj
+446|Pozvať druhú osobu
+447|Čaká sa na pripojenie…
+448|{name} ťa pozýva na hovor s hlasovým tlmočníkom.\nOdkaz: {link}\nKód: {code}
+449|Pripoj sa k môjmu hovoru s hlasovým tlmočníkom.\nOdkaz: {link}\nKód: {code}
+450|{name} sa pripojil.
+451|{name} sa vrátil.
+452|{name} opustil hovor.
+453|{name} sa odpojil. Čaká sa.
+454|Zavrieť
+455|Veta po vete: počúva, zapisuje, prekladá a potom hovorí.
+456|Hovorí, kým hovoríš ty: jeden model počúva a hovorí priamo.
+457|Ako to funguje
+458|Sieť
+459|Stlmiť mikrofón (keď je stlmený, podržaním hovor)
+460|Zapnúť mikrofón
+461|Zdieľať odkaz na pozvánku a kód
+462|Otvoriť nastavenia
+463|Opustiť túto konverzáciu
+464|Ukončiť hovor
+465|Klepnutím pozastavíš alebo obnovíš mikrofón
+466|Ovládanie hovoru
+467|Stlmiť
+468|Zrušiť stlmenie
+469|Hovorí…
+470|Zdieľať
+471|Opustiť
+472|Opustiť túto konverzáciu?
+473|Druhá osoba sa dozvie, že si odišiel.
+474|Táto konverzácia sa vymaže. Ak ju potrebuješ, najprv ju skopíruj.
+475|Zostať
+476|Chvíľu počkaj…
+477|Klepni na mikrofón a hovor. Prekladá, keď urobíš prestávku.
+478|Tvárou v tvár
+479|Otoč hornú polovicu k osobe oproti sebe
+480|Len hovor. Klepnutím na mikrofón stlmíš.
+481|Rozumiem
+482|Tvoj mikrofón je stlmený.
+483|Mení sa jazyk… chvíľku.
+484|Jazyk sa zmenil. Povedz to znova.
+485|Stlmené: chvíľu nikto nehovoril. Klepnutím na mikrofón počúvaj.
+486|Túto časť sme nepočuli. Povedz to znova.
+487|Zrušiť stlmenie
+488|Nastavenia
+489|Klepni na mikrofón nižšie a začni hovoriť. Tvoje slová a ich preklad sa zobrazia tu.
+490|Mikrofón
+491|Reproduktor
+492|Predvolené systémom
+493|Hlasitosť hlasu
+494|Veľkosť textu
+495|Ukladať konverzácie
+496|Uchováva tvoje predchádzajúce hovory v histórii iba v tomto zariadení.
+497|Obnoviť nastavenia
+498|Zobraziť oneskorenie každej vety
+499|Nepreložené. Povedz to znova.
+500|Obrazovka
+501|Iný jazyk · ešte {n}
+502|Hľadať
+503|Hľadať jazyky
+504|Naživo
+505|Medián
+506|veta
+507|vety
+508|{a} do {b}
+509|Skopírované
+510|Kopírovať konverzáciu
+511|Stiahnuť
+512|Kopírovať túto vetu
+513|Späť na všetky konverzácie
+514|Späť
+515|Vymazať túto konverzáciu
+516|Vymazať
+517|Vymazať všetky uložené konverzácie?
+518|Áno, vymazať
+519|Nie
+520|Vymazať všetko
+521|Zobraziť
+522|Konverzácia
+523|Oneskorenie

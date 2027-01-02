@@ -1,0 +1,523 @@
+1|Engine
+2|Cascade
+3|Spraak naar spraak
+4|Nu actief
+5|Gekozen door degene die begon: {engine}.
+6|Deze taal werkt alleen met Live stem.
+7|Stem
+8|Model
+9|Willekeurig
+10|OpenAI spreekt maar 13 talen. Gemini spreekt er meer.
+11|Gebruikt vanaf je volgende zin.
+12|{model} kan {lang} niet. Kies een andere taal of een ander model.
+13|Kon nu niet wisselen.
+14|Geen engine kan dit taalpaar vertalen. Kies andere talen.
+15|geen {lang}
+16|Model gewisseld voor deze talen.
+17|Je gekopieerde stem is niet meer op de server. Neem hem opnieuw op bij Stem.
+18|De ander gebruikt deze engine ook.
+19|Gewisseld naar {engine}, net als de ander.
+20|Microfoon aan · tik om te dempen
+21|Microfoon gedempt · tik om te activeren
+22|Deze browser kan het gesprek niet maken. Gebruik Chrome, Edge, Firefox of Safari.
+23|Open deze link in Chrome of Safari.
+24|Wat is het verschil?
+25|Cascade: drie losse AI-stappen achter elkaar. Je spraak wordt tekst, de tekst wordt vertaald en de vertaling wordt uitgesproken door een stemmodel. Je kunt elke stap lezen en het werkt voor alle talen. Dit is de standaard.
+26|Spraak naar spraak: één AI-model (Google Gemini Live Translate) zet je spraak rechtstreeks om in vertaalde spraak, zonder tekststap ertussen, en vertaalt terwijl je praat. In de gratis versie van Google kan de audio worden gebruikt om de producten te verbeteren: gebruik het niet voor privégesprekken.
+27|Praat gewoon. Het vertaalt beide kanten op.
+28|Tikken hoeft niet
+29|Spreek in een van beide talen.
+30|Luistert…
+31|Vertaling wordt afgespeeld…
+32|Kies de twee talen, druk op Start en sta de microfoon toe.
+33|Spreek in een van beide talen. De vertaling wordt uitgesproken en hier geschreven.
+34|De ander antwoordt in zijn of haar taal. Niemand hoeft iets aan te tikken.
+35|Live stem is niet beschikbaar. Standaard wordt gebruikt.
+36|Live stem is niet beschikbaar. Standaard wordt gebruikt.
+37|Limiet van Live stem bereikt. Standaard wordt gebruikt.
+38|Live stem is niet beschikbaar. Standaard wordt gebruikt.
+39|Live stem is hier niet beschikbaar. Standaard wordt gebruikt.
+40|Directe stem kon geen verbinding maken. Overgeschakeld naar de Standaard-engine.
+41|Live stem werkte niet. Standaard wordt gebruikt.
+42|Spraak → tekst → vertaalde tekst → stem (3 AI-stappen)
+43|Spraak → vertaalde spraak (1 AI-model, geen tekststap)
+44|Herkennen {r} s · wachten om zeker te weten dat je klaar bent {w} s · vertalen {t} s · stem {v} s
+45|Eerste vertaalde geluid {s} s nadat je begon te praten
+46|Stem klaar {s} s nadat je stopte
+47|Wachten na mijn pauze
+48|Eigen
+49|Milliseconden
+50|Spraakmodel
+51|standaard
+52|Nu versturen
+53|Klaar? Vertaal nu wat je zei
+54|Snel
+55|Normaal
+56|Langzaam
+57|Vertalen…
+58|Vertaling wordt afgespeeld…
+59|Kies beide talen en druk dan op Start.
+60|Druk op Start en praat dan.
+61|Kies de twee talen, druk op Start en sta de microfoon toe.
+62|Spreek in een van beide talen. De app bepaalt zelf welke.
+63|De vertaling wordt afgespeeld. Tik op de microfoon om het luisteren te pauzeren.
+64|Heb je een code?
+65|Code
+66|Heb je een code van de ander gekregen? Typ hem hier om bij diens kamer aan te sluiten.
+67|Wachten
+68|Hoe lang er gewacht wordt nadat je stopt met praten, voordat de vertaling begint.
+69|Het getal is ongeveer hoe lang nadat je stopt met praten de vertaling begint (de spraakherkenner heeft ongeveer 0,2 s nodig om je laatste woorden af te maken). Een eigen tijd is alleen de stilte: onder ongeveer 0,3 s is de echte start ongeveer 0,2 s later.
+70|De ander
+71|{name} (jij)
+72|{name} praat
+73|Je naam
+74|Namen en bijzondere woorden
+75|Radhika, Hyderabad, Dr. Rao
+76|Typ namen of woorden die de app vaak verkeerd verstaat, gescheiden door komma's. De app luistert er extra op en houdt ze in de vertaling zoals uitgesproken.
+77|Talen omwisselen
+78|Ruisfilter op mijn microfoon
+79|Zodat ze weten wie er praat
+80|Typ je naam om door te gaan.
+81|{who} wacht op je. Die spreekt {them}. Jij spreekt {me}.
+82|Gesprek beëindigd
+83|Vertaler gestopt
+84|Gespreksduur {time}
+85|Met {name}
+86|Opnieuw deelnemen
+87|Opnieuw beginnen
+88|Terug naar de hoofdpagina
+89|5 minuten lang sprak niemand, dus het gesprek is beëindigd.
+90|Het gesprek heeft zijn veiligheidslimiet bereikt.
+91|De verbinding is verbroken en kon niet worden hersteld.
+92|Wat is je naam?
+93|De ander ziet je naam, zoals in een vergadering.
+94|Doorgaan
+95|Eén apparaat gebruiken
+96|Voordat je begint
+97|Wat is je naam?
+98|Spreek je eigen taal.\nWord verstaan in die van de ander.
+99|Eén telefoon tussen jullie, live, in {n} talen.
+100|Jouw apparaat. Jouw taal.\nHun apparaat. Hun taal.
+101|Iedereen doet mee vanaf het eigen apparaat. Live, in {n} talen.
+102|{who} spreekt ook {lang}. Kies een andere taal.
+103|Beide kanten zijn {lang}. Verander er een.
+104|Je microfoon blijft uit tot de ander meedoet.
+105|Toch mijn microfoon aanzetten
+106|Je microfoon staat aan, maar er is nog niemand bij.
+107|Link kopiëren
+108|Uitnodiging delen
+109|Link gekopieerd.
+110|Uitnodiging gekopieerd. Met je naam, de link en de code.
+111|Kopiëren mislukt. Selecteer de link en kopieer hem zelf.
+112|Code
+113|Code kopiëren
+114|Code gekopieerd.
+115|{name} heeft de verbinding verloren.
+116|Je kunt wachten tot diegene terug is, de uitnodiging opnieuw delen of weggaan.
+117|Dit gesprek is beëindigd. Vraag om een nieuwe link.
+118|Er zijn hier al twee mensen. Vraag om een nieuwe code.
+119|Het gesprek gebruikt een andere modus. Druk opnieuw op Deelnemen.
+120|Verkeerde code. Gebruik 4 tot 8 letters of cijfers.
+121|Beëindig het gesprek en begin opnieuw.
+122|Te veel pogingen. Wacht even.
+123|De server is druk. Probeer het over een minuut opnieuw.
+124|Gratis limiet bereikt. Probeer het zo weer.
+125|Luisteren is niet gestart. Druk opnieuw op Start.
+126|Annuleren
+127|Geen verbinding met de server. Controleer het internet en druk op Start.
+128|De microfoon kon niet laden. Probeer mobiele data of zet adblockers uit. Druk dan op Start.
+129|Hoe je het gebruikt
+130|Talen
+131|Gesprek
+132|Transcript
+133|De microfoon is bezet. Sluit andere apps en druk op Start.
+134|Er ging iets mis. Druk opnieuw op Start.
+135|Jullie spreken allebei {lang}. Een van jullie moet een andere taal kiezen.
+136|Deze link is oud. Vraag om een nieuwe link.
+137|Dit gesprek heeft al twee mensen. Begin hieronder een nieuw gesprek.
+138|Deze link is ongeldig. Controleer hem of begin een nieuw gesprek.
+139|Een langere timer wacht langer als je veel pauzeert.
+140|Wat de app nu doet
+141|Luistert
+142|Vertaalt
+143|Spreekt
+144|Wijzigen
+145|Jij
+146|Zij
+147|Vertaling
+148|Vertaald voordat je klaar was? Kies “{level}” zodat het langer wacht.
+149|Wisselen naar “{level}”
+150|Vertaalt zodra ik stop
+151|Gebalanceerd
+152|Wacht als ik veel pauzeer
+153|Mijn taal
+154|Ik spreek
+155|Snel
+156|Normaal
+157|Langzaam
+158|Klaar
+159|Op hen wachten
+160|Gesprek beëindigen
+161|Dat stuk werd niet gehoord. Zeg het nog eens.
+162|De microfoon is gestopt. Controleer je koptelefoon.
+163|Dat stuk werd niet gehoord. Zeg het nog eens.
+164|Dat stuk werd niet gehoord. Zeg het nog eens.
+165|Luistert…
+166|Sorry, we kunnen deze taal nog niet vertalen.
+167|Niet verstaan. Spreek {a} of {b}.
+168|Gedempt
+169|Hoort je…
+170|Zij spreken
+171|Gesprek kopiëren
+172|Eerdere gesprekken
+173|Snelheidsdetails
+174|Dit gesprek
+175|Typische vertraging
+176|Zinnen verschijnen hier tijdens een gesprek.
+177|Horen
+178|Pauzewachttijd
+179|In de wachtrij achter de vorige stem
+180|Je sprak terwijl de vorige vertaling nog werd afgespeeld. Deze zin wachtte in de rij tot die klaar was. Dit is geen deel van de eigen vertraging van deze zin.
+181|Vertalen
+182|Stem
+183|Heel snel
+184|Snel
+185|Normaal
+186|Langzaam
+187|Heel langzaam
+188|{lang}-stemmen
+189|Een andere taal
+190|2 · {lang}-stem
+191|Aanbevolen
+192|Meer stemmen
+193|Accent
+194|Deepgram
+195|Sarvam
+196|Elke taal
+197|Spreek in elke taal en het wordt toch vertaald. De andere kant krijgt antwoord in je hoofdtaal.
+198|“Elke taal” is niet beschikbaar voor dit paar. Je hoofdtaal wordt gebruikt.
+199|Je regio
+200|Regio
+201|India
+202|VS
+203|Regio: welke servers luisteren en spreken. Kies de dichtstbijzijnde. Geldt vanaf het volgende gesprek.
+204|Geschiedenis
+205|Geschiedenis
+206|Stem
+207|Wacht even en probeer het opnieuw.
+208|De voorbeelden van vandaag zijn op.
+209|Die stem is niet beschikbaar. De lijst is bijgewerkt.
+210|Vanaf de volgende zin.
+211|Vanaf de volgende zin, na een korte pauze.
+212|Gebruikt vanaf het volgende gesprek.
+213|Stem
+214|Stemmen laden…
+215|De stemlijst is nu niet beschikbaar. De gebruikelijke stem wordt gebruikt.
+216|Luisteren
+217|Stop
+218|Er wordt een vertaling afgespeeld. Luister erna.
+219|Luisteren is beperkt. Probeer het zo opnieuw.
+220|Luisteren staat nu uit.
+221|Geen internet.
+222|Afspelen mislukt. Probeer het opnieuw.
+223|Luisteren is niet beschikbaar voor deze engine.
+224|standaard
+225|Gebruikelijke stem
+226|Stem die {lang} spreekt
+227|Voor elke taal
+228|Geen stemmen
+229|Mijn stem
+230|Zeg ongeveer {n} seconden lang iets. De vertaling spreekt daarna met een stem die op de jouwe lijkt, in elke taal.
+231|één opname, elke taal, alle talen
+232|Praat {n} seconden of langer
+233|Elke taal. Vertel bijvoorbeeld over je dag.
+234|Je eigen stem
+235|Kant-en-klare stemmen
+236|Je eigen stem staat aan voor elke taal. Zet hem uit om een kant-en-klare stem te horen.
+237|Kies een kant-en-klare stem of neem je eigen stem op.
+238|Instellen
+239|Instellen voor een gesprek
+240|Neem op voordat een gesprek begint. Opgeslagen stemmen kun je nog steeds aan- of uitzetten.
+241|Stap {n} van {total}
+242|Zoek een rustige plek
+243|Houd de telefoon dichtbij. Geen muziek, geen andere stemmen.
+244|Jouw akkoord
+245|Dit is mijn stem, of de spreker heeft toestemming gegeven om hem te kopiëren.
+246|Je opname wordt niet bewaard. De kopie wordt na {h} uur verwijderd, of zodra je hem verwijdert.
+247|Lees dit hardop voor ({n} s of langer)
+248|Volgende
+249|Annuleren
+250|Opnemen
+251|Stop
+252|Opnemen
+253|Ga door: nog {n} s
+254|Genoeg. Je kunt stoppen.
+255|Luister, sla dan op
+256|Opnieuw
+257|Opslaan
+258|Opslaan
+259|Klaar
+260|Mijn stem gebruiken
+261|Beluisteren
+262|Verwijderen
+263|Als er iets misgaat, spreekt de normale stem.
+264|Live stem kopieert zelf de stem van elke spreker.
+265|Stemkopiëren staat uit.
+266|Stemkopiëren staat hier uit: deze server heeft geen Sarvam-sleutel. Voeg hem toe in de serverinstellingen om het aan te zetten.
+267|Sta de microfoon toe en probeer het opnieuw.
+268|We hoorden niets. Ga dichterbij staan en probeer het opnieuw.
+269|Te kort. Lees de hele tekst.
+270|Te lang. Probeer het opnieuw.
+271|We konden de opname niet lezen. Probeer het opnieuw.
+272|Vink eerst het vakje aan.
+273|Te veel pogingen. Wacht een minuut.
+274|De limiet van vandaag is op. Probeer het morgen.
+275|Stemkopiëren staat nu uit.
+276|Opslaan mislukt. De normale stem spreekt.
+277|Geen internet. Probeer het opnieuw.
+278|actief
+279|Vrouw
+280|Man
+281|Nog geen gesprekken
+282|Terug
+283|Twee apparaten
+284|Eén apparaat
+285|Live stem
+286|Standaard
+287|Alles verwijderen?
+288|Ja
+289|Nee
+290|Alles verwijderen
+291|Kopiëren
+292|Tekst
+293|Verwijderen
+294|Ik
+295|Ander
+296|Gesprek
+297|Tijden
+298|Voor dit gesprek zijn geen tijden opgeslagen.
+299|Snelste
+300|Langzaamste
+301|Meer dan 3 s
+302|Diensten
+303|Stemmen
+304|Begrijp elke taal
+305|Stem en modus
+306|Ik spreek
+307|Zij horen
+308|Spreek wat je wilt. Het komt altijd uit in {to}.
+309|Alleen {main} wordt begrepen.
+310|Elke taal
+311|Geschiedenis openen
+312|Geschiedenis sluiten
+313|Iedereen gebruikt de eigen telefoon. Deel de uitnodiging om te verbinden.
+314|Meer opties
+315|Verbinding weggevallen. Opnieuw verbinden… (poging {n} van {max})
+316|Het gesprek heeft zijn veiligheidslimiet bereikt. Druk op Start om door te gaan.
+317|Gesprek beëindigd: 5 minuten lang sprak niemand. Druk op Start om door te gaan.
+318|Verbinding verloren. Druk op Start om het opnieuw te proberen.
+319|Je stem wordt terwijl je praat naar Google (Gemini Live Translate) gestuurd, en nergens anders heen. De server neemt niets op. In de gratis versie van Google mag Google de audio gebruiken om zijn producten te verbeteren.
+320|Je stem wordt naar Sarvam of Deepgram gestuurd (spraak naar tekst); daarna vertaalt Sarvam de woorden en spreekt de stem van Sarvam ze uit (de eigen stem van de server neemt het over als Sarvam niet beschikbaar is). De server neemt niets op.
+321|Terwijl de een praat, staat de microfoon van de ander op pauze. Wacht op de stem en praat dan.
+322|Zelfde kamer
+323|Delen
+324|Zet aan als de twee telefoons dicht bij elkaar zijn.
+325|Verbinden…
+326|Opstarten. Tot een minuut.
+327|Nog aan het verbinden. Even geduld.
+328|Verbinden. Begin pas te praten als er Luistert staat. Wat je eerder zegt, wordt niet gehoord.
+329|{name} is de verbinding kwijt. Wat diegene zegt, wordt vertaald zodra die terug is.
+330|De server antwoordde niet. Wacht een minuut en laad dan opnieuw.
+331|Live Spraakvertaler
+332|Ontwikkelaarspaneel (snelheid en gezondheidscheck)
+333|Niet verbonden
+334|Verbinden…
+335|Verbonden
+336|Verbroken
+337|Luistert
+338|Verwerkt
+339|Spreekt
+340|Eén apparaat
+341|Twee apparaten
+342|Taal
+343|Wachten…
+344|Start
+345|Start
+346|Deelnemen
+347|Nieuw starten
+348|Verbinden…
+349|Stoppen
+350|Wachten op de ander. Er wordt niets gehoord tot die meedoet.
+351|Verbonden. De ander spreekt {lang}.
+352|Verbinding weggevallen: “{text}”. Zeg het nog eens.
+353|Hun zin werd afgebroken. Ze zeggen het nog eens.
+354|Vertaling tot nu toe: {text}
+355|Niet vertaald: “{text}”. Zeg het nog eens. Controleer of je taal klopt.
+356|Ik hoorde je, maar er kwam geen vertaling terug. Zeg het alsjeblieft nog eens.
+357|De verbinding viel weg terwijl je zei: “{text}”. Zeg het allemaal nog eens.
+358|De verbinding viel weg. Zeg het alsjeblieft nog eens.
+359|Dat was niet goed te verstaan. Zeg het alsjeblieft nog eens.
+360|Je stem is erg zacht of ver weg. Praat iets harder of ga dichter bij de microfoon zitten.
+361|Hun internet is zwak.
+362|Niet vertaald: “{text}”. Zeg het nog eens als je iets zei.
+363|Sluiten
+364|Wat je zegt wordt opgenomen. Het wordt daarna meteen vertaald.
+365|Wat je zegt wordt opgenomen. Het wordt daarna meteen vertaald.
+366|Ruisfilter
+367|Aan: dempt constant achtergrondgeluid (ventilator, verkeer). Het kan geen tv of pratende mensen weghalen. Uit: houdt zeer zachte stemmen volledig.
+368|Koptelefoon
+369|Auto
+370|Aan
+371|Uit
+372|Koptelefoon op: je kunt blijven praten terwijl het vertaalt. Uit: de microfoon wacht terwijl de stem speelt, en wat je zegt wordt opgenomen.
+373|Opnemen… {n} s. Het wordt meteen nadat de stem klaar is uitgetypt en vertaald.
+374|Je sprak lang. Alleen de eerste {s} seconden worden bewaard.
+375|jouw spraak
+376|hun spraak
+377|Ze zeggen: {text}
+378|Gekopieerd
+379|Delen
+380|Code
+381|Jij
+382|De ander
+383|Praat met iemand die een andere taal spreekt.
+384|Kies je taal, druk op Start en stuur de uitnodiging.
+385|De ander opent hem, kiest de eigen taal en drukt op Start.
+386|De vertraging wordt gemeten na de eerste vertaalde zin.
+387|Mediane vertraging {x} s over {n} zin(nen)
+388|Resultaten kopiëren
+389|Geluid is geblokkeerd. Tik op het scherm.
+390|Geluid aanzetten
+391|Geen internet. Er wordt opnieuw verbonden.
+392|Verbinding verloren. Opnieuw verbinden…
+393|Weer online. De zin die je zei, wordt opnieuw vertaald.
+394|Weer online. Zeg het afgebroken stuk nog eens.
+395|Weer online. De microfoon staat weer open: praat maar door.
+396|Weer online. De microfoon is gedempt: tik erop om te luisteren.
+397|Weer online.
+398|{n} regels toegevoegd terwijl je weg was (alleen tekst).
+399|Verbinding weggevallen. Opnieuw vertalen: “{text}”.
+400|Nog aan het vertalen… trager dan normaal.
+401|De vertaling had een probleem. Opnieuw proberen. Zeg het nog eens als je niets hoort.
+402|De vertaling had een probleem. Een reserve wordt gebruikt. Zeg het nog eens als je niets hoort.
+403|De stem had een probleem. Je kunt de vertaling nog lezen.
+404|Luisteren is gestopt. Opnieuw verbinden. Je chat blijft hier staan.
+405|Luisteren haperde even. Zeg het nog eens als ik het miste.
+406|Een dienst die deze app gebruikt heeft geen tegoed meer, dus vertalen is gepauzeerd. Probeer het later opnieuw.
+407|Luisteren werkt nu niet. Wacht een paar minuten en druk dan op Start.
+408|De microfoon is geblokkeerd. Tik op het slotpictogram bij het adres, sta de microfoon toe en laad dan opnieuw.
+409|Geen microfoon gevonden. Sluit er een aan en druk dan op Start.
+410|Iemand wacht op je. Die spreekt {them}. Jij spreekt {me}.
+411|Niet gehoord: je was niet aan de beurt. Zeg het alsjeblieft nog eens.
+412|Instellingen
+413|Je microfoon staat uit.
+414|Tik op de microfoonknop om hem aan te zetten.
+415|Ik spreek
+416|Elke taal
+417|Mijn tempo
+418|Meer
+419|Iedereen mag praten
+420|Afspelen…
+421|Je praat
+422|Zij praten
+423|Microfoon staat uit
+424|Talen omwisselen
+425|Stop
+426|Stoppen met vertalen
+427|Grotere tekst
+428|Tijd {clock}, gespreksduur {elapsed}
+429|Sterk
+430|Redelijk
+431|Zwak
+432|Offline
+433|De microfoon is open. Je kunt praten.
+434|Je praat
+435|Vertalen… je kunt blijven praten.
+436|{name} praat.
+437|Luister. De vertaling wordt afgespeeld.
+438|Schermtaal
+439|Verbinding: sterk
+440|Verbinding: redelijk
+441|Verbinding: zwak
+442|Geen verbinding
+443|Zwakke verbinding
+444|Vertalingen kunnen traag zijn. Ga dichter bij je wifi zitten.
+445|Gepauzeerd. Tik om door te gaan
+446|Nodig de ander uit
+447|Wachten tot de ander meedoet…
+448|{name} nodigt je uit voor een gesprek met een spraaktolk.\nLink: {link}\nCode: {code}
+449|Doe mee met mijn gesprek met een spraaktolk.\nLink: {link}\nCode: {code}
+450|{name} doet mee.
+451|{name} is terug.
+452|{name} heeft het gesprek verlaten.
+453|{name} is de verbinding kwijt. Wachten.
+454|Sluiten
+455|Zin voor zin: hoort, schrijft, vertaalt en spreekt dan.
+456|Spreekt terwijl jij praat: één model luistert en spreekt rechtstreeks.
+457|Hoe het werkt
+458|Netwerk
+459|Demp je microfoon (ingedrukt houden om te praten terwijl gedempt)
+460|Zet je microfoon aan
+461|Deel de uitnodigingslink en code
+462|Instellingen openen
+463|Dit gesprek verlaten
+464|Het gesprek beëindigen
+465|Tik om de microfoon te pauzeren of te hervatten
+466|Gespreksbediening
+467|Dempen
+468|Dempen opheffen
+469|Praat…
+470|Delen
+471|Verlaten
+472|Dit gesprek verlaten?
+473|De ander krijgt te horen dat je weg bent.
+474|Deze chat wordt gewist. Kopieer hem eerst als je hem nodig hebt.
+475|Blijven
+476|Even wachten…
+477|Tik op de microfoon en praat. Het vertaalt als je pauzeert.
+478|Face to face
+479|Draai de bovenste helft om voor de persoon die tegenover je zit
+480|Praat gewoon. Tik op de microfoon om te dempen.
+481|Begrepen
+482|Je microfoon is gedempt.
+483|Taal wijzigen… een moment.
+484|Taal gewijzigd. Zeg het nog eens.
+485|Gedempt: een tijdje sprak niemand. Tik op de microfoon om te luisteren.
+486|Dat stuk werd niet gehoord. Zeg het nog eens.
+487|Dempen opheffen
+488|Instellingen
+489|Tik op de microfoon hieronder en begin te praten. Wat je zegt en de vertaling verschijnen hier.
+490|Microfoon
+491|Luidspreker
+492|Systeemstandaard
+493|Stemvolume
+494|Tekstgrootte
+495|Gesprekken bewaren
+496|Bewaart je eerdere gesprekken alleen op dit apparaat in Geschiedenis.
+497|Instellingen herstellen
+498|Toon de vertraging bij elke zin
+499|Niet vertaald. Zeg het nog eens.
+500|Scherm
+501|Andere taal · nog {n}
+502|Zoeken
+503|Talen zoeken
+504|live
+505|mediaan
+506|zin
+507|zinnen
+508|{a} naar {b}
+509|Gekopieerd
+510|Gesprek kopiëren
+511|Downloaden
+512|Deze zin kopiëren
+513|Terug naar alle gesprekken
+514|Terug
+515|Dit gesprek verwijderen
+516|Verwijderen
+517|Alle opgeslagen gesprekken verwijderen?
+518|Ja, verwijderen
+519|Nee
+520|Alles verwijderen
+521|Bekijken
+522|Gesprek
+523|Latentie

@@ -1,0 +1,523 @@
+1|Motor
+2|Cascada
+3|Veu a veu
+4|Ara en marxa
+5|Triat per qui ha començat: {engine}.
+6|Aquesta llengua només funciona amb Veu en directe.
+7|Veu
+8|Model
+9|Qualsevol
+10|OpenAI només parla 13 llengües. Gemini en parla més.
+11|S'usarà a partir de la teva propera frase.
+12|{model} no pot fer {lang}. Tria una altra llengua o un altre model.
+13|Ara no s'ha pogut canviar.
+14|Cap motor pot traduir aquest parell. Tria altres llengües.
+15|sense {lang}
+16|S'ha canviat el model per a aquestes llengües.
+17|La teva veu copiada ja no és al servidor. Torna a gravar-la a la secció Veu.
+18|L'altra persona també usarà aquest motor.
+19|Canviat a {engine}, igual que l'altra persona.
+20|Micròfon activat · toca per silenciar
+21|Micròfon silenciat · toca per activar
+22|Aquest navegador no pot fer trucades. Usa Chrome, Edge, Firefox o Safari.
+23|Obre aquest enllaç a Chrome o Safari.
+24|En què és diferent?
+25|Cascada: tres passos d'IA separats, un després de l'altre. La teva parla es converteix en text, el text es tradueix i un model de veu llegeix la traducció. Pots llegir cada pas i funciona per a totes les llengües. És l'opció per defecte.
+26|Veu a veu: un sol model d'IA (Google Gemini Live Translate) converteix la teva parla directament en parla traduïda, sense pas de text, i tradueix mentre parles. Al nivell gratuït de Google, l'àudio es pot usar per millorar els seus productes: no l'usis per a converses privades.
+27|Només has de parlar. Tradueix en tots dos sentits.
+28|No cal tocar res
+29|Parla en qualsevol de les dues llengües.
+30|Escoltant…
+31|Reproduint la traducció…
+32|Tria dues llengües, prem Inicia i permet el micròfon.
+33|Parla en qualsevol de les dues llengües. La traducció es diu en veu alta i s'escriu aquí.
+34|L'altra persona respon en la seva llengua. Ningú no ha de tocar res.
+35|La veu en directe no està disponible. S'usa l'estàndard.
+36|La veu en directe no està disponible. S'usa l'estàndard.
+37|S'ha arribat al límit de la veu en directe. S'usa l'estàndard.
+38|La veu en directe no està disponible. S'usa l'estàndard.
+39|La veu en directe no està disponible aquí. S'usa l'estàndard.
+40|La veu directa no s'ha pogut connectar. Canviat al motor estàndard.
+41|La veu en directe no ha funcionat. S'usa l'estàndard.
+42|parla → text → text traduït → veu (3 passos d'IA)
+43|parla → parla traduïda (1 model d'IA, sense pas de text)
+44|reconeixement {r} s · espera per assegurar que has acabat {w} s · traducció {t} s · veu {v} s
+45|primer so traduït {s} s després que comencis a parlar
+46|veu preparada {s} s després que paris
+47|Espera després de la meva pausa
+48|Personalitzat
+49|mil·lisegons
+50|Model de parla
+51|Per defecte
+52|Envia ara
+53|Has acabat? Tradueix ara el que has dit
+54|Ràpid
+55|Normal
+56|Lent
+57|Traduint…
+58|Reproduint la traducció…
+59|Tria les dues llengües i prem Inicia.
+60|Prem Inicia i parla.
+61|Tria dues llengües, prem Inicia i permet el micròfon.
+62|Parla en qualsevol de les dues llengües. L'aplicació detecta sola quina és.
+63|La traducció es reprodueix. Toca el micròfon per aturar l'escolta.
+64|Tens un codi?
+65|Codi
+66|Has rebut un codi de l'altra persona? Escriu-lo aquí per entrar a la seva sala.
+67|Espera
+68|Quant esperar després que deixis de parlar abans que comenci la traducció.
+69|Aquest número mostra aproximadament quant després de la teva pausa comença la traducció (el reconeixement de parla necessita uns 0,2 s per acabar les teves últimes paraules). Un temps personalitzat és només silenci: per sota d'uns 0,3 s l'inici real es retarda uns 0,2 s.
+70|L'altra persona
+71|{name} (tu)
+72|{name} està parlant
+73|El teu nom
+74|Noms i paraules especials
+75|Radhika, Hyderabad, Dr. Rao
+76|Escriu, separats per comes, els noms o paraules que l'aplicació sol entendre malament. Els escolta amb més atenció i els manté a la traducció tal com es diuen.
+77|Intercanvia les llengües
+78|Filtre de soroll al meu micròfon
+79|perquè se sàpiga qui parla
+80|Escriu el teu nom per continuar.
+81|{who} t'està esperant. Parla {them}. Tu parles {me}.
+82|Trucada acabada
+83|El traductor s'ha aturat
+84|Durada de la trucada {time}
+85|amb {name}
+86|Torna a entrar
+87|Torna a començar
+88|Torna a la pàgina principal
+89|Ningú no ha parlat en 5 minuts, així que la trucada ha acabat.
+90|La trucada ha arribat al límit de seguretat.
+91|S'ha perdut la connexió i no s'ha pogut recuperar.
+92|Com et dius?
+93|L'altra persona veurà el teu nom, com en una reunió.
+94|Continua
+95|Usa un dispositiu
+96|Abans de començar
+97|Com et dius?
+98|Parla en la teva llengua.\nFes-te sentir en la seva.
+99|Un telèfon entre vosaltres, en directe, en {n} llengües.
+100|El teu dispositiu. La teva llengua.\nEl seu dispositiu. La seva llengua.
+101|Cadascú s'uneix des del seu dispositiu. En directe, en {n} llengües.
+102|{who} també parla {lang}. Tria una altra llengua.
+103|Hi ha {lang} als dos costats. Canvia'n una.
+104|El teu micròfon es mantindrà apagat fins que l'altra persona s'uneixi.
+105|Activa igualment el meu micròfon
+106|El teu micròfon està activat, però encara no s'ha unit ningú.
+107|Copia l'enllaç
+108|Comparteix la invitació
+109|Enllaç copiat.
+110|Invitació copiada. Inclou el teu nom, l'enllaç i el codi.
+111|No s'ha pogut copiar. Selecciona l'enllaç i copia'l a mà.
+112|Codi
+113|Copia el codi
+114|Codi copiat.
+115|S'ha perdut la connexió de {name}.
+116|Pots esperar que torni, tornar a compartir la invitació o sortir.
+117|Aquesta trucada ja ha acabat. Demana un enllaç nou.
+118|Ja hi ha dues persones aquí. Demana un codi nou.
+119|La trucada usa un altre mode. Torna a prémer Uneix-te.
+120|Codi incorrecte. Usa de 4 a 8 lletres o xifres.
+121|Acaba la trucada i torna a començar, si us plau.
+122|Massa intents. Espera una mica.
+123|El servidor està ocupat. Torna-ho a provar d'aquí a un minut.
+124|S'ha arribat al límit gratuït. Torna-ho a provar d'aquí a una estona.
+125|L'escolta no ha començat. Torna a prémer Inicia.
+126|Cancel·la
+127|Sense connexió amb el servidor. Comprova internet i prem Inicia.
+128|No s'ha pogut carregar el micròfon. Prova amb dades mòbils o desactiva els bloquejadors d'anuncis. Després prem Inicia.
+129|Com ho fas servir
+130|Llengües
+131|Conversa
+132|Transcripció
+133|El micròfon està ocupat. Tanca les altres aplicacions i prem Inicia.
+134|Alguna cosa ha anat malament. Torna a prémer Inicia.
+135|Tots dos parleu {lang}. Una persona ha de triar una altra llengua.
+136|Aquest enllaç és antic. Demana'n un de nou.
+137|Aquesta conversa ja té dues persones. Comença'n una de nova a sota.
+138|Aquest enllaç no és vàlid. Comprova'l o comença una conversa nova.
+139|El temporitzador llarg espera més si fas moltes pauses.
+140|Què està fent l'aplicació ara
+141|Escolta
+142|Tradueix
+143|Parla
+144|Canvia
+145|Tu
+146|Ells
+147|Traducció
+148|S'ha traduït abans que acabessis? Tria «{level}» perquè esperi més.
+149|Canvia a «{level}»
+150|Tradueix tan bon punt paro
+151|Equilibrat
+152|Espera si faig moltes pauses
+153|La meva llengua
+154|Parlo
+155|Ràpid
+156|Normal
+157|Lent
+158|Fet
+159|Espera'ls
+160|Acaba la trucada
+161|No s'ha sentit aquesta part. Torna a dir-ho.
+162|El micròfon s'ha aturat. Comprova els auriculars.
+163|No s'ha sentit aquesta part. Torna a dir-ho.
+164|No s'ha sentit aquesta part. Torna a dir-ho.
+165|Escolta…
+166|Ho sentim, encara no podem traduir aquesta llengua.
+167|No s'ha sentit bé. Parla en {a} o {b}.
+168|Silenciat
+169|T'escolta…
+170|Parlen
+171|Copia la conversa
+172|Trucades anteriors
+173|Detalls de velocitat
+174|Aquesta trucada
+175|Retard típic
+176|Les frases apareixen aquí durant la trucada.
+177|Escolta
+178|Espera de pausa
+179|En cua darrere del so anterior
+180|Vas parlar mentre la traducció anterior encara es reproduïa. Aquesta frase va esperar a la cua fins que va acabar. No forma part del seu propi retard.
+181|Traducció
+182|Veu
+183|Molt ràpid
+184|Ràpid
+185|Normal
+186|Lent
+187|Molt lent
+188|Veus de {lang}
+189|Altra llengua
+190|2 · veu de {lang}
+191|Recomanades
+192|Més veus
+193|Estil de pronunciació
+194|Deepgram
+195|Sarvam
+196|Qualsevol llengua
+197|Parla en qualsevol llengua i es traduirà igualment. L'altra banda rep la resposta en la teva llengua principal.
+198|«Qualsevol llengua» no està disponible per a aquest parell. S'usa la teva llengua principal.
+199|La teva regió
+200|Regió
+201|Índia
+202|EUA
+203|Regió: quins servidors escolten i parlen. Tria el més proper a tu. S'aplica a partir de la propera trucada.
+204|Historial
+205|Historial
+206|Veu
+207|Espera una mica i torna-ho a provar.
+208|S'han acabat les mostres d'avui.
+209|Aquesta veu no està disponible. Llista actualitzada.
+210|A partir de la propera frase.
+211|A partir de la propera frase, després d'una breu pausa.
+212|S'usarà a partir de la propera trucada.
+213|Veu
+214|Carregant veus…
+215|La llista de veus no està disponible ara. S'usa la veu normal.
+216|Escolta
+217|Atura
+218|Es reprodueix una traducció. Escolta quan hagi acabat.
+219|L'escolta prèvia està limitada. Torna-ho a provar d'aquí a una estona.
+220|L'escolta prèvia està desactivada ara.
+221|Sense internet.
+222|No s'ha pogut reproduir. Torna-ho a provar.
+223|L'escolta prèvia no està disponible per a aquest motor.
+224|Per defecte
+225|Veu normal
+226|Una veu que parla {lang}
+227|per a cada llengua
+228|Cap veu
+229|La meva veu
+230|Digues qualsevol cosa durant uns {n} segons. Després la traducció sonarà amb una veu com la teva, en cada llengua.
+231|Un enregistrament, qualsevol llengua, totes les llengües
+232|Parla durant {n} segons o més
+233|En qualsevol llengua. Per exemple, explica el teu dia.
+234|La teva pròpia veu
+235|Veus preparades
+236|La teva pròpia veu està activada per a cada llengua. Desactiva-la per sentir una veu preparada.
+237|Tria una veu preparada o grava la teva.
+238|Configura
+239|Configura abans de la trucada
+240|Grava abans que comenci la trucada. Les veus desades es poden activar o desactivar igualment.
+241|Pas {n} de {total}
+242|Busca un lloc tranquil
+243|Mantén el telèfon a prop. Sense música ni altres veus.
+244|El teu consentiment
+245|Aquesta és la meva veu, o la persona que parla m'ha donat permís per copiar-la.
+246|El teu enregistrament no es guarda. La còpia s'elimina al cap de {h} hores, o quan l'esborris.
+247|Llegeix això en veu alta ({n} s o més)
+248|Següent
+249|Cancel·la
+250|Grava
+251|Atura
+252|Gravant
+253|Continua: {n} s més
+254|Ja n'hi ha prou. Pots aturar.
+255|Escolta i desa
+256|Torna-ho a fer
+257|Desa
+258|Desant
+259|Llest
+260|Usa la meva veu
+261|Prova-ho
+262|Esborra
+263|Si alguna cosa va malament, parlarà la veu normal.
+264|La veu en directe copia sola la veu de cada persona que parla.
+265|La còpia de veu està desactivada.
+266|La còpia de veu està desactivada aquí: aquest servidor no té clau de Sarvam. Afegeix-la a la configuració del servidor per activar-la.
+267|Permet el micròfon i torna-ho a provar.
+268|No s'ha sentit res. Acosta't i torna-ho a provar.
+269|Massa curt. Llegeix el text complet.
+270|Massa llarg. Torna-ho a provar.
+271|No s'ha pogut llegir l'enregistrament. Torna-ho a provar.
+272|Marca primer la casella.
+273|Massa intents. Espera un minut.
+274|El límit d'avui s'ha esgotat. Prova demà.
+275|La còpia de veu està desactivada ara.
+276|No s'ha pogut desar. Parlarà la veu normal.
+277|Sense internet. Torna-ho a provar.
+278|Activa
+279|Dona
+280|Home
+281|Encara no hi ha converses
+282|Enrere
+283|Dos dispositius
+284|Un dispositiu
+285|Veu en directe
+286|Estàndard
+287|Esborrar-ho tot?
+288|Sí
+289|No
+290|Esborra-ho tot
+291|Copia
+292|Text
+293|Esborra
+294|Jo
+295|Altres
+296|Conversa
+297|Temps
+298|No s'han desat temps per a aquesta conversa.
+299|El més ràpid
+300|El més lent
+301|Més de 3 s
+302|Serveis
+303|Veus
+304|Entén qualsevol llengua
+305|Veu i mode
+306|Parlo
+307|Senten
+308|Digues el que vulguis. Sempre surt en {to}.
+309|Només s'entén {main}.
+310|Qualsevol llengua
+311|Obre l'historial
+312|Tanca l'historial
+313|Cadascú usa el seu telèfon. Comparteix la invitació per unir-s'hi.
+314|Més opcions
+315|Connexió perduda. Reconnectant… (intent {n} de {max})
+316|La trucada ha arribat al límit de seguretat. Prem Inicia per continuar.
+317|Trucada acabada: ningú no ha parlat en 5 minuts. Prem Inicia per continuar.
+318|Connexió perduda. Prem Inicia per tornar-ho a provar.
+319|Quan parles, la teva veu s'envia només a Google (Gemini Live Translate), a cap altre lloc. El servidor no enregistra res. Al nivell gratuït de Google, Google pot usar l'àudio per millorar els seus productes.
+320|La teva veu s'envia a Sarvam o Deepgram (parla a text); després Sarvam tradueix les paraules i la veu de Sarvam les diu (si Sarvam no està disponible, s'encarrega la veu pròpia del servidor). El servidor no enregistra res.
+321|Quan una persona parla, el micròfon de l'altra queda en pausa. Espera la veu i després parla.
+322|La mateixa sala
+323|Comparteix
+324|Activa-ho si els dos telèfons són a prop.
+325|Connectant…
+326|Iniciant. Fins a un minut.
+327|Encara connectant. Espera, si us plau.
+328|Connectant. Comença a parlar només quan es vegi Escolta. Les paraules dites abans no se senten.
+329|{name} s'ha desconnectat. Les seves paraules es traduiran quan torni.
+330|El servidor no ha respost. Espera un minut i recarrega.
+331|Traductor de veu en directe
+332|Tauler de desenvolupador (velocitat i comprovació d'estat)
+333|No connectat
+334|Connectant…
+335|Connectat
+336|Desconnectat
+337|Escolta
+338|Processant
+339|Parla
+340|Un dispositiu
+341|Dos dispositius
+342|Llengua
+343|Esperant…
+344|Inicia
+345|Inicia
+346|Uneix-te
+347|Comença'n una de nova
+348|Connectant…
+349|Acaba
+350|Esperant l'altra persona. No se sent res fins que s'uneixi.
+351|Connectat. L'altra persona parla {lang}.
+352|Connexió perduda: «{text}». Torna a dir-ho.
+353|La seva frase s'ha tallat. Ho tornarà a dir.
+354|Traducció fins ara: {text}
+355|No traduït: «{text}». Torna a dir-ho. Comprova que la teva llengua sigui correcta.
+356|T'hem sentit, però la traducció no ha tornat. Torna a dir-ho, si us plau.
+357|La connexió s'ha perdut mentre deies «{text}». Torna a dir-ho tot.
+358|Connexió perduda. Torna a dir-ho, si us plau.
+359|No s'ha sentit clarament. Torna a dir-ho, si us plau.
+360|La teva veu és massa fluixa o llunyana. Parla una mica més fort o acosta't al micròfon.
+361|La seva connexió a internet és feble.
+362|No traduït: «{text}». Si has dit alguna cosa, torna-ho a dir.
+363|Tanca
+364|El que dius s'està enregistrant. Es traduirà just després.
+365|El que dius s'està enregistrant. Es traduirà just després.
+366|Filtre de soroll
+367|Activat: suavitza el soroll de fons constant (ventilador, trànsit). No pot eliminar una televisió ni altres persones parlant. Desactivat: conserva íntegres les veus molt fluixes.
+368|Auriculars
+369|Auto
+370|Posats
+371|Sense posar
+372|Amb auriculars: pots seguir parlant mentre es reprodueix la traducció. Sense: el micròfon espera mentre sona l'àudio, i s'enregistra el que dius.
+373|Enregistrant… {n} s. Quan acabi l'àudio s'escriu i es tradueix.
+374|Has parlat molt de temps. Només es conservaran els primers {s} segons.
+375|La teva parla
+376|La seva parla
+377|Diuen: {text}
+378|Copiat
+379|Comparteix
+380|Codi
+381|Tu
+382|L'altra persona
+383|Parla amb algú que parla una altra llengua.
+384|Tria la teva llengua, prem Inicia i envia la invitació.
+385|L'altra persona l'obre, tria la seva llengua i prem Inicia.
+386|El retard es mesura després de la primera frase traduïda.
+387|Retard mitjà {x} s en {n} frases
+388|Copia els resultats
+389|L'àudio està bloquejat. Toca la pantalla.
+390|Activa el so
+391|Sense internet. Es tornarà a connectar.
+392|Connexió perduda. Reconnectant…
+393|Torna a haver-hi connexió. Tornant a traduir la frase que has dit.
+394|Torna a haver-hi connexió. Repeteix la part que s'ha tallat.
+395|Torna a haver-hi connexió. El micròfon torna a ser obert: segueix parlant.
+396|Torna a haver-hi connexió. El micròfon està silenciat: toca per escoltar.
+397|Torna a haver-hi connexió.
+398|S'han afegit {n} línies mentre eres fora (només text).
+399|Connexió perduda. Tornant a traduir: «{text}».
+400|Encara traduint… més lent del normal.
+401|Hi ha hagut un problema amb la traducció. Tornant-ho a provar. Si no sents res, torna a dir-ho.
+402|Hi ha hagut un problema amb la traducció. S'usa la còpia de seguretat. Si no sents res, torna a dir-ho.
+403|Hi ha hagut un problema amb la veu. Encara pots llegir la traducció.
+404|L'escolta s'ha aturat. Reconnectant. El teu xat es queda aquí.
+405|L'escolta ha ensopegat un moment. Si se m'ha escapat alguna cosa, torna a dir-ho.
+406|S'ha acabat el crèdit d'un servei que usa aquesta aplicació, així que la traducció està en pausa. Torna-ho a provar més tard.
+407|L'escolta no funciona ara. Espera uns minuts i prem Inicia.
+408|El micròfon està bloquejat. Toca la icona del cadenat al costat de l'adreça, permet el micròfon i recarrega.
+409|No s'ha trobat cap micròfon. Connecta'n un i prem Inicia.
+410|Algú t'espera. Parla {them}. Tu parles {me}.
+411|No s'ha sentit: no era el teu torn. Torna a dir-ho, si us plau.
+412|Configuració
+413|El teu micròfon està apagat.
+414|Toca el botó del micròfon per activar-lo.
+415|Parlo
+416|Qualsevol llengua
+417|La meva velocitat
+418|Més
+419|Qualsevol pot parlar
+420|Reproduint…
+421|Estàs parlant
+422|Estan parlant
+423|Micròfon apagat
+424|Intercanvia les llengües
+425|Atura
+426|Atura la traducció
+427|Text gran
+428|Hora {clock}, durada de la trucada {elapsed}
+429|Forta
+430|Mitjana
+431|Feble
+432|Fora de línia
+433|El micròfon està obert. Pots parlar.
+434|Estàs parlant
+435|Traduint… Pots seguir parlant.
+436|{name} està parlant.
+437|Escolta. Es reprodueix una traducció.
+438|Llengua de la pantalla
+439|Connexió: forta
+440|Connexió: mitjana
+441|Connexió: feble
+442|Sense connexió
+443|Connexió feble
+444|Les traduccions poden ser més lentes. Acosta't al Wi-Fi.
+445|En pausa. Toca per continuar
+446|Convida l'altra persona
+447|Esperant que s'uneixi…
+448|{name} et convida a una trucada amb intèrpret de veu.\nEnllaç: {link}\nCodi: {code}
+449|Uneix-te a la meva trucada amb intèrpret de veu.\nEnllaç: {link}\nCodi: {code}
+450|{name} s'ha unit.
+451|{name} ha tornat.
+452|{name} ha sortit de la trucada.
+453|{name} s'ha desconnectat. Esperant.
+454|Tanca
+455|Frase a frase: escolta, escriu, tradueix i després parla.
+456|Parla mentre tu parles: un model escolta i parla directament.
+457|Com funciona
+458|Xarxa
+459|Silencia el teu micròfon (si està silenciat, mantén premut per parlar)
+460|Activa el teu micròfon
+461|Comparteix l'enllaç i el codi d'invitació
+462|Obre la configuració
+463|Surt d'aquesta conversa
+464|Acaba la trucada
+465|Toca per pausar o reprendre el micròfon
+466|Controls de la trucada
+467|Silencia
+468|Activa el so
+469|Parlant…
+470|Comparteix
+471|Surt
+472|Sortir d'aquesta conversa?
+473|S'avisarà l'altra persona que has marxat.
+474|Aquest xat s'esborrarà. Copia'l abans si el necessites.
+475|Queda't
+476|Espera, si us plau…
+477|Toca el micròfon i parla. Tradueix quan paris.
+478|Cara a cara
+479|Gira la meitat superior per a qui tens al davant
+480|Només has de parlar. Toca el micròfon per silenciar.
+481|Entès
+482|El teu micròfon està silenciat.
+483|Canviant de llengua… un moment.
+484|Llengua canviada. Torna a dir-ho.
+485|Silenciat: fa una estona que ningú no parla. Toca el micròfon per escoltar.
+486|No s'ha sentit aquesta part. Torna a dir-ho.
+487|Activa el so
+488|Configuració
+489|Toca el micròfon de sota i comença a parlar. El que diguis i la seva traducció apareixeran aquí.
+490|Micròfon
+491|Altaveu
+492|Per defecte del sistema
+493|Volum de la veu
+494|Mida del text
+495|Desa les converses
+496|Guarda les teves trucades anteriors a l'historial només en aquest dispositiu.
+497|Restableix la configuració
+498|Mostra el retard de cada frase
+499|No traduït. Torna a dir-ho.
+500|Pantalla
+501|Altra llengua · {n} més
+502|Cerca
+503|Cerca llengües
+504|En directe
+505|Mitjana
+506|frase
+507|frases
+508|{a} a {b}
+509|Copiat
+510|Copia la conversa
+511|Baixa
+512|Copia aquesta frase
+513|Torna a totes les converses
+514|Enrere
+515|Esborra aquesta conversa
+516|Esborra
+517|Esborrar totes les converses desades?
+518|Sí, esborra
+519|No
+520|Esborra-ho tot
+521|Mostra
+522|Conversa
+523|Retard

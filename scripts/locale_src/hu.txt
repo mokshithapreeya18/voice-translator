@@ -1,0 +1,523 @@
+1|Motor
+2|Kaszkád
+3|Hangból hangba
+4|Most fut
+5|A hívást indító választotta: {engine}.
+6|Ez a nyelv csak Élő hanggal működik.
+7|Hang
+8|Modell
+9|Bármelyik
+10|Az OpenAI csak 13 nyelven beszél. A Gemini többen.
+11|A következő mondatodtól lesz használva.
+12|A(z) {model} nem tud {lang} nyelvet. Válassz másik nyelvet vagy másik modellt.
+13|Most nem sikerült átváltani.
+14|Egyik motor sem tudja lefordítani ezt a párt. Válassz más nyelveket.
+15|nincs: {lang}
+16|A modell megváltozott ezekhez a nyelvekhez.
+17|A lemásolt hangod eltűnt a szerverről. Vedd fel újra a Hang részben.
+18|A másik személy is ezt a motort használja majd.
+19|Átváltva erre: {engine}, ahogy a másik személynél.
+20|Mikrofon be · koppints a némításhoz
+21|Mikrofon némítva · koppints a bekapcsoláshoz
+22|Ez a böngésző nem tud hívást indítani. Használj Chrome-ot, Edge-et, Firefoxot vagy Safarit.
+23|Nyisd meg ezt a linket Chrome-ban vagy Safariban.
+24|Miben különbözik?
+25|Kaszkád: három külön MI-lépés egymás után. A beszéded szöveggé válik, a szöveget lefordítja, a fordítást pedig egy hangmodell felolvassa. Minden lépést elolvashatsz, és minden nyelvhez működik. Ez az alapértelmezett.
+26|Hangból hangba: egyetlen MI-modell (Google Gemini Live Translate) a beszédedet közvetlenül lefordított beszéddé alakítja szöveges lépés nélkül, és közben fordít, amíg beszélsz. A Google ingyenes szintjén a hang felhasználható a termékei fejlesztésére: ne használd privát beszélgetésekhez.
+27|Csak beszélj. Mindkét irányba fordít.
+28|Nem kell koppintani
+29|Beszélj a két nyelv bármelyikén.
+30|Hallgat…
+31|Fordítás lejátszása…
+32|Válassz két nyelvet, nyomd meg az Indítás gombot, és engedélyezd a mikrofont.
+33|Beszélj a két nyelv bármelyikén. A fordítást felolvassa és ide leírja.
+34|A másik személy a saját nyelvén válaszol. Senkinek nem kell semmit koppintania.
+35|Az Élő hang nem érhető el. A szokásos hangot használja.
+36|Az Élő hang nem érhető el. A szokásos hangot használja.
+37|Az Élő hang korlátja elérve. A szokásos hangot használja.
+38|Az Élő hang nem érhető el. A szokásos hangot használja.
+39|Az Élő hang itt nem érhető el. A szokásos hangot használja.
+40|A közvetlen hang nem tudott csatlakozni. Átváltott a szokásos motorra.
+41|Az Élő hang nem működött. A szokásos hangot használja.
+42|beszéd → szöveg → lefordított szöveg → hang (3 MI-lépés)
+43|beszéd → lefordított beszéd (1 MI-modell, nincs szöveges lépés)
+44|felismerés {r} mp · várakozás, hogy biztos legyen, végeztél {w} mp · fordítás {t} mp · hang {v} mp
+45|első lefordított hang {s} mp-cel azután, hogy elkezdtél beszélni
+46|hang kész {s} mp-cel azután, hogy szünetet tartottál
+47|Várakozás a szünetem után
+48|Egyéni
+49|ezredmásodperc
+50|Beszédmodell
+51|Alapértelmezett
+52|Küldés most
+53|Kész? Fordítsd le most, amit mondtál
+54|Gyors
+55|Normál
+56|Lassú
+57|Fordítás…
+58|Fordítás lejátszása…
+59|Válaszd ki mindkét nyelvet, majd nyomd meg az Indítás gombot.
+60|Nyomd meg az Indítás gombot, majd beszélj.
+61|Válassz két nyelvet, nyomd meg az Indítás gombot, és engedélyezd a mikrofont.
+62|Beszélj a két nyelv bármelyikén. Az alkalmazás magától felismeri, melyik az.
+63|A fordítás lejátszás alatt. Koppints a mikrofonra a hallgatás szüneteltetéséhez.
+64|Van kódod?
+65|Kód
+66|Kaptál kódot a másik személytől? Írd be ide, hogy csatlakozz a szobájához.
+67|Várakozás
+68|Mennyit várjon, miután abbahagytad a beszédet, mielőtt a fordítás elindul.
+69|Ez a szám megközelítőleg azt mutatja, mennyivel a szünet után indul a fordítás (a beszédfelismerésnek kb. 0,2 mp kell az utolsó szavaid befejezéséhez). Az egyéni idő csak csend: kb. 0,3 mp alatt a valódi kezdés kb. 0,2 mp-cel késik.
+70|A másik személy
+71|{name} (te)
+72|{name} beszél
+73|A neved
+74|Nevek és különleges szavak
+75|Radhika, Hyderabad, Dr. Rao
+76|Írd be vesszővel elválasztva azokat a neveket vagy szavakat, amelyeket az alkalmazás gyakran félreért. Jobban odafigyel rájuk, és a fordításban úgy hagyja őket, ahogy elhangzottak.
+77|Nyelvek felcserélése
+78|Zajszűrő a mikrofonomon
+79|hogy tudni lehessen, ki beszél
+80|A folytatáshoz írd be a neved.
+81|{who} rád vár. Ő {them} nyelven beszél. Te {me} nyelven beszélsz.
+82|A hívás véget ért
+83|A tolmács leállt
+84|Hívás időtartama {time}
+85|{name} felhasználóval
+86|Újracsatlakozás
+87|Kezdés elölről
+88|Vissza a főoldalra
+89|5 percig senki nem beszélt, ezért a hívás véget ért.
+90|A hívás elérte a biztonsági korlátot.
+91|A kapcsolat megszakadt, és nem sikerült helyreállítani.
+92|Mi a neved?
+93|A másik személy látni fogja a neved, mint egy megbeszélésen.
+94|Tovább
+95|Egy eszköz használata
+96|Mielőtt elkezdenéd
+97|Mi a neved?
+98|Beszélj a saját nyelveden.\nÉrtsenek meg az övükön.
+99|Egy telefon köztetek, élőben, {n} nyelven.
+100|A te eszközöd. A te nyelved.\nAz ő eszközük. Az ő nyelvük.
+101|Mindenki a saját eszközéről csatlakozik. Élőben, {n} nyelven.
+102|{who} is {lang} nyelven beszél. Válassz másik nyelvet.
+103|Mindkét oldalon {lang} van. Változtass meg egyet.
+104|A mikrofonod kikapcsolva marad, amíg a másik személy nem csatlakozik.
+105|Mégis kapcsold be a mikrofonom
+106|A mikrofonod be van kapcsolva, de még senki nem csatlakozott.
+107|Link másolása
+108|Meghívó megosztása
+109|Link kimásolva.
+110|Meghívó kimásolva. Tartalmazza a neved, a linket és a kódot.
+111|Nem sikerült másolni. Jelöld ki a linket, és másold kézzel.
+112|Kód
+113|Kód másolása
+114|Kód kimásolva.
+115|{name} kapcsolata megszakadt.
+116|Megvárhatod, míg visszatér, újra megoszthatod a meghívót, vagy kiléphetsz.
+117|Ez a hívás már véget ért. Kérj új linket.
+118|Itt már ketten vannak. Kérj új kódot.
+119|A hívás másik módot használ. Nyomd meg újra a Csatlakozás gombot.
+120|Rossz kód. Használj 4–8 betűt vagy számjegyet.
+121|Fejezd be a hívást, és kezdd újra.
+122|Túl sok próbálkozás. Várj egy kicsit.
+123|A szerver foglalt. Próbáld újra egy perc múlva.
+124|Az ingyenes korlát elérve. Próbáld újra kicsit később.
+125|A hallgatás nem indult el. Nyomd meg újra az Indítás gombot.
+126|Mégse
+127|Nincs kapcsolat a szerverrel. Ellenőrizd az internetet, majd nyomd meg az Indítás gombot.
+128|A mikrofont nem sikerült betölteni. Próbáld mobiladattal, vagy kapcsold ki a hirdetésblokkolókat. Aztán nyomd meg az Indítás gombot.
+129|Hogyan használod
+130|Nyelvek
+131|Beszélgetés
+132|Átirat
+133|A mikrofon foglalt. Zárd be a többi alkalmazást, majd nyomd meg az Indítás gombot.
+134|Valami elromlott. Nyomd meg újra az Indítás gombot.
+135|Mindketten {lang} nyelven beszéltek. Egyikőtöknek másik nyelvet kell választania.
+136|Ez a link elavult. Kérj újat.
+137|Ebben a beszélgetésben már ketten vannak. Kezdj újat alább.
+138|Ez a link érvénytelen. Ellenőrizd, vagy kezdj új beszélgetést.
+139|A hosszabb időzítő tovább vár, ha sokat szünetelsz.
+140|Mit csinál most az alkalmazás
+141|Hallgat
+142|Fordít
+143|Beszél
+144|Váltás
+145|Te
+146|Ők
+147|Fordítás
+148|Lefordította, mielőtt végeztél? Válaszd a „{level}” beállítást, hogy tovább várjon.
+149|Váltás erre: „{level}”
+150|Fordít, amint szünetet tartok
+151|Kiegyensúlyozott
+152|Vár, ha sokat szünetelek
+153|Az én nyelvem
+154|Én beszélek
+155|Gyors
+156|Normál
+157|Lassú
+158|Kész
+159|Várj rájuk
+160|Hívás befejezése
+161|Ez a rész nem hallatszott. Mondd újra.
+162|A mikrofon leállt. Ellenőrizd a fülhallgatót.
+163|Ez a rész nem hallatszott. Mondd újra.
+164|Ez a rész nem hallatszott. Mondd újra.
+165|Hallgat…
+166|Sajnáljuk, ezt a nyelvet még nem tudjuk lefordítani.
+167|Nem hallatszott tisztán. Kérlek, beszélj {a} vagy {b} nyelven.
+168|Némítva
+169|Hallgat téged…
+170|Ők beszélnek
+171|Beszélgetés másolása
+172|Korábbi hívások
+173|Sebesség részletei
+174|Ez a hívás
+175|Jellemző késés
+176|A mondatok itt jelennek meg a hívás közben.
+177|Hallgatás
+178|Szünetre várás
+179|Sorban az előző hang mögött
+180|Akkor beszéltél, amikor az előző fordítás még játszódott. Ez a mondat sorban várt, amíg az befejeződött. Ez nem része a saját késésének.
+181|Fordítás
+182|Hang
+183|Nagyon gyors
+184|Gyors
+185|Normál
+186|Lassú
+187|Nagyon lassú
+188|{lang} hangok
+189|Másik nyelv
+190|2 · {lang} hang
+191|Ajánlott
+192|További hangok
+193|Kiejtési stílus
+194|Deepgram
+195|Sarvam
+196|Bármely nyelv
+197|Beszélj bármilyen nyelven, így is lefordítja. A másik oldal a fő nyelveden kap választ.
+198|A „Bármely nyelv” ehhez a párhoz nem érhető el. A fő nyelved lesz használva.
+199|A régiód
+200|Régió
+201|India
+202|USA
+203|Régió: mely szerverek hallgatnak és beszélnek. Válaszd a hozzád legközelebbit. A következő hívástól érvényes.
+204|Előzmények
+205|Előzmények
+206|Hang
+207|Várj egy kicsit, majd próbáld újra.
+208|A mai minták elfogytak.
+209|Ez a hang nem érhető el. A lista frissítve.
+210|A következő mondattól.
+211|A következő mondattól, egy rövid szünet után.
+212|A következő hívástól lesz használva.
+213|Hang
+214|Hangok betöltése…
+215|A hangok listája most nem érhető el. A szokásos hang lesz használva.
+216|Meghallgatás
+217|Leállítás
+218|Egy fordítás játszódik. Hallgasd meg, ha véget ért.
+219|A meghallgatás korlátozott. Próbáld újra kicsit később.
+220|A meghallgatás most ki van kapcsolva.
+221|Nincs internet.
+222|Nem sikerült lejátszani. Próbáld újra.
+223|A meghallgatás ehhez a motorhoz nem érhető el.
+224|Alapértelmezett
+225|Szokásos hang
+226|{lang} nyelven beszélő hang
+227|minden nyelvhez
+228|Nincsenek hangok
+229|Az én hangom
+230|Mondj bármit körülbelül {n} másodpercig. Utána a fordítás a tiédhez hasonló hangon szólal meg, minden nyelven.
+231|Egy felvétel, bármely nyelv, minden nyelv
+232|Beszélj {n} másodpercig vagy tovább
+233|Bármely nyelven. Például mesélj a napodról.
+234|A saját hangod
+235|Kész hangok
+236|A saját hangod minden nyelvhez be van kapcsolva. Kapcsold ki, hogy kész hangot halljál.
+237|Válassz kész hangot, vagy vedd fel a sajátodat.
+238|Beállítás
+239|Beállítás a hívás előtt
+240|Vedd fel, mielőtt a hívás elindul. A mentett hangokat továbbra is be- és kikapcsolhatod.
+241|{n}. lépés / {total}
+242|Keress egy csendes helyet
+243|Tartsd közel a telefont. Zene és más hangok nélkül.
+244|A hozzájárulásod
+245|Ez az én hangom, vagy a beszélő engedélyt adott a lemásolására.
+246|A felvételed nem kerül megőrzésre. A másolat {h} óra múlva törlődik, vagy amikor törlöd.
+247|Olvasd fel hangosan ({n} mp vagy több)
+248|Tovább
+249|Mégse
+250|Felvétel
+251|Leállítás
+252|Felvétel folyamatban
+253|Folytasd: még {n} mp
+254|Elég. Abbahagyhatod.
+255|Hallgasd meg, majd mentsd el
+256|Újra
+257|Mentés
+258|Mentés
+259|Kész
+260|Az én hangom használata
+261|Kipróbálás
+262|Törlés
+263|Ha valami elromlik, a szokásos hang fog beszélni.
+264|Az Élő hang magától másolja le minden beszélő hangját.
+265|A hangmásolás ki van kapcsolva.
+266|A hangmásolás itt ki van kapcsolva: ennek a szervernek nincs Sarvam-kulcsa. Add hozzá a szerver beállításaihoz a bekapcsoláshoz.
+267|Engedélyezd a mikrofont, majd próbáld újra.
+268|Nem hallatszott semmi. Menj közelebb, és próbáld újra.
+269|Túl rövid. Olvasd el a teljes szöveget.
+270|Túl hosszú. Próbáld újra.
+271|A felvételt nem sikerült beolvasni. Próbáld újra.
+272|Előbb jelöld be a négyzetet.
+273|Túl sok próbálkozás. Várj egy percet.
+274|A mai korlát elfogyott. Próbáld holnap.
+275|A hangmásolás most ki van kapcsolva.
+276|Nem sikerült menteni. A szokásos hang fog beszélni.
+277|Nincs internet. Próbáld újra.
+278|Aktív
+279|Nő
+280|Férfi
+281|Még nincsenek beszélgetések
+282|Vissza
+283|Két eszköz
+284|Egy eszköz
+285|Élő hang
+286|Szokásos
+287|Törlöd az összeset?
+288|Igen
+289|Nem
+290|Összes törlése
+291|Másolás
+292|Szöveg
+293|Törlés
+294|Én
+295|Mások
+296|Beszélgetés
+297|Idők
+298|Ehhez a beszélgetéshez nincsenek mentett idők.
+299|Leggyorsabb
+300|Leglassabb
+301|3 mp felett
+302|Szolgáltatások
+303|Hangok
+304|Bármely nyelv megértése
+305|Hang és mód
+306|Én beszélek
+307|Ők hallják
+308|Mondj bármit. Mindig {to} nyelven hangzik el.
+309|Csak {main} nyelvet ért.
+310|Bármely nyelv
+311|Előzmények megnyitása
+312|Előzmények bezárása
+313|Mindenki a saját telefonját használja. Oszd meg a meghívót a csatlakozáshoz.
+314|További lehetőségek
+315|A kapcsolat megszakadt. Újracsatlakozás… ({n}. próbálkozás / {max})
+316|A hívás elérte a biztonsági korlátot. A folytatáshoz nyomd meg az Indítás gombot.
+317|A hívás véget ért: 5 percig senki nem beszélt. A folytatáshoz nyomd meg az Indítás gombot.
+318|A kapcsolat megszakadt. Az újrapróbáláshoz nyomd meg az Indítás gombot.
+319|Amikor beszélsz, a hangod csak a Google-nek (Gemini Live Translate) kerül elküldésre, máshová nem. A szerver semmit nem rögzít. A Google ingyenes szintjén a Google felhasználhatja a hangot a termékei fejlesztésére.
+320|A hangod a Sarvamnak vagy a Deepgramnak (beszédből szöveg) kerül elküldésre; majd a Sarvam lefordítja a szavakat, és a Sarvam hangja mondja ki őket (ha a Sarvam nem érhető el, a szerver saját hangja veszi át). A szerver semmit nem rögzít.
+321|Amikor az egyik személy beszél, a másik mikrofonja szünetel. Várd meg a hangot, majd beszélj.
+322|Ugyanaz a szoba
+323|Megosztás
+324|Kapcsold be, ha mindkét telefon közel van egymáshoz.
+325|Csatlakozás…
+326|Indítás. Legfeljebb egy perc.
+327|Még csatlakozik. Kérlek, várj.
+328|Csatlakozás. Csak akkor kezdj beszélni, amikor a Hallgat felirat megjelenik. Az előtte elmondott szavak nem hallatszanak.
+329|{name} kilépett a kapcsolatból. A szavai le lesznek fordítva, amikor visszatér.
+330|A szerver nem válaszolt. Várj egy percet, majd töltsd újra.
+331|Élő hangtolmács
+332|Fejlesztői panel (sebesség és állapotellenőrzés)
+333|Nincs csatlakozva
+334|Csatlakozás…
+335|Csatlakozva
+336|Lecsatlakozva
+337|Hallgat
+338|Feldolgozás
+339|Beszél
+340|Egy eszköz
+341|Két eszköz
+342|Nyelv
+343|Várakozás…
+344|Indítás
+345|Indítás
+346|Csatlakozás
+347|Új kezdése
+348|Csatlakozás…
+349|Befejezés
+350|Várakozás a másik személyre. Semmi nem hallatszik, amíg csatlakozik.
+351|Csatlakozva. A másik személy {lang} nyelven beszél.
+352|A kapcsolat megszakadt: „{text}”. Mondd újra.
+353|A mondatuk megszakadt. Újra el fogják mondani.
+354|Eddigi fordítás: {text}
+355|Nincs lefordítva: „{text}”. Mondd újra. Ellenőrizd, hogy a nyelved helyes-e.
+356|Hallottunk, de a fordítás nem érkezett vissza. Kérlek, mondd újra.
+357|A kapcsolat megszakadt, miközben ezt mondtad: „{text}”. Mondd el az egészet újra.
+358|A kapcsolat megszakadt. Kérlek, mondd újra.
+359|Nem hallatszott tisztán. Kérlek, mondd újra.
+360|A hangod túl halk vagy túl távoli. Beszélj kicsit hangosabban, vagy menj közelebb a mikrofonhoz.
+361|Az ő internetük gyenge.
+362|Nincs lefordítva: „{text}”. Ha mondtál valamit, mondd újra.
+363|Bezárás
+364|Amit mondasz, azt rögzítjük. Közvetlenül utána lefordítjuk.
+365|Amit mondasz, azt rögzítjük. Közvetlenül utána lefordítjuk.
+366|Zajszűrő
+367|Be: tompítja az állandó háttérzajt (ventilátor, forgalom). Nem tudja eltávolítani a tévét vagy más beszélőket. Ki: a nagyon halk hangokat teljes egészében megtartja.
+368|Fejhallgató
+369|Auto
+370|Fent van
+371|Nincs fent
+372|Fejhallgatóval: beszélhetsz tovább, amíg a fordítás játszódik. Nélküle: a mikrofon vár, amíg a hang szól, és amit mondasz, azt rögzíti.
+373|Felvétel… {n} mp. Amint a hang véget ér, leírja és lefordítja.
+374|Sokáig beszéltél. Csak az első {s} másodperc marad meg.
+375|A te beszéded
+376|Az ő beszédük
+377|Ezt mondják: {text}
+378|Kimásolva
+379|Megosztás
+380|Kód
+381|Te
+382|A másik személy
+383|Beszélgess valakivel, aki más nyelven beszél.
+384|Válaszd ki a nyelved, nyomd meg az Indítás gombot, és küldd el a meghívót.
+385|Ők megnyitják, kiválasztják a nyelvüket, és megnyomják az Indítás gombot.
+386|A késést az első lefordított mondat után mérjük.
+387|Medián késés {x} mp {n} mondaton
+388|Eredmények másolása
+389|A hang le van tiltva. Koppints a képernyőre.
+390|Hang bekapcsolása
+391|Nincs internet. Újra csatlakozik.
+392|A kapcsolat megszakadt. Újracsatlakozás…
+393|Ismét online. A kimondott mondatot újra lefordítja.
+394|Ismét online. Mondd el újra a megszakadt részt.
+395|Ismét online. A mikrofon újra nyitva van: beszélj tovább.
+396|Ismét online. A mikrofon némítva van: koppints a hallgatáshoz.
+397|Ismét online.
+398|Amíg távol voltál, {n} sor került hozzáadásra (csak szöveg).
+399|A kapcsolat megszakadt. Újrafordítás: „{text}”.
+400|Még mindig fordít… a szokásosnál lassabban.
+401|Probléma lépett fel a fordításnál. Újrapróbálkozás. Ha nem hallasz semmit, mondd újra.
+402|Probléma lépett fel a fordításnál. Tartalék használata. Ha nem hallasz semmit, mondd újra.
+403|Probléma lépett fel a hangnál. A fordítást továbbra is elolvashatod.
+404|A hallgatás leállt. Újracsatlakozás. A csevegésed itt marad.
+405|A hallgatás egy pillanatra megakadt. Ha lemaradtam valamiről, mondd újra.
+406|Az alkalmazás által használt egyik szolgáltatás kerete elfogyott, ezért a fordítás szünetel. Próbáld újra később.
+407|A hallgatás most nem működik. Várj pár percet, majd nyomd meg az Indítás gombot.
+408|A mikrofon le van tiltva. Koppints a cím melletti lakat ikonra, engedélyezd a mikrofont, majd töltsd újra.
+409|Nem található mikrofon. Csatlakoztass egyet, majd nyomd meg az Indítás gombot.
+410|Valaki vár rád. Ő {them} nyelven beszél. Te {me} nyelven beszélsz.
+411|Nem hallatszott: nem te voltál soron. Kérlek, mondd újra.
+412|Beállítások
+413|A mikrofonod ki van kapcsolva.
+414|A bekapcsoláshoz koppints a mikrofon gombra.
+415|Én beszélek
+416|Bármely nyelv
+417|Az én sebességem
+418|Több
+419|Bárki beszélhet
+420|Lejátszás…
+421|Te beszélsz
+422|Ők beszélnek
+423|Mikrofon ki
+424|Nyelvek felcserélése
+425|Leállítás
+426|Fordítás leállítása
+427|Nagy szöveg
+428|Idő {clock}, hívás időtartama {elapsed}
+429|Erős
+430|Közepes
+431|Gyenge
+432|Offline
+433|A mikrofon nyitva van. Beszélhetsz.
+434|Te beszélsz
+435|Fordítás… Beszélhetsz tovább.
+436|{name} beszél.
+437|Hallgasd. Egy fordítás játszódik.
+438|Képernyő nyelve
+439|Kapcsolat: erős
+440|Kapcsolat: közepes
+441|Kapcsolat: gyenge
+442|Nincs kapcsolat
+443|Gyenge kapcsolat
+444|A fordítások lassabbak lehetnek. Menj közelebb a Wi-Fi-hez.
+445|Szüneteltetve. Koppints a folytatáshoz
+446|A másik személy meghívása
+447|Várakozás, hogy csatlakozzon…
+448|{name} meghív egy hangtolmács-hívásra.\nLink: {link}\nKód: {code}
+449|Csatlakozz a hangtolmács-hívásomhoz.\nLink: {link}\nKód: {code}
+450|{name} csatlakozott.
+451|{name} visszatért.
+452|{name} elhagyta a hívást.
+453|{name} lecsatlakozott. Várakozás.
+454|Bezárás
+455|Mondatról mondatra: hallgat, leír, fordít, majd beszél.
+456|Beszél, amíg te beszélsz: egy modell hallgat és közvetlenül beszél.
+457|Hogyan működik
+458|Hálózat
+459|Némítsd a mikrofonod (némítva nyomva tartva tudsz beszélni)
+460|Kapcsold be a mikrofonod
+461|Meghívó link és kód megosztása
+462|Beállítások megnyitása
+463|Kilépés a beszélgetésből
+464|Hívás befejezése
+465|Koppints a mikrofon szüneteltetéséhez vagy folytatásához
+466|Hívásvezérlők
+467|Némítás
+468|Némítás feloldása
+469|Beszél…
+470|Megosztás
+471|Kilépés
+472|Kilépsz ebből a beszélgetésből?
+473|A másik személy értesül, hogy kiléptél.
+474|Ez a csevegés törlődik. Ha szükséged van rá, előbb másold ki.
+475|Maradok
+476|Kérlek, várj…
+477|Koppints a mikrofonra, és beszélj. Akkor fordít, amikor szünetet tartasz.
+478|Szemtől szemben
+479|Fordítsd el a felső felet a veled szemben ülő személynek
+480|Csak beszélj. Koppints a mikrofonra a némításhoz.
+481|Értem
+482|A mikrofonod némítva van.
+483|Nyelvváltás… egy pillanat.
+484|A nyelv megváltozott. Mondd újra.
+485|Némítva: egy ideje senki nem beszélt. Koppints a mikrofonra a hallgatáshoz.
+486|Ez a rész nem hallatszott. Mondd újra.
+487|Némítás feloldása
+488|Beállítások
+489|Koppints az alábbi mikrofonra, és kezdj beszélni. Amit mondasz, és annak fordítása itt jelenik meg.
+490|Mikrofon
+491|Hangszóró
+492|Rendszer alapértelmezett
+493|Hang hangereje
+494|Szövegméret
+495|Beszélgetések mentése
+496|A korábbi hívásaidat az előzményekben csak ezen az eszközön tartja meg.
+497|Beállítások visszaállítása
+498|Minden mondat késésének mutatása
+499|Nincs lefordítva. Mondd újra.
+500|Képernyő
+501|Másik nyelv · még {n}
+502|Keresés
+503|Nyelvek keresése
+504|Élő
+505|Medián
+506|mondat
+507|mondat
+508|{a} → {b}
+509|Kimásolva
+510|Beszélgetés másolása
+511|Letöltés
+512|Mondat másolása
+513|Vissza az összes beszélgetéshez
+514|Vissza
+515|Beszélgetés törlése
+516|Törlés
+517|Törlöd az összes mentett beszélgetést?
+518|Igen, törlés
+519|Nem
+520|Összes törlése
+521|Megtekintés
+522|Beszélgetés
+523|Késés

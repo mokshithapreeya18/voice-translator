@@ -1,0 +1,523 @@
+1|Mootor
+2|Kaskaad
+3|Hääl häälele
+4|Praegu töös
+5|Valis see, kes alustas: {engine}.
+6|See keel töötab ainult Otsehäälega.
+7|Hääl
+8|Mudel
+9|Mis tahes
+10|OpenAI räägib ainult 13 keelt. Gemini räägib rohkem.
+11|Kasutatakse alates teie järgmisest lausest.
+12|{model} ei oska keelt {lang}. Valige muu keel või muu mudel.
+13|Praegu ei saanud vahetada.
+14|Ükski mootor ei suuda seda paari tõlkida. Valige muud keeled.
+15|pole: {lang}
+16|Mudel on nende keelte jaoks vahetatud.
+17|Teie kopeeritud hääl on serverist kadunud. Salvestage see uuesti jaotises Hääl.
+18|Teine inimene kasutab samuti seda mootorit.
+19|Vahetatud mootorile {engine}, nagu teisel inimesel.
+20|Mikrofon sees · puudutage vaigistamiseks
+21|Mikrofon vaigistatud · puudutage sisselülitamiseks
+22|See brauser ei saa kõnesid teha. Kasutage Chrome'i, Edge'i, Firefoxi või Safarit.
+23|Avage see link Chrome'is või Safaris.
+24|Mille poolest see erineb?
+25|Kaskaad: kolm eraldi tehisintellekti sammu üksteise järel. Teie kõne muutub tekstiks, tekst tõlgitakse ja tõlke loeb ette häälemudel. Iga sammu saab lugeda ning see töötab kõigi keeltega. See on vaikimisi.
+26|Hääl häälele: üks tehisintellekti mudel (Google Gemini Live Translate) muudab teie kõne otse tõlgitud kõneks ilma tekstisammuta ja tõlgib, kui te räägite. Google'i tasuta tasemel võib heli kasutada nende toodete parandamiseks: ärge kasutage privaatsete vestluste jaoks.
+27|Rääkige lihtsalt. Tõlgib mõlemas suunas.
+28|Puudutama ei pea
+29|Rääkige kummas tahes keeles.
+30|Kuulab…
+31|Tõlget esitatakse…
+32|Valige kaks keelt, vajutage Alusta ja lubage mikrofon.
+33|Rääkige kummas tahes keeles. Tõlge öeldakse ette ja kirjutatakse siia.
+34|Teine inimene vastab oma keeles. Keegi ei pea midagi puudutama.
+35|Otsehääl pole saadaval. Kasutan tavalist.
+36|Otsehääl pole saadaval. Kasutan tavalist.
+37|Otsehääle piir on täis. Kasutan tavalist.
+38|Otsehääl pole saadaval. Kasutan tavalist.
+39|Otsehääl pole siin saadaval. Kasutan tavalist.
+40|Otsehääl ei saanud ühendust. Lülitusin tavamootorile.
+41|Otsehääl ei töötanud. Kasutan tavalist.
+42|kõne → tekst → tõlgitud tekst → hääl (3 tehisintellekti sammu)
+43|kõne → tõlgitud kõne (1 tehisintellekti mudel, tekstisammu pole)
+44|tuvastus {r} s · ootamine, et olla kindel, et lõpetasite {w} s · tõlge {t} s · hääl {v} s
+45|esimene tõlgitud heli {s} s pärast rääkima hakkamist
+46|hääl valmis {s} s pärast pausi tegemist
+47|Ootamine pärast minu pausi
+48|Oma
+49|millisekundit
+50|Kõnemudel
+51|Vaikimisi
+52|Saada kohe
+53|Valmis? Tõlgi öeldu kohe
+54|Kiire
+55|Tavaline
+56|Aeglane
+57|Tõlgin…
+58|Tõlget esitatakse…
+59|Valige mõlemad keeled, seejärel vajutage Alusta.
+60|Vajutage Alusta, seejärel rääkige.
+61|Valige kaks keelt, vajutage Alusta ja lubage mikrofon.
+62|Rääkige kummas tahes keeles. Rakendus tunneb ise ära, kumb see on.
+63|Tõlget esitatakse. Kuulamise peatamiseks puudutage mikrofoni.
+64|Kas teil on kood?
+65|Kood
+66|Kas sain teiselt inimeselt koodi? Sisestage see siia, et tema tuppa liituda.
+67|Ootamine
+68|Kui kaua oodata pärast rääkimise lõpetamist enne tõlke algust.
+69|See number näitab ligikaudu, kui kaua pärast teie pausi tõlge algab (kõnetuvastusel kulub umbes 0,2 s teie viimaste sõnade lõpetamiseks). Oma aeg on ainult vaikus: alla umbes 0,3 s hilineb tegelik algus umbes 0,2 s.
+70|Teine inimene
+71|{name} (teie)
+72|{name} räägib
+73|Teie nimi
+74|Nimed ja erisõnad
+75|Radhika, Hyderabad, Dr. Rao
+76|Sisestage komadega eraldatult nimed või sõnad, mida rakendus sageli valesti mõistab. See kuulab neid tähelepanelikumalt ja jätab need tõlkesse nii, nagu need öeldi.
+77|Vaheta keeled
+78|Mürafilter minu mikrofonil
+79|et oleks teada, kes räägib
+80|Jätkamiseks sisestage oma nimi.
+81|{who} ootab teid. Ta räägib keelt {them}. Teie räägite keelt {me}.
+82|Kõne lõppes
+83|Tõlk peatus
+84|Kõne kestus {time}
+85|kasutajaga {name}
+86|Liitu uuesti
+87|Alusta uuesti
+88|Tagasi avalehele
+89|Keegi ei rääkinud 5 minutit, seega kõne lõppes.
+90|Kõne jõudis ohutuspiirini.
+91|Ühendus katkes ja seda ei saanud taastada.
+92|Mis on teie nimi?
+93|Teine inimene näeb teie nime, nagu koosolekul.
+94|Jätka
+95|Kasuta ühte seadet
+96|Enne alustamist
+97|Mis on teie nimi?
+98|Rääkige oma keeles.\nOlge kuulda nende keeles.
+99|Üks telefon teie vahel, otse, {n} keeles.
+100|Teie seade. Teie keel.\nNende seade. Nende keel.
+101|Igaüks liitub oma seadmest. Otse, {n} keeles.
+102|{who} räägib samuti keelt {lang}. Valige muu keel.
+103|Mõlemal poolel on {lang}. Muutke üks.
+104|Teie mikrofon jääb välja, kuni teine inimene liitub.
+105|Lülita mu mikrofon ikkagi sisse
+106|Teie mikrofon on sees, kuid keegi pole veel liitunud.
+107|Kopeeri link
+108|Jaga kutset
+109|Link kopeeritud.
+110|Kutse kopeeritud. See sisaldab teie nime, linki ja koodi.
+111|Kopeerimine ebaõnnestus. Valige link ja kopeerige käsitsi.
+112|Kood
+113|Kopeeri kood
+114|Kood kopeeritud.
+115|Kasutaja {name} ühendus katkes.
+116|Võite oodata tema naasmist, kutset uuesti jagada või lahkuda.
+117|See kõne on juba lõppenud. Küsige uut linki.
+118|Siin on juba kaks inimest. Küsige uut koodi.
+119|Kõne kasutab teist režiimi. Vajutage uuesti Liitu.
+120|Vale kood. Kasutage 4 kuni 8 tähte või numbrit.
+121|Lõpetage kõne ja alustage uuesti.
+122|Liiga palju katseid. Oodake veidi.
+123|Server on hõivatud. Proovige minuti pärast uuesti.
+124|Tasuta piir on täis. Proovige varsti uuesti.
+125|Kuulamine ei alanud. Vajutage uuesti Alusta.
+126|Tühista
+127|Serveriga pole ühendust. Kontrollige internetti, seejärel vajutage Alusta.
+128|Mikrofoni ei saanud laadida. Proovige mobiilset andmesidet või lülitage reklaamiblokeerijad välja. Seejärel vajutage Alusta.
+129|Kuidas te seda kasutate
+130|Keeled
+131|Vestlus
+132|Ärakiri
+133|Mikrofon on hõivatud. Sulgege muud rakendused, seejärel vajutage Alusta.
+134|Midagi läks valesti. Vajutage uuesti Alusta.
+135|Mõlemad räägite keelt {lang}. Üks peab valima teise keele.
+136|See link on aegunud. Küsige uut.
+137|Selles vestluses on juba kaks inimest. Alustage allpool uut.
+138|See link ei kehti. Kontrollige seda või alustage uut vestlust.
+139|Pikem taimer ootab kauem, kui teete palju pause.
+140|Mida rakendus praegu teeb
+141|Kuulab
+142|Tõlgib
+143|Räägib
+144|Vaheta
+145|Teie
+146|Nemad
+147|Tõlge
+148|Kas tõlgiti enne, kui lõpetasite? Valige „{level}”, et ootaks kauem.
+149|Vaheta valikule „{level}”
+150|Tõlgib kohe, kui ma pausi teen
+151|Tasakaalus
+152|Ootab, kui teen palju pause
+153|Minu keel
+154|Mina räägin
+155|Kiire
+156|Tavaline
+157|Aeglane
+158|Valmis
+159|Oota neid
+160|Lõpeta kõne
+161|Seda osa ei kuuldud. Öelge uuesti.
+162|Mikrofon peatus. Kontrollige kõrvaklappe.
+163|Seda osa ei kuuldud. Öelge uuesti.
+164|Seda osa ei kuuldud. Öelge uuesti.
+165|Kuulab…
+166|Vabandust, me ei oska seda keelt veel tõlkida.
+167|Ei kuulnud selgelt. Rääkige palun keeles {a} või {b}.
+168|Vaigistatud
+169|Kuulab teid…
+170|Nemad räägivad
+171|Kopeeri vestlus
+172|Eelmised kõned
+173|Kiiruse üksikasjad
+174|See kõne
+175|Tavaline viivitus
+176|Laused ilmuvad siia kõne ajal.
+177|Kuulamine
+178|Pausi ootamine
+179|Järjekorras eelmise heli taga
+180|Rääkisite, kui eelmist tõlget veel esitati. See lause ootas järjekorras, kuni see lõppes. See ei kuulu selle enda viivituse hulka.
+181|Tõlge
+182|Hääl
+183|Väga kiire
+184|Kiire
+185|Tavaline
+186|Aeglane
+187|Väga aeglane
+188|{lang} hääled
+189|Teine keel
+190|2 · {lang} hääl
+191|Soovitatud
+192|Rohkem hääli
+193|Hääldusstiil
+194|Deepgram
+195|Sarvam
+196|Mis tahes keel
+197|Rääkige mis tahes keeles ja see tõlgitakse ikkagi. Teine pool saab vastuse teie põhikeeles.
+198|„Mis tahes keel” pole selle paari jaoks saadaval. Kasutatakse teie põhikeelt.
+199|Teie piirkond
+200|Piirkond
+201|India
+202|USA
+203|Piirkond: millised serverid kuulavad ja räägivad. Valige endale lähim. Kehtib järgmisest kõnest.
+204|Ajalugu
+205|Ajalugu
+206|Hääl
+207|Oodake veidi, seejärel proovige uuesti.
+208|Tänased näidised on otsas.
+209|See hääl pole saadaval. Loend on uuendatud.
+210|Alates järgmisest lausest.
+211|Alates järgmisest lausest, pärast lühikest pausi.
+212|Kasutatakse alates järgmisest kõnest.
+213|Hääl
+214|Hääli laaditakse…
+215|Häälte loend pole praegu saadaval. Kasutatakse tavalist häält.
+216|Kuula
+217|Peata
+218|Esitatakse tõlget. Kuulake pärast selle lõppu.
+219|Eelkuulamine on piiratud. Proovige varsti uuesti.
+220|Eelkuulamine on praegu välja lülitatud.
+221|Internetti pole.
+222|Esitamine ebaõnnestus. Proovige uuesti.
+223|Eelkuulamine pole selle mootori jaoks saadaval.
+224|Vaikimisi
+225|Tavaline hääl
+226|Hääl, mis räägib keelt {lang}
+227|iga keele jaoks
+228|Hääli pole
+229|Minu hääl
+230|Rääkige umbes {n} sekundit mida tahes. Seejärel kõlab tõlge teie moodi häälega, igas keeles.
+231|Üks salvestus, mis tahes keel, iga keel
+232|Rääkige {n} sekundit või kauem
+233|Mis tahes keeles. Näiteks rääkige oma päevast.
+234|Teie enda hääl
+235|Valmis hääled
+236|Teie enda hääl on iga keele jaoks sees. Lülitage see välja, et kuulda valmis häält.
+237|Valige valmis hääl või salvestage oma.
+238|Seadista
+239|Seadista enne kõnet
+240|Salvestage enne kõne algust. Salvestatud hääli saab endiselt sisse ja välja lülitada.
+241|Samm {n} / {total}
+242|Leidke vaikne koht
+243|Hoidke telefoni lähedal. Ilma muusikata, ilma teiste häälteta.
+244|Teie nõusolek
+245|See on minu hääl või rääkija on andnud mulle loa seda kopeerida.
+246|Teie salvestust ei säilitata. Koopia kustutatakse {h} tunni pärast või kui selle kustutate.
+247|Lugege seda valjusti ({n} s või kauem)
+248|Edasi
+249|Tühista
+250|Salvesta
+251|Peata
+252|Salvestab
+253|Jätkake: veel {n} s
+254|Piisab. Võite lõpetada.
+255|Kuulake, seejärel salvestage
+256|Uuesti
+257|Salvesta
+258|Salvestan
+259|Valmis
+260|Kasuta minu häält
+261|Proovi
+262|Kustuta
+263|Kui midagi läheb valesti, räägib tavaline hääl.
+264|Otsehääl kopeerib iga rääkija hääle ise.
+265|Hääle kopeerimine on välja lülitatud.
+266|Hääle kopeerimine on siin välja lülitatud: sellel serveril pole Sarvami võtit. Lisage see serveri seadetesse, et sisse lülitada.
+267|Lubage mikrofon, seejärel proovige uuesti.
+268|Midagi ei kuuldud. Tulge lähemale ja proovige uuesti.
+269|Liiga lühike. Lugege kogu tekst.
+270|Liiga pikk. Proovige uuesti.
+271|Salvestust ei saanud lugeda. Proovige uuesti.
+272|Märkige kõigepealt ruut.
+273|Liiga palju katseid. Oodake minut.
+274|Tänane piir on kasutatud. Proovige homme.
+275|Hääle kopeerimine on praegu välja lülitatud.
+276|Salvestamine ebaõnnestus. Räägib tavaline hääl.
+277|Internetti pole. Proovige uuesti.
+278|Aktiivne
+279|Naine
+280|Mees
+281|Vestlusi veel pole
+282|Tagasi
+283|Kaks seadet
+284|Üks seade
+285|Otsehääl
+286|Tavaline
+287|Kas kustutada kõik?
+288|Jah
+289|Ei
+290|Kustuta kõik
+291|Kopeeri
+292|Tekst
+293|Kustuta
+294|Mina
+295|Teised
+296|Vestlus
+297|Ajad
+298|Selle vestluse jaoks pole aegu salvestatud.
+299|Kiireim
+300|Aeglaseim
+301|Üle 3 s
+302|Teenused
+303|Hääled
+304|Mõista mis tahes keelt
+305|Hääl ja režiim
+306|Mina räägin
+307|Nemad kuulevad
+308|Öelge mida tahes. See tuleb alati keeles {to}.
+309|Mõistetakse ainult keelt {main}.
+310|Mis tahes keel
+311|Ava ajalugu
+312|Sulge ajalugu
+313|Igaüks kasutab oma telefoni. Jagage kutset, et ühenduda.
+314|Rohkem valikuid
+315|Ühendus katkes. Ühendun uuesti… (katse {n} / {max})
+316|Kõne jõudis ohutuspiirini. Jätkamiseks vajutage Alusta.
+317|Kõne lõppes: keegi ei rääkinud 5 minutit. Jätkamiseks vajutage Alusta.
+318|Ühendus kadus. Uuesti proovimiseks vajutage Alusta.
+319|Kui räägite, saadetakse teie hääl ainult Google'ile (Gemini Live Translate), mujale mitte. Server ei salvesta midagi. Google'i tasuta tasemel võib Google kasutada heli oma toodete parandamiseks.
+320|Teie hääl saadetakse Sarvamile või Deepgramile (kõne tekstiks); seejärel tõlgib Sarvam sõnad ja Sarvami hääl ütleb need (kui Sarvam pole saadaval, võtab üle serveri oma hääl). Server ei salvesta midagi.
+321|Kui üks inimene räägib, on teise mikrofon pausil. Oodake häält, seejärel rääkige.
+322|Sama tuba
+323|Jaga
+324|Lülitage sisse, kui mõlemad telefonid on lähestikku.
+325|Ühendan…
+326|Käivitub. Kuni minut.
+327|Ühendamine käib veel. Palun oodake.
+328|Ühendan. Hakake rääkima alles siis, kui ilmub Kuulab. Enne öeldud sõnu ei kuulda.
+329|{name} katkestas ühenduse. Tema sõnad tõlgitakse, kui ta tagasi tuleb.
+330|Server ei vastanud. Oodake minut, seejärel laadige uuesti.
+331|Otsehääle tõlk
+332|Arendajapaneel (kiirus ja tervisekontroll)
+333|Pole ühendatud
+334|Ühendan…
+335|Ühendatud
+336|Lahti ühendatud
+337|Kuulab
+338|Töötleb
+339|Räägib
+340|Üks seade
+341|Kaks seadet
+342|Keel
+343|Ootan…
+344|Alusta
+345|Alusta
+346|Liitu
+347|Alusta uut
+348|Ühendan…
+349|Lõpeta
+350|Ootan teist inimest. Midagi ei kuule, kuni ta liitub.
+351|Ühendatud. Teine inimene räägib keelt {lang}.
+352|Ühendus katkes: „{text}”. Öelge uuesti.
+353|Tema lause jäi pooleli. Ta ütleb selle uuesti.
+354|Tõlge seni: {text}
+355|Tõlkimata: „{text}”. Öelge uuesti. Kontrollige, kas teie keel on õige.
+356|Kuulsime teid, kuid tõlge ei tulnud tagasi. Öelge palun uuesti.
+357|Ühendus katkes, kui ütlesite „{text}”. Öelge kõik uuesti.
+358|Ühendus katkes. Öelge palun uuesti.
+359|Ei kuulnud selgelt. Öelge palun uuesti.
+360|Teie hääl on liiga vaikne või kaugel. Rääkige veidi valjemini või tulge mikrofonile lähemale.
+361|Nende internet on nõrk.
+362|Tõlkimata: „{text}”. Kui te midagi ütlesite, öelge uuesti.
+363|Sulge
+364|Seda, mida te ütlete, salvestatakse. Kohe pärast seda see tõlgitakse.
+365|Seda, mida te ütlete, salvestatakse. Kohe pärast seda see tõlgitakse.
+366|Mürafilter
+367|Sees: vaigistab püsiva taustamüra (ventilaator, liiklus). Ei suuda eemaldada telerit ega teisi rääkijaid. Väljas: säilitab väga vaiksed hääled täielikult.
+368|Kõrvaklapid
+369|Auto
+370|Peas
+371|Pole peas
+372|Kõrvaklappidega: võite tõlke esitamise ajal edasi rääkida. Ilma: mikrofon ootab, kuni heli mängib, ja salvestatakse see, mida ütlete.
+373|Salvestab… {n} s. Kohe kui heli lõpeb, kirjutatakse see üles ja tõlgitakse.
+374|Rääkisite pikalt. Säilitatakse ainult esimesed {s} sekundit.
+375|Teie kõne
+376|Nende kõne
+377|Nad ütlevad: {text}
+378|Kopeeritud
+379|Jaga
+380|Kood
+381|Teie
+382|Teine inimene
+383|Rääkige kellegagi, kes räägib teist keelt.
+384|Valige oma keel, vajutage Alusta ja saatke kutse.
+385|Teine inimene avab selle, valib oma keele ja vajutab Alusta.
+386|Viivitust mõõdetakse pärast esimest tõlgitud lauset.
+387|Viivituse mediaan {x} s {n} lause põhjal
+388|Kopeeri tulemused
+389|Heli on blokeeritud. Puudutage ekraani.
+390|Lülita heli sisse
+391|Internetti pole. Ühendub uuesti.
+392|Ühendus kadus. Ühendun uuesti…
+393|Jälle võrgus. Tõlgin uuesti lauset, mille ütlesite.
+394|Jälle võrgus. Öelge uuesti osa, mis jäi pooleli.
+395|Jälle võrgus. Mikrofon on jälle avatud: rääkige edasi.
+396|Jälle võrgus. Mikrofon on vaigistatud: puudutage kuulamiseks.
+397|Jälle võrgus.
+398|Teie äraoleku ajal lisandus {n} rida (ainult tekst).
+399|Ühendus katkes. Tõlgin uuesti: „{text}”.
+400|Tõlgin endiselt… tavapärasest aeglasemalt.
+401|Tõlkimisel tekkis probleem. Proovin uuesti. Kui te midagi ei kuule, öelge uuesti.
+402|Tõlkimisel tekkis probleem. Kasutan varundust. Kui te midagi ei kuule, öelge uuesti.
+403|Häälega tekkis probleem. Tõlget saate endiselt lugeda.
+404|Kuulamine peatus. Ühendun uuesti. Teie vestlus jääb siia.
+405|Kuulamine takerdus hetkeks. Kui jätsin midagi kuulmata, öelge uuesti.
+406|Selle rakenduse kasutatava teenuse krediit sai otsa, seega on tõlge pausil. Proovige hiljem uuesti.
+407|Kuulamine ei tööta praegu. Oodake mõned minutid, seejärel vajutage Alusta.
+408|Mikrofon on blokeeritud. Puudutage aadressi kõrval lukuikooni, lubage mikrofon, seejärel laadige uuesti.
+409|Mikrofoni ei leitud. Ühendage see, seejärel vajutage Alusta.
+410|Keegi ootab teid. Ta räägib keelt {them}. Teie räägite keelt {me}.
+411|Ei kuulnud: see ei olnud teie kord. Öelge palun uuesti.
+412|Seaded
+413|Teie mikrofon on väljas.
+414|Sisselülitamiseks puudutage mikrofoninuppu.
+415|Mina räägin
+416|Mis tahes keel
+417|Minu kiirus
+418|Rohkem
+419|Igaüks võib rääkida
+420|Esitab…
+421|Te räägite
+422|Nad räägivad
+423|Mikrofon väljas
+424|Vaheta keeled
+425|Peata
+426|Peata tõlge
+427|Suur tekst
+428|Aeg {clock}, kõne kestus {elapsed}
+429|Tugev
+430|Keskmine
+431|Nõrk
+432|Võrguühenduseta
+433|Mikrofon on avatud. Võite rääkida.
+434|Te räägite
+435|Tõlgin… Võite edasi rääkida.
+436|{name} räägib.
+437|Kuulake. Esitatakse tõlget.
+438|Ekraani keel
+439|Ühendus: tugev
+440|Ühendus: keskmine
+441|Ühendus: nõrk
+442|Ühendust pole
+443|Nõrk ühendus
+444|Tõlked võivad olla aeglasemad. Tulge oma Wi-Fi-le lähemale.
+445|Pausil. Jätkamiseks puudutage
+446|Kutsu teine inimene
+447|Ootan, et ta liituks…
+448|{name} kutsub teid häältõlkega kõnele.\nLink: {link}\nKood: {code}
+449|Liituge minu häältõlkega kõnega.\nLink: {link}\nKood: {code}
+450|{name} liitus.
+451|{name} tuli tagasi.
+452|{name} lahkus kõnest.
+453|{name} katkestas ühenduse. Ootan.
+454|Sulge
+455|Lause haaval: kuulab, kirjutab, tõlgib, seejärel räägib.
+456|Räägib, kui te räägite: üks mudel kuulab ja räägib otse.
+457|Kuidas see töötab
+458|Võrk
+459|Vaigistage oma mikrofon (vaigistatuna hoidke rääkimiseks all)
+460|Lülitage oma mikrofon sisse
+461|Jagage kutse linki ja koodi
+462|Ava seaded
+463|Lahku sellest vestlusest
+464|Lõpeta kõne
+465|Puudutage mikrofoni peatamiseks või jätkamiseks
+466|Kõne juhtnupud
+467|Vaigista
+468|Tühista vaigistus
+469|Räägib…
+470|Jaga
+471|Lahku
+472|Lahkuda sellest vestlusest?
+473|Teisele inimesele antakse teada, et lahkusite.
+474|See vestlus tühjendatakse. Vajadusel kopeerige see enne.
+475|Jää
+476|Palun oodake…
+477|Puudutage mikrofoni ja rääkige. Tõlgib, kui pausi teete.
+478|Vastamisi
+479|Pöörake ülemine pool vastas istuva inimese jaoks
+480|Rääkige lihtsalt. Vaigistamiseks puudutage mikrofoni.
+481|Selge
+482|Teie mikrofon on vaigistatud.
+483|Keelt vahetatakse… üks hetk.
+484|Keel vahetatud. Öelge uuesti.
+485|Vaigistatud: juba mõnda aega pole keegi rääkinud. Kuulamiseks puudutage mikrofoni.
+486|Seda osa ei kuuldud. Öelge uuesti.
+487|Tühista vaigistus
+488|Seaded
+489|Puudutage all olevat mikrofoni ja hakake rääkima. Mida te ütlete ja selle tõlge ilmuvad siia.
+490|Mikrofon
+491|Kõlar
+492|Süsteemi vaikimisi
+493|Hääle helitugevus
+494|Teksti suurus
+495|Salvesta vestlused
+496|Hoiab teie eelmisi kõnesid ajaloos ainult selles seadmes.
+497|Lähtesta seaded
+498|Näita iga lause viivitust
+499|Tõlkimata. Öelge uuesti.
+500|Ekraan
+501|Teine keel · veel {n}
+502|Otsi
+503|Otsi keeli
+504|Otse
+505|Mediaan
+506|lause
+507|lauset
+508|{a} keelde {b}
+509|Kopeeritud
+510|Kopeeri vestlus
+511|Laadi alla
+512|Kopeeri see lause
+513|Tagasi kõigi vestluste juurde
+514|Tagasi
+515|Kustuta see vestlus
+516|Kustuta
+517|Kas kustutada kõik salvestatud vestlused?
+518|Jah, kustuta
+519|Ei
+520|Kustuta kõik
+521|Vaata
+522|Vestlus
+523|Viivitus

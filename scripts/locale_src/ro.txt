@@ -1,0 +1,523 @@
+1|Motor
+2|Cascadă
+3|Voce la voce
+4|Rulează acum
+5|Ales de cel care a început apelul: {engine}.
+6|Această limbă funcționează doar cu Vocea live.
+7|Voce
+8|Model
+9|Oricare
+10|OpenAI vorbește doar 13 limbi. Gemini vorbește mai multe.
+11|Se va folosi începând cu următoarea ta propoziție.
+12|{model} nu poate {lang}. Alege altă limbă sau alt model.
+13|Nu s-a putut schimba acum.
+14|Niciun motor nu poate traduce această pereche. Alege alte limbi.
+15|fără {lang}
+16|Modelul a fost schimbat pentru aceste limbi.
+17|Vocea ta copiată nu mai este pe server. Înregistreaz-o din nou în secțiunea Voce.
+18|Cealaltă persoană va folosi și ea acest motor.
+19|Comutat pe {engine}, ca și cealaltă persoană.
+20|Microfon pornit · atinge pentru a opri sunetul
+21|Microfon dezactivat · atinge pentru a-l porni
+22|Acest browser nu poate efectua apeluri. Folosește Chrome, Edge, Firefox sau Safari.
+23|Deschide acest link în Chrome sau Safari.
+24|Prin ce este diferit?
+25|Cascadă: trei pași AI separați, unul după altul. Vorbirea ta devine text, textul este tradus, iar traducerea este citită de un model vocal. Poți citi fiecare pas și funcționează pentru orice limbă. Aceasta este opțiunea implicită.
+26|Voce la voce: un singur model AI (Google Gemini Live Translate) transformă vorbirea ta direct în vorbire tradusă, fără pasul de text, și traduce în timp ce vorbești. În nivelul gratuit Google, sunetul poate fi folosit pentru a-i îmbunătăți produsele: nu-l folosi pentru conversații private.
+27|Vorbește pur și simplu. Traduce în ambele sensuri.
+28|Nu trebuie să atingi nimic
+29|Vorbește în oricare dintre cele două limbi.
+30|Ascultă…
+31|Se redă traducerea…
+32|Alege două limbi, apasă Start și permite microfonul.
+33|Vorbește în oricare dintre cele două limbi. Traducerea este rostită și scrisă aici.
+34|Cealaltă persoană răspunde în limba ei. Nimeni nu trebuie să apese nimic.
+35|Vocea live nu este disponibilă. Se folosește cea standard.
+36|Vocea live nu este disponibilă. Se folosește cea standard.
+37|Limita vocii live a fost atinsă. Se folosește cea standard.
+38|Vocea live nu este disponibilă. Se folosește cea standard.
+39|Vocea live nu este disponibilă aici. Se folosește cea standard.
+40|Vocea directă nu s-a putut conecta. S-a trecut la motorul standard.
+41|Vocea live nu a funcționat. Se folosește cea standard.
+42|vorbire → text → text tradus → voce (3 pași AI)
+43|vorbire → vorbire tradusă (1 model AI, fără pas de text)
+44|recunoaștere {r} s · așteptare pentru a fi sigur că ai terminat {w} s · traducere {t} s · voce {v} s
+45|primul sunet tradus la {s} s după ce începi să vorbești
+46|voce gata la {s} s după ce faci o pauză
+47|Așteptare după pauza mea
+48|Personalizat
+49|milisecunde
+50|Model de vorbire
+51|Implicit
+52|Trimite acum
+53|Ai terminat? Tradu acum ce ai spus
+54|Rapid
+55|Normal
+56|Lent
+57|Se traduce…
+58|Se redă traducerea…
+59|Alege ambele limbi, apoi apasă Start.
+60|Apasă Start, apoi vorbește.
+61|Alege două limbi, apasă Start și permite microfonul.
+62|Vorbește în oricare dintre cele două limbi. Aplicația își dă seama singură care este.
+63|Traducerea se redă. Atinge microfonul pentru a pune ascultarea în pauză.
+64|Ai un cod?
+65|Cod
+66|Ai primit un cod de la cealaltă persoană? Scrie-l aici pentru a intra în camera ei.
+67|Așteptare
+68|Cât se așteaptă după ce încetezi să vorbești, înainte să înceapă traducerea.
+69|Acest număr arată aproximativ cât după pauza ta începe traducerea (recunoașterea vorbirii are nevoie de cca 0,2 s pentru a finaliza ultimele cuvinte). Timpul personalizat este doar liniște: sub cca 0,3 s, startul real este întârziat cu cca 0,2 s.
+70|Cealaltă persoană
+71|{name} (tu)
+72|{name} vorbește
+73|Numele tău
+74|Nume și cuvinte speciale
+75|Radhika, Hyderabad, Dr. Rao
+76|Scrie, separate prin virgulă, nume sau cuvinte pe care aplicația le înțelege adesea greșit. Le ascultă mai atent și le păstrează în traducere așa cum au fost rostite.
+77|Schimbă limbile între ele
+78|Filtru de zgomot pe microfonul meu
+79|ca să se știe cine vorbește
+80|Scrie-ți numele pentru a continua.
+81|{who} te așteaptă. Vorbește {them}. Tu vorbești {me}.
+82|Apel încheiat
+83|Interpretul s-a oprit
+84|Durata apelului {time}
+85|cu {name}
+86|Reintră
+87|Începe din nou
+88|Înapoi la prima pagină
+89|Nimeni nu a vorbit 5 minute, așa că apelul s-a încheiat.
+90|Apelul a atins limita de siguranță.
+91|Conexiunea s-a pierdut și nu a putut fi restabilită.
+92|Cum te cheamă?
+93|Cealaltă persoană îți va vedea numele, ca într-o ședință.
+94|Continuă
+95|Folosește un singur dispozitiv
+96|Înainte să începi
+97|Cum te cheamă?
+98|Vorbește în limba ta.\nFii auzit în a lor.
+99|Un telefon între voi, în direct, în {n} limbi.
+100|Dispozitivul tău. Limba ta.\nDispozitivul lor. Limba lor.
+101|Fiecare se conectează de pe propriul dispozitiv. În direct, în {n} limbi.
+102|{who} vorbește și {lang}. Alege altă limbă.
+103|Ambele părți sunt {lang}. Schimbă una.
+104|Microfonul tău rămâne oprit până când intră cealaltă persoană.
+105|Pornește totuși microfonul meu
+106|Microfonul tău este pornit, dar nimeni nu s-a alăturat încă.
+107|Copiază linkul
+108|Distribuie invitația
+109|Link copiat.
+110|Invitație copiată. Conține numele tău, linkul și codul.
+111|Nu s-a putut copia. Selectează linkul și copiază-l manual.
+112|Cod
+113|Copiază codul
+114|Cod copiat.
+115|Conexiunea lui {name} s-a pierdut.
+116|Poți aștepta să revină, poți distribui din nou invitația sau poți ieși.
+117|Acest apel s-a încheiat deja. Cere un link nou.
+118|Sunt deja două persoane aici. Cere un cod nou.
+119|Apelul folosește un alt mod. Apasă din nou Reintră.
+120|Cod greșit. Folosește 4 până la 8 litere sau cifre.
+121|Încheie apelul și începe din nou.
+122|Prea multe încercări. Așteaptă puțin.
+123|Serverul este ocupat. Încearcă din nou peste un minut.
+124|Limita gratuită a fost atinsă. Încearcă din nou peste puțin timp.
+125|Ascultarea nu a început. Apasă din nou Start.
+126|Anulează
+127|Fără conexiune la server. Verifică internetul, apoi apasă Start.
+128|Microfonul nu s-a putut încărca. Încearcă cu date mobile sau dezactivează blocanții de reclame. Apoi apasă Start.
+129|Cum îl folosești
+130|Limbi
+131|Conversație
+132|Transcriere
+133|Microfonul este ocupat. Închide celelalte aplicații, apoi apasă Start.
+134|Ceva nu a mers bine. Apasă din nou Start.
+135|Amândoi vorbiți {lang}. Unul dintre voi trebuie să aleagă altă limbă.
+136|Acest link este expirat. Cere unul nou.
+137|Această conversație are deja două persoane. Începe una nouă mai jos.
+138|Acest link nu este valid. Verifică-l sau începe o conversație nouă.
+139|Un cronometru mai lung așteaptă mai mult dacă faci multe pauze.
+140|Ce face aplicația acum
+141|Ascultă
+142|Traduce
+143|Vorbește
+144|Comută
+145|Tu
+146|Ei
+147|Traducere
+148|A tradus înainte să termini? Alege „{level}” pentru a aștepta mai mult.
+149|Comută pe „{level}”
+150|Traduce imediat ce fac o pauză
+151|Echilibrat
+152|Așteaptă dacă fac multe pauze
+153|Limba mea
+154|Eu vorbesc
+155|Rapid
+156|Normal
+157|Lent
+158|Gata
+159|Așteaptă-i
+160|Închide apelul
+161|Partea aceea nu s-a auzit. Spune din nou.
+162|Microfonul s-a oprit. Verifică căștile.
+163|Partea aceea nu s-a auzit. Spune din nou.
+164|Partea aceea nu s-a auzit. Spune din nou.
+165|Ascultă…
+166|Ne pare rău, nu putem traduce încă această limbă.
+167|Nu s-a auzit clar. Vorbește în {a} sau {b}.
+168|Dezactivat
+169|Te ascultă…
+170|Ei vorbesc
+171|Copiază conversația
+172|Apeluri anterioare
+173|Detalii despre viteză
+174|Acest apel
+175|Întârziere tipică
+176|Propozițiile apar aici în timpul apelului.
+177|Ascultare
+178|Așteptare pentru pauză
+179|La coadă în spatele sunetului anterior
+180|Ai vorbit în timp ce traducerea anterioară se reda încă. Această propoziție a așteptat la coadă până s-a terminat aceea. Nu face parte din propria ei întârziere.
+181|Traducere
+182|Voce
+183|Foarte rapid
+184|Rapid
+185|Normal
+186|Lent
+187|Foarte lent
+188|Voci {lang}
+189|Altă limbă
+190|2 · voce {lang}
+191|Recomandate
+192|Mai multe voci
+193|Stil de pronunție
+194|Deepgram
+195|Sarvam
+196|Orice limbă
+197|Vorbește în orice limbă și tot va fi tradus. Cealaltă parte primește răspunsul în limba ta principală.
+198|„Orice limbă” nu este disponibil pentru această pereche. Se folosește limba ta principală.
+199|Regiunea ta
+200|Regiune
+201|India
+202|SUA
+203|Regiune: ce servere ascultă și vorbesc. Alege-o pe cea mai apropiată de tine. Se aplică de la următorul apel.
+204|Istoric
+205|Istoric
+206|Voce
+207|Așteaptă puțin, apoi încearcă din nou.
+208|Mostrele de azi s-au epuizat.
+209|Această voce nu este disponibilă. Lista a fost actualizată.
+210|Începând cu următoarea propoziție.
+211|Începând cu următoarea propoziție, după o scurtă pauză.
+212|Se va folosi începând cu următorul apel.
+213|Voce
+214|Se încarcă vocile…
+215|Lista de voci nu este disponibilă acum. Se folosește vocea obișnuită.
+216|Ascultă
+217|Oprește
+218|O traducere se redă. Ascultă după ce se termină.
+219|Previzualizarea este limitată. Încearcă din nou peste puțin timp.
+220|Previzualizarea este oprită acum.
+221|Fără internet.
+222|Nu s-a putut reda. Încearcă din nou.
+223|Previzualizarea nu este disponibilă pentru acest motor.
+224|Implicit
+225|Voce obișnuită
+226|Voce care vorbește {lang}
+227|pentru fiecare limbă
+228|Nicio voce
+229|Vocea mea
+230|Spune orice timp de aproximativ {n} secunde. După aceea, traducerea sună ca tine, în fiecare limbă.
+231|O singură înregistrare, orice limbă, fiecare limbă
+232|Vorbește {n} secunde sau mai mult
+233|În orice limbă. De exemplu, povestește despre ziua ta.
+234|Propria ta voce
+235|Voci gata făcute
+236|Propria ta voce este activă pentru fiecare limbă. Dezactiveaz-o pentru a auzi o voce gata făcută.
+237|Alege o voce gata făcută sau înregistrează-o pe a ta.
+238|Configurează
+239|Configurează înainte de apel
+240|Înregistrează înainte să înceapă apelul. Vocile salvate pot fi în continuare pornite și oprite.
+241|Pasul {n} din {total}
+242|Găsește un loc liniștit
+243|Ține telefonul aproape. Fără muzică, fără alte voci.
+244|Acordul tău
+245|Aceasta este vocea mea sau vorbitorul mi-a dat permisiunea să o copiez.
+246|Înregistrarea ta nu este păstrată. Copia este ștearsă după {h} ore sau când o ștergi.
+247|Citește cu voce tare ({n} s sau mai mult)
+248|Următorul
+249|Anulează
+250|Înregistrează
+251|Oprește
+252|Se înregistrează
+253|Continuă: încă {n} s
+254|Ajunge. Poți opri.
+255|Ascultă, apoi salvează
+256|Din nou
+257|Salvează
+258|Se salvează
+259|Gata
+260|Folosește vocea mea
+261|Încearcă
+262|Șterge
+263|Dacă ceva nu merge, va vorbi vocea obișnuită.
+264|Vocea live copiază singură vocea fiecărui vorbitor.
+265|Copierea vocii este dezactivată.
+266|Copierea vocii este dezactivată aici: acest server nu are o cheie Sarvam. Adaug-o în setările serverului pentru a o activa.
+267|Permite microfonul, apoi încearcă din nou.
+268|Nu s-a auzit nimic. Apropie-te și încearcă din nou.
+269|Prea scurt. Citește întregul text.
+270|Prea lung. Încearcă din nou.
+271|Înregistrarea nu a putut fi citită. Încearcă din nou.
+272|Bifează mai întâi caseta.
+273|Prea multe încercări. Așteaptă un minut.
+274|Limita de azi a fost folosită. Încearcă mâine.
+275|Copierea vocii este dezactivată acum.
+276|Nu s-a putut salva. Va vorbi vocea obișnuită.
+277|Fără internet. Încearcă din nou.
+278|Activă
+279|Femeie
+280|Bărbat
+281|Încă nu există conversații
+282|Înapoi
+283|Două dispozitive
+284|Un dispozitiv
+285|Voce live
+286|Standard
+287|Ștergi tot?
+288|Da
+289|Nu
+290|Șterge tot
+291|Copiază
+292|Text
+293|Șterge
+294|Eu
+295|Alții
+296|Conversație
+297|Durate
+298|Nu au fost salvate durate pentru această conversație.
+299|Cea mai rapidă
+300|Cea mai lentă
+301|Peste 3 s
+302|Servicii
+303|Voci
+304|Înțelege orice limbă
+305|Voce și mod
+306|Eu vorbesc
+307|Ei aud
+308|Spune orice. Iese mereu în {to}.
+309|Se înțelege doar {main}.
+310|Orice limbă
+311|Deschide istoricul
+312|Închide istoricul
+313|Fiecare folosește propriul telefon. Distribuie invitația pentru a te alătura.
+314|Mai multe opțiuni
+315|Conexiunea s-a pierdut. Se reconectează… (încercarea {n} din {max})
+316|Apelul a atins limita de siguranță. Apasă Start pentru a continua.
+317|Apel încheiat: nimeni nu a vorbit 5 minute. Apasă Start pentru a continua.
+318|Conexiune pierdută. Apasă Start pentru a încerca din nou.
+319|Când vorbești, vocea ta este trimisă doar către Google (Gemini Live Translate), nicăieri altundeva. Serverul nu înregistrează nimic. În nivelul gratuit Google, Google poate folosi sunetul pentru a-și îmbunătăți produsele.
+320|Vocea ta este trimisă către Sarvam sau Deepgram (vorbire în text); apoi Sarvam traduce cuvintele, iar vocea Sarvam le rostește (dacă Sarvam nu este disponibil, preia vocea proprie a serverului). Serverul nu înregistrează nimic.
+321|Când o persoană vorbește, microfonul celeilalte este pus în pauză. Așteaptă vocea, apoi vorbește.
+322|Aceeași cameră
+323|Distribuie
+324|Pornește dacă ambele telefoane sunt aproape unul de celălalt.
+325|Se conectează…
+326|Pornește. Până la un minut.
+327|Încă se conectează. Te rugăm să aștepți.
+328|Se conectează. Începe să vorbești doar când apare Ascultă. Cuvintele rostite înainte nu se aud.
+329|{name} s-a deconectat. Cuvintele lui vor fi traduse când revine.
+330|Serverul nu a răspuns. Așteaptă un minut, apoi reîncarcă.
+331|Interpret vocal live
+332|Panou pentru dezvoltatori (viteză și verificare a stării)
+333|Neconectat
+334|Se conectează…
+335|Conectat
+336|Deconectat
+337|Ascultă
+338|Procesează
+339|Vorbește
+340|Un dispozitiv
+341|Două dispozitive
+342|Limbă
+343|Se așteaptă…
+344|Start
+345|Start
+346|Intră
+347|Începe unul nou
+348|Se conectează…
+349|Încheie
+350|Se așteaptă cealaltă persoană. Nu se aude nimic până intră.
+351|Conectat. Cealaltă persoană vorbește {lang}.
+352|Conexiunea s-a pierdut: „{text}”. Spune din nou.
+353|Propoziția lor a fost întreruptă. O vor spune din nou.
+354|Traducerea până acum: {text}
+355|Netradus: „{text}”. Spune din nou. Verifică dacă limba ta este corectă.
+356|Te-am auzit, dar traducerea nu s-a întors. Spune din nou.
+357|Conexiunea s-a pierdut în timp ce spuneai „{text}”. Spune totul din nou.
+358|Conexiunea s-a pierdut. Spune din nou.
+359|Nu s-a auzit clar. Spune din nou.
+360|Vocea ta este prea slabă sau prea departe. Vorbește puțin mai tare sau apropie-te de microfon.
+361|Internetul lor este slab.
+362|Netradus: „{text}”. Dacă ai spus ceva, spune din nou.
+363|Închide
+364|Ce spui este înregistrat. Va fi tradus imediat după.
+365|Ce spui este înregistrat. Va fi tradus imediat după.
+366|Filtru de zgomot
+367|Pornit: atenuează zgomotul de fond constant (ventilator, trafic). Nu poate elimina televizorul sau alți vorbitori. Oprit: păstrează complet vocile foarte încete.
+368|Căști
+369|Auto
+370|Puse
+371|Nepuse
+372|Cu căști: poți continua să vorbești în timp ce traducerea se redă. Fără: microfonul așteaptă cât sunetul se redă, iar ce spui este înregistrat.
+373|Se înregistrează… {n} s. Imediat ce sunetul se termină, este scris și tradus.
+374|Ai vorbit mult timp. Se păstrează doar primele {s} secunde.
+375|Vorbirea ta
+376|Vorbirea lor
+377|Ei spun: {text}
+378|Copiat
+379|Distribuie
+380|Cod
+381|Tu
+382|Cealaltă persoană
+383|Vorbește cu cineva care vorbește altă limbă.
+384|Alege-ți limba, apasă Start și trimite invitația.
+385|Ei o deschid, își aleg limba și apasă Start.
+386|Întârzierea se măsoară după prima propoziție tradusă.
+387|Întârziere mediană {x} s pe {n} propoziții
+388|Copiază rezultatele
+389|Sunetul este blocat. Atinge ecranul.
+390|Pornește sunetul
+391|Fără internet. Se va reconecta.
+392|Conexiune pierdută. Se reconectează…
+393|Din nou online. Se retraduce propoziția pe care ai spus-o.
+394|Din nou online. Spune din nou partea care a fost întreruptă.
+395|Din nou online. Microfonul este din nou deschis: continuă să vorbești.
+396|Din nou online. Microfonul este dezactivat: atinge pentru a asculta.
+397|Din nou online.
+398|Au fost adăugate {n} rânduri cât ai lipsit (doar text).
+399|Conexiunea s-a pierdut. Se retraduce: „{text}”.
+400|Încă se traduce… mai lent decât de obicei.
+401|A apărut o problemă la traducere. Se încearcă din nou. Dacă nu auzi nimic, spune din nou.
+402|A apărut o problemă la traducere. Se folosește o soluție de rezervă. Dacă nu auzi nimic, spune din nou.
+403|A apărut o problemă la voce. Poți citi în continuare traducerea.
+404|Ascultarea s-a oprit. Se reconectează. Conversația ta rămâne aici.
+405|Ascultarea s-a blocat o clipă. Dacă am pierdut ceva, spune din nou.
+406|Creditul unui serviciu folosit de această aplicație s-a epuizat, așa că traducerea este în pauză. Încearcă din nou mai târziu.
+407|Ascultarea nu funcționează acum. Așteaptă câteva minute, apoi apasă Start.
+408|Microfonul este blocat. Atinge pictograma lacăt de lângă adresă, permite microfonul, apoi reîncarcă.
+409|Nu s-a găsit niciun microfon. Conectează unul, apoi apasă Start.
+410|Cineva te așteaptă. Vorbește {them}. Tu vorbești {me}.
+411|Nu s-a auzit: nu era rândul tău. Spune din nou.
+412|Setări
+413|Microfonul tău este oprit.
+414|Atinge butonul microfonului pentru a-l porni.
+415|Eu vorbesc
+416|Orice limbă
+417|Viteza mea
+418|Mai multe
+419|Oricine poate vorbi
+420|Se redă…
+421|Tu vorbești
+422|Ei vorbesc
+423|Microfon oprit
+424|Schimbă limbile între ele
+425|Oprește
+426|Oprește traducerea
+427|Text mare
+428|Ora {clock}, durata apelului {elapsed}
+429|Puternică
+430|Medie
+431|Slabă
+432|Offline
+433|Microfonul este deschis. Poți vorbi.
+434|Tu vorbești
+435|Se traduce… Poți continua să vorbești.
+436|{name} vorbește.
+437|Ascultă. O traducere se redă.
+438|Limba ecranului
+439|Conexiune: puternică
+440|Conexiune: medie
+441|Conexiune: slabă
+442|Fără conexiune
+443|Conexiune slabă
+444|Traducerile pot fi mai lente. Apropie-te de Wi-Fi.
+445|În pauză. Atinge pentru a continua
+446|Invită cealaltă persoană
+447|Se așteaptă să intre…
+448|{name} te invită la un apel cu interpret vocal.\nLink: {link}\nCod: {code}
+449|Alătură-te apelului meu cu interpret vocal.\nLink: {link}\nCod: {code}
+450|{name} s-a alăturat.
+451|{name} s-a întors.
+452|{name} a părăsit apelul.
+453|{name} s-a deconectat. Se așteaptă.
+454|Închide
+455|Propoziție cu propoziție: ascultă, scrie, traduce, apoi vorbește.
+456|Vorbește cât timp vorbești tu: un singur model ascultă și vorbește direct.
+457|Cum funcționează
+458|Rețea
+459|Dezactivează sunetul microfonului (când este dezactivat, ține apăsat pentru a vorbi)
+460|Activează microfonul
+461|Distribuie linkul de invitație și codul
+462|Deschide setările
+463|Părăsește această conversație
+464|Încheie apelul
+465|Atinge pentru a pune microfonul în pauză sau a-l relua
+466|Comenzile apelului
+467|Dezactivează sunetul
+468|Activează sunetul
+469|Vorbește…
+470|Distribuie
+471|Părăsește
+472|Părăsești această conversație?
+473|Cealaltă persoană va fi anunțată că ai plecat.
+474|Această conversație va fi ștearsă. Copiaz-o mai întâi dacă ai nevoie de ea.
+475|Rămâi
+476|Așteaptă puțin…
+477|Atinge microfonul și vorbește. Traduce când faci o pauză.
+478|Față în față
+479|Rotește jumătatea de sus spre persoana din fața ta
+480|Vorbește pur și simplu. Atinge microfonul pentru a dezactiva sunetul.
+481|Am înțeles
+482|Microfonul tău este dezactivat.
+483|Se schimbă limba… o clipă.
+484|Limba a fost schimbată. Spune din nou.
+485|Dezactivat: nimeni nu a vorbit de o vreme. Atinge microfonul pentru a asculta.
+486|Partea aceea nu s-a auzit. Spune din nou.
+487|Activează sunetul
+488|Setări
+489|Atinge microfonul de mai jos și începe să vorbești. Ce spui și traducerea apar aici.
+490|Microfon
+491|Difuzor
+492|Implicit din sistem
+493|Volumul vocii
+494|Dimensiunea textului
+495|Salvează conversațiile
+496|Păstrează apelurile tale anterioare în istoric doar pe acest dispozitiv.
+497|Resetează setările
+498|Arată întârzierea fiecărei propoziții
+499|Netradus. Spune din nou.
+500|Ecran
+501|Altă limbă · încă {n}
+502|Caută
+503|Caută limbi
+504|Live
+505|Mediană
+506|propoziție
+507|propoziții
+508|{a} în {b}
+509|Copiat
+510|Copiază conversația
+511|Descarcă
+512|Copiază această propoziție
+513|Înapoi la toate conversațiile
+514|Înapoi
+515|Șterge această conversație
+516|Șterge
+517|Ștergi toate conversațiile salvate?
+518|Da, șterge
+519|Nu
+520|Șterge tot
+521|Vezi
+522|Conversație
+523|Întârziere

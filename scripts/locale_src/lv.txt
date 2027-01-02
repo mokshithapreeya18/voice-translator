@@ -1,0 +1,523 @@
+1|Dzinējs
+2|Kaskāde
+3|Balss uz balsi
+4|Darbojas tagad
+5|Izvēlējās tas, kas sāka: {engine}.
+6|Šī valoda darbojas tikai ar Tiešo balsi.
+7|Balss
+8|Modelis
+9|Jebkurš
+10|OpenAI runā tikai 13 valodās. Gemini runā vairākās.
+11|Tiks izmantots no jūsu nākamā teikuma.
+12|{model} nevar {lang}. Izvēlieties citu valodu vai citu modeli.
+13|Tagad nevarēja nomainīt.
+14|Neviens dzinējs nevar iztulkot šo pāri. Izvēlieties citas valodas.
+15|nav: {lang}
+16|Modelis šīm valodām ir nomainīts.
+17|Jūsu nokopētā balss ir pazudusi no servera. Ierakstiet to vēlreiz sadaļā Balss.
+18|Otra persona arī izmantos šo dzinēju.
+19|Pārslēgts uz {engine}, tāpat kā otrai personai.
+20|Mikrofons ieslēgts · pieskarieties, lai izslēgtu skaņu
+21|Mikrofons izslēgts · pieskarieties, lai ieslēgtu
+22|Šī pārlūkprogramma nevar veikt zvanus. Izmantojiet Chrome, Edge, Firefox vai Safari.
+23|Atveriet šo saiti pārlūkā Chrome vai Safari.
+24|Ar ko tas atšķiras?
+25|Kaskāde: trīs atsevišķi MI soļi cits pēc cita. Jūsu runa kļūst par tekstu, teksts tiek iztulkots, un tulkojumu nolasa balss modelis. Jūs varat izlasīt katru soli, un tas darbojas ar jebkuru valodu. Šī ir noklusējuma opcija.
+26|Balss uz balsi: viens MI modelis (Google Gemini Live Translate) pārvērš jūsu runu tieši tulkotā runā bez teksta soļa un tulko, kamēr jūs runājat. Google bezmaksas līmenī audio var izmantot tā produktu uzlabošanai: neizmantojiet privātām sarunām.
+27|Vienkārši runājiet. Tulko abos virzienos.
+28|Nav jāpieskaras
+29|Runājiet jebkurā no abām valodām.
+30|Klausās…
+31|Tiek atskaņots tulkojums…
+32|Izvēlieties divas valodas, nospiediet Sākt un atļaujiet mikrofonu.
+33|Runājiet jebkurā no abām valodām. Tulkojums tiek izrunāts un ierakstīts šeit.
+34|Otra persona atbild savā valodā. Nevienam nekas nav jāspiež.
+35|Tiešā balss nav pieejama. Tiek izmantota standarta.
+36|Tiešā balss nav pieejama. Tiek izmantota standarta.
+37|Tiešās balss limits sasniegts. Tiek izmantota standarta.
+38|Tiešā balss nav pieejama. Tiek izmantota standarta.
+39|Tiešā balss šeit nav pieejama. Tiek izmantota standarta.
+40|Tiešā balss nespēja izveidot savienojumu. Pārslēgts uz standarta dzinēju.
+41|Tiešā balss nedarbojās. Tiek izmantota standarta.
+42|runa → teksts → tulkots teksts → balss (3 MI soļi)
+43|runa → tulkota runa (1 MI modelis, nav teksta soļa)
+44|atpazīšana {r} s · gaidīšana, lai pārliecinātos, ka esat beidzis {w} s · tulkojums {t} s · balss {v} s
+45|pirmā tulkotā skaņa {s} s pēc tam, kad sākat runāt
+46|balss gatava {s} s pēc tam, kad apstājaties
+47|Gaidīšana pēc manas pauzes
+48|Pielāgots
+49|milisekundes
+50|Runas modelis
+51|Noklusējums
+52|Sūtīt tagad
+53|Gatavs? Iztulkojiet tagad to, ko teicāt
+54|Ātri
+55|Parasti
+56|Lēni
+57|Tulko…
+58|Tiek atskaņots tulkojums…
+59|Izvēlieties abas valodas, pēc tam nospiediet Sākt.
+60|Nospiediet Sākt, pēc tam runājiet.
+61|Izvēlieties divas valodas, nospiediet Sākt un atļaujiet mikrofonu.
+62|Runājiet jebkurā no abām valodām. Lietotne pati atpazīst, kura tā ir.
+63|Tiek atskaņots tulkojums. Pieskarieties mikrofonam, lai apturētu klausīšanos.
+64|Vai jums ir kods?
+65|Kods
+66|Saņēmāt kodu no otras personas? Ievadiet to šeit, lai pievienotos tās istabai.
+67|Gaidīšana
+68|Cik ilgi gaidīt pēc tam, kad pārtraucat runāt, pirms sākas tulkošana.
+69|Šis skaitlis aptuveni parāda, cik ilgi pēc jūsu pauzes sākas tulkošana (runas atpazīšanai vajag ap 0,2 s, lai pabeigtu jūsu pēdējos vārdus). Pielāgots laiks ir tikai klusums: zem aptuveni 0,3 s īstais sākums kavējas aptuveni par 0,2 s.
+70|Otra persona
+71|{name} (jūs)
+72|{name} runā
+73|Jūsu vārds
+74|Vārdi un īpaši vārdi
+75|Radhika, Hyderabad, Dr. Rao
+76|Ierakstiet ar komatiem atdalītus vārdus vai vārdus, ko lietotne bieži saprot nepareizi. Tā tos klausīsies uzmanīgāk un tulkojumā saglabās tā, kā tie tika izrunāti.
+77|Mainīt valodas vietām
+78|Trokšņu filtrs manam mikrofonam
+79|lai būtu zināms, kurš runā
+80|Lai turpinātu, ierakstiet savu vārdu.
+81|{who} jūs gaida. Viņš runā {them}. Jūs runājat {me}.
+82|Zvans beidzies
+83|Tulks apstājās
+84|Zvana ilgums {time}
+85|ar {name}
+86|Pievienoties vēlreiz
+87|Sākt no jauna
+88|Atpakaļ uz sākumlapu
+89|5 minūtes neviens nerunāja, tāpēc zvans beidzās.
+90|Zvans sasniedza drošības robežu.
+91|Savienojums pārtrūka, un to nevarēja atjaunot.
+92|Kā jūs sauc?
+93|Otra persona redzēs jūsu vārdu, tāpat kā sapulcē.
+94|Turpināt
+95|Izmantot vienu ierīci
+96|Pirms sākat
+97|Kā jūs sauc?
+98|Runājiet savā valodā.\nBūsiet sadzirdēts viņu valodā.
+99|Viens tālrunis starp jums, tiešraidē, {n} valodās.
+100|Jūsu ierīce. Jūsu valoda.\nViņu ierīce. Viņu valoda.
+101|Katrs pievienojas no savas ierīces. Tiešraidē, {n} valodās.
+102|{who} arī runā {lang}. Izvēlieties citu valodu.
+103|Abās pusēs ir {lang}. Nomainiet vienu.
+104|Jūsu mikrofons paliks izslēgts, līdz pievienosies otra persona.
+105|Tomēr ieslēgt manu mikrofonu
+106|Jūsu mikrofons ir ieslēgts, bet neviens vēl nav pievienojies.
+107|Kopēt saiti
+108|Kopīgot ielūgumu
+109|Saite nokopēta.
+110|Ielūgums nokopēts. Tajā ir jūsu vārds, saite un kods.
+111|Nevarēja nokopēt. Atlasiet saiti un nokopējiet to pats.
+112|Kods
+113|Kopēt kodu
+114|Kods nokopēts.
+115|Lietotāja {name} savienojums pārtrūka.
+116|Varat gaidīt, kamēr viņš atgriežas, vēlreiz kopīgot ielūgumu vai iziet.
+117|Šis zvans jau ir beidzies. Palūdziet jaunu saiti.
+118|Šeit jau ir divi cilvēki. Palūdziet jaunu kodu.
+119|Zvans izmanto citu režīmu. Vēlreiz nospiediet Pievienoties.
+120|Nepareizs kods. Izmantojiet 4 līdz 8 burtus vai ciparus.
+121|Lūdzu, beidziet zvanu un sāciet no jauna.
+122|Pārāk daudz mēģinājumu. Uzgaidiet mirkli.
+123|Serveris ir aizņemts. Mēģiniet vēlreiz pēc minūtes.
+124|Bezmaksas limits sasniegts. Mēģiniet vēlreiz pēc brīža.
+125|Klausīšanās nesākās. Vēlreiz nospiediet Sākt.
+126|Atcelt
+127|Nav savienojuma ar serveri. Pārbaudiet internetu, pēc tam nospiediet Sākt.
+128|Mikrofonu nevarēja ielādēt. Mēģiniet ar mobilajiem datiem vai izslēdziet reklāmu bloķētājus. Pēc tam nospiediet Sākt.
+129|Kā jūs to izmantojat
+130|Valodas
+131|Saruna
+132|Transkripts
+133|Mikrofons ir aizņemts. Aizveriet citas lietotnes, pēc tam nospiediet Sākt.
+134|Kaut kas nogāja greizi. Vēlreiz nospiediet Sākt.
+135|Abi runājat {lang}. Vienam jāizvēlas cita valoda.
+136|Šī saite ir novecojusi. Palūdziet jaunu.
+137|Šajā sarunā jau ir divi cilvēki. Sāciet jaunu zemāk.
+138|Šī saite nav derīga. Pārbaudiet to vai sāciet jaunu sarunu.
+139|Garāks taimeris gaida ilgāk, ja bieži apstājaties.
+140|Ko lietotne dara tagad
+141|Klausās
+142|Tulko
+143|Runā
+144|Pārslēgt
+145|Jūs
+146|Viņi
+147|Tulkojums
+148|Iztulkoja, pirms paspējāt beigt? Izvēlieties “{level}”, lai gaida ilgāk.
+149|Pārslēgt uz “{level}”
+150|Tulko, tiklīdz apstājos
+151|Līdzsvarots
+152|Gaida, ja bieži apstājos
+153|Mana valoda
+154|Es runāju
+155|Ātri
+156|Parasti
+157|Lēni
+158|Gatavs
+159|Pagaidīt viņus
+160|Beigt zvanu
+161|Šī daļa netika sadzirdēta. Sakiet vēlreiz.
+162|Mikrofons apstājās. Pārbaudiet austiņas.
+163|Šī daļa netika sadzirdēta. Sakiet vēlreiz.
+164|Šī daļa netika sadzirdēta. Sakiet vēlreiz.
+165|Klausās…
+166|Atvainojiet, mēs vēl nevaram tulkot šo valodu.
+167|Nesadzirdēja skaidri. Lūdzu, runājiet {a} vai {b}.
+168|Izslēgta skaņa
+169|Klausās jūs…
+170|Viņi runā
+171|Kopēt sarunu
+172|Iepriekšējie zvani
+173|Ātruma informācija
+174|Šis zvans
+175|Tipiska aizkave
+176|Teikumi šeit parādās zvana laikā.
+177|Klausīšanās
+178|Pauzes gaidīšana
+179|Rindā aiz iepriekšējās skaņas
+180|Jūs runājāt, kamēr iepriekšējais tulkojums vēl tika atskaņots. Šis teikums rindā gaidīja, līdz tas beidzās. Tā nav daļa no paša teikuma aizkaves.
+181|Tulkojums
+182|Balss
+183|Ļoti ātri
+184|Ātri
+185|Parasti
+186|Lēni
+187|Ļoti lēni
+188|{lang} balsis
+189|Otra valoda
+190|2 · {lang} balss
+191|Ieteiktās
+192|Vairāk balsu
+193|Izrunas stils
+194|Deepgram
+195|Sarvam
+196|Jebkura valoda
+197|Runājiet jebkurā valodā, un tas tāpat tiks iztulkots. Otra puse saņem atbildi jūsu galvenajā valodā.
+198|“Jebkura valoda” šim pārim nav pieejama. Tiek izmantota jūsu galvenā valoda.
+199|Jūsu reģions
+200|Reģions
+201|Indija
+202|ASV
+203|Reģions: kuri serveri klausās un runā. Izvēlieties sev tuvāko. Stājas spēkā no nākamā zvana.
+204|Vēsture
+205|Vēsture
+206|Balss
+207|Uzgaidiet mirkli, pēc tam mēģiniet vēlreiz.
+208|Šodienas paraugi ir beigušies.
+209|Šī balss nav pieejama. Saraksts atjaunināts.
+210|No nākamā teikuma.
+211|No nākamā teikuma, pēc īsas pauzes.
+212|Tiks izmantots no nākamā zvana.
+213|Balss
+214|Ielādē balsis…
+215|Balsu saraksts tagad nav pieejams. Tiek izmantota parastā balss.
+216|Noklausīties
+217|Apturēt
+218|Tiek atskaņots tulkojums. Noklausieties, kad tas beigsies.
+219|Priekšklausīšanās ir ierobežota. Mēģiniet vēlreiz pēc brīža.
+220|Priekšklausīšanās tagad ir izslēgta.
+221|Nav interneta.
+222|Nevarēja atskaņot. Mēģiniet vēlreiz.
+223|Priekšklausīšanās šim dzinējam nav pieejama.
+224|Noklusējums
+225|Parastā balss
+226|Balss, kas runā {lang}
+227|katrai valodai
+228|Nav balsu
+229|Mana balss
+230|Sakiet jebko apmēram {n} sekundes. Pēc tam tulkojums skanēs ar jums līdzīgu balsi, katrā valodā.
+231|Viens ieraksts, jebkura valoda, katra valoda
+232|Runājiet {n} sekundes vai ilgāk
+233|Jebkurā valodā. Piemēram, pastāstiet par savu dienu.
+234|Jūsu pašu balss
+235|Gatavās balsis
+236|Jūsu pašu balss ir ieslēgta katrai valodai. Izslēdziet to, lai dzirdētu gatavu balsi.
+237|Izvēlieties gatavu balsi vai ierakstiet savu.
+238|Iestatīt
+239|Iestatīt pirms zvana
+240|Ierakstiet, pirms zvans sākas. Saglabātās balsis joprojām var ieslēgt vai izslēgt.
+241|{n}. solis no {total}
+242|Atrodiet mierīgu vietu
+243|Turiet tālruni tuvu. Bez mūzikas, bez citām balsīm.
+244|Jūsu piekrišana
+245|Šī ir mana balss, vai runātājs man ir devis atļauju to kopēt.
+246|Jūsu ieraksts netiek glabāts. Kopija tiek dzēsta pēc {h} stundām vai kad to izdzēšat.
+247|Izlasiet šo skaļi ({n} s vai ilgāk)
+248|Tālāk
+249|Atcelt
+250|Ierakstīt
+251|Apturēt
+252|Ieraksta
+253|Turpiniet: vēl {n} s
+254|Pietiek. Varat apstāties.
+255|Noklausieties, pēc tam saglabājiet
+256|Vēlreiz
+257|Saglabāt
+258|Saglabā
+259|Gatavs
+260|Izmantot manu balsi
+261|Izmēģināt
+262|Dzēst
+263|Ja kaut kas noies greizi, runās parastā balss.
+264|Tiešā balss pati kopē katra runātāja balsi.
+265|Balss kopēšana ir izslēgta.
+266|Balss kopēšana šeit ir izslēgta: šim serverim nav Sarvam atslēgas. Pievienojiet to servera iestatījumos, lai ieslēgtu.
+267|Atļaujiet mikrofonu, pēc tam mēģiniet vēlreiz.
+268|Nekas netika sadzirdēts. Pietuviniet un mēģiniet vēlreiz.
+269|Pārāk īss. Izlasiet visu tekstu.
+270|Pārāk garš. Mēģiniet vēlreiz.
+271|Ierakstu nevarēja nolasīt. Mēģiniet vēlreiz.
+272|Vispirms atzīmējiet rūtiņu.
+273|Pārāk daudz mēģinājumu. Uzgaidiet minūti.
+274|Šodienas limits ir izmantots. Mēģiniet rīt.
+275|Balss kopēšana tagad ir izslēgta.
+276|Nevarēja saglabāt. Runās parastā balss.
+277|Nav interneta. Mēģiniet vēlreiz.
+278|Aktīva
+279|Sieviete
+280|Vīrietis
+281|Vēl nav sarunu
+282|Atpakaļ
+283|Divas ierīces
+284|Viena ierīce
+285|Tiešā balss
+286|Standarta
+287|Dzēst visu?
+288|Jā
+289|Nē
+290|Dzēst visu
+291|Kopēt
+292|Teksts
+293|Dzēst
+294|Es
+295|Citi
+296|Saruna
+297|Laiki
+298|Šai sarunai nav saglabātu laiku.
+299|Ātrākais
+300|Lēnākais
+301|Vairāk nekā 3 s
+302|Pakalpojumi
+303|Balsis
+304|Saprast jebkuru valodu
+305|Balss un režīms
+306|Es runāju
+307|Viņi dzird
+308|Sakiet jebko. Tas vienmēr izskan valodā: {to}.
+309|Tiek saprasta tikai {main}.
+310|Jebkura valoda
+311|Atvērt vēsturi
+312|Aizvērt vēsturi
+313|Katrs izmanto savu tālruni. Kopīgojiet ielūgumu, lai pievienotos.
+314|Vairāk opciju
+315|Savienojums pārtrūka. Atkārtoti savieno… ({n}. mēģinājums no {max})
+316|Zvans sasniedza drošības robežu. Nospiediet Sākt, lai turpinātu.
+317|Zvans beidzies: 5 minūtes neviens nerunāja. Nospiediet Sākt, lai turpinātu.
+318|Savienojums zaudēts. Nospiediet Sākt, lai mēģinātu vēlreiz.
+319|Kad runājat, jūsu balss tiek nosūtīta tikai Google (Gemini Live Translate), nekur citur. Serveris neko neieraksta. Google bezmaksas līmenī Google var izmantot audio savu produktu uzlabošanai.
+320|Jūsu balss tiek nosūtīta Sarvam vai Deepgram (runa uz tekstu); pēc tam Sarvam iztulko vārdus, un Sarvam balss tos izrunā (ja Sarvam nav pieejams, pārņem paša servera balss). Serveris neko neieraksta.
+321|Kad viena persona runā, otras mikrofons ir apturēts. Uzgaidiet balsi, pēc tam runājiet.
+322|Tā pati istaba
+323|Kopīgot
+324|Ieslēdziet, ja abi tālruņi ir tuvu.
+325|Savieno…
+326|Startē. Līdz minūtei.
+327|Joprojām savieno. Lūdzu, uzgaidiet.
+328|Savieno. Sāciet runāt tikai tad, kad parādās Klausās. Pirms tam izrunātie vārdi netiek dzirdēti.
+329|{name} atvienojās. Viņa vārdi tiks iztulkoti, kad viņš atgriezīsies.
+330|Serveris neatbildēja. Uzgaidiet minūti, pēc tam pārlādējiet.
+331|Tiešraides balss tulks
+332|Izstrādātāju panelis (ātrums un veselības pārbaude)
+333|Nav savienots
+334|Savieno…
+335|Savienots
+336|Atvienots
+337|Klausās
+338|Apstrādā
+339|Runā
+340|Viena ierīce
+341|Divas ierīces
+342|Valoda
+343|Gaida…
+344|Sākt
+345|Sākt
+346|Pievienoties
+347|Sākt jaunu
+348|Savieno…
+349|Beigt
+350|Gaida otru personu. Nekas netiek dzirdēts, līdz viņa pievienojas.
+351|Savienots. Otra persona runā {lang}.
+352|Savienojums pārtrūka: “{text}”. Sakiet vēlreiz.
+353|Viņu teikums tika pārtraukts. Viņi teiks to vēlreiz.
+354|Tulkojums līdz šim: {text}
+355|Nav iztulkots: “{text}”. Sakiet vēlreiz. Pārbaudiet, vai jūsu valoda ir pareiza.
+356|Mēs jūs sadzirdējām, bet tulkojums neatgriezās. Lūdzu, sakiet vēlreiz.
+357|Savienojums pārtrūka, kamēr sacījāt “{text}”. Sakiet visu vēlreiz.
+358|Savienojums pārtrūka. Lūdzu, sakiet vēlreiz.
+359|Nesadzirdēja skaidri. Lūdzu, sakiet vēlreiz.
+360|Jūsu balss ir pārāk klusa vai tālu. Runājiet mazliet skaļāk vai pietuviniet mikrofonam.
+361|Viņu internets ir vājš.
+362|Nav iztulkots: “{text}”. Ja kaut ko teicāt, sakiet vēlreiz.
+363|Aizvērt
+364|Tas, ko sakāt, tiek ierakstīts. Tūlīt pēc tam tas tiks iztulkots.
+365|Tas, ko sakāt, tiek ierakstīts. Tūlīt pēc tam tas tiks iztulkots.
+366|Trokšņu filtrs
+367|Ieslēgts: mīkstina nemainīgu fona troksni (ventilators, satiksme). Nevar noņemt televizoru vai citus runātājus. Izslēgts: pilnībā saglabā ļoti klusas balsis.
+368|Austiņas
+369|Auto
+370|Uzliktas
+371|Nav uzliktas
+372|Ar austiņām: varat turpināt runāt, kamēr tiek atskaņots tulkojums. Bez tām: mikrofons gaida, kamēr skan audio, un tiek ierakstīts tas, ko sakāt.
+373|Ieraksta… {n} s. Tiklīdz audio beidzas, tas tiek pierakstīts un iztulkots.
+374|Jūs runājāt ilgi. Tiks saglabātas tikai pirmās {s} sekundes.
+375|Jūsu runa
+376|Viņu runa
+377|Viņi saka: {text}
+378|Nokopēts
+379|Kopīgot
+380|Kods
+381|Jūs
+382|Otra persona
+383|Runājiet ar kādu, kas runā citā valodā.
+384|Izvēlieties savu valodu, nospiediet Sākt un nosūtiet ielūgumu.
+385|Viņi to atver, izvēlas savu valodu un nospiež Sākt.
+386|Aizkave tiek mērīta pēc pirmā iztulkotā teikuma.
+387|Mediānā aizkave {x} s {n} teikumiem
+388|Kopēt rezultātus
+389|Audio ir bloķēts. Pieskarieties ekrānam.
+390|Ieslēgt skaņu
+391|Nav interneta. Savienosies atkārtoti.
+392|Savienojums zaudēts. Atkārtoti savieno…
+393|Atkal tiešsaistē. Atkārtoti tulko jūsu teikto teikumu.
+394|Atkal tiešsaistē. Atkārtojiet daļu, kas tika pārtraukta.
+395|Atkal tiešsaistē. Mikrofons atkal ir atvērts: turpiniet runāt.
+396|Atkal tiešsaistē. Mikrofons ir izslēgts: pieskarieties, lai klausītos.
+397|Atkal tiešsaistē.
+398|Kamēr jūs nebijāt, tika pievienotas {n} rindas (tikai teksts).
+399|Savienojums pārtrūka. Atkārtoti tulko: “{text}”.
+400|Joprojām tulko… lēnāk nekā parasti.
+401|Tulkošanā radās problēma. Mēģina vēlreiz. Ja neko nedzirdat, sakiet vēlreiz.
+402|Tulkošanā radās problēma. Izmanto rezerves variantu. Ja neko nedzirdat, sakiet vēlreiz.
+403|Balsij radās problēma. Tulkojumu joprojām varat lasīt.
+404|Klausīšanās apstājās. Atkārtoti savieno. Jūsu tērzēšana paliek šeit.
+405|Klausīšanās uz brīdi aizķērās. Ja kaut ko nokavēju, sakiet vēlreiz.
+406|Kādam šīs lietotnes izmantotajam pakalpojumam ir beidzies kredīts, tāpēc tulkošana ir apturēta. Lūdzu, mēģiniet vēlāk.
+407|Klausīšanās tagad nedarbojas. Uzgaidiet dažas minūtes, pēc tam nospiediet Sākt.
+408|Mikrofons ir bloķēts. Pieskarieties atslēgas ikonai blakus adresei, atļaujiet mikrofonu, pēc tam pārlādējiet.
+409|Mikrofons netika atrasts. Pievienojiet vienu, pēc tam nospiediet Sākt.
+410|Kāds jūs gaida. Viņš runā {them}. Jūs runājat {me}.
+411|Nesadzirdēja: nebija jūsu kārta. Lūdzu, sakiet vēlreiz.
+412|Iestatījumi
+413|Jūsu mikrofons ir izslēgts.
+414|Pieskarieties mikrofona pogai, lai ieslēgtu.
+415|Es runāju
+416|Jebkura valoda
+417|Mans ātrums
+418|Vairāk
+419|Runāt var ikviens
+420|Atskaņo…
+421|Jūs runājat
+422|Viņi runā
+423|Mikrofons izslēgts
+424|Mainīt valodas vietām
+425|Apturēt
+426|Apturēt tulkošanu
+427|Liels teksts
+428|Laiks {clock}, zvana ilgums {elapsed}
+429|Spēcīgs
+430|Vidējs
+431|Vājš
+432|Bezsaistē
+433|Mikrofons ir atvērts. Varat runāt.
+434|Jūs runājat
+435|Tulko… Varat turpināt runāt.
+436|{name} runā.
+437|Klausieties. Tiek atskaņots tulkojums.
+438|Ekrāna valoda
+439|Savienojums: spēcīgs
+440|Savienojums: vidējs
+441|Savienojums: vājš
+442|Nav savienojuma
+443|Vājš savienojums
+444|Tulkojumi var būt lēnāki. Pietuviniet savam Wi-Fi.
+445|Apturēts. Pieskarieties, lai turpinātu
+446|Uzaicināt otru personu
+447|Gaida, kamēr pievienosies…
+448|{name} uzaicina jūs uz balss tulka zvanu.\nSaite: {link}\nKods: {code}
+449|Pievienojieties manam balss tulka zvanam.\nSaite: {link}\nKods: {code}
+450|{name} pievienojās.
+451|{name} atgriezās.
+452|{name} pameta zvanu.
+453|{name} atvienojās. Gaida.
+454|Aizvērt
+455|Teikums pa teikumam: klausās, pieraksta, tulko, pēc tam runā.
+456|Runā, kamēr jūs runājat: viens modelis klausās un runā tieši.
+457|Kā tas darbojas
+458|Tīkls
+459|Izslēgt mikrofona skaņu (kad izslēgts, turiet nospiestu, lai runātu)
+460|Ieslēgt mikrofonu
+461|Kopīgot ielūguma saiti un kodu
+462|Atvērt iestatījumus
+463|Pamest šo sarunu
+464|Beigt zvanu
+465|Pieskarieties, lai apturētu vai atsāktu mikrofonu
+466|Zvana vadīklas
+467|Izslēgt skaņu
+468|Ieslēgt skaņu
+469|Runā…
+470|Kopīgot
+471|Pamest
+472|Pamest šo sarunu?
+473|Otra persona tiks informēta, ka jūs aizgājāt.
+474|Šī tērzēšana tiks notīrīta. Vajadzības gadījumā vispirms nokopējiet to.
+475|Palikt
+476|Lūdzu, uzgaidiet…
+477|Pieskarieties mikrofonam un runājiet. Tulko, kad apstājaties.
+478|Aci pret aci
+479|Pagrieziet augšējo pusi pretī sēdošajai personai
+480|Vienkārši runājiet. Pieskarieties mikrofonam, lai izslēgtu skaņu.
+481|Sapratu
+482|Jūsu mikrofons ir izslēgts.
+483|Maina valodu… brīdi.
+484|Valoda nomainīta. Sakiet vēlreiz.
+485|Izslēgts: kādu laiku neviens nerunāja. Pieskarieties mikrofonam, lai klausītos.
+486|Šī daļa netika sadzirdēta. Sakiet vēlreiz.
+487|Ieslēgt skaņu
+488|Iestatījumi
+489|Pieskarieties mikrofonam zemāk un sāciet runāt. Tas, ko sakāt, un tā tulkojums parādīsies šeit.
+490|Mikrofons
+491|Skaļrunis
+492|Sistēmas noklusējums
+493|Balss skaļums
+494|Teksta izmērs
+495|Saglabāt sarunas
+496|Glabā jūsu iepriekšējos zvanus vēsturē tikai šajā ierīcē.
+497|Atiestatīt iestatījumus
+498|Rādīt katra teikuma aizkavi
+499|Nav iztulkots. Sakiet vēlreiz.
+500|Ekrāns
+501|Otra valoda · vēl {n}
+502|Meklēt
+503|Meklēt valodas
+504|Tiešraide
+505|Mediāna
+506|teikums
+507|teikumi
+508|{a} uz {b}
+509|Nokopēts
+510|Kopēt sarunu
+511|Lejupielādēt
+512|Kopēt šo teikumu
+513|Atpakaļ uz visām sarunām
+514|Atpakaļ
+515|Dzēst šo sarunu
+516|Dzēst
+517|Dzēst visas saglabātās sarunas?
+518|Jā, dzēst
+519|Nē
+520|Dzēst visu
+521|Skatīt
+522|Saruna
+523|Aizkave

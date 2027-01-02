@@ -44,7 +44,7 @@ function wanted() {
   if (!app || app.classList.contains("is-live")) return "";
   return d;
 }
-let areaTop = null, areaW = 0, off = 0, heals = 0, skipped = 0, lx = 0, ly = 0;
+let areaTop = null, areaW = 0, off = 0, heals = 0, skipped = 0, lx = 0, ly = 0, fz = 1;
 function area() {
   const sub = document.querySelector(".showcase .show-sub"), box = document.querySelector(".showcase");
   const b = box ? box.getBoundingClientRect() : { left: 140, width: 560 };
@@ -62,7 +62,7 @@ function area() {
   } else if (sub) top = sub.getBoundingClientRect().bottom + (window.scrollY || 0) + 26;
   // update KB: headline bottom + scroll position is the same number at any scroll, so it is measured every time (a spot kept from an early, half-loaded measurement stayed wrong until a refresh). The layer is position: fixed, so the picture never moves when the page scrolls.
   areaTop = top; areaW = innerWidth;
-  return { left: b.left, width: Math.min(Math.max(b.width, 420), 580), top: Math.max(top, 230) };
+  return { left: b.left, width: Math.min(Math.max(b.width, 420), 580), top: Math.max(top, 150) };
 }
 // Two devices, before the other person has joined: their language is not known yet, so the picture waits for them instead of inventing one.
 const twoWay = () => !!document.querySelector(".name-field, .join");
@@ -148,7 +148,7 @@ function ensure(d) {
   stage = document.createElement("div");
   stage.className = "fx-stage";
   layer.appendChild(stage);
-  lx = ly = 0; plug = null; kind = d; lastKey = ""; clock = 0; cycle = 0; info = null; stampNow = "";
+  lx = ly = 0; fz = 1; plug = null; kind = d; lastKey = ""; clock = 0; cycle = 0; info = null; stampNow = "";
   resizeCanvas();
 }
 function teardown() {
@@ -190,9 +190,12 @@ function tick(now) {
   const formEl = document.querySelector(".sides, .modes");
   const room = formEl ? formEl.getBoundingClientRect().left - 24 - a.left : a.width;
   if (room > 0 && room < a.width) a.width = Math.max(300, room);
-  stage.style.left = a.left + "px"; stage.style.top = a.top + "px"; stage.style.width = a.width + "px";
-  // update KF: self-check. The stage must sit exactly where it was told to. If something in the page ever moves it (for more than a few frames), rebuild it, which is what a refresh did by hand; at most three times, so a permanent clash cannot make it flicker.
-  { const sb = stage.getBoundingClientRect(); off = Math.abs(sb.top - a.top) > 2 || Math.abs(sb.left - a.left) > 2 ? off + 1 : 0; if (off > 6 && heals < 3) { heals++; off = 0; teardown(); raf = requestAnimationFrame(tick); return; } }
+  // update KO: the picture is pinned, so in a short window its lower part (circles, the sentences under them) used to be cut off with no way to scroll to it. The WHOLE picture is now scaled down evenly (text, icons, circles, everything together, centred in its area) to the room that is left, so it looks like the original, only smaller. Never below half size.
+  { const txt = [...stage.querySelectorAll(".fx-from, .fx-to, .fx-tag")]; if (txt.length) { const st = stage.getBoundingClientRect(), nat = (Math.max(...txt.map((e) => e.getBoundingClientRect().bottom)) - st.top) / fz; if (nat > 0) { const z = Math.round(Math.max(0.5, Math.min(1, (innerHeight - 14 - a.top) / nat)) * 100) / 100; if (Math.abs(z - fz) > 0.01) fz = z; } } }
+  const ex = a.left + a.width * (1 - fz) / 2;   // where the left edge of the (possibly smaller) picture sits
+  stage.style.transformOrigin = "0 0"; stage.style.transform = fz < 1 ? "scale(" + fz + ")" : "";
+  stage.style.left = ex + "px"; stage.style.top = a.top + "px"; stage.style.width = a.width + "px";
+  { const sb = stage.getBoundingClientRect(); off = Math.abs(sb.top - a.top) > 2 || Math.abs(sb.left - ex) > 2 ? off + 1 : 0; if (off > 6 && heals < 3) { heals++; off = 0; teardown(); raf = requestAnimationFrame(tick); return; } }
   const stamp = readPair().join() + "|" + readPause() + "|" + isWaiting() + "|" + twoWay();
   let P = info;
   if (!P || stamp !== stampNow) { stampNow = stamp; clock = 0; P = info = plan(); }

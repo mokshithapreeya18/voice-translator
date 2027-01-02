@@ -1,0 +1,523 @@
+1|Motor
+2|Kaskade
+3|Stemme til stemme
+4|Kjører nå
+5|Valgt av den som startet samtalen: {engine}.
+6|Dette språket fungerer bare med Live-stemme.
+7|Stemme
+8|Modell
+9|Hvilken som helst
+10|OpenAI snakker bare 13 språk. Gemini snakker flere.
+11|Brukes fra din neste setning.
+12|{model} kan ikke {lang}. Velg et annet språk eller en annen modell.
+13|Kunne ikke bytte akkurat nå.
+14|Ingen motor kan oversette dette paret. Velg andre språk.
+15|ikke {lang}
+16|Modellen ble byttet for disse språkene.
+17|Den kopierte stemmen din er borte fra serveren. Ta den opp på nytt under Stemme.
+18|Den andre personen bruker også denne motoren.
+19|Byttet til {engine}, som den andre personen.
+20|Mikrofon på · trykk for å dempe
+21|Mikrofon dempet · trykk for å slå på
+22|Denne nettleseren kan ikke ringe. Bruk Chrome, Edge, Firefox eller Safari.
+23|Åpne denne lenken i Chrome eller Safari.
+24|Hva er forskjellen?
+25|Kaskade: tre separate KI-trinn etter hverandre. Talen din blir til tekst, teksten oversettes, og oversettelsen leses opp av en stemmemodell. Du kan lese hvert trinn, og det fungerer for alle språk. Dette er standard.
+26|Stemme til stemme: én KI-modell (Google Gemini Live Translate) gjør talen din direkte om til oversatt tale uten tekststeg, og oversetter mens du snakker. På Googles gratisnivå kan lyden brukes til å forbedre produktene deres: ikke bruk den til private samtaler.
+27|Bare snakk. Oversetter begge veier.
+28|Ingen trykking nødvendig
+29|Snakk på et av de to språkene.
+30|Lytter…
+31|Spiller av oversettelse…
+32|Velg to språk, trykk Start og tillat mikrofonen.
+33|Snakk på et av de to språkene. Oversettelsen sies høyt og skrives her.
+34|Den andre personen svarer på sitt eget språk. Ingen trenger å trykke på noe.
+35|Live-stemme er ikke tilgjengelig. Bruker standard.
+36|Live-stemme er ikke tilgjengelig. Bruker standard.
+37|Grensen for Live-stemme er nådd. Bruker standard.
+38|Live-stemme er ikke tilgjengelig. Bruker standard.
+39|Live-stemme er ikke tilgjengelig her. Bruker standard.
+40|Direktestemmen fikk ikke kontakt. Byttet til standardmotoren.
+41|Live-stemme fungerte ikke. Bruker standard.
+42|tale → tekst → oversatt tekst → stemme (3 KI-trinn)
+43|tale → oversatt tale (1 KI-modell, ingen tekststeg)
+44|gjenkjenning {r} s · venting for å være sikker på at du er ferdig {w} s · oversettelse {t} s · stemme {v} s
+45|første oversatte lyd {s} s etter at du begynner å snakke
+46|stemme klar {s} s etter at du tar en pause
+47|Ventetid etter pausen min
+48|Egendefinert
+49|millisekunder
+50|Talemodell
+51|Standard
+52|Send nå
+53|Ferdig? Oversett det du sa nå
+54|Rask
+55|Normal
+56|Sakte
+57|Oversetter…
+58|Spiller av oversettelse…
+59|Velg begge språkene, og trykk deretter Start.
+60|Trykk Start, og snakk deretter.
+61|Velg to språk, trykk Start og tillat mikrofonen.
+62|Snakk på et av de to språkene. Appen skjønner selv hvilket det er.
+63|Oversettelsen spilles av. Trykk på mikrofonen for å sette lyttingen på pause.
+64|Har du en kode?
+65|Kode
+66|Fikk du en kode fra den andre personen? Skriv den inn her for å bli med på rommet deres.
+67|Ventetid
+68|Hvor lenge det ventes etter at du slutter å snakke, før oversettelsen starter.
+69|Dette tallet viser omtrent hvor lenge etter pausen din oversettelsen starter (talegjenkjenning trenger ca. 0,2 s for å fullføre de siste ordene dine). Egendefinert tid er bare stillhet: under ca. 0,3 s blir den reelle starten forsinket med ca. 0,2 s.
+70|Den andre personen
+71|{name} (deg)
+72|{name} snakker
+73|Navnet ditt
+74|Navn og spesielle ord
+75|Radhika, Hyderabad, Dr. Rao
+76|Skriv inn, adskilt med komma, navn eller ord som appen ofte misforstår. Den lytter nøyere etter dem og beholder dem i oversettelsen slik de ble sagt.
+77|Bytt språk
+78|Støyfilter på mikrofonen min
+79|slik at det er kjent hvem som snakker
+80|Skriv inn navnet ditt for å fortsette.
+81|{who} venter på deg. Vedkommende snakker {them}. Du snakker {me}.
+82|Samtalen er avsluttet
+83|Tolken stoppet
+84|Samtalens varighet {time}
+85|med {name}
+86|Bli med igjen
+87|Start på nytt
+88|Tilbake til forsiden
+89|Ingen snakket på 5 minutter, så samtalen ble avsluttet.
+90|Samtalen nådde sikkerhetsgrensen.
+91|Tilkoblingen ble brutt og kunne ikke gjenopprettes.
+92|Hva heter du?
+93|Den andre personen ser navnet ditt, som i et møte.
+94|Fortsett
+95|Bruk én enhet
+96|Før du begynner
+97|Hva heter du?
+98|Snakk på ditt språk.\nBli hørt på deres.
+99|Én telefon mellom dere, live, på {n} språk.
+100|Din enhet. Ditt språk.\nDeres enhet. Deres språk.
+101|Alle blir med fra sin egen enhet. Live, på {n} språk.
+102|{who} snakker også {lang}. Velg et annet språk.
+103|Begge sider er {lang}. Bytt ett av dem.
+104|Mikrofonen din forblir av til den andre personen blir med.
+105|Slå på mikrofonen min likevel
+106|Mikrofonen din er på, men ingen har blitt med ennå.
+107|Kopier lenke
+108|Del invitasjon
+109|Lenken er kopiert.
+110|Invitasjonen er kopiert. Den inneholder navnet ditt, lenken og koden.
+111|Kunne ikke kopiere. Merk lenken og kopier den selv.
+112|Kode
+113|Kopier kode
+114|Koden er kopiert.
+115|Tilkoblingen til {name} ble brutt.
+116|Du kan vente til vedkommende kommer tilbake, dele invitasjonen på nytt eller forlate samtalen.
+117|Denne samtalen er allerede avsluttet. Be om en ny lenke.
+118|Det er allerede to personer her. Be om en ny kode.
+119|Samtalen bruker en annen modus. Trykk Bli med igjen.
+120|Feil kode. Bruk 4 til 8 bokstaver eller tall.
+121|Avslutt samtalen og start på nytt.
+122|For mange forsøk. Vent litt.
+123|Serveren er opptatt. Prøv igjen om et minutt.
+124|Gratisgrensen er nådd. Prøv igjen om litt.
+125|Lyttingen startet ikke. Trykk Start igjen.
+126|Avbryt
+127|Ingen kontakt med serveren. Sjekk internett, og trykk deretter Start.
+128|Mikrofonen kunne ikke lastes. Prøv mobildata, eller slå av annonseblokkere. Trykk deretter Start.
+129|Slik bruker du den
+130|Språk
+131|Samtale
+132|Transkripsjon
+133|Mikrofonen er opptatt. Lukk andre apper, og trykk deretter Start.
+134|Noe gikk galt. Trykk Start igjen.
+135|Dere snakker begge {lang}. En av dere må velge et annet språk.
+136|Denne lenken er utdatert. Be om en ny.
+137|Denne samtalen har allerede to personer. Start en ny nedenfor.
+138|Denne lenken er ikke gyldig. Sjekk den eller start en ny samtale.
+139|Lengre tidtaker venter lenger hvis du tar mange pauser.
+140|Hva appen gjør nå
+141|Lytter
+142|Oversetter
+143|Snakker
+144|Bytt
+145|Du
+146|De
+147|Oversettelse
+148|Oversatt før du rakk å bli ferdig? Velg «{level}» for å vente lenger.
+149|Bytt til «{level}»
+150|Oversetter så snart jeg tar en pause
+151|Balansert
+152|Venter hvis jeg tar mange pauser
+153|Mitt språk
+154|Jeg snakker
+155|Rask
+156|Normal
+157|Sakte
+158|Klar
+159|Vent på dem
+160|Avslutt samtalen
+161|Den delen ble ikke hørt. Si det igjen.
+162|Mikrofonen stoppet. Sjekk hodetelefonene dine.
+163|Den delen ble ikke hørt. Si det igjen.
+164|Den delen ble ikke hørt. Si det igjen.
+165|Lytter…
+166|Beklager, vi kan ikke oversette dette språket ennå.
+167|Ble ikke hørt tydelig. Snakk {a} eller {b}.
+168|Dempet
+169|Lytter til deg…
+170|De snakker
+171|Kopier samtalen
+172|Tidligere samtaler
+173|Hastighetsdetaljer
+174|Denne samtalen
+175|Typisk forsinkelse
+176|Setninger vises her under samtalen.
+177|Lytting
+178|Venter på pause
+179|I kø bak forrige lyd
+180|Du snakket mens forrige oversettelse fortsatt spilte. Denne setningen ventet i kø til den var ferdig. Dette er ikke en del av setningens egen forsinkelse.
+181|Oversettelse
+182|Stemme
+183|Veldig rask
+184|Rask
+185|Normal
+186|Sakte
+187|Veldig sakte
+188|{lang}-stemmer
+189|Annet språk
+190|2 · {lang}-stemme
+191|Anbefalt
+192|Flere stemmer
+193|Uttalestil
+194|Deepgram
+195|Sarvam
+196|Hvilket som helst språk
+197|Snakk hvilket som helst språk, så oversettes det likevel. Den andre siden får svar på hovedspråket ditt.
+198|«Hvilket som helst språk» er ikke tilgjengelig for dette paret. Bruker hovedspråket ditt.
+199|Regionen din
+200|Region
+201|India
+202|USA
+203|Region: hvilke servere som lytter og snakker. Velg den nærmeste deg. Gjelder fra neste samtale.
+204|Historikk
+205|Historikk
+206|Stemme
+207|Vent litt, og prøv igjen.
+208|Dagens prøver er brukt opp.
+209|Denne stemmen er ikke tilgjengelig. Listen er oppdatert.
+210|Fra neste setning.
+211|Fra neste setning, etter en kort pause.
+212|Brukes fra neste samtale.
+213|Stemme
+214|Laster stemmer…
+215|Stemmelisten er ikke tilgjengelig akkurat nå. Bruker den vanlige stemmen.
+216|Lytt
+217|Stopp
+218|En oversettelse spilles av. Lytt når den er ferdig.
+219|Forhåndslytting er begrenset. Prøv igjen om litt.
+220|Forhåndslytting er av akkurat nå.
+221|Ingen internett.
+222|Kunne ikke spille av. Prøv igjen.
+223|Forhåndslytting er ikke tilgjengelig for denne motoren.
+224|Standard
+225|Vanlig stemme
+226|Stemme som snakker {lang}
+227|for alle språk
+228|Ingen stemmer
+229|Min stemme
+230|Si hva som helst i ca. {n} sekunder. Deretter høres oversettelsen ut som deg, på alle språk.
+231|Én opptak, hvilket som helst språk, alle språk
+232|Snakk i {n} sekunder eller mer
+233|På hvilket som helst språk. Fortell for eksempel om dagen din.
+234|Din egen stemme
+235|Ferdige stemmer
+236|Din egen stemme er på for alle språk. Slå den av for å høre en ferdig stemme.
+237|Velg en ferdig stemme, eller ta opp din egen.
+238|Sett opp
+239|Sett opp før samtalen
+240|Ta opp før samtalen starter. Lagrede stemmer kan fortsatt slås på og av.
+241|Trinn {n} av {total}
+242|Finn et stille sted
+243|Hold telefonen nær. Ingen musikk, ingen andre stemmer.
+244|Ditt samtykke
+245|Dette er stemmen min, eller den som snakker har gitt tillatelse til å kopiere den.
+246|Opptaket ditt lagres ikke. Kopien slettes etter {h} timer eller når du sletter den.
+247|Les dette høyt ({n} s eller mer)
+248|Neste
+249|Avbryt
+250|Ta opp
+251|Stopp
+252|Tar opp
+253|Fortsett: {n} s til
+254|Nok. Du kan stoppe.
+255|Lytt, og lagre deretter
+256|Igjen
+257|Lagre
+258|Lagrer
+259|Ferdig
+260|Bruk stemmen min
+261|Prøv
+262|Slett
+263|Hvis noe går galt, snakker den vanlige stemmen.
+264|Live-stemme kopierer hver talers stemme av seg selv.
+265|Stemmekopiering er slått av.
+266|Stemmekopiering er slått av her: denne serveren har ingen Sarvam-nøkkel. Legg den til i serverinnstillingene for å slå den på.
+267|Tillat mikrofonen, og prøv igjen.
+268|Ingenting ble hørt. Kom nærmere og prøv igjen.
+269|For kort. Les hele teksten.
+270|For lang. Prøv igjen.
+271|Opptaket kunne ikke leses. Prøv igjen.
+272|Kryss av i boksen først.
+273|For mange forsøk. Vent et minutt.
+274|Dagens grense er brukt opp. Prøv i morgen.
+275|Stemmekopiering er slått av akkurat nå.
+276|Kunne ikke lagre. Den vanlige stemmen snakker.
+277|Ingen internett. Prøv igjen.
+278|Aktiv
+279|Kvinne
+280|Mann
+281|Ingen samtaler ennå
+282|Tilbake
+283|To enheter
+284|Én enhet
+285|Live-stemme
+286|Standard
+287|Slette alt?
+288|Ja
+289|Nei
+290|Slett alt
+291|Kopier
+292|Tekst
+293|Slett
+294|Meg
+295|Andre
+296|Samtale
+297|Tider
+298|Ingen tider er lagret for denne samtalen.
+299|Raskeste
+300|Tregeste
+301|Over 3 s
+302|Tjenester
+303|Stemmer
+304|Forstå hvilket som helst språk
+305|Stemme og modus
+306|Jeg snakker
+307|De hører
+308|Si hva som helst. Det kommer alltid ut på {to}.
+309|Bare {main} forstås.
+310|Hvilket som helst språk
+311|Åpne historikk
+312|Lukk historikk
+313|Alle bruker sin egen telefon. Del invitasjonen for å bli med.
+314|Flere valg
+315|Tilkoblingen ble brutt. Kobler til igjen… (forsøk {n} av {max})
+316|Samtalen nådde sikkerhetsgrensen. Trykk Start for å fortsette.
+317|Samtalen ble avsluttet: ingen snakket på 5 minutter. Trykk Start for å fortsette.
+318|Tilkoblingen gikk tapt. Trykk Start for å prøve igjen.
+319|Når du snakker, sendes stemmen din bare til Google (Gemini Live Translate), ingen andre steder. Serveren tar ikke opp noe. På Googles gratisnivå kan Google bruke lyden til å forbedre produktene sine.
+320|Stemmen din sendes til Sarvam eller Deepgram (tale til tekst); deretter oversetter Sarvam ordene og Sarvams stemme sier dem (hvis Sarvam ikke er tilgjengelig, tar serverens egen stemme over). Serveren tar ikke opp noe.
+321|Når den ene personen snakker, er den andres mikrofon satt på pause. Vent på stemmen, og snakk deretter.
+322|Samme rom
+323|Del
+324|Slå på hvis begge telefonene er i nærheten av hverandre.
+325|Kobler til…
+326|Starter. Opptil ett minutt.
+327|Kobler fortsatt til. Vent litt.
+328|Kobler til. Begynn å snakke først når Lytter vises. Ord som sies før det, blir ikke hørt.
+329|{name} koblet fra. Ordene vedkommende sa blir oversatt når vedkommende kommer tilbake.
+330|Serveren svarte ikke. Vent et minutt, og last inn på nytt.
+331|Live stemmetolk
+332|Utviklerpanel (hastighet og helsesjekk)
+333|Ikke tilkoblet
+334|Kobler til…
+335|Tilkoblet
+336|Frakoblet
+337|Lytter
+338|Behandler
+339|Snakker
+340|Én enhet
+341|To enheter
+342|Språk
+343|Venter…
+344|Start
+345|Start
+346|Bli med
+347|Start ny
+348|Kobler til…
+349|Avslutt
+350|Venter på den andre personen. Ingenting høres før vedkommende blir med.
+351|Tilkoblet. Den andre personen snakker {lang}.
+352|Tilkoblingen ble brutt: «{text}». Si det igjen.
+353|Setningen deres ble avbrutt. De sier den igjen.
+354|Oversettelse så langt: {text}
+355|Ikke oversatt: «{text}». Si det igjen. Sjekk at språket ditt er riktig.
+356|Vi hørte deg, men oversettelsen kom ikke tilbake. Si det igjen.
+357|Tilkoblingen ble brutt mens du sa «{text}». Si alt på nytt.
+358|Tilkoblingen ble brutt. Si det igjen.
+359|Ble ikke hørt tydelig. Si det igjen.
+360|Stemmen din er for svak eller for langt unna. Snakk litt høyere eller kom nærmere mikrofonen.
+361|Internettet deres er svakt.
+362|Ikke oversatt: «{text}». Hvis du sa noe, si det igjen.
+363|Lukk
+364|Det du sier tas opp. Det oversettes rett etterpå.
+365|Det du sier tas opp. Det oversettes rett etterpå.
+366|Støyfilter
+367|På: demper jevn bakgrunnsstøy (vifte, trafikk). Kan ikke fjerne TV eller andre som snakker. Av: beholder svært lave stemmer fullt ut.
+368|Hodetelefoner
+369|Auto
+370|På
+371|Ikke på
+372|Med hodetelefoner: du kan fortsette å snakke mens oversettelsen spilles av. Uten: mikrofonen venter mens lyden spilles, og det du sier tas opp.
+373|Tar opp… {n} s. Så snart lyden er ferdig, skrives og oversettes den.
+374|Du snakket lenge. Bare de første {s} sekundene beholdes.
+375|Talen din
+376|Talen deres
+377|De sier: {text}
+378|Kopiert
+379|Del
+380|Kode
+381|Du
+382|Den andre personen
+383|Snakk med noen som snakker et annet språk.
+384|Velg språket ditt, trykk Start og send invitasjonen.
+385|De åpner den, velger sitt språk og trykker Start.
+386|Forsinkelsen måles etter den første oversatte setningen.
+387|Median forsinkelse {x} s over {n} setninger
+388|Kopier resultater
+389|Lyden er blokkert. Trykk på skjermen.
+390|Slå på lyd
+391|Ingen internett. Kobler til igjen.
+392|Tilkoblingen gikk tapt. Kobler til igjen…
+393|Tilbake på nett. Oversetter setningen du sa på nytt.
+394|Tilbake på nett. Si delen som ble avbrutt på nytt.
+395|Tilbake på nett. Mikrofonen er åpen igjen: fortsett å snakke.
+396|Tilbake på nett. Mikrofonen er dempet: trykk for å lytte.
+397|Tilbake på nett.
+398|{n} linjer ble lagt til mens du var borte (bare tekst).
+399|Tilkoblingen ble brutt. Oversetter på nytt: «{text}».
+400|Oversetter fortsatt… saktere enn vanlig.
+401|Det oppstod et problem med oversettelsen. Prøver igjen. Hvis du ikke hører noe, si det igjen.
+402|Det oppstod et problem med oversettelsen. Bruker reserveløsning. Hvis du ikke hører noe, si det igjen.
+403|Det oppstod et problem med stemmen. Du kan fortsatt lese oversettelsen.
+404|Lyttingen stoppet. Kobler til igjen. Samtalen din blir værende her.
+405|Lyttingen hakket et øyeblikk. Hvis jeg gikk glipp av noe, si det igjen.
+406|Kreditten for en tjeneste som denne appen bruker er brukt opp, så oversettelsen er satt på pause. Prøv igjen senere.
+407|Lytting fungerer ikke akkurat nå. Vent noen minutter, og trykk deretter Start.
+408|Mikrofonen er blokkert. Trykk på låseikonet ved siden av adressen, tillat mikrofonen, og last inn på nytt.
+409|Ingen mikrofon funnet. Koble til en, og trykk deretter Start.
+410|Noen venter på deg. De snakker {them}. Du snakker {me}.
+411|Ble ikke hørt: det var ikke din tur. Si det igjen.
+412|Innstillinger
+413|Mikrofonen din er av.
+414|Trykk på mikrofonknappen for å slå den på.
+415|Jeg snakker
+416|Hvilket som helst språk
+417|Min hastighet
+418|Mer
+419|Hvem som helst kan snakke
+420|Spiller av…
+421|Du snakker
+422|De snakker
+423|Mikrofon av
+424|Bytt språk
+425|Stopp
+426|Stopp oversettelsen
+427|Stor tekst
+428|Tid {clock}, samtalens varighet {elapsed}
+429|Sterk
+430|Middels
+431|Svak
+432|Frakoblet
+433|Mikrofonen er åpen. Du kan snakke.
+434|Du snakker
+435|Oversetter… Du kan fortsette å snakke.
+436|{name} snakker.
+437|Lytt. En oversettelse spilles av.
+438|Skjermspråk
+439|Tilkobling: sterk
+440|Tilkobling: middels
+441|Tilkobling: svak
+442|Ingen tilkobling
+443|Svak tilkobling
+444|Oversettelser kan gå saktere. Gå nærmere Wi-Fi-en din.
+445|På pause. Trykk for å fortsette
+446|Inviter den andre personen
+447|Venter på at vedkommende blir med…
+448|{name} inviterer deg til en stemmetolk-samtale.\nLenke: {link}\nKode: {code}
+449|Bli med i stemmetolk-samtalen min.\nLenke: {link}\nKode: {code}
+450|{name} ble med.
+451|{name} kom tilbake.
+452|{name} forlot samtalen.
+453|{name} koblet fra. Venter.
+454|Lukk
+455|Setning for setning: lytter, skriver ned, oversetter, og snakker deretter.
+456|Snakker mens du snakker: én modell lytter og snakker direkte.
+457|Slik fungerer det
+458|Nettverk
+459|Demp mikrofonen din (når den er dempet, hold nede for å snakke)
+460|Slå på mikrofonen din
+461|Del invitasjonslenke og kode
+462|Åpne innstillinger
+463|Forlat denne samtalen
+464|Avslutt samtalen
+465|Trykk for å sette mikrofonen på pause eller gjenoppta den
+466|Samtalekontroller
+467|Demp
+468|Opphev demping
+469|Snakker…
+470|Del
+471|Forlat
+472|Forlate denne samtalen?
+473|Den andre personen får beskjed om at du har gått.
+474|Denne samtalen blir tømt. Kopier den først hvis du trenger den.
+475|Bli
+476|Vent litt…
+477|Trykk på mikrofonen og snakk. Oversetter når du tar en pause.
+478|Ansikt til ansikt
+479|Snu den øvre halvdelen mot personen overfor deg
+480|Bare snakk. Trykk på mikrofonen for å dempe.
+481|Skjønner
+482|Mikrofonen din er dempet.
+483|Bytter språk… et øyeblikk.
+484|Språket er byttet. Si det igjen.
+485|Dempet: ingen har snakket på en stund. Trykk på mikrofonen for å lytte.
+486|Den delen ble ikke hørt. Si det igjen.
+487|Opphev demping
+488|Innstillinger
+489|Trykk på mikrofonen nedenfor og begynn å snakke. Det du sier og oversettelsen vises her.
+490|Mikrofon
+491|Høyttaler
+492|Systemstandard
+493|Stemmevolum
+494|Tekststørrelse
+495|Lagre samtaler
+496|Beholder tidligere samtaler i historikken kun på denne enheten.
+497|Tilbakestill innstillinger
+498|Vis forsinkelsen for hver setning
+499|Ikke oversatt. Si det igjen.
+500|Skjerm
+501|Annet språk · {n} til
+502|Søk
+503|Søk etter språk
+504|Live
+505|Median
+506|setning
+507|setninger
+508|{a} til {b}
+509|Kopiert
+510|Kopier samtalen
+511|Last ned
+512|Kopier denne setningen
+513|Tilbake til alle samtaler
+514|Tilbake
+515|Slett denne samtalen
+516|Slett
+517|Slette alle lagrede samtaler?
+518|Ja, slett
+519|Nei
+520|Slett alt
+521|Vis
+522|Samtale
+523|Forsinkelse

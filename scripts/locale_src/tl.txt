@@ -1,0 +1,523 @@
+1|Makina
+2|Cascade
+3|Boses sa boses
+4|Tumatakbo ngayon
+5|Pinili ng nagsimula ng tawag: {engine}.
+6|Gumagana lang ang wikang ito sa Live na boses.
+7|Boses
+8|Modelo
+9|Alinman
+10|13 wika lang ang sinasalita ng OpenAI. Mas marami ang sinasalita ng Gemini.
+11|Gagamitin simula sa susunod mong pangungusap.
+12|Hindi kaya ng {model} ang {lang}. Pumili ng ibang wika o ibang modelo.
+13|Hindi makalipat ngayon.
+14|Walang makinang makakapagsalin ng pares na ito. Pumili ng ibang mga wika.
+15|walang {lang}
+16|Pinalitan ang modelo para sa mga wikang ito.
+17|Wala na sa server ang kinopya mong boses. I-record ulit ito sa seksyong Boses.
+18|Gagamitin din ng kausap mo ang makinang ito.
+19|Lumipat sa {engine}, tulad ng kausap mo.
+20|Bukas ang mikropono · i-tap para i-mute
+21|Naka-mute ang mikropono · i-tap para buksan
+22|Hindi makatawag ang browser na ito. Gamitin ang Chrome, Edge, Firefox o Safari.
+23|Buksan ang link na ito sa Chrome o Safari.
+24|Ano ang pagkakaiba?
+25|Cascade: tatlong magkakahiwalay na hakbang ng AI, isa-isa. Nagiging teksto ang salita mo, isinasalin ang teksto, at binabasa ng modelo ng boses ang salin. Mababasa mo ang bawat hakbang, at gumagana ito sa bawat wika. Ito ang default.
+26|Boses sa boses: isang modelo ng AI (Google Gemini Live Translate) ang direktang ginagawang isinaling pananalita ang salita mo nang walang hakbang na teksto, at nagsasalin habang nagsasalita ka. Sa libreng antas ng Google, maaaring gamitin ang audio para pagandahin ang mga produkto nila: huwag gamitin sa mga pribadong usapan.
+27|Magsalita ka lang. Nagsasalin sa dalawang direksyon.
+28|Hindi kailangang mag-tap
+29|Magsalita sa alinman sa dalawang wika.
+30|Nakikinig…
+31|Pinapatugtog ang salin…
+32|Pumili ng dalawang wika, pindutin ang Simulan at payagan ang mikropono.
+33|Magsalita sa alinman sa dalawang wika. Binibigkas at isinusulat dito ang salin.
+34|Sumasagot ang kausap sa sarili niyang wika. Walang kailangang pindutin.
+35|Hindi available ang Live na boses. Gamit ang karaniwan.
+36|Hindi available ang Live na boses. Gamit ang karaniwan.
+37|Naabot na ang limitasyon ng Live na boses. Gamit ang karaniwan.
+38|Hindi available ang Live na boses. Gamit ang karaniwan.
+39|Hindi available dito ang Live na boses. Gamit ang karaniwan.
+40|Hindi nakakonekta ang direktang boses. Lumipat sa karaniwang makina.
+41|Hindi gumana ang Live na boses. Gamit ang karaniwan.
+42|pananalita → teksto → isinaling teksto → boses (3 hakbang ng AI)
+43|pananalita → isinaling pananalita (1 modelo ng AI, walang hakbang na teksto)
+44|pagkilala {r} s · paghihintay para matiyak na tapos ka na {w} s · pagsasalin {t} s · boses {v} s
+45|unang isinaling tunog {s} s matapos kang magsimulang magsalita
+46|handa na ang boses {s} s matapos kang huminto
+47|Paghihintay pagkatapos ng paghinto ko
+48|Custom
+49|millisecond
+50|Modelo ng pananalita
+51|Default
+52|Ipadala na ngayon
+53|Tapos na? Isalin na ang sinabi mo
+54|Mabilis
+55|Karaniwan
+56|Mabagal
+57|Isinasalin…
+58|Pinapatugtog ang salin…
+59|Piliin ang dalawang wika, pagkatapos ay pindutin ang Simulan.
+60|Pindutin ang Simulan, pagkatapos ay magsalita.
+61|Pumili ng dalawang wika, pindutin ang Simulan at payagan ang mikropono.
+62|Magsalita sa alinman sa dalawang wika. Malalaman mismo ng app kung alin ito.
+63|Pinapatugtog ang salin. I-tap ang mikropono para i-pause ang pakikinig.
+64|May code ka ba?
+65|Code
+66|Nakatanggap ka ba ng code mula sa kausap mo? I-type ito rito para sumali sa kuwarto nila.
+67|Paghihintay
+68|Gaano katagal maghihintay pagkatapos mong tumigil sa pagsasalita bago magsimula ang pagsasalin.
+69|Tinatayang ipinapakita ng numerong ito kung gaano katagal pagkatapos ng paghinto mo magsisimula ang pagsasalin (kailangan ng pagkilala sa pananalita ng mga 0.2 s para tapusin ang huling mga salita mo). Katahimikan lang ang custom na oras: sa ilalim ng mga 0.3 s, naaantala ng mga 0.2 s ang totoong simula.
+70|Ang kausap
+71|{name} (ikaw)
+72|Nagsasalita si {name}
+73|Ang pangalan mo
+74|Mga pangalan at espesyal na salita
+75|Radhika, Hyderabad, Dr. Rao
+76|I-type, na pinaghihiwalay ng kuwit, ang mga pangalan o salitang madalas mali ang intindi ng app. Mas pakikinggan niya ang mga ito at iingatan sa salin ayon sa pagkakasabi.
+77|Palitan ang mga wika
+78|Filter ng ingay sa mikropono ko
+79|para malaman kung sino ang nagsasalita
+80|I-type ang pangalan mo para magpatuloy.
+81|Hinihintay ka ni {who}. Nagsasalita siya ng {them}. Ikaw ay nagsasalita ng {me}.
+82|Tapos na ang tawag
+83|Huminto ang interpreter
+84|Haba ng tawag {time}
+85|kasama si {name}
+86|Sumali ulit
+87|Magsimula ulit
+88|Bumalik sa home
+89|Walang nagsalita sa loob ng 5 minuto, kaya natapos ang tawag.
+90|Naabot ng tawag ang limitasyon sa kaligtasan.
+91|Naputol ang koneksyon at hindi naibalik.
+92|Ano ang pangalan mo?
+93|Makikita ng kausap mo ang pangalan mo, tulad sa isang meeting.
+94|Magpatuloy
+95|Gumamit ng isang device
+96|Bago ka magsimula
+97|Ano ang pangalan mo?
+98|Magsalita sa wika mo.\nMarinig sa wika nila.
+99|Isang telepono sa pagitan ninyo, live, sa {n} wika.
+100|Ang device mo. Ang wika mo.\nAng device nila. Ang wika nila.
+101|Sumasali ang bawat isa mula sa sarili niyang device. Live, sa {n} wika.
+102|Nagsasalita rin si {who} ng {lang}. Pumili ng ibang wika.
+103|Parehong {lang} ang magkabilang panig. Palitan ang isa.
+104|Mananatiling patay ang mikropono mo hanggang sa sumali ang kausap.
+105|Buksan pa rin ang mikropono ko
+106|Bukas ang mikropono mo, pero wala pang sumasali.
+107|Kopyahin ang link
+108|Ibahagi ang imbitasyon
+109|Nakopya ang link.
+110|Nakopya ang imbitasyon. Kasama rito ang pangalan mo, ang link at ang code.
+111|Hindi makopya. Piliin ang link at kopyahin ito nang mano-mano.
+112|Code
+113|Kopyahin ang code
+114|Nakopya ang code.
+115|Naputol ang koneksyon ni {name}.
+116|Puwede mong hintayin siyang bumalik, ibahagi ulit ang imbitasyon o umalis.
+117|Tapos na ang tawag na ito. Humingi ng bagong link.
+118|May dalawang tao na rito. Humingi ng bagong code.
+119|Ibang mode ang gamit ng tawag. Pindutin ulit ang Sumali ulit.
+120|Maling code. Gumamit ng 4 hanggang 8 letra o numero.
+121|Tapusin ang tawag at magsimula ulit.
+122|Masyadong maraming pagsubok. Maghintay sandali.
+123|Abala ang server. Subukan ulit pagkalipas ng isang minuto.
+124|Naabot na ang libreng limitasyon. Subukan ulit mamaya.
+125|Hindi nagsimula ang pakikinig. Pindutin ulit ang Simulan.
+126|Kanselahin
+127|Walang koneksyon sa server. Tingnan ang internet, pagkatapos ay pindutin ang Simulan.
+128|Hindi na-load ang mikropono. Subukan ang mobile data o patayin ang mga ad blocker. Pagkatapos ay pindutin ang Simulan.
+129|Paano ito gamitin
+130|Mga wika
+131|Usapan
+132|Transcript
+133|Abala ang mikropono. Isara ang ibang mga app, pagkatapos ay pindutin ang Simulan.
+134|May nagkamali. Pindutin ulit ang Simulan.
+135|Parehong {lang} ang wika ninyo. Kailangang pumili ng ibang wika ang isa sa inyo.
+136|Luma na ang link na ito. Humingi ng bago.
+137|May dalawang tao na sa usapang ito. Magsimula ng bago sa ibaba.
+138|Hindi wasto ang link na ito. Suriin ito o magsimula ng bagong usapan.
+139|Mas matagal maghintay ang mas mahabang timer kung madalas kang huminto.
+140|Ang ginagawa ng app ngayon
+141|Nakikinig
+142|Nagsasalin
+143|Nagsasalita
+144|Lumipat
+145|Ikaw
+146|Sila
+147|Salin
+148|Naisalin bago ka pa natapos? Piliin ang “{level}” para mas matagal maghintay.
+149|Lumipat sa “{level}”
+150|Nagsasalin agad pagkahinto ko
+151|Balanse
+152|Naghihintay kung madalas akong huminto
+153|Ang wika ko
+154|Ako ang nagsasalita
+155|Mabilis
+156|Karaniwan
+157|Mabagal
+158|Handa
+159|Hintayin sila
+160|Tapusin ang tawag
+161|Hindi narinig ang bahaging iyon. Sabihin ulit.
+162|Huminto ang mikropono. Tingnan ang headphones mo.
+163|Hindi narinig ang bahaging iyon. Sabihin ulit.
+164|Hindi narinig ang bahaging iyon. Sabihin ulit.
+165|Nakikinig…
+166|Pasensya na, hindi pa namin maisalin ang wikang ito.
+167|Hindi narinig nang malinaw. Magsalita sa {a} o {b}.
+168|Naka-mute
+169|Nakikinig sa iyo…
+170|Sila ang nagsasalita
+171|Kopyahin ang usapan
+172|Mga nakaraang tawag
+173|Mga detalye ng bilis
+174|Ang tawag na ito
+175|Karaniwang pagkaantala
+176|Lumalabas dito ang mga pangungusap habang may tawag.
+177|Pakikinig
+178|Paghihintay sa paghinto
+179|Nasa pila sa likod ng nakaraang tunog
+180|Nagsalita ka habang pinapatugtog pa ang nakaraang salin. Naghintay sa pila ang pangungusap na ito hanggang sa matapos iyon. Hindi ito bahagi ng sarili nitong pagkaantala.
+181|Salin
+182|Boses
+183|Napakabilis
+184|Mabilis
+185|Karaniwan
+186|Mabagal
+187|Napakabagal
+188|Mga boses sa {lang}
+189|Ibang wika
+190|2 · boses sa {lang}
+191|Inirerekomenda
+192|Higit pang mga boses
+193|Istilo ng bigkas
+194|Deepgram
+195|Sarvam
+196|Anumang wika
+197|Magsalita sa anumang wika at isasalin pa rin. Sasagot sa pangunahing wika mo ang kabilang panig.
+198|Hindi available ang “Anumang wika” para sa pares na ito. Gagamitin ang pangunahing wika mo.
+199|Ang rehiyon mo
+200|Rehiyon
+201|India
+202|US
+203|Rehiyon: aling mga server ang nakikinig at nagsasalita. Piliin ang pinakamalapit sa iyo. Ipatutupad sa susunod na tawag.
+204|Kasaysayan
+205|Kasaysayan
+206|Boses
+207|Maghintay sandali, pagkatapos ay subukan ulit.
+208|Naubos na ang mga sample ngayong araw.
+209|Hindi available ang boses na ito. Na-update ang listahan.
+210|Simula sa susunod na pangungusap.
+211|Simula sa susunod na pangungusap, pagkatapos ng maikling paghinto.
+212|Gagamitin simula sa susunod na tawag.
+213|Boses
+214|Nilo-load ang mga boses…
+215|Hindi available ngayon ang listahan ng mga boses. Gamit ang karaniwang boses.
+216|Pakinggan
+217|Ihinto
+218|May pinapatugtog na salin. Pakinggan pagkatapos nito.
+219|Limitado ang preview. Subukan ulit mamaya.
+220|Patay ang preview ngayon.
+221|Walang internet.
+222|Hindi napatugtog. Subukan ulit.
+223|Hindi available ang preview para sa makinang ito.
+224|Default
+225|Karaniwang boses
+226|Boses na nagsasalita ng {lang}
+227|para sa bawat wika
+228|Walang mga boses
+229|Ang boses ko
+230|Magsabi ng kahit ano sa loob ng mga {n} segundo. Pagkatapos, magiging katulad mo ang tunog ng salin, sa bawat wika.
+231|Isang recording, anumang wika, bawat wika
+232|Magsalita nang {n} segundo o higit pa
+233|Sa anumang wika. Halimbawa, ikuwento ang araw mo.
+234|Ang sarili mong boses
+235|Mga handang boses
+236|Bukas ang sarili mong boses para sa bawat wika. Patayin ito para marinig ang handang boses.
+237|Pumili ng handang boses o mag-record ng sarili mo.
+238|I-set up
+239|I-set up bago ang tawag
+240|Mag-record bago magsimula ang tawag. Puwede pa ring buksan at patayin ang mga naka-save na boses.
+241|Hakbang {n} ng {total}
+242|Humanap ng tahimik na lugar
+243|Ilapit ang telepono. Walang musika, walang ibang boses.
+244|Ang pahintulot mo
+245|Ito ang boses ko, o pinayagan ako ng nagsasalita na kopyahin ito.
+246|Hindi iniingatan ang recording mo. Buburahin ang kopya pagkalipas ng {h} oras o kapag binura mo ito.
+247|Basahin nang malakas ({n} s o higit pa)
+248|Susunod
+249|Kanselahin
+250|I-record
+251|Ihinto
+252|Nagre-record
+253|Ituloy: {n} s pa
+254|Sapat na. Puwede ka nang huminto.
+255|Pakinggan, pagkatapos ay i-save
+256|Ulit
+257|I-save
+258|Sine-save
+259|Tapos na
+260|Gamitin ang boses ko
+261|Subukan
+262|Burahin
+263|Kung may magkamali, magsasalita ang karaniwang boses.
+264|Kusang kinokopya ng Live na boses ang boses ng bawat nagsasalita.
+265|Patay ang pagkopya ng boses.
+266|Patay dito ang pagkopya ng boses: walang Sarvam key ang server na ito. Idagdag ito sa mga setting ng server para buksan.
+267|Payagan ang mikropono, pagkatapos ay subukan ulit.
+268|Walang narinig. Lumapit at subukan ulit.
+269|Masyadong maikli. Basahin ang buong teksto.
+270|Masyadong mahaba. Subukan ulit.
+271|Hindi nabasa ang recording. Subukan ulit.
+272|I-tsek muna ang kahon.
+273|Masyadong maraming pagsubok. Maghintay ng isang minuto.
+274|Naubos na ang limitasyon ngayong araw. Subukan bukas.
+275|Patay ang pagkopya ng boses ngayon.
+276|Hindi na-save. Magsasalita ang karaniwang boses.
+277|Walang internet. Subukan ulit.
+278|Aktibo
+279|Babae
+280|Lalaki
+281|Wala pang mga usapan
+282|Bumalik
+283|Dalawang device
+284|Isang device
+285|Live na boses
+286|Karaniwan
+287|Burahin lahat?
+288|Oo
+289|Hindi
+290|Burahin lahat
+291|Kopyahin
+292|Teksto
+293|Burahin
+294|Ako
+295|Iba pa
+296|Usapan
+297|Mga oras
+298|Walang naka-save na oras para sa usapang ito.
+299|Pinakamabilis
+300|Pinakamabagal
+301|Higit sa 3 s
+302|Mga serbisyo
+303|Mga boses
+304|Unawain ang anumang wika
+305|Boses at mode
+306|Ako ang nagsasalita
+307|Naririnig nila
+308|Magsabi ng kahit ano. Palaging lalabas sa {to}.
+309|{main} lang ang naiintindihan.
+310|Anumang wika
+311|Buksan ang kasaysayan
+312|Isara ang kasaysayan
+313|Bawat isa ay gumagamit ng sarili niyang telepono. Ibahagi ang imbitasyon para makasali.
+314|Higit pang mga opsyon
+315|Naputol ang koneksyon. Muling kumokonekta… (pagsubok {n} ng {max})
+316|Naabot ng tawag ang limitasyon sa kaligtasan. Pindutin ang Simulan para magpatuloy.
+317|Natapos ang tawag: walang nagsalita sa loob ng 5 minuto. Pindutin ang Simulan para magpatuloy.
+318|Nawala ang koneksyon. Pindutin ang Simulan para subukan ulit.
+319|Kapag nagsalita ka, sa Google (Gemini Live Translate) lang ipinapadala ang boses mo, wala nang iba. Walang nire-record ang server. Sa libreng antas ng Google, maaaring gamitin ng Google ang audio para pagandahin ang mga produkto nito.
+320|Ipinapadala ang boses mo sa Sarvam o Deepgram (pananalita tungo sa teksto); pagkatapos, isinasalin ng Sarvam ang mga salita at binibigkas ito ng boses ng Sarvam (kung hindi available ang Sarvam, ang sariling boses ng server ang papalit). Walang nire-record ang server.
+321|Kapag nagsasalita ang isang tao, naka-pause ang mikropono ng isa. Hintayin ang boses, pagkatapos ay magsalita.
+322|Iisang kuwarto
+323|Ibahagi
+324|Buksan kung magkalapit ang dalawang telepono.
+325|Kumokonekta…
+326|Nagsisimula. Hanggang isang minuto.
+327|Kumokonekta pa rin. Mangyaring maghintay.
+328|Kumokonekta. Magsimulang magsalita kapag lumabas na ang Nakikinig. Hindi maririnig ang mga salitang sinabi bago iyon.
+329|Nadiskonekta si {name}. Isasalin ang mga salita niya kapag bumalik siya.
+330|Hindi sumagot ang server. Maghintay ng isang minuto, pagkatapos ay i-reload.
+331|Live na Voice Interpreter
+332|Panel ng developer (bilis at health check)
+333|Hindi nakakonekta
+334|Kumokonekta…
+335|Nakakonekta
+336|Nadiskonekta
+337|Nakikinig
+338|Pinoproseso
+339|Nagsasalita
+340|Isang device
+341|Dalawang device
+342|Wika
+343|Naghihintay…
+344|Simulan
+345|Simulan
+346|Sumali
+347|Magsimula ng bago
+348|Kumokonekta…
+349|Tapusin
+350|Hinihintay ang kausap. Walang maririnig hanggang sa sumali siya.
+351|Nakakonekta. Ang kausap ay nagsasalita ng {lang}.
+352|Naputol ang koneksyon: “{text}”. Sabihin ulit.
+353|Naputol ang pangungusap nila. Uulitin nila ito.
+354|Salin hanggang ngayon: {text}
+355|Hindi naisalin: “{text}”. Sabihin ulit. Tiyaking tama ang wika mo.
+356|Narinig ka namin, pero hindi bumalik ang salin. Pakisabi ulit.
+357|Naputol ang koneksyon habang sinasabi mo ang “{text}”. Sabihin ulit ang lahat.
+358|Naputol ang koneksyon. Pakisabi ulit.
+359|Hindi narinig nang malinaw. Pakisabi ulit.
+360|Masyadong mahina o malayo ang boses mo. Magsalita nang bahagyang mas malakas o lumapit sa mikropono.
+361|Mahina ang internet nila.
+362|Hindi naisalin: “{text}”. Kung may sinabi ka, sabihin ulit.
+363|Isara
+364|Nire-record ang sinasabi mo. Isasalin ito kaagad pagkatapos.
+365|Nire-record ang sinasabi mo. Isasalin ito kaagad pagkatapos.
+366|Filter ng ingay
+367|Bukas: pinapalambot ang tuloy-tuloy na ingay sa background (bentilador, trapiko). Hindi nito maaalis ang TV o ibang nagsasalita. Patay: buong iniingatan ang napakahinang mga boses.
+368|Headphones
+369|Auto
+370|Suot
+371|Hindi suot
+372|May headphones: puwede kang magpatuloy sa pagsasalita habang pinapatugtog ang salin. Wala: naghihintay ang mikropono habang tumutugtog ang audio, at nire-record ang sinasabi mo.
+373|Nire-record… {n} s. Pagkatapos ng audio, isusulat at isasalin ito.
+374|Matagal kang nagsalita. Ang unang {s} segundo lang ang itatabi.
+375|Ang pananalita mo
+376|Ang pananalita nila
+377|Sabi nila: {text}
+378|Nakopya
+379|Ibahagi
+380|Code
+381|Ikaw
+382|Ang kausap
+383|Makipag-usap sa taong iba ang wika.
+384|Piliin ang wika mo, pindutin ang Simulan at ipadala ang imbitasyon.
+385|Bubuksan nila ito, pipiliin ang wika nila at pipindutin ang Simulan.
+386|Sinusukat ang pagkaantala pagkatapos ng unang isinaling pangungusap.
+387|Median na pagkaantala {x} s sa {n} pangungusap
+388|Kopyahin ang mga resulta
+389|Naka-block ang audio. I-tap ang screen.
+390|Buksan ang tunog
+391|Walang internet. Muling kokonekta.
+392|Nawala ang koneksyon. Muling kumokonekta…
+393|Online ulit. Isinasalin ulit ang pangungusap na sinabi mo.
+394|Online ulit. Sabihin ulit ang bahaging naputol.
+395|Online ulit. Bukas ulit ang mikropono: magpatuloy sa pagsasalita.
+396|Online ulit. Naka-mute ang mikropono: i-tap para makinig.
+397|Online ulit.
+398|{n} linya ang nadagdag habang wala ka (teksto lang).
+399|Naputol ang koneksyon. Isinasalin ulit: “{text}”.
+400|Isinasalin pa rin… mas mabagal kaysa karaniwan.
+401|May problema sa pagsasalin. Sinusubukan ulit. Kung wala kang marinig, sabihin ulit.
+402|May problema sa pagsasalin. Gumagamit ng backup. Kung wala kang marinig, sabihin ulit.
+403|May problema sa boses. Mababasa mo pa rin ang salin.
+404|Huminto ang pakikinig. Muling kumokonekta. Mananatili rito ang chat mo.
+405|Sandaling pumalya ang pakikinig. Kung may nalampasan ako, sabihin ulit.
+406|Naubos ang credit ng isang serbisyong ginagamit ng app na ito, kaya naka-pause ang pagsasalin. Subukan ulit mamaya.
+407|Hindi gumagana ngayon ang pakikinig. Maghintay ng ilang minuto, pagkatapos ay pindutin ang Simulan.
+408|Naka-block ang mikropono. I-tap ang icon ng kandado sa tabi ng address, payagan ang mikropono, pagkatapos ay i-reload.
+409|Walang nakitang mikropono. Magkabit ng isa, pagkatapos ay pindutin ang Simulan.
+410|May naghihintay sa iyo. Nagsasalita siya ng {them}. Ikaw ay nagsasalita ng {me}.
+411|Hindi narinig: hindi mo pa turn. Pakisabi ulit.
+412|Mga setting
+413|Patay ang mikropono mo.
+414|I-tap ang button ng mikropono para buksan ito.
+415|Ako ang nagsasalita
+416|Anumang wika
+417|Ang bilis ko
+418|Higit pa
+419|Sinuman ay puwedeng magsalita
+420|Pinapatugtog…
+421|Ikaw ang nagsasalita
+422|Sila ang nagsasalita
+423|Patay ang mikropono
+424|Palitan ang mga wika
+425|Ihinto
+426|Ihinto ang pagsasalin
+427|Malaking teksto
+428|Oras {clock}, haba ng tawag {elapsed}
+429|Malakas
+430|Katamtaman
+431|Mahina
+432|Offline
+433|Bukas ang mikropono. Puwede ka nang magsalita.
+434|Ikaw ang nagsasalita
+435|Nagsasalin… Puwede kang magpatuloy sa pagsasalita.
+436|Nagsasalita si {name}.
+437|Makinig. May pinapatugtog na salin.
+438|Wika ng screen
+439|Koneksyon: malakas
+440|Koneksyon: katamtaman
+441|Koneksyon: mahina
+442|Walang koneksyon
+443|Mahinang koneksyon
+444|Maaaring mas mabagal ang mga salin. Lumapit sa Wi-Fi mo.
+445|Naka-pause. I-tap para ituloy
+446|Imbitahan ang kausap
+447|Hinihintay siyang sumali…
+448|Inaanyayahan ka ni {name} sa tawag na may voice interpreter.\nLink: {link}\nCode: {code}
+449|Sumali sa tawag ko na may voice interpreter.\nLink: {link}\nCode: {code}
+450|Sumali si {name}.
+451|Bumalik si {name}.
+452|Umalis si {name} sa tawag.
+453|Nadiskonekta si {name}. Naghihintay.
+454|Isara
+455|Pangungusap kada pangungusap: nakikinig, nagsusulat, nagsasalin, at saka nagsasalita.
+456|Nagsasalita habang nagsasalita ka: isang modelo ang nakikinig at direktang nagsasalita.
+457|Paano ito gumagana
+458|Network
+459|I-mute ang mikropono mo (kapag naka-mute, pindutin at hawakan para magsalita)
+460|Buksan ang mikropono mo
+461|Ibahagi ang link ng imbitasyon at code
+462|Buksan ang mga setting
+463|Umalis sa usapang ito
+464|Tapusin ang tawag
+465|I-tap para i-pause o ituloy ang mikropono
+466|Mga kontrol ng tawag
+467|I-mute
+468|I-unmute
+469|Nagsasalita…
+470|Ibahagi
+471|Umalis
+472|Aalis sa usapang ito?
+473|Aabisuhan ang kausap na umalis ka na.
+474|Buburahin ang chat na ito. Kopyahin muna ito kung kailangan mo.
+475|Manatili
+476|Mangyaring maghintay…
+477|I-tap ang mikropono at magsalita. Nagsasalin kapag huminto ka.
+478|Harapan
+479|I-ikot ang itaas na kalahati paharap sa taong nasa tapat mo
+480|Magsalita ka lang. I-tap ang mikropono para i-mute.
+481|Sige
+482|Naka-mute ang mikropono mo.
+483|Nagpapalit ng wika… sandali lang.
+484|Napalitan ang wika. Sabihin ulit.
+485|Naka-mute: matagal nang walang nagsasalita. I-tap ang mikropono para makinig.
+486|Hindi narinig ang bahaging iyon. Sabihin ulit.
+487|I-unmute
+488|Mga setting
+489|I-tap ang mikropono sa ibaba at magsimulang magsalita. Lalabas dito ang sinasabi mo at ang salin nito.
+490|Mikropono
+491|Speaker
+492|Default ng system
+493|Lakas ng boses
+494|Laki ng teksto
+495|I-save ang mga usapan
+496|Iniingatan ang mga nakaraan mong tawag sa kasaysayan sa device na ito lang.
+497|I-reset ang mga setting
+498|Ipakita ang pagkaantala ng bawat pangungusap
+499|Hindi naisalin. Sabihin ulit.
+500|Display
+501|Ibang wika · {n} pa
+502|Hanapin
+503|Maghanap ng mga wika
+504|Live
+505|Median
+506|pangungusap
+507|mga pangungusap
+508|{a} tungo sa {b}
+509|Nakopya
+510|Kopyahin ang usapan
+511|I-download
+512|Kopyahin ang pangungusap na ito
+513|Bumalik sa lahat ng usapan
+514|Bumalik
+515|Burahin ang usapang ito
+516|Burahin
+517|Burahin ang lahat ng naka-save na usapan?
+518|Oo, burahin
+519|Hindi
+520|Burahin lahat
+521|Tingnan
+522|Usapan
+523|Pagkaantala

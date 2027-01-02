@@ -1,0 +1,523 @@
+1|Công cụ
+2|Tầng
+3|Giọng nói sang giọng nói
+4|Đang chạy
+5|Do người bắt đầu cuộc gọi chọn: {engine}.
+6|Ngôn ngữ này chỉ hoạt động với Giọng nói trực tiếp.
+7|Giọng nói
+8|Mô hình
+9|Bất kỳ
+10|OpenAI chỉ nói được 13 ngôn ngữ. Gemini nói được nhiều hơn.
+11|Sẽ được dùng từ câu tiếp theo của bạn.
+12|{model} không nói được {lang}. Hãy chọn ngôn ngữ khác hoặc mô hình khác.
+13|Hiện chưa thể chuyển đổi.
+14|Không công cụ nào dịch được cặp này. Hãy chọn ngôn ngữ khác.
+15|không có {lang}
+16|Đã đổi mô hình cho các ngôn ngữ này.
+17|Giọng nói đã sao chép của bạn không còn trên máy chủ. Hãy ghi âm lại trong mục Giọng nói.
+18|Người kia cũng sẽ dùng công cụ này.
+19|Đã chuyển sang {engine}, giống người kia.
+20|Micro đang bật · chạm để tắt tiếng
+21|Micro đang tắt tiếng · chạm để bật
+22|Trình duyệt này không thể gọi. Hãy dùng Chrome, Edge, Firefox hoặc Safari.
+23|Hãy mở liên kết này trong Chrome hoặc Safari.
+24|Khác nhau thế nào?
+25|Tầng: ba bước AI riêng biệt nối tiếp nhau. Lời nói của bạn thành văn bản, văn bản được dịch, rồi bản dịch được một mô hình giọng nói đọc lên. Bạn có thể đọc từng bước và nó hoạt động với mọi ngôn ngữ. Đây là mặc định.
+26|Giọng nói sang giọng nói: một mô hình AI (Google Gemini Live Translate) biến trực tiếp lời nói của bạn thành lời nói đã dịch mà không qua bước văn bản, và dịch khi bạn đang nói. Ở gói miễn phí của Google, âm thanh có thể được dùng để cải thiện sản phẩm của họ: đừng dùng cho các cuộc trò chuyện riêng tư.
+27|Cứ nói đi. Dịch hai chiều.
+28|Không cần chạm
+29|Nói bằng một trong hai ngôn ngữ.
+30|Đang nghe…
+31|Đang phát bản dịch…
+32|Chọn hai ngôn ngữ, nhấn Bắt đầu và cho phép micro.
+33|Nói bằng một trong hai ngôn ngữ. Bản dịch được nói ra và ghi ở đây.
+34|Người kia trả lời bằng ngôn ngữ của họ. Không ai cần nhấn gì cả.
+35|Giọng nói trực tiếp không khả dụng. Đang dùng giọng tiêu chuẩn.
+36|Giọng nói trực tiếp không khả dụng. Đang dùng giọng tiêu chuẩn.
+37|Đã đạt giới hạn Giọng nói trực tiếp. Đang dùng giọng tiêu chuẩn.
+38|Giọng nói trực tiếp không khả dụng. Đang dùng giọng tiêu chuẩn.
+39|Giọng nói trực tiếp không khả dụng ở đây. Đang dùng giọng tiêu chuẩn.
+40|Giọng nói trực tiếp không kết nối được. Đã chuyển sang công cụ tiêu chuẩn.
+41|Giọng nói trực tiếp không hoạt động. Đang dùng giọng tiêu chuẩn.
+42|lời nói → văn bản → văn bản đã dịch → giọng nói (3 bước AI)
+43|lời nói → lời nói đã dịch (1 mô hình AI, không có bước văn bản)
+44|nhận dạng {r} giây · chờ để chắc bạn đã nói xong {w} giây · dịch {t} giây · giọng nói {v} giây
+45|âm thanh dịch đầu tiên sau {s} giây kể từ khi bạn bắt đầu nói
+46|giọng nói sẵn sàng sau {s} giây kể từ khi bạn ngừng nói
+47|Thời gian chờ sau khi tôi ngừng nói
+48|Tùy chỉnh
+49|mili giây
+50|Mô hình giọng nói
+51|Mặc định
+52|Gửi ngay
+53|Xong chưa? Dịch ngay điều bạn vừa nói
+54|Nhanh
+55|Bình thường
+56|Chậm
+57|Đang dịch…
+58|Đang phát bản dịch…
+59|Hãy chọn cả hai ngôn ngữ, rồi nhấn Bắt đầu.
+60|Nhấn Bắt đầu, rồi nói.
+61|Chọn hai ngôn ngữ, nhấn Bắt đầu và cho phép micro.
+62|Nói bằng một trong hai ngôn ngữ. Ứng dụng tự nhận biết đó là ngôn ngữ nào.
+63|Bản dịch đang phát. Chạm vào micro để tạm dừng nghe.
+64|Bạn có mã không?
+65|Mã
+66|Nhận được mã từ người kia? Nhập vào đây để vào phòng của họ.
+67|Thời gian chờ
+68|Chờ bao lâu sau khi bạn ngừng nói thì bắt đầu dịch.
+69|Con số này cho biết khoảng bao lâu sau khi bạn ngừng nói thì bản dịch bắt đầu (nhận dạng giọng nói cần khoảng 0,2 giây để hoàn tất những từ cuối của bạn). Thời gian tùy chỉnh chỉ là khoảng lặng: dưới khoảng 0,3 giây, điểm bắt đầu thực tế bị trễ khoảng 0,2 giây.
+70|Người kia
+71|{name} (bạn)
+72|{name} đang nói
+73|Tên của bạn
+74|Tên và từ đặc biệt
+75|Radhika, Hyderabad, Dr. Rao
+76|Nhập, cách nhau bằng dấu phẩy, những tên hoặc từ mà ứng dụng hay nghe nhầm. Ứng dụng sẽ nghe kỹ hơn và giữ nguyên chúng trong bản dịch như khi được nói ra.
+77|Đổi chỗ các ngôn ngữ
+78|Bộ lọc tiếng ồn trên micro của tôi
+79|để biết ai đang nói
+80|Nhập tên của bạn để tiếp tục.
+81|{who} đang đợi bạn. Họ nói {them}. Bạn nói {me}.
+82|Cuộc gọi đã kết thúc
+83|Phiên dịch đã dừng
+84|Thời lượng cuộc gọi {time}
+85|với {name}
+86|Tham gia lại
+87|Bắt đầu lại
+88|Về trang chủ
+89|Không ai nói trong 5 phút nên cuộc gọi đã kết thúc.
+90|Cuộc gọi đã chạm giới hạn an toàn.
+91|Kết nối bị mất và không thể khôi phục.
+92|Bạn tên là gì?
+93|Người kia sẽ thấy tên của bạn, như trong một cuộc họp.
+94|Tiếp tục
+95|Dùng một thiết bị
+96|Trước khi bạn bắt đầu
+97|Bạn tên là gì?
+98|Nói bằng ngôn ngữ của bạn.\nĐược nghe bằng ngôn ngữ của họ.
+99|Một chiếc điện thoại giữa hai bạn, trực tiếp, {n} ngôn ngữ.
+100|Thiết bị của bạn. Ngôn ngữ của bạn.\nThiết bị của họ. Ngôn ngữ của họ.
+101|Mỗi người tham gia từ thiết bị của riêng mình. Trực tiếp, {n} ngôn ngữ.
+102|{who} cũng nói {lang}. Hãy chọn ngôn ngữ khác.
+103|Cả hai bên đều là {lang}. Hãy đổi một bên.
+104|Micro của bạn vẫn tắt cho đến khi người kia tham gia.
+105|Vẫn bật micro của tôi
+106|Micro của bạn đang bật nhưng chưa có ai tham gia.
+107|Sao chép liên kết
+108|Chia sẻ lời mời
+109|Đã sao chép liên kết.
+110|Đã sao chép lời mời. Lời mời có tên của bạn, liên kết và mã.
+111|Không sao chép được. Hãy chọn liên kết và tự sao chép.
+112|Mã
+113|Sao chép mã
+114|Đã sao chép mã.
+115|Kết nối của {name} bị mất.
+116|Bạn có thể đợi họ quay lại, chia sẻ lại lời mời hoặc rời đi.
+117|Cuộc gọi này đã kết thúc. Hãy xin liên kết mới.
+118|Ở đây đã có hai người. Hãy xin mã mới.
+119|Cuộc gọi đang dùng chế độ khác. Hãy nhấn Tham gia lại.
+120|Mã sai. Hãy dùng 4 đến 8 chữ cái hoặc chữ số.
+121|Hãy kết thúc cuộc gọi và bắt đầu lại.
+122|Quá nhiều lần thử. Vui lòng đợi một lát.
+123|Máy chủ đang bận. Hãy thử lại sau một phút.
+124|Đã đạt giới hạn miễn phí. Hãy thử lại sau giây lát.
+125|Việc nghe chưa bắt đầu. Hãy nhấn Bắt đầu lại.
+126|Hủy
+127|Không có kết nối tới máy chủ. Hãy kiểm tra internet, rồi nhấn Bắt đầu.
+128|Không tải được micro. Hãy thử dùng dữ liệu di động hoặc tắt trình chặn quảng cáo. Sau đó nhấn Bắt đầu.
+129|Cách sử dụng
+130|Ngôn ngữ
+131|Cuộc trò chuyện
+132|Bản ghi
+133|Micro đang bận. Hãy đóng các ứng dụng khác, rồi nhấn Bắt đầu.
+134|Đã có lỗi xảy ra. Hãy nhấn Bắt đầu lại.
+135|Cả hai đều nói {lang}. Một trong hai người phải chọn ngôn ngữ khác.
+136|Liên kết này đã cũ. Hãy xin liên kết mới.
+137|Cuộc trò chuyện này đã có hai người. Hãy bắt đầu cuộc mới bên dưới.
+138|Liên kết này không hợp lệ. Hãy kiểm tra lại hoặc bắt đầu cuộc trò chuyện mới.
+139|Bộ hẹn giờ dài hơn sẽ chờ lâu hơn nếu bạn hay ngừng nói.
+140|Ứng dụng đang làm gì
+141|Đang nghe
+142|Đang dịch
+143|Đang nói
+144|Chuyển
+145|Bạn
+146|Họ
+147|Bản dịch
+148|Dịch trước khi bạn nói xong? Hãy chọn “{level}” để chờ lâu hơn.
+149|Chuyển sang “{level}”
+150|Dịch ngay khi tôi ngừng nói
+151|Cân bằng
+152|Chờ nếu tôi hay ngừng nói
+153|Ngôn ngữ của tôi
+154|Tôi nói
+155|Nhanh
+156|Bình thường
+157|Chậm
+158|Sẵn sàng
+159|Đợi họ
+160|Kết thúc cuộc gọi
+161|Phần đó không nghe được. Hãy nói lại.
+162|Micro đã dừng. Hãy kiểm tra tai nghe.
+163|Phần đó không nghe được. Hãy nói lại.
+164|Phần đó không nghe được. Hãy nói lại.
+165|Đang nghe…
+166|Rất tiếc, chúng tôi chưa dịch được ngôn ngữ này.
+167|Nghe không rõ. Hãy nói {a} hoặc {b}.
+168|Đã tắt tiếng
+169|Đang nghe bạn…
+170|Họ đang nói
+171|Sao chép cuộc trò chuyện
+172|Các cuộc gọi trước
+173|Chi tiết về tốc độ
+174|Cuộc gọi này
+175|Độ trễ thường gặp
+176|Các câu hiện ở đây trong lúc gọi.
+177|Nghe
+178|Chờ quãng nghỉ
+179|Xếp hàng sau âm thanh trước
+180|Bạn đã nói khi bản dịch trước vẫn đang phát. Câu này đã xếp hàng chờ cho đến khi bản kia kết thúc. Thời gian này không tính vào độ trễ của riêng câu.
+181|Bản dịch
+182|Giọng nói
+183|Rất nhanh
+184|Nhanh
+185|Bình thường
+186|Chậm
+187|Rất chậm
+188|Giọng {lang}
+189|Ngôn ngữ khác
+190|2 · giọng {lang}
+191|Đề xuất
+192|Thêm giọng nói
+193|Kiểu phát âm
+194|Deepgram
+195|Sarvam
+196|Bất kỳ ngôn ngữ nào
+197|Hãy nói bằng bất kỳ ngôn ngữ nào, vẫn sẽ được dịch. Bên kia nhận câu trả lời bằng ngôn ngữ chính của bạn.
+198|“Bất kỳ ngôn ngữ nào” không khả dụng cho cặp này. Đang dùng ngôn ngữ chính của bạn.
+199|Khu vực của bạn
+200|Khu vực
+201|Ấn Độ
+202|Hoa Kỳ
+203|Khu vực: máy chủ nào nghe và nói. Hãy chọn nơi gần bạn nhất. Có hiệu lực từ cuộc gọi tiếp theo.
+204|Lịch sử
+205|Lịch sử
+206|Giọng nói
+207|Hãy đợi một lát rồi thử lại.
+208|Lượt dùng thử hôm nay đã hết.
+209|Giọng nói này không khả dụng. Danh sách đã được cập nhật.
+210|Từ câu tiếp theo.
+211|Từ câu tiếp theo, sau một quãng nghỉ ngắn.
+212|Sẽ được dùng từ cuộc gọi tiếp theo.
+213|Giọng nói
+214|Đang tải giọng nói…
+215|Danh sách giọng nói hiện không khả dụng. Đang dùng giọng thông thường.
+216|Nghe thử
+217|Dừng
+218|Một bản dịch đang phát. Hãy nghe thử sau khi kết thúc.
+219|Nghe thử bị giới hạn. Hãy thử lại sau giây lát.
+220|Nghe thử đang tắt.
+221|Không có internet.
+222|Không phát được. Hãy thử lại.
+223|Nghe thử không khả dụng cho công cụ này.
+224|Mặc định
+225|Giọng thông thường
+226|Giọng nói {lang}
+227|cho mọi ngôn ngữ
+228|Không có giọng nói
+229|Giọng nói của tôi
+230|Hãy nói bất cứ điều gì trong khoảng {n} giây. Sau đó bản dịch sẽ nghe giống bạn, ở mọi ngôn ngữ.
+231|Một bản ghi, bất kỳ ngôn ngữ nào, mọi ngôn ngữ
+232|Hãy nói {n} giây hoặc lâu hơn
+233|Bằng bất kỳ ngôn ngữ nào. Ví dụ, hãy kể về ngày của bạn.
+234|Giọng nói của chính bạn
+235|Giọng có sẵn
+236|Giọng của chính bạn đang bật cho mọi ngôn ngữ. Hãy tắt để nghe giọng có sẵn.
+237|Chọn một giọng có sẵn hoặc ghi âm giọng của bạn.
+238|Thiết lập
+239|Thiết lập trước cuộc gọi
+240|Hãy ghi âm trước khi cuộc gọi bắt đầu. Các giọng đã lưu vẫn có thể bật và tắt.
+241|Bước {n} trên {total}
+242|Tìm nơi yên tĩnh
+243|Để điện thoại gần. Không nhạc, không giọng nói khác.
+244|Sự đồng ý của bạn
+245|Đây là giọng của tôi, hoặc người nói đã cho phép sao chép.
+246|Bản ghi của bạn không được lưu giữ. Bản sao bị xóa sau {h} giờ hoặc khi bạn xóa.
+247|Đọc to đoạn này ({n} giây hoặc lâu hơn)
+248|Tiếp theo
+249|Hủy
+250|Ghi âm
+251|Dừng
+252|Đang ghi âm
+253|Tiếp tục: còn {n} giây
+254|Đủ rồi. Bạn có thể dừng.
+255|Nghe thử, rồi lưu
+256|Lại
+257|Lưu
+258|Đang lưu
+259|Xong
+260|Dùng giọng của tôi
+261|Thử
+262|Xóa
+263|Nếu có sự cố, giọng thông thường sẽ nói.
+264|Giọng nói trực tiếp tự sao chép giọng của mỗi người nói.
+265|Sao chép giọng nói đang tắt.
+266|Sao chép giọng nói đang tắt ở đây: máy chủ này không có khóa Sarvam. Hãy thêm khóa vào cài đặt máy chủ để bật.
+267|Hãy cho phép micro rồi thử lại.
+268|Không nghe thấy gì. Hãy lại gần hơn và thử lại.
+269|Quá ngắn. Hãy đọc toàn bộ văn bản.
+270|Quá dài. Hãy thử lại.
+271|Không đọc được bản ghi. Hãy thử lại.
+272|Hãy đánh dấu vào ô trước.
+273|Quá nhiều lần thử. Hãy đợi một phút.
+274|Đã dùng hết giới hạn hôm nay. Hãy thử lại vào ngày mai.
+275|Sao chép giọng nói hiện đang tắt.
+276|Không lưu được. Giọng thông thường sẽ nói.
+277|Không có internet. Hãy thử lại.
+278|Đang dùng
+279|Nữ
+280|Nam
+281|Chưa có cuộc trò chuyện nào
+282|Quay lại
+283|Hai thiết bị
+284|Một thiết bị
+285|Giọng nói trực tiếp
+286|Tiêu chuẩn
+287|Xóa tất cả?
+288|Có
+289|Không
+290|Xóa tất cả
+291|Sao chép
+292|Văn bản
+293|Xóa
+294|Tôi
+295|Người khác
+296|Cuộc trò chuyện
+297|Thời gian
+298|Chưa lưu thời gian nào cho cuộc trò chuyện này.
+299|Nhanh nhất
+300|Chậm nhất
+301|Trên 3 giây
+302|Dịch vụ
+303|Giọng nói
+304|Hiểu mọi ngôn ngữ
+305|Giọng nói và chế độ
+306|Tôi nói
+307|Họ nghe
+308|Nói bất cứ điều gì. Luôn được phát ra bằng {to}.
+309|Chỉ hiểu {main}.
+310|Bất kỳ ngôn ngữ nào
+311|Mở lịch sử
+312|Đóng lịch sử
+313|Mỗi người dùng điện thoại của mình. Chia sẻ lời mời để tham gia.
+314|Thêm tùy chọn
+315|Kết nối bị mất. Đang kết nối lại… (lần thử {n}/{max})
+316|Cuộc gọi đã chạm giới hạn an toàn. Nhấn Bắt đầu để tiếp tục.
+317|Cuộc gọi đã kết thúc: không ai nói trong 5 phút. Nhấn Bắt đầu để tiếp tục.
+318|Mất kết nối. Nhấn Bắt đầu để thử lại.
+319|Khi bạn nói, giọng của bạn chỉ được gửi tới Google (Gemini Live Translate), không đi đâu khác. Máy chủ không ghi lại gì. Ở gói miễn phí của Google, Google có thể dùng âm thanh để cải thiện sản phẩm của họ.
+320|Giọng của bạn được gửi tới Sarvam hoặc Deepgram (giọng nói thành văn bản); sau đó Sarvam dịch các từ và giọng Sarvam nói ra (nếu Sarvam không khả dụng, giọng riêng của máy chủ sẽ thay thế). Máy chủ không ghi lại gì.
+321|Khi một người nói, micro của người kia được tạm dừng. Hãy đợi giọng nói rồi hãy nói.
+322|Cùng một phòng
+323|Chia sẻ
+324|Hãy bật nếu hai điện thoại ở gần nhau.
+325|Đang kết nối…
+326|Đang khởi động. Tối đa một phút.
+327|Vẫn đang kết nối. Vui lòng đợi.
+328|Đang kết nối. Chỉ bắt đầu nói khi thấy Đang nghe. Những từ nói trước đó sẽ không được nghe.
+329|{name} đã mất kết nối. Lời của họ sẽ được dịch khi họ quay lại.
+330|Máy chủ không phản hồi. Hãy đợi một phút rồi tải lại.
+331|Phiên dịch giọng nói trực tiếp
+332|Bảng điều khiển nhà phát triển (tốc độ và kiểm tra tình trạng)
+333|Chưa kết nối
+334|Đang kết nối…
+335|Đã kết nối
+336|Đã ngắt kết nối
+337|Đang nghe
+338|Đang xử lý
+339|Đang nói
+340|Một thiết bị
+341|Hai thiết bị
+342|Ngôn ngữ
+343|Đang đợi…
+344|Bắt đầu
+345|Bắt đầu
+346|Tham gia
+347|Bắt đầu cuộc mới
+348|Đang kết nối…
+349|Kết thúc
+350|Đang đợi người kia. Sẽ không nghe thấy gì cho đến khi họ tham gia.
+351|Đã kết nối. Người kia nói {lang}.
+352|Kết nối bị mất: “{text}”. Hãy nói lại.
+353|Câu của họ bị ngắt. Họ sẽ nói lại.
+354|Bản dịch cho đến nay: {text}
+355|Chưa dịch: “{text}”. Hãy nói lại. Kiểm tra xem ngôn ngữ của bạn có đúng không.
+356|Chúng tôi đã nghe bạn nhưng bản dịch không quay lại. Hãy nói lại.
+357|Kết nối bị mất khi bạn nói “{text}”. Hãy nói lại tất cả.
+358|Kết nối bị mất. Hãy nói lại.
+359|Nghe không rõ. Hãy nói lại.
+360|Giọng của bạn quá nhỏ hoặc quá xa. Hãy nói to hơn một chút hoặc lại gần micro.
+361|Internet của họ yếu.
+362|Chưa dịch: “{text}”. Nếu bạn có nói gì, hãy nói lại.
+363|Đóng
+364|Những gì bạn nói đang được ghi âm. Ngay sau đó sẽ được dịch.
+365|Những gì bạn nói đang được ghi âm. Ngay sau đó sẽ được dịch.
+366|Bộ lọc tiếng ồn
+367|Bật: làm dịu tiếng ồn nền đều đều (quạt, xe cộ). Không thể loại bỏ TV hay những người nói khác. Tắt: giữ nguyên hoàn toàn những giọng rất nhỏ.
+368|Tai nghe
+369|Tự động
+370|Đang đeo
+371|Không đeo
+372|Có tai nghe: bạn có thể tiếp tục nói trong khi bản dịch phát. Không có: micro chờ trong lúc âm thanh phát, và những gì bạn nói được ghi âm.
+373|Đang ghi âm… {n} giây. Khi âm thanh kết thúc, nó được ghi thành chữ và dịch.
+374|Bạn đã nói rất lâu. Chỉ {s} giây đầu tiên được giữ lại.
+375|Lời nói của bạn
+376|Lời nói của họ
+377|Họ nói: {text}
+378|Đã sao chép
+379|Chia sẻ
+380|Mã
+381|Bạn
+382|Người kia
+383|Trò chuyện với người nói ngôn ngữ khác.
+384|Chọn ngôn ngữ của bạn, nhấn Bắt đầu và gửi lời mời.
+385|Họ mở lời mời, chọn ngôn ngữ của họ và nhấn Bắt đầu.
+386|Độ trễ được đo sau câu dịch đầu tiên.
+387|Độ trễ trung vị {x} giây trên {n} câu
+388|Sao chép kết quả
+389|Âm thanh bị chặn. Hãy chạm vào màn hình.
+390|Bật âm thanh
+391|Không có internet. Sẽ kết nối lại.
+392|Mất kết nối. Đang kết nối lại…
+393|Đã có mạng trở lại. Đang dịch lại câu bạn vừa nói.
+394|Đã có mạng trở lại. Hãy nói lại phần bị ngắt.
+395|Đã có mạng trở lại. Micro đã mở lại: hãy tiếp tục nói.
+396|Đã có mạng trở lại. Micro đang tắt tiếng: chạm để nghe.
+397|Đã có mạng trở lại.
+398|Đã thêm {n} dòng trong lúc bạn vắng mặt (chỉ văn bản).
+399|Kết nối bị mất. Đang dịch lại: “{text}”.
+400|Vẫn đang dịch… chậm hơn bình thường.
+401|Có sự cố với bản dịch. Đang thử lại. Nếu bạn không nghe thấy gì, hãy nói lại.
+402|Có sự cố với bản dịch. Đang dùng phương án dự phòng. Nếu bạn không nghe thấy gì, hãy nói lại.
+403|Có sự cố với giọng nói. Bạn vẫn có thể đọc bản dịch.
+404|Việc nghe đã dừng. Đang kết nối lại. Cuộc trò chuyện của bạn vẫn ở đây.
+405|Việc nghe bị khựng lại trong giây lát. Nếu tôi bỏ lỡ điều gì, hãy nói lại.
+406|Hạn mức của một dịch vụ mà ứng dụng này dùng đã hết, nên bản dịch đang tạm dừng. Hãy thử lại sau.
+407|Hiện việc nghe không hoạt động. Hãy đợi vài phút rồi nhấn Bắt đầu.
+408|Micro đang bị chặn. Chạm vào biểu tượng ổ khóa cạnh địa chỉ, cho phép micro, rồi tải lại.
+409|Không tìm thấy micro. Hãy cắm một chiếc, rồi nhấn Bắt đầu.
+410|Có người đang đợi bạn. Họ nói {them}. Bạn nói {me}.
+411|Không nghe được: chưa đến lượt bạn. Hãy nói lại.
+412|Cài đặt
+413|Micro của bạn đang tắt.
+414|Chạm vào nút micro để bật.
+415|Tôi nói
+416|Bất kỳ ngôn ngữ nào
+417|Tốc độ của tôi
+418|Thêm
+419|Ai cũng có thể nói
+420|Đang phát…
+421|Bạn đang nói
+422|Họ đang nói
+423|Micro tắt
+424|Đổi chỗ các ngôn ngữ
+425|Dừng
+426|Dừng dịch
+427|Chữ lớn
+428|Giờ {clock}, thời lượng cuộc gọi {elapsed}
+429|Mạnh
+430|Trung bình
+431|Yếu
+432|Ngoại tuyến
+433|Micro đang mở. Bạn có thể nói.
+434|Bạn đang nói
+435|Đang dịch… Bạn có thể tiếp tục nói.
+436|{name} đang nói.
+437|Hãy nghe. Một bản dịch đang phát.
+438|Ngôn ngữ màn hình
+439|Kết nối: mạnh
+440|Kết nối: trung bình
+441|Kết nối: yếu
+442|Không có kết nối
+443|Kết nối yếu
+444|Bản dịch có thể chậm hơn. Hãy lại gần Wi-Fi hơn.
+445|Đã tạm dừng. Chạm để tiếp tục
+446|Mời người kia
+447|Đang đợi họ tham gia…
+448|{name} mời bạn vào cuộc gọi có phiên dịch giọng nói.\nLiên kết: {link}\nMã: {code}
+449|Hãy tham gia cuộc gọi phiên dịch giọng nói của tôi.\nLiên kết: {link}\nMã: {code}
+450|{name} đã tham gia.
+451|{name} đã quay lại.
+452|{name} đã rời cuộc gọi.
+453|{name} đã mất kết nối. Đang đợi.
+454|Đóng
+455|Từng câu một: nghe, ghi lại, dịch rồi mới nói.
+456|Nói trong khi bạn nói: một mô hình vừa nghe vừa nói trực tiếp.
+457|Cách hoạt động
+458|Mạng
+459|Tắt tiếng micro của bạn (khi đang tắt tiếng, hãy nhấn giữ để nói)
+460|Bật micro của bạn
+461|Chia sẻ liên kết mời và mã
+462|Mở cài đặt
+463|Rời cuộc trò chuyện này
+464|Kết thúc cuộc gọi
+465|Chạm để tạm dừng hoặc tiếp tục micro
+466|Điều khiển cuộc gọi
+467|Tắt tiếng
+468|Bật tiếng
+469|Đang nói…
+470|Chia sẻ
+471|Rời đi
+472|Rời cuộc trò chuyện này?
+473|Người kia sẽ được báo là bạn đã rời đi.
+474|Cuộc trò chuyện này sẽ bị xóa. Hãy sao chép trước nếu bạn cần.
+475|Ở lại
+476|Vui lòng đợi…
+477|Chạm vào micro và nói. Dịch khi bạn ngừng nói.
+478|Đối mặt nhau
+479|Xoay nửa trên về phía người ngồi đối diện
+480|Cứ nói đi. Chạm vào micro để tắt tiếng.
+481|Đã hiểu
+482|Micro của bạn đang tắt tiếng.
+483|Đang đổi ngôn ngữ… một lát.
+484|Đã đổi ngôn ngữ. Hãy nói lại.
+485|Đã tắt tiếng: một lúc rồi không ai nói. Chạm vào micro để nghe.
+486|Phần đó không nghe được. Hãy nói lại.
+487|Bật tiếng
+488|Cài đặt
+489|Chạm vào micro bên dưới và bắt đầu nói. Lời bạn nói và bản dịch sẽ hiện ở đây.
+490|Micro
+491|Loa
+492|Mặc định của hệ thống
+493|Âm lượng giọng nói
+494|Cỡ chữ
+495|Lưu các cuộc trò chuyện
+496|Giữ các cuộc gọi trước của bạn trong lịch sử chỉ trên thiết bị này.
+497|Đặt lại cài đặt
+498|Hiện độ trễ của từng câu
+499|Chưa dịch. Hãy nói lại.
+500|Màn hình
+501|Ngôn ngữ khác · thêm {n}
+502|Tìm kiếm
+503|Tìm ngôn ngữ
+504|Trực tiếp
+505|Trung vị
+506|câu
+507|câu
+508|{a} sang {b}
+509|Đã sao chép
+510|Sao chép cuộc trò chuyện
+511|Tải xuống
+512|Sao chép câu này
+513|Quay lại tất cả cuộc trò chuyện
+514|Quay lại
+515|Xóa cuộc trò chuyện này
+516|Xóa
+517|Xóa tất cả cuộc trò chuyện đã lưu?
+518|Có, xóa
+519|Không
+520|Xóa tất cả
+521|Xem
+522|Cuộc trò chuyện
+523|Độ trễ

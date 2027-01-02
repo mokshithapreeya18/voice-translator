@@ -89,7 +89,7 @@ two languages chosen up front, then a conversation.
 - **Tap, not detect.** Whoever speaks twice in a row taps their card. The app does not guess the language, because a wrong guess
   garbles the translation. (Automatic detection was tried and removed.) The buttons are disabled until Start is pressed.
 - **Dropdowns.** A native `<select>` opens the phone's own picker, works with a keyboard and a screen reader, and shows each
-  language in its own script and in English. Only English, Hindi and Telugu are offered for now.
+  language in its own script and in English. Not related to the screen language below.
 - **Chat bubbles.** The left card's language on the left, the other on the right; translation large, original small.
   The colour of a language is the same on its card, its button and its bubbles.
 - **Wait time (short / normal / long).** People speak at very different speeds. A slow speaker's pause in the middle of a sentence must not become a second translation, a fast speaker should not wait for nothing. Normal is the default, the choice is remembered on this device, and the app also learns during a call: if the person carries on right after a sentence was sent, it waits longer from then on. Works the same with one device and two.

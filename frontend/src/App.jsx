@@ -9,7 +9,7 @@ import { setVoiceZone, loadVoicePrefs, saveVoicePrefs, voiceBody, pruneVoicePref
 import { loadHistory, saveConversation, deleteConversation, clearHistory, buildRecord, envBits } from "./history.js";
 import HistoryPanel from "./HistoryPanel.jsx";
 import { debugReport, debugStats, metricStats, loadSaved, saveReport, deleteSaved, clearSaved } from "./DebugPanel.jsx";
-import { tr } from "./strings.js";
+import { tr, loadLocale } from "./strings.js";
 import { LANGUAGES, STANDARD_CODES, ENGLISH_ACCENTS, accentOfVoice, accentInfo, voiceForAccent, needsLive, offeredIn, pairOkFor, colorOf, isLive, nameOf, nativeOf } from "./languages.js";
 import { MAX_RETRIES, retryDelayMs } from "./timing.js";
 import { CLOSE_MAX_MS, CONNECT_MAX_MS, linkState, micAfterBack, planBack, planDrop, slowNote } from "./recovery.js";
@@ -90,14 +90,14 @@ function WelcomePicker({ onPick, suggested }) {
       </button>
       {!open ? (
         <button type="button" className="welcome-other" onClick={() => setOpen(true)}>
-          <i aria-hidden="true">{ICONS.globe}</i> Other language · {LANGUAGES.length - 1} more
+          <i aria-hidden="true">{ICONS.globe}</i> {tr(uiLang, "welcomeOther", { n: LANGUAGES.length - 1 })}
         </button>
       ) : (
         <div className="welcome-pop">
           <label className="welcome-search">
-            <span className="sr">Search</span>
+            <span className="sr">{tr(uiLang, "searchLabel")}</span>
             <i aria-hidden="true">{ICONS.search}</i>
-            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search languages" autoComplete="off" autoCapitalize="off" spellCheck="false" enterKeyHint="search" autoFocus />
+            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr(uiLang, "searchLanguages")} autoComplete="off" autoCapitalize="off" spellCheck="false" enterKeyHint="search" autoFocus />
           </label>
           <ul className="welcome-rows" role="listbox">
             {list.map((l) => (
@@ -207,11 +207,15 @@ const inviteLink = (code, from) =>
 // How long an alert stays: time to notice it (1.5 s) plus time to read it at a slow 2.5 words a second (about 150 words a minute,
 // slower than the average adult), a little longer for Hindi and Telugu. Never shorter than 4 s or longer than 9 s; the x closes it sooner.
 const readMs = (text, lang) => Math.round(Math.min(16000, Math.max(9000, (4000 + (String(text).trim().split(/\s+/).length / 2.5) * 1000) * (lang === "hi" || lang === "te" ? 1.3 : 1)))); // long enough to read twice: never under 9 seconds
+// A browser says "fr-CA", "nb-NO" or "fil-PH": the language part, with the names browsers use for Norwegian and Filipino turned into the app's codes.
+const LANG_ALIAS = { nb: "no", nn: "no", fil: "tl", in: "id" };
+export const codeOfBrowserLang = (l) => { const c = String(l || "").toLowerCase().split(/[-_]/)[0]; return LANG_ALIAS[c] || c; };
+// The screen language starts as the first language of the browser that the app has text for (all 45 now), else English.
 const browserLang = () => {
   try {
     for (const l of navigator.languages?.length ? navigator.languages : [navigator.language]) {
-      const c = String(l || "").slice(0, 2).toLowerCase();
-      if (c === "en" || c === "hi" || c === "te") return c;
+      const c = codeOfBrowserLang(l);
+      if (LANGUAGES.some((x) => x.code === c)) return c;
     }
   } catch { /* keep the default */ }
   return "en";
@@ -220,7 +224,7 @@ const browserLang = () => {
 const spokenFromBrowser = () => {
   try {
     for (const l of navigator.languages?.length ? navigator.languages : [navigator.language]) {
-      const c = String(l || "").slice(0, 2).toLowerCase();
+      const c = codeOfBrowserLang(l);
       if (LANGUAGES.some((x) => x.code === c)) return c;
     }
   } catch { /* keep the default */ }
@@ -741,6 +745,8 @@ export default function App() {
   const [server, setServer] = useState("waking"); // check the server as soon as the page opens (a sleeping free fallback host can take up to a minute)
   const [slowFor, setSlowFor] = useState(""); // "waking" | "connecting": that step has taken longer than it should, and the person is told why
   const endReason = useRef(""); // set when the server ends the call on purpose: "idle" (nobody spoke) or "max"
+  const [localeN, bumpLocale] = useState(0); // the text of a screen language is fetched when it is first picked: draw again when it arrives
+  useEffect(() => { let live = true; loadLocale(uiLanguage).then((fresh) => { if (live && fresh) bumpLocale((n) => n + 1); }); return () => { live = false; }; }, [uiLanguage]);
   const t = (key, vars) => tr(uiLanguage, key, vars);
   const uiRef = useRef(uiLanguage); uiRef.current = uiLanguage;
   useEffect(() => { try { localStorage.setItem("uiLanguage", uiLanguage); } catch { /* private mode */ } }, [uiLanguage]);
@@ -847,7 +853,7 @@ export default function App() {
   // so nothing stays behind in the old language (the next one appears in the new language).
   const firstUi = useRef(true);
   useEffect(() => { if (firstUi.current) { firstUi.current = false; return; } setNotice(""); setError(null); }, [uiLanguage]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { document.documentElement.lang = uiLanguage; document.title = tr(uiLanguage, "title"); }, [uiLanguage]);
+  useEffect(() => { document.documentElement.lang = uiLanguage; document.title = tr(uiLanguage, "title"); }, [uiLanguage, localeN]);
   const peerLang = roomState?.partner_lang || null;
   const liveName = (roomState?.partner ? roomState?.partner_name : invite?.partner_name) || "";
   const [rememberedPeer, setRememberedPeer] = useState({ room: null, name: "" }); // keeps the name for "Ravi left the call", when the server no longer lists them

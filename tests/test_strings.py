@@ -1,4 +1,4 @@
-"""The page's words, in English, Hindi and Telugu: nothing missing, nothing empty, every placeholder kept."""
+"""The page's words, in English, Hindi and Telugu (the three built-in tables; the other 42 languages are checked in test_locales.py): nothing missing, nothing empty, every placeholder kept."""
 import json
 import re
 import shutil
@@ -70,6 +70,6 @@ def test_home_headline_is_different_for_one_device_and_two_devices():
     root = __import__("pathlib").Path(__file__).resolve().parent.parent / "frontend" / "src"
     src = (root / "strings.js").read_text(encoding="utf-8")
     assert "Speak your language.\\nBe heard in theirs." in src
-    assert "Speak yours.\\nHear yours.\\nFrom anywhere." in src
+    assert "Your device. Your language.\\nTheir device. Their language." in src   # says what the mode is, for someone who sees it for the first time
     assert src.count("showTitleRoom:") == 3 and src.count("showSubRoom:") == 3      # en, hi, te
     assert 't(inRoom ? "showTitleRoom" : "showTitle")' in (root / "App.jsx").read_text(encoding="utf-8")

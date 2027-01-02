@@ -1,0 +1,523 @@
+1|Motor
+2|Kaskada
+3|Glas v glas
+4|Trenutno deluje
+5|Izbral je tisti, ki je začel klic: {engine}.
+6|Ta jezik deluje samo z živim glasom.
+7|Glas
+8|Model
+9|Kateri koli
+10|OpenAI govori samo 13 jezikov. Gemini govori več.
+11|Uporabljeno bo od tvojega naslednjega stavka.
+12|{model} ne zna jezika {lang}. Izberi drug jezik ali drug model.
+13|Trenutno ni bilo mogoče preklopiti.
+14|Noben motor ne more prevesti tega para. Izberi druge jezike.
+15|brez jezika {lang}
+16|Model je bil za ta jezika zamenjan.
+17|Tvojega kopiranega glasu ni več na strežniku. Posnemi ga znova v razdelku Glas.
+18|Tudi druga oseba bo uporabljala ta motor.
+19|Preklopljeno na {engine}, tako kot pri drugi osebi.
+20|Mikrofon vklopljen · tapni za utišanje
+21|Mikrofon utišan · tapni za vklop
+22|Ta brskalnik ne more klicati. Uporabi Chrome, Edge, Firefox ali Safari.
+23|Odpri to povezavo v Chromu ali Safariju.
+24|Kakšna je razlika?
+25|Kaskada: trije ločeni koraki umetne inteligence drug za drugim. Tvoj govor postane besedilo, besedilo se prevede, prevod pa prebere glasovni model. Vsak korak lahko prebereš in deluje za vsak jezik. To je privzeta možnost.
+26|Glas v glas: en model umetne inteligence (Google Gemini Live Translate) tvoj govor neposredno pretvori v preveden govor brez besedilnega koraka in prevaja, medtem ko govoriš. Na Googlovi brezplačni ravni se zvok lahko uporablja za izboljšanje njegovih izdelkov: ne uporabljaj za zasebne pogovore.
+27|Samo govori. Prevaja v obe smeri.
+28|Tapkanje ni potrebno
+29|Govori v katerem koli od obeh jezikov.
+30|Posluša…
+31|Predvajanje prevoda…
+32|Izberi dva jezika, pritisni Začni in dovoli mikrofon.
+33|Govori v katerem koli od obeh jezikov. Prevod se izgovori in zapiše tukaj.
+34|Druga oseba odgovarja v svojem jeziku. Nihče ne rabi ničesar pritisniti.
+35|Živi glas ni na voljo. Uporablja se standardni.
+36|Živi glas ni na voljo. Uporablja se standardni.
+37|Omejitev živega glasu je dosežena. Uporablja se standardni.
+38|Živi glas ni na voljo. Uporablja se standardni.
+39|Živi glas tukaj ni na voljo. Uporablja se standardni.
+40|Neposredni glas se ni mogel povezati. Preklopljeno na standardni motor.
+41|Živi glas ni deloval. Uporablja se standardni.
+42|govor → besedilo → prevedeno besedilo → glas (3 koraki umetne inteligence)
+43|govor → preveden govor (1 model umetne inteligence, brez besedilnega koraka)
+44|prepoznavanje {r} s · čakanje, da se prepričamo, da si končal {w} s · prevod {t} s · glas {v} s
+45|prvi preveden zvok {s} s po tem, ko začneš govoriti
+46|glas pripravljen {s} s po tvojem premoru
+47|Čakanje po mojem premoru
+48|Po meri
+49|milisekunde
+50|Govorni model
+51|Privzeto
+52|Pošlji zdaj
+53|Končano? Prevedi, kar si rekel, zdaj
+54|Hitro
+55|Običajno
+56|Počasi
+57|Prevajanje…
+58|Predvajanje prevoda…
+59|Izberi oba jezika, nato pritisni Začni.
+60|Pritisni Začni, nato govori.
+61|Izberi dva jezika, pritisni Začni in dovoli mikrofon.
+62|Govori v katerem koli od obeh jezikov. Aplikacija sama ugotovi, kateri je.
+63|Prevod se predvaja. Tapni mikrofon, da začasno ustaviš poslušanje.
+64|Imaš kodo?
+65|Koda
+66|Si dobil kodo od druge osebe? Vnesi jo tukaj, da se pridružiš njeni sobi.
+67|Čakanje
+68|Kako dolgo čakati, ko nehaš govoriti, preden se začne prevajanje.
+69|Ta številka približno kaže, koliko časa po tvojem premoru se začne prevajanje (prepoznavanje govora potrebuje okoli 0,2 s, da dokonča tvoje zadnje besede). Čas po meri je samo tišina: pod približno 0,3 s se pravi začetek zamakne za približno 0,2 s.
+70|Druga oseba
+71|{name} (ti)
+72|{name} govori
+73|Tvoje ime
+74|Imena in posebne besede
+75|Radhika, Hyderabad, Dr. Rao
+76|Vpiši z vejicami ločena imena ali besede, ki jih aplikacija pogosto narobe razume. Poslušala jih bo pozorneje in jih v prevodu obdržala tako, kot so bila izgovorjena.
+77|Zamenjaj jezika
+78|Filter hrupa na mojem mikrofonu
+79|da se ve, kdo govori
+80|Za nadaljevanje vpiši svoje ime.
+81|{who} te čaka. Govori {them}. Ti govoriš {me}.
+82|Klic je končan
+83|Tolmač se je ustavil
+84|Trajanje klica {time}
+85|z osebo {name}
+86|Znova se pridruži
+87|Začni znova
+88|Nazaj na začetno stran
+89|Nihče ni govoril 5 minut, zato se je klic končal.
+90|Klic je dosegel varnostno omejitev.
+91|Povezava je bila prekinjena in je ni bilo mogoče obnoviti.
+92|Kako ti je ime?
+93|Druga oseba bo videla tvoje ime, kot na sestanku.
+94|Nadaljuj
+95|Uporabi eno napravo
+96|Preden začneš
+97|Kako ti je ime?
+98|Govori v svojem jeziku.\nBodi slišan v njihovem.
+99|En telefon med vama, v živo, v {n} jezikih.
+100|Tvoja naprava. Tvoj jezik.\nNjihova naprava. Njihov jezik.
+101|Vsak se pridruži s svoje naprave. V živo, v {n} jezikih.
+102|{who} govori tudi {lang}. Izberi drug jezik.
+103|Na obeh straneh je {lang}. Spremeni enega.
+104|Tvoj mikrofon ostane izklopljen, dokler se druga oseba ne pridruži.
+105|Vseeno vklopi moj mikrofon
+106|Tvoj mikrofon je vklopljen, vendar se še nihče ni pridružil.
+107|Kopiraj povezavo
+108|Deli povabilo
+109|Povezava kopirana.
+110|Povabilo kopirano. Vsebuje tvoje ime, povezavo in kodo.
+111|Kopiranje ni uspelo. Izberi povezavo in jo kopiraj ročno.
+112|Koda
+113|Kopiraj kodo
+114|Koda kopirana.
+115|Povezava osebe {name} je bila prekinjena.
+116|Lahko počakaš, da se vrne, znova deliš povabilo ali zapustiš klic.
+117|Ta klic se je že končal. Zaprosi za novo povezavo.
+118|Tukaj sta že dve osebi. Zaprosi za novo kodo.
+119|Klic uporablja drug način. Znova pritisni Pridruži se.
+120|Napačna koda. Uporabi 4 do 8 črk ali številk.
+121|Končaj klic in začni znova.
+122|Preveč poskusov. Malo počakaj.
+123|Strežnik je zaseden. Poskusi znova čez minuto.
+124|Brezplačna omejitev je dosežena. Poskusi znova čez trenutek.
+125|Poslušanje se ni začelo. Znova pritisni Začni.
+126|Prekliči
+127|Ni povezave s strežnikom. Preveri internet, nato pritisni Začni.
+128|Mikrofona ni bilo mogoče naložiti. Poskusi z mobilnimi podatki ali izklopi blokatorje oglasov. Nato pritisni Začni.
+129|Kako ga uporabljaš
+130|Jeziki
+131|Pogovor
+132|Prepis
+133|Mikrofon je zaseden. Zapri druge aplikacije, nato pritisni Začni.
+134|Nekaj je šlo narobe. Znova pritisni Začni.
+135|Oba govorita {lang}. Eden od vaju mora izbrati drug jezik.
+136|Ta povezava je zastarela. Zaprosi za novo.
+137|V tem pogovoru sta že dve osebi. Spodaj začni novega.
+138|Ta povezava ni veljavna. Preveri jo ali začni nov pogovor.
+139|Daljši časovnik čaka dlje, če delaš veliko premorov.
+140|Kaj aplikacija zdaj počne
+141|Posluša
+142|Prevaja
+143|Govori
+144|Preklopi
+145|Ti
+146|Oni
+147|Prevod
+148|Je prevedlo, preden si končal? Izberi »{level}«, da čaka dlje.
+149|Preklopi na »{level}«
+150|Prevaja takoj, ko naredim premor
+151|Uravnoteženo
+152|Čaka, če delam veliko premorov
+153|Moj jezik
+154|Jaz govorim
+155|Hitro
+156|Običajno
+157|Počasi
+158|Pripravljeno
+159|Počakaj nanje
+160|Končaj klic
+161|Tega dela nismo slišali. Reci znova.
+162|Mikrofon se je ustavil. Preveri slušalke.
+163|Tega dela nismo slišali. Reci znova.
+164|Tega dela nismo slišali. Reci znova.
+165|Posluša…
+166|Žal tega jezika še ne moremo prevajati.
+167|Ni bilo jasno slišati. Govori {a} ali {b}.
+168|Utišano
+169|Posluša te…
+170|Oni govorijo
+171|Kopiraj pogovor
+172|Prejšnji klici
+173|Podrobnosti o hitrosti
+174|Ta klic
+175|Običajen zamik
+176|Stavki se tukaj prikažejo med klicem.
+177|Poslušanje
+178|Čakanje na premor
+179|V vrsti za prejšnjim zvokom
+180|Govoril si, medtem ko se je prejšnji prevod še predvajal. Ta stavek je čakal v vrsti, dokler se ni končal. To ni del njegovega lastnega zamika.
+181|Prevod
+182|Glas
+183|Zelo hitro
+184|Hitro
+185|Običajno
+186|Počasi
+187|Zelo počasi
+188|Glasovi za {lang}
+189|Drug jezik
+190|2 · glas za {lang}
+191|Priporočeno
+192|Več glasov
+193|Slog izgovorjave
+194|Deepgram
+195|Sarvam
+196|Kateri koli jezik
+197|Govori v katerem koli jeziku in še vedno bo prevedeno. Druga stran dobi odgovor v tvojem glavnem jeziku.
+198|»Kateri koli jezik« za ta par ni na voljo. Uporablja se tvoj glavni jezik.
+199|Tvoja regija
+200|Regija
+201|Indija
+202|ZDA
+203|Regija: kateri strežniki poslušajo in govorijo. Izberi tisto, ki je najbližje tebi. Velja od naslednjega klica.
+204|Zgodovina
+205|Zgodovina
+206|Glas
+207|Malo počakaj, nato poskusi znova.
+208|Današnji vzorci so porabljeni.
+209|Ta glas ni na voljo. Seznam je posodobljen.
+210|Od naslednjega stavka.
+211|Od naslednjega stavka, po kratkem premoru.
+212|Uporabljeno bo od naslednjega klica.
+213|Glas
+214|Nalaganje glasov…
+215|Seznam glasov trenutno ni na voljo. Uporablja se običajni glas.
+216|Poslušaj
+217|Ustavi
+218|Predvaja se prevod. Poslušaj, ko se konča.
+219|Predogled je omejen. Poskusi znova čez trenutek.
+220|Predogled je trenutno izklopljen.
+221|Ni interneta.
+222|Predvajanje ni uspelo. Poskusi znova.
+223|Predogled za ta motor ni na voljo.
+224|Privzeto
+225|Običajni glas
+226|Glas, ki govori {lang}
+227|za vsak jezik
+228|Ni glasov
+229|Moj glas
+230|Govori karkoli približno {n} sekund. Nato bo prevod zvenel kot ti, v vsakem jeziku.
+231|En posnetek, kateri koli jezik, vsak jezik
+232|Govori {n} sekund ali dlje
+233|V katerem koli jeziku. Na primer povej o svojem dnevu.
+234|Tvoj lastni glas
+235|Pripravljeni glasovi
+236|Tvoj lastni glas je vklopljen za vsak jezik. Izklopi ga, da slišiš pripravljen glas.
+237|Izberi pripravljen glas ali posnemi svojega.
+238|Nastavi
+239|Nastavi pred klicem
+240|Posnemi, preden se klic začne. Shranjene glasove je še vedno mogoče vklopiti in izklopiti.
+241|Korak {n} od {total}
+242|Poišči tih prostor
+243|Drži telefon blizu. Brez glasbe, brez drugih glasov.
+244|Tvoje soglasje
+245|To je moj glas ali mi je govorec dovolil, da ga kopiram.
+246|Tvoj posnetek se ne hrani. Kopija se izbriše po {h} urah ali ko jo izbrišeš.
+247|Preberi na glas ({n} s ali dlje)
+248|Naprej
+249|Prekliči
+250|Posnemi
+251|Ustavi
+252|Snemanje
+253|Nadaljuj: še {n} s
+254|Dovolj. Lahko nehaš.
+255|Poslušaj, nato shrani
+256|Znova
+257|Shrani
+258|Shranjevanje
+259|Končano
+260|Uporabi moj glas
+261|Preizkusi
+262|Izbriši
+263|Če gre kaj narobe, bo spregovoril običajni glas.
+264|Živi glas sam kopira glas vsakega govorca.
+265|Kopiranje glasu je izklopljeno.
+266|Kopiranje glasu je tukaj izklopljeno: ta strežnik nima ključa Sarvam. Dodaj ga v nastavitvah strežnika, da ga vklopiš.
+267|Dovoli mikrofon, nato poskusi znova.
+268|Nič ni bilo slišati. Približaj se in poskusi znova.
+269|Prekratko. Preberi celotno besedilo.
+270|Predolgo. Poskusi znova.
+271|Posnetka ni bilo mogoče prebrati. Poskusi znova.
+272|Najprej označi polje.
+273|Preveč poskusov. Počakaj minuto.
+274|Današnja omejitev je porabljena. Poskusi jutri.
+275|Kopiranje glasu je trenutno izklopljeno.
+276|Shranjevanje ni uspelo. Spregovoril bo običajni glas.
+277|Ni interneta. Poskusi znova.
+278|Aktivno
+279|Ženska
+280|Moški
+281|Še ni pogovorov
+282|Nazaj
+283|Dve napravi
+284|Ena naprava
+285|Živi glas
+286|Standardno
+287|Izbrišem vse?
+288|Da
+289|Ne
+290|Izbriši vse
+291|Kopiraj
+292|Besedilo
+293|Izbriši
+294|Jaz
+295|Drugi
+296|Pogovor
+297|Časi
+298|Za ta pogovor ni shranjenih časov.
+299|Najhitreje
+300|Najpočasneje
+301|Nad 3 s
+302|Storitve
+303|Glasovi
+304|Razumi kateri koli jezik
+305|Glas in način
+306|Jaz govorim
+307|Oni slišijo
+308|Reci karkoli. Vedno izide v jeziku {to}.
+309|Razume se samo {main}.
+310|Kateri koli jezik
+311|Odpri zgodovino
+312|Zapri zgodovino
+313|Vsak uporablja svoj telefon. Deli povabilo, da se pridružiš.
+314|Več možnosti
+315|Povezava je bila prekinjena. Ponovno povezovanje… (poskus {n} od {max})
+316|Klic je dosegel varnostno omejitev. Za nadaljevanje pritisni Začni.
+317|Klic se je končal: nihče ni govoril 5 minut. Za nadaljevanje pritisni Začni.
+318|Povezava je bila izgubljena. Pritisni Začni za nov poskus.
+319|Ko govoriš, se tvoj glas pošlje samo Googlu (Gemini Live Translate), nikamor drugam. Strežnik ničesar ne snema. Na Googlovi brezplačni ravni lahko Google zvok uporabi za izboljšanje svojih izdelkov.
+320|Tvoj glas se pošlje Sarvamu ali Deepgramu (govor v besedilo); nato Sarvam prevede besede in glas Sarvam jih izgovori (če Sarvam ni na voljo, prevzame strežnikov lastni glas). Strežnik ničesar ne snema.
+321|Ko ena oseba govori, je mikrofon druge začasno ustavljen. Počakaj na glas, nato govori.
+322|Ista soba
+323|Deli
+324|Vklopi, če sta oba telefona blizu.
+325|Povezovanje…
+326|Zagon. Do ene minute.
+327|Še vedno se povezuje. Počakaj.
+328|Povezovanje. Začni govoriti šele, ko se prikaže Posluša. Besed, izgovorjenih prej, ni slišati.
+329|{name} se je odklopil. Njegove besede bodo prevedene, ko se vrne.
+330|Strežnik ni odgovoril. Počakaj minuto, nato znova naloži.
+331|Živi glasovni tolmač
+332|Razvijalska plošča (hitrost in preverjanje stanja)
+333|Ni povezano
+334|Povezovanje…
+335|Povezano
+336|Odklopljeno
+337|Posluša
+338|Obdeluje
+339|Govori
+340|Ena naprava
+341|Dve napravi
+342|Jezik
+343|Čakanje…
+344|Začni
+345|Začni
+346|Pridruži se
+347|Začni novo
+348|Povezovanje…
+349|Končaj
+350|Čakanje na drugo osebo. Nič se ne sliši, dokler se ne pridruži.
+351|Povezano. Druga oseba govori {lang}.
+352|Povezava je bila prekinjena: »{text}«. Reci znova.
+353|Njihov stavek je bil prekinjen. Povedali ga bodo znova.
+354|Prevod do zdaj: {text}
+355|Ni prevedeno: »{text}«. Reci znova. Preveri, ali je tvoj jezik pravilen.
+356|Slišali smo te, vendar se prevod ni vrnil. Reci znova.
+357|Povezava je bila prekinjena, ko si govoril »{text}«. Reci vse znova.
+358|Povezava je bila prekinjena. Reci znova.
+359|Ni bilo jasno slišati. Reci znova.
+360|Tvoj glas je preveč tih ali oddaljen. Govori malo glasneje ali se približaj mikrofonu.
+361|Njihov internet je slab.
+362|Ni prevedeno: »{text}«. Če si kaj rekel, reci znova.
+363|Zapri
+364|Kar rečeš, se snema. Prevedeno bo takoj za tem.
+365|Kar rečeš, se snema. Prevedeno bo takoj za tem.
+366|Filter hrupa
+367|Vklopljeno: omili enakomeren hrup v ozadju (ventilator, promet). Ne more odstraniti televizije ali drugih govorcev. Izklopljeno: popolnoma ohrani zelo tihe glasove.
+368|Slušalke
+369|Samodejno
+370|Nameščene
+371|Ni nameščene
+372|S slušalkami: lahko govoriš naprej, medtem ko se prevod predvaja. Brez njih: mikrofon počaka, medtem ko zvok igra, in to, kar rečeš, se posname.
+373|Snemanje… {n} s. Ko se zvok konča, se zapiše in prevede.
+374|Govoril si dolgo. Ohranjenih bo samo prvih {s} sekund.
+375|Tvoj govor
+376|Njihov govor
+377|Pravijo: {text}
+378|Kopirano
+379|Deli
+380|Koda
+381|Ti
+382|Druga oseba
+383|Pogovarjaj se z nekom, ki govori drug jezik.
+384|Izberi svoj jezik, pritisni Začni in pošlji povabilo.
+385|Oni ga odprejo, izberejo svoj jezik in pritisnejo Začni.
+386|Zamik se meri po prvem prevedenem stavku.
+387|Mediani zamik {x} s pri {n} stavkih
+388|Kopiraj rezultate
+389|Zvok je blokiran. Tapni zaslon.
+390|Vklopi zvok
+391|Ni interneta. Ponovno se bo povezalo.
+392|Povezava je bila izgubljena. Ponovno povezovanje…
+393|Spet na spletu. Stavek, ki si ga rekel, se ponovno prevaja.
+394|Spet na spletu. Ponovi del, ki je bil prekinjen.
+395|Spet na spletu. Mikrofon je spet odprt: govori naprej.
+396|Spet na spletu. Mikrofon je utišan: tapni za poslušanje.
+397|Spet na spletu.
+398|Med tvojo odsotnostjo je bilo dodanih {n} vrstic (samo besedilo).
+399|Povezava je bila prekinjena. Ponovno prevajanje: »{text}«.
+400|Še vedno prevaja… počasneje kot običajno.
+401|Pri prevodu je prišlo do težave. Poskušam znova. Če ničesar ne slišiš, reci znova.
+402|Pri prevodu je prišlo do težave. Uporabljam rezervno rešitev. Če ničesar ne slišiš, reci znova.
+403|Pri glasu je prišlo do težave. Prevod še vedno lahko prebereš.
+404|Poslušanje se je ustavilo. Ponovno povezovanje. Tvoj klepet ostane tukaj.
+405|Poslušanje se je za trenutek zataknilo. Če sem kaj zamudil, reci znova.
+406|Kredit ene od storitev, ki jih uporablja ta aplikacija, je porabljen, zato je prevajanje začasno ustavljeno. Poskusi znova pozneje.
+407|Poslušanje trenutno ne deluje. Počakaj nekaj minut, nato pritisni Začni.
+408|Mikrofon je blokiran. Tapni ikono ključavnice ob naslovu, dovoli mikrofon, nato znova naloži.
+409|Mikrofona ni bilo mogoče najti. Priklopi ga, nato pritisni Začni.
+410|Nekdo te čaka. Govori {them}. Ti govoriš {me}.
+411|Ni bilo slišati: nisi bil na vrsti. Reci znova.
+412|Nastavitve
+413|Tvoj mikrofon je izklopljen.
+414|Tapni gumb mikrofona, da ga vklopiš.
+415|Jaz govorim
+416|Kateri koli jezik
+417|Moja hitrost
+418|Več
+419|Govori lahko kdor koli
+420|Predvajanje…
+421|Ti govoriš
+422|Oni govorijo
+423|Mikrofon izklopljen
+424|Zamenjaj jezika
+425|Ustavi
+426|Ustavi prevajanje
+427|Velik tekst
+428|Čas {clock}, trajanje klica {elapsed}
+429|Močna
+430|Srednja
+431|Šibka
+432|Brez povezave
+433|Mikrofon je odprt. Lahko govoriš.
+434|Ti govoriš
+435|Prevajanje… Lahko govoriš naprej.
+436|{name} govori.
+437|Poslušaj. Predvaja se prevod.
+438|Jezik zaslona
+439|Povezava: močna
+440|Povezava: srednja
+441|Povezava: šibka
+442|Ni povezave
+443|Šibka povezava
+444|Prevodi so lahko počasnejši. Približaj se svojemu Wi-Fi-ju.
+445|Začasno ustavljeno. Tapni za nadaljevanje
+446|Povabi drugo osebo
+447|Čakanje, da se pridruži…
+448|{name} te vabi v klic z glasovnim tolmačem.\nPovezava: {link}\nKoda: {code}
+449|Pridruži se mojemu klicu z glasovnim tolmačem.\nPovezava: {link}\nKoda: {code}
+450|{name} se je pridružil.
+451|{name} se je vrnil.
+452|{name} je zapustil klic.
+453|{name} se je odklopil. Čakanje.
+454|Zapri
+455|Stavek za stavkom: posluša, zapiše, prevede in nato govori.
+456|Govori, medtem ko govoriš ti: en model posluša in govori neposredno.
+457|Kako deluje
+458|Omrežje
+459|Utišaj mikrofon (ko je utišan, drži pritisnjeno za govor)
+460|Vklopi mikrofon
+461|Deli povezavo povabila in kodo
+462|Odpri nastavitve
+463|Zapusti ta pogovor
+464|Končaj klic
+465|Tapni za začasno ustavitev ali nadaljevanje mikrofona
+466|Kontrolniki klica
+467|Utišaj
+468|Prekliči utišanje
+469|Govori…
+470|Deli
+471|Zapusti
+472|Zapustiš ta pogovor?
+473|Druga oseba bo obveščena, da si odšel.
+474|Ta klepet bo izbrisan. Če ga potrebuješ, ga najprej kopiraj.
+475|Ostani
+476|Počakaj…
+477|Tapni mikrofon in govori. Prevaja, ko narediš premor.
+478|Iz oči v oči
+479|Obrni zgornjo polovico k osebi nasproti sebe
+480|Samo govori. Tapni mikrofon za utišanje.
+481|Razumem
+482|Tvoj mikrofon je utišan.
+483|Menjava jezika… trenutek.
+484|Jezik je zamenjan. Reci znova.
+485|Utišano: nekaj časa nihče ni govoril. Tapni mikrofon za poslušanje.
+486|Tega dela nismo slišali. Reci znova.
+487|Prekliči utišanje
+488|Nastavitve
+489|Tapni mikrofon spodaj in začni govoriti. Kar rečeš, in njegov prevod se prikažeta tukaj.
+490|Mikrofon
+491|Zvočnik
+492|Privzeto v sistemu
+493|Glasnost glasu
+494|Velikost besedila
+495|Shrani pogovore
+496|Tvoje prejšnje klice hrani v zgodovini samo v tej napravi.
+497|Ponastavi nastavitve
+498|Pokaži zamik vsakega stavka
+499|Ni prevedeno. Reci znova.
+500|Zaslon
+501|Drug jezik · še {n}
+502|Išči
+503|Išči jezike
+504|V živo
+505|Mediana
+506|stavek
+507|stavki
+508|{a} v {b}
+509|Kopirano
+510|Kopiraj pogovor
+511|Prenesi
+512|Kopiraj ta stavek
+513|Nazaj na vse pogovore
+514|Nazaj
+515|Izbriši ta pogovor
+516|Izbriši
+517|Izbrišem vse shranjene pogovore?
+518|Da, izbriši
+519|Ne
+520|Izbriši vse
+521|Poglej
+522|Pogovor
+523|Zamik

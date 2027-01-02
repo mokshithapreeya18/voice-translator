@@ -1,0 +1,523 @@
+1|Motor
+2|Kademeli
+3|Sesten sese
+4|Şu an çalışan
+5|Başlatan kişi seçti: {engine}.
+6|Bu dil yalnızca Canlı ses ile çalışır.
+7|Ses
+8|Model
+9|Herhangi
+10|OpenAI yalnızca 13 dil konuşur. Gemini daha fazlasını konuşur.
+11|Bir sonraki cümlenizden itibaren kullanılır.
+12|{model}, {lang} dilini desteklemiyor. Başka bir dil veya model seçin.
+13|Şu an değiştirilemedi.
+14|Hiçbir motor bu dil çiftini çeviremiyor. Başka diller seçin.
+15|{lang} yok
+16|Bu diller için model değiştirildi.
+17|Kopyalanan sesiniz sunucuda yok. Ses bölümünde yeniden kaydedin.
+18|Karşı taraf da bu motoru kullanacak.
+19|Karşı tarafla aynı olacak şekilde {engine} olarak değiştirildi.
+20|Mikrofon açık · sessize almak için dokunun
+21|Mikrofon sessizde · açmak için dokunun
+22|Bu tarayıcı aramayı yapamıyor. Chrome, Edge, Firefox veya Safari kullanın.
+23|Bu bağlantıyı Chrome veya Safari'de açın.
+24|Bunun farkı ne?
+25|Kademeli: art arda üç ayrı yapay zekâ adımı. Konuşmanız metne dönüşür, metin çevrilir ve çeviriyi bir ses modeli okur. Her adımı okuyabilirsiniz ve tüm dillerde çalışır. Varsayılan budur.
+26|Sesten sese: tek bir yapay zekâ modeli (Google Gemini Live Translate) araya metin adımı koymadan konuşmanızı doğrudan çevrilmiş sese dönüştürür ve siz konuşurken çevirir. Google'ın ücretsiz katmanında ses, ürünlerini geliştirmek için kullanılabilir: özel konuşmalar için kullanmayın.
+27|Sadece konuşun. Her iki yönde çevirir.
+28|Dokunmaya gerek yok
+29|İki dilden birinde konuşun.
+30|Dinliyor…
+31|Çeviri oynatılıyor…
+32|İki dili seçin, Başlat'a basın ve mikrofona izin verin.
+33|İki dilden birinde konuşun. Çeviri seslendirilir ve burada yazılır.
+34|Karşı taraf kendi dilinde yanıt verir. Kimsenin bir şeye dokunması gerekmez.
+35|Canlı ses kullanılamıyor. Standart kullanılıyor.
+36|Canlı ses kullanılamıyor. Standart kullanılıyor.
+37|Canlı ses sınırına ulaşıldı. Standart kullanılıyor.
+38|Canlı ses kullanılamıyor. Standart kullanılıyor.
+39|Canlı ses burada kullanılamıyor. Standart kullanılıyor.
+40|Doğrudan ses bağlanamadı. Standart motora geçildi.
+41|Canlı ses çalışmadı. Standart kullanılıyor.
+42|Konuşma → metin → çevrilmiş metin → ses (3 yapay zekâ adımı)
+43|Konuşma → çevrilmiş konuşma (1 yapay zekâ modeli, metin adımı yok)
+44|Tanıma {r} sn · bitirdiğinizden emin olmak için bekleme {w} sn · çeviri {t} sn · ses {v} sn
+45|Konuşmaya başlamanızdan {s} sn sonra ilk çevrilmiş ses
+46|Durmanızdan {s} sn sonra ses hazır
+47|Duraklamamdan sonra bekle
+48|Özel
+49|Milisaniye
+50|Konuşma modeli
+51|varsayılan
+52|Şimdi gönder
+53|Bitirdiniz mi? Söylediğinizi hemen çevir
+54|Hızlı
+55|Normal
+56|Yavaş
+57|Çevriliyor…
+58|Çeviri oynatılıyor…
+59|İki dili seçin, sonra Başlat'a basın.
+60|Başlat'a basın, sonra konuşun.
+61|İki dili seçin, Başlat'a basın ve mikrofona izin verin.
+62|İki dilden birinde konuşun. Uygulama hangisi olduğunu anlar.
+63|Çeviri oynatılır. Dinlemeyi duraklatmak için mikrofona dokunun.
+64|Kodunuz var mı?
+65|Kod
+66|Karşı taraftan kod aldınız mı? Odasına katılmak için buraya yazın.
+67|Bekle
+68|Konuşmayı bıraktıktan sonra çeviri başlamadan önce ne kadar beklenecek.
+69|Sayı, konuşmayı bıraktıktan kaç saniye sonra çevirinin başladığını gösterir (konuşma tanıyıcının son sözcüklerinizi bitirmesi yaklaşık 0,2 sn sürer). Özel süre yalnızca sessizliktir: yaklaşık 0,3 sn'nin altında gerçek başlangıç yaklaşık 0,2 sn daha geç olur.
+70|Karşı taraf
+71|{name} (siz)
+72|{name} konuşuyor
+73|Adınız
+74|İsimler ve özel sözcükler
+75|Radhika, Hyderabad, Dr. Rao
+76|Uygulamanın sık yanlış anladığı isimleri veya sözcükleri virgülle ayırarak yazın. Bunları dikkatle dinler ve çeviride söylendiği gibi korur.
+77|Dilleri değiştir
+78|Mikrofonum için gürültü filtresi
+79|Kimin konuştuğunu bilsinler
+80|Devam etmek için adınızı yazın.
+81|{who} sizi bekliyor. {them} konuşuyor. Siz {me} konuşacaksınız.
+82|Arama bitti
+83|Çevirmen durdu
+84|Arama süresi {time}
+85|{name} ile
+86|Yeniden katıl
+87|Yeniden başla
+88|Ana sayfaya dön
+89|5 dakika kimse konuşmadığı için arama sona erdi.
+90|Arama güvenlik sınırına ulaştı.
+91|Bağlantı koptu ve geri getirilemedi.
+92|Adınız nedir?
+93|Karşı taraf, bir toplantıdaki gibi adınızı görecek.
+94|Devam
+95|Tek cihaz kullan
+96|Başlamadan önce
+97|Adınız nedir?
+98|Kendi dilinizde konuşun.\nOnların dilinde duyulun.
+99|Aranızda tek telefon, canlı, {n} dilde.
+100|Sizin cihazınız. Sizin diliniz.\nOnun cihazı. Onun dili.
+101|Herkes kendi cihazından katılır. Canlı, {n} dilde.
+102|{who} da {lang} konuşuyor. Farklı bir dil seçin.
+103|İki taraf da {lang}. Birini değiştirin.
+104|Mikrofonunuz, karşı taraf katılana kadar kapalı kalır.
+105|Yine de mikrofonumu aç
+106|Mikrofonunuz açık ama henüz kimse katılmadı.
+107|Bağlantıyı kopyala
+108|Daveti paylaş
+109|Bağlantı kopyalandı.
+110|Davet kopyalandı. Adınızı, bağlantıyı ve kodu içerir.
+111|Kopyalanamadı. Bağlantıyı seçip elle kopyalayın.
+112|Kod
+113|Kodu kopyala
+114|Kod kopyalandı.
+115|{name} bağlantısını kaybetti.
+116|Geri gelmesini bekleyebilir, daveti yeniden paylaşabilir veya ayrılabilirsiniz.
+117|Bu arama sona erdi. Yeni bir bağlantı isteyin.
+118|Burada zaten iki kişi var. Yeni bir kod isteyin.
+119|Arama farklı bir mod kullanıyor. Katıl'a yeniden basın.
+120|Yanlış kod. 4 ile 8 arasında harf veya rakam kullanın.
+121|Lütfen aramayı bitirip yeniden başlayın.
+122|Çok fazla deneme. Lütfen biraz bekleyin.
+123|Sunucu meşgul. Bir dakika sonra tekrar deneyin.
+124|Ücretsiz sınıra ulaşıldı. Yakında tekrar deneyin.
+125|Dinleme başlamadı. Başlat'a yeniden basın.
+126|İptal
+127|Sunucuyla bağlantı yok. İnterneti kontrol edin, sonra Başlat'a basın.
+128|Mikrofon yüklenemedi. Mobil veri deneyin veya reklam engelleyicileri kapatın. Sonra Başlat'a basın.
+129|Nasıl kullanıyorsunuz
+130|Diller
+131|Konuşma
+132|Döküm
+133|Mikrofon meşgul. Diğer uygulamaları kapatın, sonra Başlat'a basın.
+134|Bir şeyler ters gitti. Başlat'a yeniden basın.
+135|İkiniz de {lang} konuşuyorsunuz. Birinizin başka bir dil seçmesi gerekir.
+136|Bu bağlantı eski. Yeni bir bağlantı isteyin.
+137|Bu konuşmada zaten iki kişi var. Aşağıdan yeni bir tane başlatın.
+138|Bu bağlantı geçerli değil. Kontrol edin veya yeni bir konuşma başlatın.
+139|Daha uzun bir zamanlayıcı, çok duraklarsanız daha fazla bekler.
+140|Uygulamanın şu an yaptığı şey
+141|Dinliyor
+142|Çeviriyor
+143|Konuşuyor
+144|Değiştir
+145|Siz
+146|Onlar
+147|Çeviri
+148|Siz bitirmeden mi çevrildi? Daha uzun beklemesi için “{level}” seçin.
+149|“{level}” seçeneğine geç
+150|Durduğum anda çevirir
+151|Dengeli
+152|Çok duraklarsam bekler
+153|Dilim
+154|Konuştuğum dil
+155|Hızlı
+156|Normal
+157|Yavaş
+158|Tamam
+159|Onları bekle
+160|Aramayı bitir
+161|Bu kısım duyulmadı. Lütfen tekrar söyleyin.
+162|Mikrofon durdu. Kulaklığınızı kontrol edin.
+163|Bu kısım duyulmadı. Lütfen tekrar söyleyin.
+164|Bu kısım duyulmadı. Lütfen tekrar söyleyin.
+165|Dinliyor…
+166|Üzgünüz, bu dili henüz çeviremiyoruz.
+167|Anlayamadım. Lütfen {a} veya {b} konuşun.
+168|Sessizde
+169|Sizi duyuyor…
+170|Onlar şunu konuşuyor
+171|Konuşmayı kopyala
+172|Önceki aramalar
+173|Hız ayrıntıları
+174|Bu arama
+175|Tipik gecikme
+176|Cümleler arama sırasında burada görünür.
+177|Duyma
+178|Duraklama bekleme
+179|Önceki sesin arkasında sırada
+180|Önceki çeviri hâlâ çalarken konuştunuz. Bu cümle, bitmesi için sırada bekledi. Bu cümlenin kendi gecikmesinin parçası değildir.
+181|Çeviri
+182|Ses
+183|Çok hızlı
+184|Hızlı
+185|Normal
+186|Yavaş
+187|Çok yavaş
+188|{lang} sesleri
+189|Başka bir dil
+190|2 · {lang} sesi
+191|Önerilen
+192|Daha fazla ses
+193|Aksan
+194|Deepgram
+195|Sarvam
+196|Herhangi bir dil
+197|Herhangi bir dilde konuşun, yine de çevrilir. Karşı tarafa ana dilinizde yanıt verilir.
+198|Bu çift için “Herhangi bir dil” kullanılamıyor. Ana diliniz kullanılıyor.
+199|Bölgeniz
+200|Bölge
+201|Hindistan
+202|ABD
+203|Bölge: hangi sunucuların dinleyip konuşacağı. Size en yakın olanı seçin. Sonraki aramadan itibaren geçerli.
+204|Geçmiş
+205|Geçmiş
+206|Ses
+207|Biraz bekleyin, sonra tekrar deneyin.
+208|Bugünkü örnekler bitti.
+209|Bu ses kullanılamıyor. Liste güncellendi.
+210|Sonraki cümleden itibaren.
+211|Sonraki cümleden itibaren, kısa bir duraklamadan sonra.
+212|Sonraki aramadan itibaren kullanılır.
+213|Ses
+214|Sesler yükleniyor…
+215|Ses listesi şu an kullanılamıyor. Olağan ses kullanılıyor.
+216|Dinle
+217|Durdur
+218|Bir çeviri oynatılıyor. Bittikten sonra dinleyin.
+219|Dinleme sınırlı. Biraz sonra tekrar deneyin.
+220|Dinleme şu an kapalı.
+221|İnternet yok.
+222|Oynatılamadı. Tekrar deneyin.
+223|Bu motor için dinleme kullanılamıyor.
+224|varsayılan
+225|Olağan ses
+226|{lang} konuşan ses
+227|Her dil için
+228|Ses yok
+229|Sesim
+230|Yaklaşık {n} saniye boyunca istediğinizi söyleyin. Çeviri daha sonra sizinkine benzeyen bir sesle, her dilde konuşur.
+231|tek kayıt, her dil, tüm diller
+232|{n} saniye veya daha uzun konuşun
+233|Herhangi bir dilde. Örneğin bize gününüzü anlatın.
+234|Kendi sesiniz
+235|Hazır sesler
+236|Kendi sesiniz her dil için açık. Hazır bir ses duymak için kapatın.
+237|Hazır bir ses seçin veya kendi sesinizi kaydedin.
+238|Kur
+239|Aramadan önce kurulur
+240|Arama başlamadan önce kaydedin. Kayıtlı sesler yine açılıp kapatılabilir.
+241|Adım {n} / {total}
+242|Sessiz bir yer bulun
+243|Telefonu yakın tutun. Müzik ve başka ses olmasın.
+244|Onayınız
+245|Bu benim sesim ya da konuşan kişi kopyalamama izin verdi.
+246|Kaydınız saklanmaz. Kopya {h} saat sonra veya siz silince silinir.
+247|Bunu yüksek sesle okuyun ({n} sn veya daha uzun)
+248|İleri
+249|İptal
+250|Kaydet
+251|Durdur
+252|Kaydediliyor
+253|Devam edin: {n} sn daha
+254|Yeter. Durabilirsiniz.
+255|Dinleyin, sonra kaydedin
+256|Yeniden
+257|Kaydet
+258|Kaydediliyor
+259|Hazır
+260|Sesimi kullan
+261|Dinle
+262|Sil
+263|Bir sorun olursa normal ses konuşur.
+264|Canlı ses, her konuşmacının sesini kendiliğinden kopyalar.
+265|Ses kopyalama kapalı.
+266|Ses kopyalama burada kapalı: bu sunucuda Sarvam anahtarı yok. Açmak için sunucu ayarlarına ekleyin.
+267|Mikrofona izin verin, sonra tekrar deneyin.
+268|Hiçbir şey duymadık. Yaklaşın ve tekrar deneyin.
+269|Çok kısa. Metnin tamamını okuyun.
+270|Çok uzun. Tekrar deneyin.
+271|Kaydı okuyamadık. Tekrar deneyin.
+272|Önce kutuyu işaretleyin.
+273|Çok fazla deneme. Bir dakika bekleyin.
+274|Bugünkü sınır doldu. Yarın deneyin.
+275|Ses kopyalama şu an kapalı.
+276|Kaydedilemedi. Normal ses konuşacak.
+277|İnternet yok. Tekrar deneyin.
+278|çalışıyor
+279|Kadın
+280|Erkek
+281|Henüz konuşma yok
+282|Geri
+283|İki cihaz
+284|Tek cihaz
+285|Canlı ses
+286|Standart
+287|Hepsi silinsin mi?
+288|Evet
+289|Hayır
+290|Hepsini sil
+291|Kopyala
+292|Metin
+293|Sil
+294|Ben
+295|Diğer
+296|Konuşma
+297|Süreler
+298|Bu konuşma için süre kaydedilmedi.
+299|En hızlı
+300|En yavaş
+301|3 sn üzeri
+302|Hizmetler
+303|Sesler
+304|Her dili anla
+305|Ses ve mod
+306|Konuştuğum dil
+307|Duydukları dil
+308|Her dilde konuşun. Her zaman {to} olarak çıkar.
+309|Yalnızca {main} anlaşılır.
+310|Herhangi bir dil
+311|Geçmişi aç
+312|Geçmişi kapat
+313|Herkes kendi telefonunu kullanır. Bağlanmak için daveti paylaşın.
+314|Daha fazla seçenek
+315|Bağlantı koptu. Yeniden bağlanılıyor… ({n}. deneme / {max})
+316|Arama güvenlik sınırına ulaştı. Devam etmek için Başlat'a basın.
+317|Arama bitti: 5 dakika kimse konuşmadı. Devam etmek için Başlat'a basın.
+318|Bağlantı koptu. Tekrar denemek için Başlat'a basın.
+319|Konuşurken sesiniz yalnızca Google'a (Gemini Live Translate) gönderilir, başka hiçbir yere gönderilmez. Sunucu hiçbir şey kaydetmez. Google'ın ücretsiz katmanında Google, sesi ürünlerini geliştirmek için kullanabilir.
+320|Sesiniz Sarvam veya Deepgram'a (konuşmadan metne) gönderilir; sonra Sarvam sözcükleri çevirir ve Sarvam'ın sesi onları okur (Sarvam kullanılamazsa sunucunun kendi sesi devreye girer). Sunucu hiçbir şey kaydetmez.
+321|Biri konuşurken diğerinin mikrofonu duraklar. Sesin bitmesini bekleyin, sonra konuşun.
+322|Aynı oda
+323|Paylaş
+324|İki telefon birbirine yakınsa açın.
+325|Bağlanıyor…
+326|Başlatılıyor. En fazla bir dakika.
+327|Hâlâ bağlanıyor. Lütfen bekleyin.
+328|Bağlanıyor. Lütfen yalnızca Dinliyor yazınca konuşmaya başlayın. Ondan önce söylenenler duyulmaz.
+329|{name} bağlantıyı kesti. Geri döndüğünde söyledikleri çevrilecek.
+330|Sunucu yanıt vermedi. Bir dakika bekleyin, sonra sayfayı yenileyin.
+331|Canlı Sesli Çevirmen
+332|Geliştirici paneli (hız ve sağlık denetimi)
+333|Bağlı değil
+334|Bağlanıyor…
+335|Bağlandı
+336|Bağlantı kesildi
+337|Dinliyor
+338|İşleniyor
+339|Konuşuyor
+340|Tek cihaz
+341|İki cihaz
+342|Dil
+343|Bekleniyor…
+344|Başlat
+345|Başlat
+346|Katıl
+347|Yeni başlat
+348|Bağlanıyor…
+349|Bitir
+350|Karşı taraf bekleniyor. Katılana kadar hiçbir şey duyulmaz.
+351|Bağlandı. Karşı taraf {lang} konuşuyor.
+352|Bağlantı koptu: “{text}”. Tekrar söyleyin.
+353|Onların cümlesi yarıda kesildi. Tekrar söyleyecekler.
+354|Şimdiye kadarki çeviri: {text}
+355|Çevrilmedi: “{text}”. Tekrar söyleyin. Dilinizin doğru olduğunu kontrol edin.
+356|Sizi duydum ama çeviri gelmedi. Lütfen tekrar söyleyin.
+357|“{text}” derken bağlantı koptu. Lütfen hepsini tekrar söyleyin.
+358|Bağlantı koptu. Lütfen tekrar söyleyin.
+359|Bunu net duyamadım. Lütfen tekrar söyleyin.
+360|Sesiniz çok kısık veya uzak. Lütfen biraz daha yüksek sesle konuşun veya mikrofona yaklaşın.
+361|Onların interneti zayıf.
+362|Çevrilmedi: “{text}”. Söylediyseniz tekrar söyleyin.
+363|Kapat
+364|Söylediğiniz kaydediliyor. Hemen ardından çevrilir.
+365|Söylediğiniz kaydediliyor. Hemen ardından çevrilir.
+366|Gürültü filtresi
+367|Açık: sabit arka plan gürültüsünü (vantilatör, trafik) yumuşatır. Televizyonu veya konuşan diğer insanları gideremez. Kapalı: çok kısık sesleri olduğu gibi korur.
+368|Kulaklık
+369|Otomatik
+370|Takılı
+371|Takılı değil
+372|Kulaklık takılı: çeviri sürerken konuşmaya devam edebilirsiniz. Değil: ses çalarken mikrofon bekler ve söyledikleriniz kaydedilir.
+373|Kaydediliyor… {n} sn. Ses bittikten hemen sonra yazıya dökülür ve çevrilir.
+374|Uzun süre konuştunuz. Yalnızca ilk {s} saniye saklanır.
+375|konuşmanız
+376|onların konuşması
+377|Şunu söylüyorlar: {text}
+378|Kopyalandı
+379|Paylaş
+380|Kod
+381|Siz
+382|Karşı taraf
+383|Başka bir dil konuşan biriyle konuşun.
+384|Dilinizi seçin, Başlat'a basın ve daveti gönderin.
+385|Onlar açar, dillerini seçer ve Başlat'a basar.
+386|Gecikme, ilk çevrilen cümleden sonra ölçülür.
+387|Ortanca gecikme {x} sn, {n} cümle üzerinden
+388|Sonuçları kopyala
+389|Ses engellendi. Ekrana dokunun.
+390|Sesi aç
+391|İnternet yok. Yeniden bağlanacak.
+392|Bağlantı koptu. Yeniden bağlanılıyor…
+393|Yeniden çevrimiçi. Söylediğiniz cümle yeniden çevriliyor.
+394|Yeniden çevrimiçi. Lütfen yarıda kesilen kısmı tekrar söyleyin.
+395|Yeniden çevrimiçi. Mikrofon yine açık: konuşmaya devam edin.
+396|Yeniden çevrimiçi. Mikrofon sessizde: dinlemesi için dokunun.
+397|Yeniden çevrimiçi.
+398|Siz yokken {n} satır eklendi (yalnızca metin).
+399|Bağlantı koptu. Yeniden çevriliyor: “{text}”.
+400|Hâlâ çevriliyor… normalden yavaş.
+401|Çeviride bir sorun oldu. Yeniden deneniyor. Hiçbir şey duymazsanız tekrar söyleyin.
+402|Çeviride bir sorun oldu. Yedek kullanılıyor. Hiçbir şey duymazsanız tekrar söyleyin.
+403|Seste bir sorun oldu. Çeviriyi yine de okuyabilirsiniz.
+404|Dinleme durdu. Yeniden bağlanılıyor. Sohbetiniz burada kalır.
+405|Dinlemede bir aksama oldu. Kaçırdıysam tekrar söyleyin.
+406|Bu uygulamanın kullandığı bir hizmetin kredisi bitti, bu yüzden çeviri duraklatıldı. Lütfen daha sonra tekrar deneyin.
+407|Dinleme şu an çalışmıyor. Birkaç dakika bekleyin, sonra Başlat'a basın.
+408|Mikrofon engellendi. Adres çubuğunun yanındaki kilit simgesine dokunun, Mikrofon'a izin verin, sonra sayfayı yenileyin.
+409|Mikrofon bulunamadı. Bir tane takın, sonra Başlat'a basın.
+410|Biri sizi bekliyor. {them} konuşuyor. Siz {me} konuşacaksınız.
+411|Duyulmadı: sıra sizde değildi. Lütfen tekrar söyleyin.
+412|Ayarlar
+413|Mikrofonunuz kapalı.
+414|Açmak için mikrofon düğmesine dokunun.
+415|Konuştuğum dil
+416|Herhangi bir dil
+417|Hızım
+418|Daha fazla
+419|Herkes konuşabilir
+420|Oynatılıyor…
+421|Konuşuyorsunuz
+422|Konuşuyorlar
+423|Mikrofon kapalı
+424|Dilleri değiştir
+425|Durdur
+426|Çeviriyi durdur
+427|Daha büyük yazı
+428|Saat {clock}, arama süresi {elapsed}
+429|Güçlü
+430|Orta
+431|Zayıf
+432|Çevrimdışı
+433|Mikrofon açık. Konuşabilirsiniz.
+434|Konuşuyorsunuz
+435|Çevriliyor… konuşmaya devam edebilirsiniz.
+436|{name} konuşuyor.
+437|Dinleyin. Çeviri oynatılıyor.
+438|Ekran dili
+439|Bağlantı: güçlü
+440|Bağlantı: orta
+441|Bağlantı: zayıf
+442|Bağlantı yok
+443|Zayıf bağlantı
+444|Çeviriler yavaş olabilir. Wi-Fi'ınıza yaklaşmayı deneyin.
+445|Duraklatıldı. Devam etmek için dokunun
+446|Karşı tarafı davet et
+447|Katılması bekleniyor…
+448|{name} sizi sesli tercüman aramasına davet ediyor.\nBağlantı: {link}\nKod: {code}
+449|Sesli tercüman aramama katılın.\nBağlantı: {link}\nKod: {code}
+450|{name} katıldı.
+451|{name} geri döndü.
+452|{name} aramadan ayrıldı.
+453|{name} bağlantıyı kesti. Bekleniyor.
+454|Kapat
+455|Cümle cümle: duyar, yazar, çevirir, sonra konuşur.
+456|Siz konuşurken konuşur: tek bir model dinler ve doğrudan konuşur.
+457|Nasıl çalışır
+458|Ağ
+459|Mikrofonunuzu sessize alın (sessizdeyken konuşmak için basılı tutun)
+460|Mikrofonunuzu açın
+461|Davet bağlantısını ve kodu paylaşın
+462|Ayarları aç
+463|Bu konuşmadan ayrıl
+464|Aramayı bitir
+465|Mikrofonu duraklatmak veya sürdürmek için dokunun
+466|Arama kontrolleri
+467|Sessize al
+468|Sesi aç
+469|Konuşuyor…
+470|Paylaş
+471|Ayrıl
+472|Bu konuşmadan ayrılınsın mı?
+473|Karşı tarafa ayrıldığınız bildirilecek.
+474|Bu sohbet temizlenecek. Gerekirse önce kopyalayın.
+475|Kal
+476|Lütfen bekleyin…
+477|Mikrofona dokunun ve konuşun. Duraksadığınızda çevirir.
+478|Karşılıklı
+479|Karşınızda oturan kişi için üst yarıyı çevirin
+480|Sadece konuşun. Sessize almak için mikrofona dokunun.
+481|Anladım
+482|Mikrofonunuz sessizde.
+483|Dil değiştiriliyor… bir saniye.
+484|Dil değişti. Tekrar söyleyin.
+485|Sessizde: bir süredir kimse konuşmadı. Dinlemek için mikrofona dokunun.
+486|Bu kısım duyulmadı. Lütfen tekrar söyleyin.
+487|Sesi aç
+488|Ayarlar
+489|Aşağıdaki mikrofona dokunun ve konuşmaya başlayın. Söyledikleriniz ve çevirisi burada görünür.
+490|Mikrofon
+491|Hoparlör
+492|Sistem varsayılanı
+493|Ses düzeyi
+494|Yazı boyutu
+495|Konuşmaları kaydet
+496|Geçmiş aramalarınızı yalnızca bu cihazda Geçmiş'te tutar.
+497|Ayarları sıfırla
+498|Her cümlenin gecikmesini göster
+499|Çevrilmedi. Tekrar söyleyin.
+500|Ekran
+501|Başka dil · {n} tane daha
+502|Ara
+503|Dil ara
+504|canlı
+505|ortanca
+506|cümle
+507|cümle
+508|{a} → {b}
+509|Kopyalandı
+510|Konuşmayı kopyala
+511|İndir
+512|Bu cümleyi kopyala
+513|Tüm konuşmalara dön
+514|Geri
+515|Bu konuşmayı sil
+516|Sil
+517|Kayıtlı tüm konuşmalar silinsin mi?
+518|Evet, sil
+519|Hayır
+520|Hepsini sil
+521|Görüntüle
+522|Konuşma
+523|Gecikme

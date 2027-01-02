@@ -1,0 +1,523 @@
+1|Enjin
+2|Lata
+3|Suara ke suara
+4|Sedang berjalan
+5|Dipilih oleh pemula panggilan: {engine}.
+6|Bahasa ini hanya berfungsi dengan Suara Langsung.
+7|Suara
+8|Model
+9|Mana-mana
+10|OpenAI hanya bertutur dalam 13 bahasa. Gemini bertutur dalam lebih banyak.
+11|Akan digunakan bermula ayat anda yang seterusnya.
+12|{model} tidak boleh {lang}. Pilih bahasa lain atau model lain.
+13|Tidak dapat bertukar sekarang.
+14|Tiada enjin yang boleh menterjemah pasangan ini. Pilih bahasa lain.
+15|tiada {lang}
+16|Model ditukar untuk bahasa ini.
+17|Suara yang anda salin sudah hilang daripada pelayan. Rakam semula dalam bahagian Suara.
+18|Orang lain juga akan menggunakan enjin ini.
+19|Ditukar kepada {engine}, sama seperti orang lain.
+20|Mikrofon dihidupkan · ketik untuk senyap
+21|Mikrofon disenyapkan · ketik untuk menghidupkan
+22|Pelayar ini tidak boleh membuat panggilan. Gunakan Chrome, Edge, Firefox atau Safari.
+23|Buka pautan ini dalam Chrome atau Safari.
+24|Apa bezanya?
+25|Lata: tiga langkah AI berasingan, satu demi satu. Ucapan anda menjadi teks, teks diterjemahkan, dan terjemahan dibacakan oleh model suara. Anda boleh membaca setiap langkah, dan ia berfungsi untuk setiap bahasa. Ini ialah lalai.
+26|Suara ke suara: satu model AI (Google Gemini Live Translate) menukar ucapan anda terus kepada ucapan terjemahan tanpa langkah teks, dan menterjemah semasa anda bercakap. Pada peringkat percuma Google, audio boleh digunakan untuk menambah baik produknya: jangan gunakan untuk perbualan peribadi.
+27|Cakap sahaja. Menterjemah dua hala.
+28|Tidak perlu mengetik
+29|Bercakap dalam mana-mana satu daripada dua bahasa.
+30|Mendengar…
+31|Memainkan terjemahan…
+32|Pilih dua bahasa, tekan Mula dan benarkan mikrofon.
+33|Bercakap dalam mana-mana satu daripada dua bahasa. Terjemahan dituturkan dan ditulis di sini.
+34|Orang lain menjawab dalam bahasanya sendiri. Tiada sesiapa perlu menekan apa-apa.
+35|Suara Langsung tidak tersedia. Menggunakan yang standard.
+36|Suara Langsung tidak tersedia. Menggunakan yang standard.
+37|Had Suara Langsung dicapai. Menggunakan yang standard.
+38|Suara Langsung tidak tersedia. Menggunakan yang standard.
+39|Suara Langsung tidak tersedia di sini. Menggunakan yang standard.
+40|Suara langsung tidak dapat bersambung. Bertukar kepada enjin standard.
+41|Suara Langsung tidak berfungsi. Menggunakan yang standard.
+42|ucapan → teks → teks terjemahan → suara (3 langkah AI)
+43|ucapan → ucapan terjemahan (1 model AI, tiada langkah teks)
+44|pengecaman {r} s · menunggu untuk pastikan anda selesai {w} s · terjemahan {t} s · suara {v} s
+45|bunyi terjemahan pertama {s} s selepas anda mula bercakap
+46|suara sedia {s} s selepas anda berhenti seketika
+47|Menunggu selepas jeda saya
+48|Tersuai
+49|milisaat
+50|Model pertuturan
+51|Lalai
+52|Hantar sekarang
+53|Sudah selesai? Terjemah apa yang anda cakap sekarang
+54|Pantas
+55|Biasa
+56|Perlahan
+57|Menterjemah…
+58|Memainkan terjemahan…
+59|Pilih kedua-dua bahasa, kemudian tekan Mula.
+60|Tekan Mula, kemudian bercakap.
+61|Pilih dua bahasa, tekan Mula dan benarkan mikrofon.
+62|Bercakap dalam mana-mana satu daripada dua bahasa. Apl akan tahu sendiri yang mana satu.
+63|Terjemahan sedang dimainkan. Ketik mikrofon untuk menjeda pendengaran.
+64|Ada kod?
+65|Kod
+66|Menerima kod daripada orang lain? Taip di sini untuk menyertai biliknya.
+67|Menunggu
+68|Berapa lama menunggu selepas anda berhenti bercakap sebelum terjemahan bermula.
+69|Nombor ini menunjukkan kira-kira berapa lama selepas jeda anda terjemahan bermula (pengecaman pertuturan memerlukan kira-kira 0.2 s untuk menamatkan perkataan terakhir anda). Masa tersuai hanyalah senyap: di bawah kira-kira 0.3 s permulaan sebenar lewat kira-kira 0.2 s.
+70|Orang lain
+71|{name} (anda)
+72|{name} sedang bercakap
+73|Nama anda
+74|Nama dan perkataan khas
+75|Radhika, Hyderabad, Dr. Rao
+76|Taip nama atau perkataan yang sering disalah fahami oleh apl, dipisahkan dengan koma. Ia akan mendengarnya dengan lebih teliti dan mengekalkannya dalam terjemahan seperti yang diucapkan.
+77|Tukar bahasa
+78|Penapis bunyi bising pada mikrofon saya
+79|supaya diketahui siapa yang bercakap
+80|Taip nama anda untuk meneruskan.
+81|{who} sedang menunggu anda. Dia bertutur dalam {them}. Anda bertutur dalam {me}.
+82|Panggilan tamat
+83|Jurubahasa berhenti
+84|Tempoh panggilan {time}
+85|dengan {name}
+86|Sertai semula
+87|Mula semula
+88|Kembali ke laman utama
+89|Tiada sesiapa bercakap selama 5 minit, jadi panggilan ditamatkan.
+90|Panggilan mencapai had keselamatan.
+91|Sambungan terputus dan tidak dapat dipulihkan.
+92|Siapa nama anda?
+93|Orang lain akan melihat nama anda, seperti dalam mesyuarat.
+94|Teruskan
+95|Gunakan satu peranti
+96|Sebelum anda mula
+97|Siapa nama anda?
+98|Bercakaplah dalam bahasa anda.\nDidengari dalam bahasa mereka.
+99|Satu telefon antara anda berdua, secara langsung, dalam {n} bahasa.
+100|Peranti anda. Bahasa anda.\nPeranti mereka. Bahasa mereka.
+101|Setiap orang menyertai dari peranti masing-masing. Secara langsung, dalam {n} bahasa.
+102|{who} juga bertutur dalam {lang}. Pilih bahasa lain.
+103|Kedua-dua pihak ialah {lang}. Tukar salah satu.
+104|Mikrofon anda kekal mati sehingga orang lain menyertai.
+105|Hidupkan mikrofon saya juga
+106|Mikrofon anda hidup, tetapi belum ada sesiapa menyertai.
+107|Salin pautan
+108|Kongsi jemputan
+109|Pautan disalin.
+110|Jemputan disalin. Ia mengandungi nama, pautan dan kod anda.
+111|Tidak dapat menyalin. Pilih pautan dan salin sendiri.
+112|Kod
+113|Salin kod
+114|Kod disalin.
+115|Sambungan {name} terputus.
+116|Anda boleh menunggu dia kembali, berkongsi jemputan semula atau keluar.
+117|Panggilan ini telah tamat. Minta pautan baharu.
+118|Sudah ada dua orang di sini. Minta kod baharu.
+119|Panggilan menggunakan mod lain. Tekan Sertai semula.
+120|Kod salah. Gunakan 4 hingga 8 huruf atau nombor.
+121|Tamatkan panggilan dan mula semula.
+122|Terlalu banyak percubaan. Tunggu seketika.
+123|Pelayan sibuk. Cuba lagi dalam seminit.
+124|Had percuma dicapai. Cuba lagi sebentar lagi.
+125|Pendengaran tidak bermula. Tekan Mula sekali lagi.
+126|Batal
+127|Tiada sambungan ke pelayan. Semak internet, kemudian tekan Mula.
+128|Mikrofon tidak dapat dimuatkan. Cuba data mudah alih atau matikan penyekat iklan. Kemudian tekan Mula.
+129|Cara menggunakannya
+130|Bahasa
+131|Perbualan
+132|Transkrip
+133|Mikrofon sedang digunakan. Tutup apl lain, kemudian tekan Mula.
+134|Sesuatu tidak kena. Tekan Mula sekali lagi.
+135|Anda berdua bertutur dalam {lang}. Salah seorang mesti memilih bahasa lain.
+136|Pautan ini sudah lapuk. Minta yang baharu.
+137|Perbualan ini sudah ada dua orang. Mulakan yang baharu di bawah.
+138|Pautan ini tidak sah. Semaknya atau mulakan perbualan baharu.
+139|Pemasa yang lebih panjang menunggu lebih lama jika anda kerap berhenti seketika.
+140|Apa yang apl lakukan sekarang
+141|Mendengar
+142|Menterjemah
+143|Bercakap
+144|Tukar
+145|Anda
+146|Mereka
+147|Terjemahan
+148|Diterjemah sebelum anda selesai? Pilih “{level}” supaya ia menunggu lebih lama.
+149|Tukar kepada “{level}”
+150|Menterjemah sebaik sahaja saya berhenti seketika
+151|Seimbang
+152|Menunggu jika saya kerap berhenti seketika
+153|Bahasa saya
+154|Saya bercakap
+155|Pantas
+156|Biasa
+157|Perlahan
+158|Sedia
+159|Tunggu mereka
+160|Tamatkan panggilan
+161|Bahagian itu tidak didengari. Sebut semula.
+162|Mikrofon berhenti. Semak fon kepala anda.
+163|Bahagian itu tidak didengari. Sebut semula.
+164|Bahagian itu tidak didengari. Sebut semula.
+165|Mendengar…
+166|Maaf, kami belum dapat menterjemah bahasa ini.
+167|Tidak didengari dengan jelas. Sila bercakap dalam {a} atau {b}.
+168|Disenyapkan
+169|Mendengar anda…
+170|Mereka bercakap
+171|Salin perbualan
+172|Panggilan terdahulu
+173|Butiran kelajuan
+174|Panggilan ini
+175|Kelewatan biasa
+176|Ayat muncul di sini semasa panggilan.
+177|Pendengaran
+178|Menunggu jeda
+179|Beratur di belakang bunyi sebelumnya
+180|Anda bercakap semasa terjemahan sebelumnya masih dimainkan. Ayat ini menunggu dalam barisan sehingga ia tamat. Ini bukan sebahagian daripada kelewatannya sendiri.
+181|Terjemahan
+182|Suara
+183|Sangat pantas
+184|Pantas
+185|Biasa
+186|Perlahan
+187|Sangat perlahan
+188|Suara {lang}
+189|Bahasa lain
+190|2 · suara {lang}
+191|Disyorkan
+192|Lebih banyak suara
+193|Gaya sebutan
+194|Deepgram
+195|Sarvam
+196|Mana-mana bahasa
+197|Bercakaplah dalam mana-mana bahasa dan ia tetap diterjemahkan. Pihak lain mendapat jawapan dalam bahasa utama anda.
+198|“Mana-mana bahasa” tidak tersedia untuk pasangan ini. Menggunakan bahasa utama anda.
+199|Wilayah anda
+200|Wilayah
+201|India
+202|AS
+203|Wilayah: pelayan mana yang mendengar dan bercakap. Pilih yang paling hampir dengan anda. Berkuat kuasa dari panggilan seterusnya.
+204|Sejarah
+205|Sejarah
+206|Suara
+207|Tunggu seketika, kemudian cuba lagi.
+208|Sampel hari ini telah habis.
+209|Suara ini tidak tersedia. Senarai dikemas kini.
+210|Bermula ayat seterusnya.
+211|Bermula ayat seterusnya, selepas jeda singkat.
+212|Akan digunakan bermula panggilan seterusnya.
+213|Suara
+214|Memuatkan suara…
+215|Senarai suara tidak tersedia sekarang. Menggunakan suara biasa.
+216|Dengar
+217|Henti
+218|Terjemahan sedang dimainkan. Dengar selepas ia tamat.
+219|Pratonton dihadkan. Cuba lagi sebentar lagi.
+220|Pratonton dimatikan sekarang.
+221|Tiada internet.
+222|Tidak dapat dimainkan. Cuba lagi.
+223|Pratonton tidak tersedia untuk enjin ini.
+224|Lalai
+225|Suara biasa
+226|Suara yang bertutur dalam {lang}
+227|untuk setiap bahasa
+228|Tiada suara
+229|Suara saya
+230|Cakap apa sahaja selama kira-kira {n} saat. Selepas itu terjemahan berbunyi seperti anda, dalam setiap bahasa.
+231|Satu rakaman, mana-mana bahasa, setiap bahasa
+232|Bercakap selama {n} saat atau lebih
+233|Dalam mana-mana bahasa. Contohnya, ceritakan tentang hari anda.
+234|Suara anda sendiri
+235|Suara sedia ada
+236|Suara anda sendiri dihidupkan untuk setiap bahasa. Matikan untuk mendengar suara sedia ada.
+237|Pilih suara sedia ada atau rakam suara anda sendiri.
+238|Sediakan
+239|Sediakan sebelum panggilan
+240|Rakam sebelum panggilan bermula. Suara yang disimpan masih boleh dihidupkan dan dimatikan.
+241|Langkah {n} daripada {total}
+242|Cari tempat yang sunyi
+243|Pegang telefon dekat. Tiada muzik, tiada suara lain.
+244|Persetujuan anda
+245|Ini suara saya, atau penutur telah memberi kebenaran untuk menyalinnya.
+246|Rakaman anda tidak disimpan. Salinan dipadam selepas {h} jam atau apabila anda memadamnya.
+247|Baca ini dengan kuat ({n} s atau lebih)
+248|Seterusnya
+249|Batal
+250|Rakam
+251|Henti
+252|Merakam
+253|Teruskan: {n} s lagi
+254|Cukup. Anda boleh berhenti.
+255|Dengar, kemudian simpan
+256|Semula
+257|Simpan
+258|Menyimpan
+259|Siap
+260|Gunakan suara saya
+261|Cuba
+262|Padam
+263|Jika sesuatu tidak kena, suara biasa akan bercakap.
+264|Suara Langsung menyalin suara setiap penutur dengan sendirinya.
+265|Penyalinan suara dimatikan.
+266|Penyalinan suara dimatikan di sini: pelayan ini tidak mempunyai kunci Sarvam. Tambahkannya dalam tetapan pelayan untuk menghidupkannya.
+267|Benarkan mikrofon, kemudian cuba lagi.
+268|Tiada apa-apa didengari. Dekatkan diri dan cuba lagi.
+269|Terlalu pendek. Baca keseluruhan teks.
+270|Terlalu panjang. Cuba lagi.
+271|Rakaman tidak dapat dibaca. Cuba lagi.
+272|Tandakan kotak dahulu.
+273|Terlalu banyak percubaan. Tunggu seminit.
+274|Had hari ini telah digunakan. Cuba esok.
+275|Penyalinan suara dimatikan sekarang.
+276|Tidak dapat disimpan. Suara biasa akan bercakap.
+277|Tiada internet. Cuba lagi.
+278|Aktif
+279|Perempuan
+280|Lelaki
+281|Belum ada perbualan
+282|Kembali
+283|Dua peranti
+284|Satu peranti
+285|Suara Langsung
+286|Standard
+287|Padam semua?
+288|Ya
+289|Tidak
+290|Padam semua
+291|Salin
+292|Teks
+293|Padam
+294|Saya
+295|Yang lain
+296|Perbualan
+297|Masa
+298|Tiada masa disimpan untuk perbualan ini.
+299|Paling pantas
+300|Paling perlahan
+301|Lebih 3 s
+302|Perkhidmatan
+303|Suara
+304|Fahami mana-mana bahasa
+305|Suara dan mod
+306|Saya bercakap
+307|Mereka dengar
+308|Cakap apa sahaja. Ia sentiasa keluar dalam {to}.
+309|Hanya {main} difahami.
+310|Mana-mana bahasa
+311|Buka sejarah
+312|Tutup sejarah
+313|Setiap orang menggunakan telefon sendiri. Kongsi jemputan untuk menyertai.
+314|Lebih banyak pilihan
+315|Sambungan terputus. Menyambung semula… (percubaan {n} daripada {max})
+316|Panggilan mencapai had keselamatan. Tekan Mula untuk meneruskan.
+317|Panggilan tamat: tiada sesiapa bercakap selama 5 minit. Tekan Mula untuk meneruskan.
+318|Sambungan terputus. Tekan Mula untuk mencuba lagi.
+319|Apabila anda bercakap, suara anda hanya dihantar kepada Google (Gemini Live Translate), bukan ke tempat lain. Pelayan tidak merakam apa-apa. Pada peringkat percuma Google, Google boleh menggunakan audio untuk menambah baik produknya.
+320|Suara anda dihantar kepada Sarvam atau Deepgram (ucapan ke teks); kemudian Sarvam menterjemah perkataan dan suara Sarvam menuturkannya (jika Sarvam tidak tersedia, suara pelayan sendiri mengambil alih). Pelayan tidak merakam apa-apa.
+321|Apabila seorang bercakap, mikrofon orang lagi satu dijeda. Tunggu suara itu, kemudian bercakap.
+322|Bilik yang sama
+323|Kongsi
+324|Hidupkan jika kedua-dua telefon berdekatan.
+325|Menyambung…
+326|Memulakan. Sehingga seminit.
+327|Masih menyambung. Sila tunggu.
+328|Menyambung. Mula bercakap hanya apabila Mendengar muncul. Perkataan yang dituturkan sebelum itu tidak didengari.
+329|{name} terputus sambungan. Kata-katanya akan diterjemah apabila dia kembali.
+330|Pelayan tidak menjawab. Tunggu seminit, kemudian muat semula.
+331|Jurubahasa Suara Langsung
+332|Panel pembangun (kelajuan dan semakan kesihatan)
+333|Tidak bersambung
+334|Menyambung…
+335|Bersambung
+336|Terputus
+337|Mendengar
+338|Memproses
+339|Bercakap
+340|Satu peranti
+341|Dua peranti
+342|Bahasa
+343|Menunggu…
+344|Mula
+345|Mula
+346|Sertai
+347|Mulakan yang baharu
+348|Menyambung…
+349|Tamat
+350|Menunggu orang lain. Tiada apa-apa didengari sehingga mereka menyertai.
+351|Bersambung. Orang lain bertutur dalam {lang}.
+352|Sambungan terputus: “{text}”. Sebut semula.
+353|Ayat mereka terputus. Mereka akan menyebutnya semula.
+354|Terjemahan setakat ini: {text}
+355|Tidak diterjemah: “{text}”. Sebut semula. Semak bahawa bahasa anda betul.
+356|Kami mendengar anda, tetapi terjemahan tidak kembali. Sila sebut semula.
+357|Sambungan terputus semasa anda menyebut “{text}”. Sebut semula semuanya.
+358|Sambungan terputus. Sila sebut semula.
+359|Tidak didengari dengan jelas. Sila sebut semula.
+360|Suara anda terlalu perlahan atau jauh. Bercakap sedikit lebih kuat atau dekatkan diri dengan mikrofon.
+361|Internet mereka lemah.
+362|Tidak diterjemah: “{text}”. Jika anda ada berkata sesuatu, sebut semula.
+363|Tutup
+364|Apa yang anda katakan sedang dirakam. Ia akan diterjemah sebaik sahaja selepas itu.
+365|Apa yang anda katakan sedang dirakam. Ia akan diterjemah sebaik sahaja selepas itu.
+366|Penapis bunyi bising
+367|Hidup: melembutkan bunyi latar yang stabil (kipas, lalu lintas). Tidak dapat membuang televisyen atau penutur lain. Mati: mengekalkan suara yang sangat perlahan sepenuhnya.
+368|Fon kepala
+369|Auto
+370|Dipakai
+371|Tidak dipakai
+372|Dengan fon kepala: anda boleh terus bercakap semasa terjemahan dimainkan. Tanpanya: mikrofon menunggu semasa audio dimainkan, dan apa yang anda katakan dirakam.
+373|Merakam… {n} s. Sebaik sahaja audio tamat, ia ditulis dan diterjemah.
+374|Anda bercakap lama. Hanya {s} saat pertama disimpan.
+375|Ucapan anda
+376|Ucapan mereka
+377|Mereka berkata: {text}
+378|Disalin
+379|Kongsi
+380|Kod
+381|Anda
+382|Orang lain
+383|Bercakap dengan seseorang yang bertutur dalam bahasa lain.
+384|Pilih bahasa anda, tekan Mula dan hantar jemputan.
+385|Mereka membukanya, memilih bahasa mereka dan menekan Mula.
+386|Kelewatan diukur selepas ayat terjemahan pertama.
+387|Kelewatan median {x} s pada {n} ayat
+388|Salin keputusan
+389|Audio disekat. Ketik skrin.
+390|Hidupkan bunyi
+391|Tiada internet. Akan menyambung semula.
+392|Sambungan terputus. Menyambung semula…
+393|Kembali dalam talian. Menterjemah semula ayat yang anda sebut.
+394|Kembali dalam talian. Sebut semula bahagian yang terputus.
+395|Kembali dalam talian. Mikrofon dibuka semula: teruskan bercakap.
+396|Kembali dalam talian. Mikrofon disenyapkan: ketik untuk mendengar.
+397|Kembali dalam talian.
+398|{n} baris ditambah semasa anda tiada (teks sahaja).
+399|Sambungan terputus. Menterjemah semula: “{text}”.
+400|Masih menterjemah… lebih perlahan daripada biasa.
+401|Terdapat masalah dengan terjemahan. Mencuba lagi. Jika anda tidak mendengar apa-apa, sebut semula.
+402|Terdapat masalah dengan terjemahan. Menggunakan sandaran. Jika anda tidak mendengar apa-apa, sebut semula.
+403|Terdapat masalah dengan suara. Anda masih boleh membaca terjemahan.
+404|Pendengaran berhenti. Menyambung semula. Sembang anda kekal di sini.
+405|Pendengaran tersekat seketika. Jika ada yang terlepas, sebut semula.
+406|Kredit bagi satu perkhidmatan yang digunakan oleh apl ini telah habis, jadi terjemahan dijeda. Cuba lagi kemudian.
+407|Pendengaran tidak berfungsi sekarang. Tunggu beberapa minit, kemudian tekan Mula.
+408|Mikrofon disekat. Ketik ikon kunci di sebelah alamat, benarkan mikrofon, kemudian muat semula.
+409|Tiada mikrofon dijumpai. Sambungkan satu, kemudian tekan Mula.
+410|Seseorang sedang menunggu anda. Dia bertutur dalam {them}. Anda bertutur dalam {me}.
+411|Tidak didengari: bukan giliran anda. Sila sebut semula.
+412|Tetapan
+413|Mikrofon anda dimatikan.
+414|Ketik butang mikrofon untuk menghidupkannya.
+415|Saya bercakap
+416|Mana-mana bahasa
+417|Kelajuan saya
+418|Lagi
+419|Sesiapa sahaja boleh bercakap
+420|Memainkan…
+421|Anda bercakap
+422|Mereka bercakap
+423|Mikrofon mati
+424|Tukar bahasa
+425|Henti
+426|Henti terjemahan
+427|Teks besar
+428|Masa {clock}, tempoh panggilan {elapsed}
+429|Kuat
+430|Sederhana
+431|Lemah
+432|Luar talian
+433|Mikrofon dibuka. Anda boleh bercakap.
+434|Anda bercakap
+435|Menterjemah… Anda boleh terus bercakap.
+436|{name} sedang bercakap.
+437|Dengar. Terjemahan sedang dimainkan.
+438|Bahasa skrin
+439|Sambungan: kuat
+440|Sambungan: sederhana
+441|Sambungan: lemah
+442|Tiada sambungan
+443|Sambungan lemah
+444|Terjemahan mungkin lebih perlahan. Dekatkan diri dengan Wi-Fi anda.
+445|Dijeda. Ketik untuk menyambung
+446|Jemput orang lain
+447|Menunggu mereka menyertai…
+448|{name} menjemput anda ke panggilan jurubahasa suara.\nPautan: {link}\nKod: {code}
+449|Sertai panggilan jurubahasa suara saya.\nPautan: {link}\nKod: {code}
+450|{name} menyertai.
+451|{name} kembali.
+452|{name} meninggalkan panggilan.
+453|{name} terputus sambungan. Menunggu.
+454|Tutup
+455|Ayat demi ayat: mendengar, menulis, menterjemah, kemudian bercakap.
+456|Bercakap semasa anda bercakap: satu model mendengar dan bercakap terus.
+457|Cara ia berfungsi
+458|Rangkaian
+459|Senyapkan mikrofon anda (apabila disenyapkan, tekan dan tahan untuk bercakap)
+460|Hidupkan mikrofon anda
+461|Kongsi pautan jemputan dan kod
+462|Buka tetapan
+463|Tinggalkan perbualan ini
+464|Tamatkan panggilan
+465|Ketik untuk menjeda atau menyambung mikrofon
+466|Kawalan panggilan
+467|Senyap
+468|Nyahsenyap
+469|Bercakap…
+470|Kongsi
+471|Tinggalkan
+472|Tinggalkan perbualan ini?
+473|Orang lain akan dimaklumkan bahawa anda telah pergi.
+474|Sembang ini akan dikosongkan. Salin dahulu jika anda memerlukannya.
+475|Kekal
+476|Sila tunggu…
+477|Ketik mikrofon dan bercakap. Menterjemah apabila anda berhenti seketika.
+478|Bersemuka
+479|Putar bahagian atas menghadap orang di hadapan anda
+480|Cakap sahaja. Ketik mikrofon untuk senyap.
+481|Faham
+482|Mikrofon anda disenyapkan.
+483|Menukar bahasa… sebentar.
+484|Bahasa ditukar. Sebut semula.
+485|Disenyapkan: tiada sesiapa bercakap seketika. Ketik mikrofon untuk mendengar.
+486|Bahagian itu tidak didengari. Sebut semula.
+487|Nyahsenyap
+488|Tetapan
+489|Ketik mikrofon di bawah dan mula bercakap. Apa yang anda katakan dan terjemahannya akan muncul di sini.
+490|Mikrofon
+491|Pembesar suara
+492|Lalai sistem
+493|Kelantangan suara
+494|Saiz teks
+495|Simpan perbualan
+496|Menyimpan panggilan terdahulu anda dalam sejarah pada peranti ini sahaja.
+497|Tetapkan semula tetapan
+498|Tunjukkan kelewatan setiap ayat
+499|Tidak diterjemah. Sebut semula.
+500|Paparan
+501|Bahasa lain · {n} lagi
+502|Cari
+503|Cari bahasa
+504|Langsung
+505|Median
+506|ayat
+507|ayat
+508|{a} ke {b}
+509|Disalin
+510|Salin perbualan
+511|Muat turun
+512|Salin ayat ini
+513|Kembali ke semua perbualan
+514|Kembali
+515|Padam perbualan ini
+516|Padam
+517|Padam semua perbualan yang disimpan?
+518|Ya, padam
+519|Tidak
+520|Padam semua
+521|Lihat
+522|Perbualan
+523|Kelewatan
