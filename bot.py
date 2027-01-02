@@ -423,7 +423,7 @@ def accept_repair(original: str, fixed: str) -> bool:
 _REPAIR_CLIENT: dict = {}
 
 
-async def repair_text(text: str, earlier=None, terms=None) -> str:
+async def repair_text(text: str, earlier=None, terms=None, system=None) -> str:
     """One quick model call that returns the repaired sentence (the same model family as the translation: Sarvam, otherwise Groq)."""
     from openai import AsyncOpenAI
 
@@ -441,9 +441,25 @@ async def repair_text(text: str, earlier=None, terms=None) -> str:
     names = f"[names that may be spoken: {', '.join(terms)}]\n" if terms else ""
     reply = await _REPAIR_CLIENT[key].chat.completions.create(
         model=model, temperature=0, max_tokens=400, **extra,
-        messages=[{"role": "system", "content": REPAIR_PROMPT}, {"role": "user", "content": f"{names}{context}<heard>{text}</heard>"}],
+        messages=[{"role": "system", "content": system or REPAIR_PROMPT}, {"role": "user", "content": f"{names}{context}<heard>{text}</heard>"}],
     )
     return (reply.choices[0].message.content or "").strip()
+
+
+ENGLISH_CHECK_PROMPT = ("The user message is speech that a recogniser wrote down, inside <heard> tags. Sometimes English speech was written in the letters of an Indian language "
+    "(for example Telugu letters spelling 'please leave Mahesh alone'). If the text is really English words written in another script, reply with the English sentence only. "
+    "If it is truly in that language, reply with exactly SAME. Reply with nothing else.")
+
+
+async def english_behind_letters(text: str) -> str:
+    """Update KZ2: "More languages": English said out loud but written by the recogniser in Telugu (Hindi...) letters. Returns the English, or "" when the text is
+    what it looks like. Runs AFTER the sentence was sent on (it only corrects the line shown on the page), so it adds no wait."""
+    fixed = (await asyncio.wait_for(repair_text(text, system=ENGLISH_CHECK_PROMPT), 4.0)).strip().strip('"')
+    return "" if not fixed or fixed.upper().startswith("SAME") or "\n" in fixed or script_of_text_is_not_latin(fixed) else fixed
+
+
+def script_of_text_is_not_latin(text: str) -> bool:
+    return any(ord(c) > 0x2FF and c.isalpha() for c in text)
 
 
 SPECULATE = os.getenv("SPECULATE", "0") == "1"  # update JL: 1 = translate the partial text in the background while the person is still finishing (see speculate.py)
@@ -2288,6 +2304,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
 
     seat.provider = provider
     seat.strict_pair = strict_pair
+    seat.fix_original = english_behind_letters if multi and not direct else None  # update KZ2
     seat.multi, seat.multi_refused = multi, multi_refused
     seat.pair_multi = strict_pair and provider == "deepgram"
     if seat.pair_multi:

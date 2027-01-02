@@ -2470,3 +2470,30 @@ def test_update_ku_handoff_speeds_up_a_sentence_that_stood_in_line_for_any_voice
     asyncio.run(run())
     secs = sum(len(f.audio) for f in sent if isinstance(f, TTSAudioRawFrame)) / (2 * sr)
     assert seat.pace_level > 1.0 and secs < 0.92 * (5 * 9600 / (2 * sr))
+
+
+def test_update_kz2_english_written_in_telugu_letters_is_corrected_on_the_page_in_the_background():
+    hub = c.Hub()
+    seat = c.Seat(lang="en", hears="te", auto=False)
+    seat.multi = True
+    sent = []
+
+    async def notify(m):
+        sent.append(m)
+
+    async def fix(text):
+        return "Please leave Mahesh alone."
+
+    seat.notify, seat.fix_original = notify, fix
+
+    async def run():
+        heard = c.Narrator(seat, hub, "original")
+        heard.push_frame = lambda *a, **k: _noop()
+        await heard.process_frame(TranscriptionFrame(text="ప్లీజ్ లీవ్ మహేష్ అలోన్", user_id="u", timestamp="t", language=c.Language.TE), None)
+        await asyncio.sleep(0.05)
+
+    asyncio.run(run())
+    kinds = [m["type"] for m in sent]
+    assert kinds.index("original") < kinds.index("original_fix")  # the sentence is shown and sent first; the correction comes after
+    fix_msg = next(m for m in sent if m["type"] == "original_fix")
+    assert fix_msg["old"] == "ప్లీజ్ లీవ్ మహేష్ అలోన్" and fix_msg["text"] == "Please leave Mahesh alone." and fix_msg["lang"] == "en"

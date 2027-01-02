@@ -336,6 +336,11 @@ function turns(state, action) {
       }
       return [...state, { id: action.id, who: action.who, original: action.text, translated: "", from: action.lang, to: null, delay: null, engine: action.engine || "standard", at: Date.now() }];
     }
+    case "fixOriginal": {
+      // update KZ2: English that was written down in Telugu (Hindi...) letters: the line shows the English words
+      const i = state.findLastIndex((t) => t.who === action.who && t.original.includes(action.old));
+      return i < 0 ? state : patch(i, { original: state[i].original.replace(action.old, action.text), from: action.lang });
+    }
     case "translation": {
       const i = lastOf(action.who);
       if (i < 0) return state;
@@ -1442,6 +1447,8 @@ export default function App() {
             if (m.who === "me") setInterim("");
             else setCaption("");
             dispatch({ type: "original", who: m.who, id: ++idRef.current, text: m.text, lang: m.lang, engine: engineRef.current });
+          } else if (m.type === "original_fix") {
+            dispatch({ type: "fixOriginal", who: m.who, old: m.old, text: m.text, lang: m.lang });
           } else if (m.type === "translation") {
             if (Number.isInteger(m.n)) lastN.current = m.n;
             dispatch({ type: "translation", who: m.who, text: m.text, lang: m.lang, voice: m.voice });

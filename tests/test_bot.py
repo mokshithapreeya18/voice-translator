@@ -1766,3 +1766,19 @@ def test_update_kz_hindi_in_english_letters_is_sent_without_earlier_sentences_bu
     earlier = ["Pehla charan poora ho gaya hai.", "The team delivered it early."]
     assert "<context>" not in bot.make_prompt("te", None, hinglish, earlier, "What is the plan?")
     assert "<context>" in bot.make_prompt("te", None, "We need twelve people for the second phase.", earlier)
+
+
+def test_update_kz2_english_check_keeps_real_telugu_and_takes_an_english_answer():
+    import asyncio
+
+    def answer(reply):
+        async def fake(text, system=None, **k):
+            return reply
+        return fake
+
+    for reply, expected in (("SAME", ""), ("Please leave Mahesh alone.", "Please leave Mahesh alone."), ("దయచేసి", ""), ("", "")):
+        bot.repair_text, saved = answer(reply), bot.repair_text
+        try:
+            assert asyncio.run(bot.english_behind_letters("ప్లీజ్ లీవ్ మహేష్ అలోన్")) == expected
+        finally:
+            bot.repair_text = saved

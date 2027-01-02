@@ -948,6 +948,17 @@ class Narrator(FrameProcessor):
         self._last_caption = 0.0
         self._empty_check: asyncio.Task | None = None
 
+    async def _fix_original(self, text: str) -> None:
+        """Update KZ2: English said aloud but written in Telugu (Hindi...) letters: the line on the page is corrected to the English words. Display only."""
+        try:
+            fixed = await self.seat.fix_original(text)
+        except Exception as e:  # noqa: BLE001  (an extra nicety: any failure leaves the line as heard)
+            logger.debug(f"original check skipped: {type(e).__name__}")
+            return
+        if fixed and fixed != text:
+            logger.info("MULTI-LANGUAGE: the words were English written in another script: the line is corrected")
+            await self.hub.publish(self.seat, {"type": "original_fix", "old": text, "text": fixed, "lang": "en"})
+
     async def _nothing_translated(self, sent_at: float, source: str):
         """The sentence was sent for translation and the translator ended with no words. Tell the person (and clear "translating") unless
         a newer request is on its way or an answer arrived meanwhile."""
@@ -1107,6 +1118,8 @@ class Narrator(FrameProcessor):
                 if self.seat.on_words:
                     self.seat.on_words()
                 await self.hub.publish(self.seat, {"type": "original", "lang": spoken, "text": text, **({"script_mismatch": True} if wrong_script else {})})
+                if getattr(self.seat, "fix_original", None) and getattr(self.seat, "multi", False) and script_of(text) not in (None, "latin") and len(text.split()) >= 2:
+                    asyncio.create_task(self._fix_original(text))  # update KZ2: a background check; the sentence is already on its way
                 if self.seat.room is None and self.seat.auto and self.seat.notify:
                     await self.seat.notify(self.hub.state(self.seat))
             elif isinstance(frame, InterimTranscriptionFrame) and frame.text.strip() and self.seat.notify:
