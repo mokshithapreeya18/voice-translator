@@ -2498,6 +2498,7 @@ input[type="checkbox"] { min-width: 24px; min-height: 24px; }
 @media (prefers-reduced-motion: reduce) { .quick-opts .qo-row input[type="checkbox"][role="switch"], .quick-opts .qo-row input[type="checkbox"][role="switch"]::after { transition: none; } }
 .qo-text small { font-size: .78rem; }
 .qo-auto { justify-self: start; background: none; border: 0; padding: 0; color: var(--accent, #2fc4a8); font: inherit; font-size: .78rem; text-decoration: underline; cursor: pointer; }
+.quick-opts .qo-row .qo-auto, .quick-opts .qo-row .qo-auto:hover, .quick-opts .qo-row .qo-auto:focus, .quick-opts .qo-row .qo-auto:active { background: transparent !important; box-shadow: none; outline: none; color: var(--accent, #2fc4a8); -webkit-tap-highlight-color: transparent; }
 .hx-chip.hx-queued { border-style: dashed; opacity: .85; }
 
 /* Welcome picker: one confirm button + a bounded, searchable list (not 45 cards in a page-long scroll) */
